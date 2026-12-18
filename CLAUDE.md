@@ -1,0 +1,22 @@
+# Eonescence
+
+Browser village simulator (Vite, React 19, strict TypeScript, React Three Fiber, Web Worker engine). Read before working:
+
+1. `docs/PROGRESS.md`: current state and the next milestone. Update it at the end of every session.
+2. `docs/BRIEF.md`: the brief and acceptance criteria. Don't change it silently: record every change, and every tuning value that departs from it, in `docs/DECISIONS.md` with the reason.
+3. `docs/ARCHITECTURE.md`: layout, data flow and engine rules.
+
+## Commands
+
+- `npm run check`: typecheck, lint and unit tests. Run before finishing any change.
+- `npm run test:e2e`: browser smoke tests (`PLAYWRIGHT_CHANNEL=chrome` on this machine).
+- `npm run dev`: development server.
+
+## Rules
+
+- `src/sim` stays pure and deterministic: no DOM, React or Three, no `Math.random` or wall-clock time, no `sin`/`cos`/`exp`/`pow`/`log`/`**`. Lint and `tsconfig.sim.json` enforce this. Don't disable them; move the code to the renderer instead.
+- All randomness goes through named seeded streams (`deriveRng`). Add a new stream rather than drawing from an existing one when adding a system.
+- World state is plain data (structured-clone safe). No classes, functions or Maps in `World`.
+- Per-frame data never goes through React state. Read `frames` in `useFrame`.
+- Honesty: UI text about villagers' decisions must be generated from real simulation state and events. Report measured results as they are, failed runs included.
+- Hide controls that don't work yet.

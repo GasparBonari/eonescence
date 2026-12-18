@@ -1,0 +1,60 @@
+# Eonescence
+
+**Can you keep 50 villagers alive through a drought without telling any of them what to do?**
+
+A browser civilisation simulator. Visitors change the environment of Riverbend, a small low-poly village, follow individual villagers and watch how each one's own experience changes its decisions. Everything runs locally in the browser: no backend, no accounts, no paid APIs.
+
+> **Status:** project skeleton. Villagers wander at random; foraging, weather and learning arrive in milestones 1–2. See [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## Run it
+
+Requires Node 22 or later.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173 (add ?seed=anything for another world)
+```
+
+| Script              | What it does                                               |
+| ------------------- | ---------------------------------------------------------- |
+| `npm run dev`       | Development server with hot reload                         |
+| `npm run typecheck` | Strict TypeScript: engine (no DOM), app, then config files |
+| `npm run lint`      | ESLint, including the engine's determinism rules           |
+| `npm test`          | Vitest unit and headless simulation tests                  |
+| `npm run test:e2e`  | Playwright smoke tests against the production build        |
+| `npm run check`     | Typecheck, lint and unit tests together                    |
+| `npm run build`     | Typecheck, then static production build into `dist/`       |
+| `npm run preview`   | Serve `dist/` locally                                      |
+
+Browser tests use Playwright's bundled Chromium (`npx playwright install chromium`). To use an installed Google Chrome instead:
+
+```bash
+PLAYWRIGHT_CHANNEL=chrome npm run test:e2e
+```
+
+## Controls
+
+Drag to pan, scroll or pinch to zoom, right-drag to rotate. Click a villager to select it. **Space** pauses, **Escape** clears the selection.
+
+## How it is built
+
+| Layer      | Stack                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| App        | Vite, React 19, strict TypeScript, Zustand                                                  |
+| Rendering  | Three.js with React Three Fiber and Drei                                                    |
+| Simulation | Pure TypeScript in a Web Worker, fixed 10 ticks per simulated second, seeded random streams |
+| Tests      | Vitest (logic, determinism), Playwright (browser flows)                                     |
+
+The simulation is deterministic: the same seed and the same commands give the same world. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Documents
+
+- [docs/BRIEF.md](docs/BRIEF.md): the product and design brief, with milestones and acceptance criteria
+- [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md): visual references, colours, and what the references must not imply
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised and the rules it follows
+- [docs/DECISIONS.md](docs/DECISIONS.md): changes to the brief and tuning values, with reasons
+- [docs/PROGRESS.md](docs/PROGRESS.md): what is done, what was verified and what comes next
+
+## Asset credits
+
+All visuals so far are procedural meshes and an original SVG favicon written for this project. Any third-party asset added later must be listed here with its licence.

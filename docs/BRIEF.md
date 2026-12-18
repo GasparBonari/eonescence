@@ -1,0 +1,162 @@
+# Eonescence
+## A browser civilisation simulator · Build brief for Claude Code
+
+*Revision 3 · 2026-12-18. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+
+**Can you keep 50 villagers alive through a drought without telling any of them what to do?**
+
+Build a standalone, playable portfolio project. Visitors change the environment, follow an individual and discover how experience changes its decisions. The central interaction is to make one change, see who reacts and compare what would have happened otherwise.
+
+### Start here, Claude
+
+The repository is already scaffolded. Read [CLAUDE.md](../CLAUDE.md), [PROGRESS.md](PROGRESS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) first. Preserve unrelated work and existing conventions. Keep Eonescence isolated from any other portfolio site and its deployment.
+
+**Each session** — continue from the next unfinished milestone in PROGRESS.md. Give a short plan, then write and run the code. Finish with a playable browser scene, tests, exact run commands, what you verified and the next step. Update PROGRESS.md. When asked to build the full MVP, continue through milestones 1–4 in order. Keep the app runnable after each milestone.
+
+The numbers below are starting values for playtesting. Record changes and their reasons in DECISIONS.md. Use original assets or free assets with documented licences. No company code, services, data, accounts, paid APIs or runtime backend. Target €0 recurring cost within static hosting allowances.
+
+## 1 · What the visitor experiences
+
+Open straight into **Riverbend**, a busy low-poly village. No account, character setup or long tutorial. A small prompt says “Try a drought. Can Mira still find food?” The scene is already moving.
+
+| Moment | Visitor action | Visible response |
+|---|---|---|
+| First 5 seconds | Pan and zoom | Villagers walk to distinct destinations, a mill turns and the river moves. |
+| First 15 seconds | Select Mira | Highlight her route, destination, current need and last relevant experience. |
+| First 30 seconds | Start a drought | Riverbanks recede and fields fade. The nourishing berry's regrowth falls to 20% while the hardy, harmful berry keeps growing. Show the actual change immediately. |
+| Next minute | Add food across the bridge | Nearby villagers reassess as they detect it. Follow one who changes destination and one who stays put. |
+| Next 2–3 minutes | Try the survival challenge | Spend limited rain and food supplies. Finish with an outcome and a same-seed retry. |
+
+Keep the response honest. If nobody changes course, show why using the simulation state. Never force a dramatic outcome or invent a villager's reasoning.
+
+**Mira** exists in every generated world, starts near the village centre with average needs and is always selectable, so the opening prompt works for any seed. If she dies, say so plainly and suggest another named villager to follow.
+
+### Play modes
+
+- **Sandbox** is the default. Select, add food, start drought, restore rain, pause, change speed, reset the seed or generate another world. Show the effect radius before placement. Give instant feedback on invalid terrain.
+- **Challenge · The Long Dry** starts with 50 villagers. Keep at least 40 alive through day 30. Drought runs from the start of day 6 through day 24. Give the player three food drops of 12 portions each and two rain bursts that restore normal regrowth for two days each. Disable free sandbox tools. At 1× a day lasts six seconds. End early if fewer than 40 remain, since there are no births yet. Show survivors, supplies spent, cause of losses and Retry. Tune with the headless balance runner (milestone 3) so timing and placement matter.
+- **Experiment · What if it never rained?** Fork one saved state into two independent copies. Apply normal rainfall to A and drought to B. Run the same number of ticks (60 days by default) and show both worlds side by side with synchronised cameras, each labelled with its people and food counts, plus a compact chart strip of population, available food and hunger over time. Render both halves with one WebGL renderer and scissored viewports, not two canvases. Show a progress bar of days run, with no drag handle until time travel exists. Fall back to a single view with an A/B switch on phones, or when the measured frame rate stays below 30 FPS. Restart both together. Label this as one simulated scenario. Results describe these rules, not real societies.
+
+## 2 · Art direction and controls
+
+Match the three reference images in [ART_DIRECTION.md](ART_DIRECTION.md), within the corrections listed there. Use a warm, stylised low-poly landscape with an elevated three-quarter camera. Aim for an inviting miniature village distinct from the existing voxel portfolio. Frame a winding river, bridge, paths, wheat fields, clustered thatched cottages and a windmill. Use faceted trees, warm directional light, soft ground shadows and coloured clothing. Make individuals recognisable at normal zoom. Start with procedural meshes and simple walking animations. Prioritise good composition and legible motion over expensive effects.
+
+| Area | Interface |
+|---|---|
+| Top bar | Logo and Eonescence, centred World / Inspect / Experiments tabs, day, pause, speed dropdown (1× / 2× / 4×) |
+| Upper left | Riverbend, living population, edible portions, weather and active challenge goal |
+| Bottom right | Compare worlds, which opens Experiments |
+| Bottom centre | Select, Add food, Drought, Rain, with remaining uses during challenges |
+| Right panel | Selected villager's live 3D figure, needs, next action with utility scores (not percentages), route, recent events with place names, learned preferences and Follow |
+| End screen | Outcome, key changes, retry with same seed, new world |
+
+Use cool charcoal surfaces, warm white text and mint highlights (colour tokens in ART_DIRECTION.md). Animate villagers only in activities the simulation actually has. Name map regions (bridge, mill, fields, river bank, woods) so event text can say where things happened. Drag to pan, scroll or pinch to zoom, click or tap to select, Space to pause and Escape to cancel a tool. Avoid placement after dragging. Include keyboard-accessible controls, text labels and reduced motion. On phones use a bottom sheet. Hide unfinished controls.
+
+## 3 · How the villagers work
+
+Each browser owns an independent world. Start with 50 named villagers including Mira. Store a stable ID, appearance, position, path, hunger, energy, health, current task, remembered resource sites, recent events, individual learning table and random generator state for each. Seeded variation in initial position, needs and curiosity gives people different experiences.
+
+**Start with food as the scarce resource.** At each fixed step, advance weather, regrow food, update needs, process decisions, move, resolve interactions and record outcomes. Hunger rises over time, walking costs energy, resting restores it, eating reduces hunger and prolonged starvation reduces health. Clamp needs to 0–100. Dead agents stop acting. Buildings are scenery until their mechanics exist. Introduce thirst and drinking only after the food loop works.
+
+Use a small walkable grid with water blocked except at bridges. Find paths with A*. Cache routes and replan when the destination becomes invalid. Search nearby cells and remembered sites instead of giving every agent complete knowledge. Set finite resource capacities and regrowth rates. Resolve competing claims in a seeded order. A portion can be eaten only once.
+
+### Two berries, one dilemma
+
+Start with two visually distinct berry types, **amber** and **violet**. One is nourishing. The other is hardy but harmful. Randomise which colour is which per seed and keep it consistent within a world. Keep the hidden outcome out of the agent's inputs.
+
+| Property | Nourishing berry | Hardy berry |
+|---|---|---|
+| Hunger reduced per portion | 35 | 25 |
+| Health effect | None | −8 health on 70% of portions, otherwise none |
+| Regrowth during drought | 20% of normal | 80% of normal |
+
+The hardy berry sickens most of the time, not every time, so preferences form over several meals rather than one bite. During a drought nourishing food becomes scarce while the hardy berry stays plentiful. A villager who learned to avoid it must then weigh sickness against hunger. This is what connects the drought, the visitor's food drops and the learning: well-placed drops decide whether villagers must eat what they learned to avoid.
+
+### Free, local machine learning
+
+Separate three responsibilities so the visitor can tell what is learned.
+
+1. **Rules** define abilities and consequences. A villager can walk, rest, explore and eat. The simulator resolves the food's effects.
+2. **Utility scores** determine when to rest or seek food from current hunger and energy. A* handles the route.
+3. **Individual preference learning** determines what to pursue when foraging. Each person changes their own preferences from experience. No LLM calls, downloaded model or training server.
+
+The learner is a **contextual bandit**: tabular Q-learning with a discount of zero. The next foraging decision does not depend on which berry was just eaten, so bootstrapping from it would only inflate the values without adding meaning. Call it “learned preferences” in the interface, and “tabular Q-learning (bandit form)” in the How it learns panel.
+
+| Component | Initial design |
+|---|---|
+| State | Hunger band (low below 60, high at 60 or more) and which berry types are currently reachable or remembered |
+| Actions | Seek amber, seek violet or explore. Mask berry choices that are neither reachable nor remembered. Explore is always valid. |
+| Choice | With probability 0.1 explore among valid choices, otherwise choose the highest Q-value. Break ties with the agent's seeded random stream. |
+| Reward | Measured from the villager's needs between decision and resolution: 0.2 × hunger reduced − 1 × health lost, from sickness and starvation alike. A failed trip adds −1. Apply once, on resolution. |
+| Update | Learning rate 0.2. Every Q-value starts at zero. |
+
+```text
+Q(state, action) += 0.2 * (reward - Q(state, action))
+```
+
+Q-values are each villager's running estimate of the reward a choice brings in that situation, in reward points. They are not percentages or probabilities. With the starting values a nourishing meal is worth about +7 and a sickening hardy meal about −3. Because starvation costs health during a fruitless search, exploring while starving can score worse than eating the hardy berry. Check in headless runs whether villagers' values for the hardy berry actually differ between hunger bands, and report what you find. Do not tune toward a desired story.
+
+Persist each unresolved choice with its state, action, starting hunger and starting health, so a trip interrupted by a save resolves correctly after loading. On death, resolve the pending choice with the health lost so far and stop learning. Never award points repeatedly for standing beside a bush.
+
+**Inspect example** — “Mira's hunger is high. No nourishing berries are within reach or memory. Violet made her ill in 3 of her last 4 meals, but her value for violet when hunger is high is +0.8 against −2.1 for exploring. She chose violet. Afterwards: violet when hunger is high, +0.8 → +1.3.” Generate this from real events and scores. Show exploration explicitly when it occurs. Let visitors see the old and new value after an update. This first version learns food preferences. Trade, friendships and settlement building require further mechanics.
+
+## 4 · Technical design
+
+| Layer | Choice and responsibility |
+|---|---|
+| App | Vite, React, strict TypeScript. Zustand for selection, tools and UI preferences. |
+| Rendering | Three.js, React Three Fiber and Drei. Interpolate motion between snapshots. Keep per-frame positions outside React state. |
+| Simulation | Pure TypeScript in a dedicated Web Worker. No React, DOM or rendering dependencies inside the engine. |
+| Storage | IndexedDB for local saves. A seed URL recreates initial conditions. A saved snapshot restores progress. |
+| Verification | Vitest for logic and repeatable simulation runs. Playwright for browser flows where available. |
+| Delivery | Static production build for Netlify. Include a README and asset credits. |
+
+Boundaries are `src/sim` for state, rules, learning and navigation, `src/worker` for scheduling and messages, `src/scene` for graphics, `src/ui` for controls and `src/storage` for saves. Start in TypeScript. Consider Rust or WebAssembly only if profiling identifies a real bottleneck.
+
+- Advance 10 fixed ticks per simulated second. Reconsider goals about twice per second, staggered across villagers. Keep a chosen task until completion or invalidation. Speed controls change tick throughput, never the step size.
+- Send typed commands such as pause, set speed, select, place food and set weather. Stamp world changes with the tick at which they execute. Send compact position and activity snapshots around 10 times per wall-clock second, plus detailed records only for the selected villager.
+- Use separate seeded random streams for world generation, agents and decorative effects. Rendering must never change the simulation. Compare runs by seed, engine version and tick-stamped commands. Avoid wall-clock time and unseeded randomness inside the simulation.
+- **Determinism across engines.** Inside the simulation use only `+ − × ÷`, `Math.sqrt`, `Math.imul`, rounding, min/max and comparisons, which IEEE 754 makes identical everywhere. Avoid `Math.sin`, `cos`, `exp`, `pow`, `log` and similar, whose results may differ between browser engines. Decorative motion such as the river and the mill lives in the renderer. Test identical runs for a seed within one engine, and aim for identity across engines.
+- Save the version, seed, tick, world, timers, resources, agent states, pending choices, paths, random streams, learning tables and challenge progress. Autosave periodically and on pause. Pause hidden tabs. Resume from the last save, without claiming offline progress. Offer a recovery path if storage is unavailable or a save is incompatible.
+
+## 5 · Build order and acceptance criteria
+
+### Milestone 1 — A playable village
+
+Build one attractive, compact Riverbend scene with 50 mobile villagers, both berry types, a bridge, hunger, simple foraging rules, pause, speed, selection and weather tools. Placeholder low-poly figures are fine. Include one automated headless simulation test.
+
+**Pass when** a visitor can select Mira, follow a valid route, trigger drought and add food. Weather changes actual regrowth for each berry type. The HUD reflects real counts. Pause freezes the world. Clearly label the initial behaviour as rule-based until milestone 2.
+
+### Milestone 2 — Visible learning
+
+Implement the individual learning tables, event history, Inspect panel and a headless comparison runner. Test reward calculation, valid action masks, food depletion, death and unreachable targets.
+
+**Pass when** the inspector shows a real decision and value change. Run paired learning and random-choice agents over at least 20 seeds with identical needs rules and equal access to both foods in a controlled test. Compare early and late harmful-choice rates, report sample counts and variability, and separately measure survival in the village. In a controlled drought test with nourishing food removed, report how values for the hardy berry differ between hunger bands. Keep failed runs in the report. Investigate if harmful choices do not fall relative to the baseline. Never fabricate improvement.
+
+### Milestone 3 — A reason to replay
+
+Add The Long Dry, same-seed retry, IndexedDB saves and the paired drought experiment. Record an intervention history. Test charge limits, challenge end states, save/load continuity, experiment isolation and replay.
+
+Add a **headless balance runner** for The Long Dry over at least 20 seeds with three scripted strategies: no interventions, random timing and placement, and a documented sensible plan. Report the win rate of each strategy, including seeds that break the pattern.
+
+**Pass when** reloading preserves learned values and progress. Identical branches produce identical results before an intervention. Applying drought to one branch leaves the other untouched. A challenge can be won and lost through play. Doing nothing loses on most seeds, the sensible plan wins on most seeds and random play falls between. Document example seeds and actions.
+
+### Milestone 4 — Portfolio release
+
+Polish animation, lighting, accessibility, mobile controls, error handling and loading. Include a brief “How it learns” panel with the measured comparison and its limitations. Add scripts for development, type checking, tests, benchmarks and production build. Verify the built app locally and document deployment without publishing it.
+
+**Performance target** — aim for a stable 30 FPS at 1080p on an Intel Iris Xe laptop with all 50 villagers active. Treat 60 FPS as a stretch goal. Measure a 60-second run after warm-up at 1× and 4×, then test the side-by-side experiment view. Report hardware, browser, resolution, median FPS, 95th-percentile frame time and achieved simulation ticks per second. Mark unavailable devices as untested. Instance repeated scenery, limit shadows and lower pixel ratio before reducing simulation fidelity.
+
+## 6 · Expansion after the MVP
+
+| Next feature | What it adds |
+|---|---|
+| Create a villager | Introduce a named character with adjustable curiosity, stamina and sociability. Make each trait affect an implemented rule. |
+| Life stories | Follow favourites, relationships and family trees built from recorded events. |
+| Evolution | Introduce births, inherited traits and mutation. Track inherited traits separately from learned experience. |
+| Social learning | Let villagers notice when a neighbour falls ill after eating, and compare learning speed with and without it. |
+| Social experiments | Compare sharing rules, cooperation and trade across repeated seeds. |
+| Time travel | Restore a snapshot, replay commands to a chosen tick and branch into an alternative future. |
+| Sharing and challenges | Export versioned worlds, share seed links and add survival scenarios and local achievements. |
+
+**Release priority** — a visitor should be able to explain what changed, which villager reacted and what that villager learned within one short session.
