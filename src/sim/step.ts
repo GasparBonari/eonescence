@@ -1,51 +1,26 @@
-import {
-  MAP_HALF_SIZE,
-  REST_TICKS_MAX,
-  REST_TICKS_MIN,
-  TICKS_PER_SECOND,
-  WALK_SPEED_PER_SECOND,
-  WANDER_RADIUS,
-} from './constants';
-import { nextInt, nextRange } from './rng';
-import type { Villager, World } from './types';
+import { DROUGHT_TRANSITION_TICKS } from './constants';
+import { regrowPatches } from './food';
+import type { World } from './types';
+import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 
-const STEP_DISTANCE = WALK_SPEED_PER_SECOND / TICKS_PER_SECOND;
-
-/** Advances the world by one fixed tick, in place. */
+/**
+ * Advances the world by one fixed tick, in place. Phase order is part of the
+ * rules: weather, regrowth, needs, decisions, movement, interactions.
+ */
 export function step(world: World): void {
-  for (const villager of world.villagers) {
-    updateVillager(villager);
-  }
+  advanceWeather(world);
+  regrowPatches(world);
+  for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
+  for (const v of world.villagers) if (v.alive && world.tick >= v.nextDecisionTick) decide(world, v);
+  for (const v of world.villagers) if (v.alive) move(world, v);
+  resolveClaims(world);
+  for (const v of world.villagers) if (v.alive) finishTimedTasks(world, v);
   world.tick += 1;
 }
 
-/** Placeholder behaviour: wander between random spots near the village centre. */
-function updateVillager(v: Villager): void {
-  if (v.restTicks > 0) {
-    v.restTicks -= 1;
-    if (v.restTicks === 0) chooseDestination(v);
-    return;
-  }
-
-  const dx = v.targetX - v.x;
-  const dz = v.targetZ - v.z;
-  const distance = Math.sqrt(dx * dx + dz * dz);
-  if (distance <= STEP_DISTANCE) {
-    v.x = v.targetX;
-    v.z = v.targetZ;
-    v.restTicks = REST_TICKS_MIN + nextInt(v.rng, REST_TICKS_MAX - REST_TICKS_MIN + 1);
-    return;
-  }
-  v.x += (dx / distance) * STEP_DISTANCE;
-  v.z += (dz / distance) * STEP_DISTANCE;
-}
-
-function chooseDestination(v: Villager): void {
-  const limit = Math.min(WANDER_RADIUS, MAP_HALF_SIZE - 1);
-  v.targetX = nextRange(v.rng, -limit, limit);
-  v.targetZ = nextRange(v.rng, -limit, limit);
-}
-
-export function isMoving(v: Villager): boolean {
-  return v.restTicks === 0;
+function advanceWeather(world: World): void {
+  const target = world.weather === 'drought' ? 1 : 0;
+  const delta = 1 / DROUGHT_TRANSITION_TICKS;
+  if (world.droughtLevel < target) world.droughtLevel = Math.min(target, world.droughtLevel + delta);
+  else if (world.droughtLevel > target) world.droughtLevel = Math.max(target, world.droughtLevel - delta);
 }

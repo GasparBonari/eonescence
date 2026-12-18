@@ -2,6 +2,40 @@
 
 Short log for continuing between sessions. Newest first.
 
+## 2026-12-18 · Session 2: Milestone 1, a playable village ✅
+
+**Done**
+
+- **Engine:** seeded Riverbend terrain (winding river, one bridge, fenced fields, mill, 10 cottages, paths, woods, rocks, 8 named regions). A* pathfinding, hunger, energy, health, starvation and death. Two berry types with roles randomised per seed. Drought regrowth 20% / 80% by role. Rule-based foraging (nearest remembered site worth visiting, otherwise explore), perception and memory, eating to satiety, claims in seeded order. Tick-stamped commands with a replayable log (food drops of 12 portions noticed within 10 cells; weather).
+- **Scene (procedural for now):** faceted terrain with sloped banks and one water plane, flowing river flecks, cottages, windmill with turning sails, bridge, fenced wheat, broadleaf and pine trees, rocks, hills and woods beyond the edge, berry bushes showing actual portions, crates for drops, 50 animated figures (walk, eat, rest, dead poses). Drought fades ground, wheat, canopies and hills, and the river drains to a dry bed.
+- **Interface per the references:** top bar (logo, day, pause, speed dropdown), Riverbend card (real people, food by type, weather with actual regrowth %), tool bar (Select, Add food with radius preview and reasons for invalid terrain, Drought, Rain), opening prompt with Find Mira, villager panel (task in words, needs, utility scores labelled as scores, recent events with place names, Follow), Mira always labelled, dotted route line, toast, phone bottom sheet. Behaviour labelled as rule-based.
+- Tuning changes recorded in DECISIONS.md (hunger, regrowth, eat to satiety, rest in place, recheck, initial knowledge).
+
+**Verified**
+
+- `npm run check`: typecheck, lint, **28 unit tests**. Covers A* (bridge-only crossing, corner cutting, unreachable), terrain invariants on 6 seeds, determinism, save/restore and replay identity, drought regrowth measured at 20% / 80%, each portion eaten once with simultaneous arrivals, only the hardy berry harms, drop noticed and eaten, starvation death stops the villager, needs clamped.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: **6 browser tests**, passed twice in a row. Load without errors, pause/resume, seed URL, drought/rain HUD, Find Mira panel and follow, food rejected in the river and accepted on land.
+- Manual screenshots (headless Chrome, 1440×900 and 390×844): scene, drought, placement preview (valid and invalid), Mira panel, phone bottom sheet.
+- Headless balance check (4 seeds, 30 days): normal 47–50 survive; constant drought 32–40.
+
+**Known issues / notes**
+
+- **Assets:** the plan is a mix (CC0 kits for buildings, trees and characters; procedural terrain and effects). Kit downloads are not done: auto mode blocked an agent brief that would have got around kenney.nl's bot block. Everything is procedural behind component boundaries (`Cottages`, `Mill`, `Vegetation`, `Villagers`), so kit models can replace them. The user needs to download the kits or approve another route.
+- On phones, Follow centres the villager in the full screen, so the bottom sheet covers them. Offset the follow target when the sheet is open (milestone 4).
+- Nobody may take a food drop if no one nearby is hungry. That's correct behaviour, and the panel shows why.
+- Bundle about 330 KB gzipped (Three.js). `THREE.Clock` deprecation warning comes from React Three Fiber.
+- E2E placement test uses fixed screen points for seed `riverbend` and the default camera (see `RIVER_POINT`).
+
+## Next: milestone 2 · Visible learning
+
+1. Per-villager learning table: state (hunger band × which berry colours are reachable or remembered) → values for seek amber / seek violet / explore. Mask unavailable berries; explore always valid.
+2. ε-greedy choice (0.1) with ties broken by the agent's stream. Record each decision (state, action, starting hunger and health, explored or not) as a pending choice.
+3. Reward on resolution: `0.2 × hunger reduced − 1 × health lost` between decision and resolution, −1 for a failed trip; update `Q += 0.2 × (reward − Q)`. Resolve on death with the health lost so far.
+4. Keep milestone 1's rule (nearest site) for _where_, within the chosen colour.
+5. Inspector: Learned preferences table per hunger band, the last update (old → new), exploration shown explicitly, decision sentence built from real values.
+6. Headless comparison runner: learning vs random-choice agents, ≥ 20 seeds, controlled equal access to both foods; early vs late harmful-choice rates with sample counts and variability; survival in the village; drought test reporting values per hunger band. Keep failed runs in the report.
+7. Tests: reward computation, action masks, depletion, death mid-trip, unreachable targets.
+
 ## 2026-12-18 · Session 1: brief revision and project skeleton
 
 **Done**
@@ -29,17 +63,3 @@ Short log for continuing between sessions. Newest first.
 - After pressing pause, one snapshot already in flight can still arrive (≤ 1 tick).
 - Mira is not yet visually distinct from other villagers.
 - Nothing is committed yet.
-
-## Next: milestone 1 · A playable village
-
-Visual target: `docs/ART_DIRECTION.md` (world-sandbox reference). Asset route still to be decided: procedural meshes, CC0 kits or a mix.
-
-1. Terrain grid for Riverbend: river, bridge, paths, fields, cottage and windmill placement (seeded), walkability, **named regions** (bridge, mill, fields, river bank, woods), hills and tree lines framing the map edge.
-2. A* pathfinding with cached routes and replanning, plus tests.
-3. Needs: hunger, energy, health (0–100), starvation, death.
-4. Berry patches: amber and violet, finite capacity, regrowth, nourishing/hardy roles randomised per seed, drought multipliers (20% / 80%).
-5. Rule-based foraging (nearest known food), local perception and remembered sites, seeded claim resolution.
-6. Commands stamped with the tick they execute at: place food, set weather (drought / rain).
-7. Scene: low-poly terrain, river, bridge, cottages, windmill, trees, rocks, berry bushes showing portions; warm key light, ACES tone mapping; drought colour shift (grass, canopy, wheat, river), driven by sim state.
-8. Interface per the references: top bar with logo, World/Inspect/Experiments tabs (only World enabled), day, pause icon, speed dropdown. Riverbend card (people, food, weather). Icon tool bar: Select, Add food (radius preview, invalid-terrain feedback), Drought, Rain. Selected villager: mint ring, name tag, dotted route line. Villager panel: needs bars, task, destination. Label behaviour as rule-based. Mira visually distinct.
-9. Headless test: drought reduces actual regrowth, and food portions are eaten only once.

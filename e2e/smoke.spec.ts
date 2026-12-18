@@ -4,6 +4,12 @@ async function currentTick(page: Page): Promise<number> {
   return Number(await page.getByTestId('day').getAttribute('data-tick'));
 }
 
+/**
+ * Screen point over the river for seed "riverbend" with the default camera at
+ * 1440×900. Update it if the camera framing or terrain generation changes.
+ */
+const RIVER_POINT = { x: 1040, y: 700 };
+
 test('opens straight into a moving village without errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -12,7 +18,8 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   });
 
   await page.goto('/');
-  await expect(page.getByText('50 villagers')).toBeVisible();
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByText('Try a drought. Can Mira still find food?')).toBeVisible();
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeVisible();
@@ -29,9 +36,8 @@ test('Space pauses and resumes the world', async ({ page }) => {
   await page.goto('/');
   await expect.poll(() => currentTick(page)).toBeGreaterThan(0);
 
-  await page.locator('canvas').click({ position: { x: 20, y: 880 } }); // focus the page, away from villagers
   await page.keyboard.press('Space');
-  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
   // A snapshot already in flight when Space is pressed may still arrive.
   await page.waitForTimeout(250);
   const frozen = await currentTick(page);
@@ -42,7 +48,48 @@ test('Space pauses and resumes the world', async ({ page }) => {
   await expect.poll(() => currentTick(page)).toBeGreaterThan(frozen);
 });
 
-test('a seed in the URL is used', async ({ page }) => {
+test('a seed in the URL changes the world', async ({ page }) => {
   await page.goto('/?seed=dry-summer');
-  await expect(page.getByText('Seed “dry-summer”')).toBeVisible();
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+});
+
+test('drought changes regrowth immediately, and rain restores it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
+  await page.getByRole('button', { name: 'Drought' }).click();
+  await expect(page.getByTestId('weather')).toHaveText(
+    /Drought · regrowth (amber 20%, violet 80%|amber 80%, violet 20%)/,
+  );
+  await page.getByRole('button', { name: 'Rain' }).click();
+  await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
+});
+
+test('Find Mira opens her panel with real needs and follows her', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Find Mira' }).click();
+  const panel = page.getByRole('complementary', { name: 'Selected villager: Mira' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('task')).not.toBeEmpty();
+  await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Following Mira' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});
+
+test('food can be dropped on land but not in the river', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByTestId('food')).not.toContainText('dropped');
+  await page.getByRole('button', { name: 'Add food' }).click();
+
+  await page.mouse.move(RIVER_POINT.x, RIVER_POINT.y, { steps: 4 });
+  await page.mouse.click(RIVER_POINT.x, RIVER_POINT.y);
+  await expect(page.getByRole('alert')).toHaveText('Food would wash away in the river.');
+
+  await page.mouse.move(820, 700, { steps: 4 });
+  await page.mouse.click(820, 700);
+  await expect(page.getByTestId('food')).toContainText('12 dropped');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
 });

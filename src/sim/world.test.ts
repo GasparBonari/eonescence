@@ -1,24 +1,62 @@
 import { describe, expect, it } from 'vitest';
+import { Cell, cellDistance, isWalkableType } from './grid';
+import { reachableFrom } from './pathfinding';
 import { MAP_HALF_SIZE, TICKS_PER_SECOND, VILLAGER_COUNT, createWorld, step, type World } from './index';
+
+const SEEDS = ['riverbend', 'alpha', 'beta', 'gamma', 'delta', 'drought-42'];
 
 function run(world: World, ticks: number): World {
   for (let i = 0; i < ticks; i++) step(world);
   return world;
 }
 
-describe('headless simulation', () => {
-  it('creates 50 villagers, with Mira in every seed', () => {
-    for (const seed of ['riverbend', 'a', 'b', 'drought-42']) {
+describe('world generation', () => {
+  it('creates 50 villagers, with Mira near the plaza in every seed', () => {
+    for (const seed of SEEDS) {
       const world = createWorld(seed);
       expect(world.villagers).toHaveLength(VILLAGER_COUNT);
-      expect(world.villagers[0]?.name).toBe('Mira');
-      expect(new Set(world.villagers.map((v) => v.id)).size).toBe(VILLAGER_COUNT);
+      const mira = world.villagers[0];
+      expect(mira?.name).toBe('Mira');
+      expect(
+        cellDistance(
+          Math.floor(mira!.z + MAP_HALF_SIZE) * 48 + Math.floor(mira!.x + MAP_HALF_SIZE),
+          world.terrain.plaza,
+        ),
+      ).toBeLessThan(2);
     }
   });
 
+  it('connects both banks by the bridge and places every food patch within reach', () => {
+    for (const seed of SEEDS) {
+      const { terrain, patches } = createWorld(seed);
+      const reachable = reachableFrom(terrain.cells, terrain.plaza);
+      expect(reachable[terrain.bridge.at(-1) ?? 0]).toBe(1);
+      expect(terrain.cottages.length).toBeGreaterThanOrEqual(8);
+      for (const p of patches) expect(reachable[p.cell]).toBe(1);
+      expect(patches.filter((p) => p.kind === 'amber').length).toBeGreaterThan(0);
+      expect(patches.filter((p) => p.kind === 'violet').length).toBeGreaterThan(0);
+    }
+  });
+
+  it('gives one berry each role, varying with the seed', () => {
+    const roles = SEEDS.map((seed) => createWorld(seed).roles);
+    for (const r of roles) expect(new Set([r.amber, r.violet])).toEqual(new Set(['nourishing', 'hardy']));
+    expect(new Set(roles.map((r) => r.amber)).size).toBe(2);
+  });
+
+  it('puts every villager on walkable ground', () => {
+    const world = createWorld('riverbend');
+    for (const v of world.villagers) {
+      const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
+      expect(isWalkableType(world.terrain.cells[cell] ?? Cell.Water)).toBe(true);
+    }
+  });
+});
+
+describe('headless simulation', () => {
   it('produces identical runs for the same seed', () => {
-    const a = run(createWorld('riverbend'), 60 * TICKS_PER_SECOND);
-    const b = run(createWorld('riverbend'), 60 * TICKS_PER_SECOND);
+    const a = run(createWorld('riverbend'), 120 * TICKS_PER_SECOND);
+    const b = run(createWorld('riverbend'), 120 * TICKS_PER_SECOND);
     expect(a).toEqual(b);
   });
 
@@ -29,23 +67,27 @@ describe('headless simulation', () => {
   });
 
   it('continues identically after a save and restore mid-run', () => {
-    const live = run(createWorld('riverbend'), 250);
+    const live = run(createWorld('riverbend'), 700);
     const restored = structuredClone(live);
-    run(live, 250);
-    run(restored, 250);
+    run(live, 700);
+    run(restored, 700);
     expect(restored).toEqual(live);
   });
 
-  it('keeps villagers moving and on the map', () => {
-    const world = createWorld('riverbend');
+  it('keeps villagers on walkable ground while they live, move and eat', () => {
+    const world = createWorld('alpha');
     const start = world.villagers.map((v) => [v.x, v.z]);
-    run(world, 30 * TICKS_PER_SECOND);
-    expect(world.tick).toBe(300);
+    let meals = 0;
+    for (let t = 0; t < 60 * TICKS_PER_SECOND; t++) {
+      step(world);
+      for (const v of world.villagers) {
+        const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
+        expect(isWalkableType(world.terrain.cells[cell] ?? Cell.Water)).toBe(true);
+      }
+    }
+    for (const v of world.villagers) meals += v.events.filter((e) => e.kind === 'ate').length;
     const moved = world.villagers.filter((v, i) => v.x !== start[i]?.[0] || v.z !== start[i]?.[1]);
     expect(moved.length).toBeGreaterThan(VILLAGER_COUNT * 0.9);
-    for (const v of world.villagers) {
-      expect(Math.abs(v.x)).toBeLessThanOrEqual(MAP_HALF_SIZE);
-      expect(Math.abs(v.z)).toBeLessThanOrEqual(MAP_HALF_SIZE);
-    }
+    expect(meals).toBeGreaterThan(20);
   });
 });

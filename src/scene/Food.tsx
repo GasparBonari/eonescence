@@ -1,0 +1,133 @@
+import { useFrame } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Color, Matrix4, type InstancedMesh } from 'three';
+import { cellX, cellZ } from '../sim';
+import { frames } from '../state/simBridge';
+import { useAppStore } from '../state/store';
+import type { PatchInfo } from '../worker/protocol';
+import { Instanced } from './Instanced';
+import { BERRY, BREAD, BUSH, CRATE } from './palette';
+import { placement } from './util';
+
+const MAX_SLOTS = 1200;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+const HIDDEN = new Matrix4().makeScale(0, 0, 0);
+
+interface Slot {
+  patch: number;
+  index: number;
+  matrix: Matrix4;
+  colour: string;
+}
+
+/** Where each portion sits: berries spiral over the bush; bread is stacked on the crate. */
+function slotsFor(patches: PatchInfo[]): Slot[] {
+  const slots: Slot[] = [];
+  for (const p of patches) {
+    const x = cellX(p.cell);
+    const z = cellZ(p.cell);
+    for (let k = 0; k < p.capacity; k++) {
+      if (p.kind === 'drop') {
+        const row = Math.floor(k / 4);
+        const col = k % 4;
+        slots.push({
+          patch: p.id,
+          index: k,
+          matrix: placement(
+            x - 0.2 + (col % 2) * 0.4,
+            0.42 + row * 0.08,
+            z - 0.15 + Math.floor(col / 2) * 0.3,
+            row * 0.6,
+            0.14,
+            0.09,
+            0.1,
+          ),
+          colour: BREAD,
+        });
+      } else {
+        const t = (k + 0.5) / p.capacity;
+        const y = 0.25 + t * 0.55;
+        const r = 0.46 * Math.sqrt(1 - ((y - 0.38) / 0.6) ** 2);
+        const angle = k * GOLDEN_ANGLE + p.id;
+        slots.push({
+          patch: p.id,
+          index: k,
+          matrix: placement(x + Math.cos(angle) * r, y, z + Math.sin(angle) * r, 0, 0.09),
+          colour: BERRY[p.kind],
+        });
+      }
+    }
+  }
+  return slots.slice(0, MAX_SLOTS);
+}
+
+export function Food() {
+  const patches = useAppStore((s) => s.patches);
+  const portionsMesh = useRef<InstancedMesh>(null);
+  const cratesMesh = useRef<InstancedMesh>(null);
+  const lastPortions = useRef<Float32Array | null>(null);
+
+  const slots = useMemo(() => slotsFor(patches), [patches]);
+  const bushes = useMemo(
+    () =>
+      patches
+        .filter((p) => p.kind !== 'drop')
+        .map((p) => placement(cellX(p.cell), 0.36, cellZ(p.cell), p.id, 0.5, 0.42, 0.5)),
+    [patches],
+  );
+  const drops = useMemo(() => patches.filter((p) => p.kind === 'drop'), [patches]);
+
+  useLayoutEffect(() => {
+    const mesh = portionsMesh.current;
+    if (!mesh) return;
+    const c = new Color();
+    slots.forEach((s, i) => mesh.setColorAt(i, c.set(s.colour)));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.count = slots.length;
+    lastPortions.current = null;
+  }, [slots]);
+
+  useFrame(() => {
+    const portions = frames.portions;
+    if (!portions || portions === lastPortions.current) return;
+    lastPortions.current = portions;
+    const mesh = portionsMesh.current;
+    if (mesh) {
+      slots.forEach((s, i) => mesh.setMatrixAt(i, s.index < (portions[s.patch] ?? 0) ? s.matrix : HIDDEN));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    const crates = cratesMesh.current;
+    if (crates) {
+      drops.forEach((p, i) => {
+        const active = (portions[p.id] ?? -1) >= 0;
+        crates.setMatrixAt(i, active ? placement(cellX(p.cell), 0.18, cellZ(p.cell), 0.3, 0.7, 0.36, 0.55) : HIDDEN);
+      });
+      crates.instanceMatrix.needsUpdate = true;
+    }
+  });
+
+  return (
+    <group>
+      <Instanced matrices={bushes} receiveShadow>
+        <icosahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial color={BUSH} flatShading roughness={0.9} />
+      </Instanced>
+      <instancedMesh ref={portionsMesh} args={[undefined, undefined, MAX_SLOTS]} castShadow frustumCulled={false}>
+        <icosahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial flatShading roughness={0.5} />
+      </instancedMesh>
+      {drops.length > 0 && (
+        <instancedMesh
+          key={drops.length}
+          ref={cratesMesh}
+          args={[undefined, undefined, drops.length]}
+          castShadow
+          frustumCulled={false}
+        >
+          <boxGeometry />
+          <meshStandardMaterial color={CRATE} flatShading />
+        </instancedMesh>
+      )}
+    </group>
+  );
+}

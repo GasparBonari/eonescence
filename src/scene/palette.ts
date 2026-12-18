@@ -1,5 +1,37 @@
+/** Scene colours. Starting values from docs/ART_DIRECTION.md; tune against the references. */
 export const MINT = '#63c39b';
-export const SKY = '#dfe6dc';
-export const GRASS = '#8fae5d';
-/** Clothing colours, indexed by Villager.clothing. Must have CLOTHING_COLOURS entries. */
-export const CLOTHING = ['#c8553d', '#3d7cc8', '#e0a43a', '#6a4c93', '#2f9e7a', '#d97a9c', '#8a6a4a', '#4a6a8a'];
+export const INVALID = '#e86a5a';
+export const FOG = '#d9d2b4';
+
+export const GRASS = '#7fae45';
+export const GRASS_DRY = '#c4a66e';
+export const GRASS_DARK = '#6a9a3b';
+export const PATH = '#c9a77a';
+export const PATH_DRY = '#e3d0a6';
+export const SOIL = '#8a6a3f';
+export const RIVERBED_WET = '#55705a';
+export const RIVERBED_DRY = '#8f6b4b';
+export const WATER = '#3fa3c2';
+export const WHEAT = '#e8b23a';
+export const WHEAT_DRY = '#9c7a45';
+export const THATCH = '#d9a441';
+export const PLASTER = '#efe3c8';
+export const TIMBER = '#6b4a2e';
+export const STONE = '#9a9b97';
+export const WOOD = '#8f6a43';
+export const TRUNK = '#6e4b2f';
+export const CANOPY = ['#8db53e', '#7aa83a', '#9cc14a', '#6f9b35'];
+export const PINE = ['#4f7f3a', '#5a8c40', '#46733a'];
+/** Multiplied into canopy colours as drought sets in. */
+export const DROUGHT_CANOPY_TINT = '#e3b27a';
+export const BUSH = '#4f7a35';
+export const BERRY: Record<'amber' | 'violet', string> = { amber: '#f2a12e', violet: '#8b55d6' };
+export const CRATE = '#a8743f';
+export const BREAD = '#e9c27f';
+
+/** Clothing colours, indexed by Villager.clothing (CLOTHING_COLOURS entries). Index 1 is Mira's blue. */
+export const CLOTHING = ['#c8553d', '#3d6fb8', '#e0a43a', '#6a4c93', '#2f9e7a', '#d97a9c', '#8a6a4a', '#4f7a8c'];
+/** Hair colours, indexed by Villager.hair (HAIR_COLOURS entries). Index 0 is Mira's auburn. */
+export const HAIR = ['#a5512a', '#3b2a1e', '#d8b46a', '#6b4630', '#1f1a17'];
+export const SKIN = ['#f1c7a0', '#d9a477', '#b5835a', '#8d5f3e'];
+export const TROUSERS = '#4a3b2c';

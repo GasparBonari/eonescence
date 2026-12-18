@@ -2,6 +2,23 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-18 · Milestone 1 tuning
+
+Measured with headless 30-day runs on 4 seeds (riverbend, alpha, beta, gamma), normal weather and constant drought.
+
+| Change                                                                                                                        | Reason                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hunger 18 → **8 per day**; walking speed **1.8 units/s**.                                                                     | A day is 6 s at 1×, so crossing to the far bank takes about 2 days. At 18/day a round trip to food lasted as long as a villager could survive, and most starved beside full patches. |
+| Villagers **eat until sated** (hunger < 20) or the food runs out, one portion per claim, each claim resolved in seeded order. | One portion per trip meant two days' walk for 35 hunger. Each portion is still a separate claim, so a portion can only be eaten once.                                                |
+| Patch regrowth 2 → **1.5 portions per day**.                                                                                  | Eating to satiety raises consumption per visit. 1.5 keeps a normal year comfortable and leaves a drought short of food.                                                              |
+| Villagers **rest where they are** when home is more than 8 path cells away.                                                   | Walking home across the map to rest used up the energy the rest was for.                                                                                                             |
+| A site seen empty is **worth rechecking after one day**.                                                                      | Otherwise a villager who once saw a patch empty never returned after it regrew, and knowledge decayed to nothing.                                                                    |
+| Villagers **start knowing sites within 12 cells of home**, plus one random site.                                              | With only perception (7 cells), many villagers never found food by random exploration. Long-time residents plausibly know local sites, and exploration still matters for the rest.   |
+
+| Asset route: **mix**. CC0 kits for buildings, trees and characters; procedural terrain, river, fields and drought effects. Procedural stand-ins for now. | Chosen by the user. Kits get closest to the references; procedural keeps the parts driven by simulation state flexible. |
+
+Result with these values (survivors at day 30 out of 50): normal weather 47–50; drought for all 30 days 32–40, with food nearly exhausted. The challenge's drought (days 6–24) falls between, so food drops and rain should matter. Balance properly in milestone 3.
+
 ## 2026-12-18 · Brief revision 3: art references
 
 | Change                                                                                                                                                                                                                          | Reason                                                                                                                                                                                                      |

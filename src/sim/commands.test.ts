@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand, checkFoodPlacement, replayTo } from './commands';
+import { FOOD_DROP_PORTIONS, TICKS_PER_DAY } from './constants';
+import { Cell, cellDistance, cellX, cellZ } from './grid';
+import { step } from './step';
+import { createWorld } from './world';
+
+function findCell(world: ReturnType<typeof createWorld>, type: number): number {
+  return world.terrain.cells.findIndex((c) => c === type);
+}
+
+describe('commands', () => {
+  it('rejects food on invalid terrain with a reason, and logs nothing', () => {
+    const world = createWorld('riverbend');
+    expect(checkFoodPlacement(world, findCell(world, Cell.Water))).toBe('water');
+    expect(checkFoodPlacement(world, findCell(world, Cell.Building))).toBe('building');
+    expect(checkFoodPlacement(world, world.terrain.bridge[0]!)).toBe('bridge');
+    expect(checkFoodPlacement(world, -1)).toBe('outOfBounds');
+    expect(applyCommand(world, { type: 'placeFood', cell: findCell(world, Cell.Water) })).toEqual({
+      ok: false,
+      problem: 'water',
+    });
+    expect(world.commandLog).toHaveLength(0);
+  });
+
+  it('drops 12 portions that nearby villagers notice at once', () => {
+    const world = createWorld('riverbend');
+    for (let t = 0; t < 30; t++) step(world);
+    const cell = world.terrain.plaza + 2;
+    expect(applyCommand(world, { type: 'placeFood', cell })).toEqual({ ok: true });
+    const drop = world.patches.at(-1)!;
+    expect(drop).toMatchObject({ kind: 'drop', portions: FOOD_DROP_PORTIONS, cell });
+    const mira = world.villagers[0]!;
+    expect(mira.memory.some((m) => m.patchId === drop.id)).toBe(true);
+    expect(mira.events.at(-1)?.kind).toBe('noticedDrop');
+    expect(world.commandLog).toEqual([{ tick: 30, command: { type: 'placeFood', cell } }]);
+  });
+
+  it('sends hungry villagers near a drop to it', () => {
+    const world = createWorld('riverbend');
+    const cell = world.terrain.plaza + 2;
+    for (const v of world.villagers) v.hunger = 70;
+    applyCommand(world, { type: 'placeFood', cell });
+    const drop = world.patches.at(-1)!;
+    for (let t = 0; t < TICKS_PER_DAY; t++) step(world);
+    expect(drop.portions).toBeLessThan(FOOD_DROP_PORTIONS);
+  });
+
+  it('replays a command log to an identical world', () => {
+    const live = createWorld('alpha');
+    for (let t = 0; t < 200; t++) step(live);
+    applyCommand(live, { type: 'setWeather', weather: 'drought' });
+    for (let t = 0; t < 150; t++) step(live);
+    applyCommand(live, { type: 'placeFood', cell: live.terrain.plaza + 2 });
+    for (let t = 0; t < 300; t++) step(live);
+
+    const replayed = createWorld('alpha');
+    replayTo(replayed, live.commandLog, live.tick, step);
+    expect(replayed).toEqual(live);
+  });
+});
+
+describe('needs and death', () => {
+  it('starves a villager with no food, records the cause, and stops them acting', () => {
+    const world = createWorld('riverbend');
+    for (const p of world.patches) {
+      p.portions = 0;
+      p.active = false;
+    }
+    const v = world.villagers[7]!;
+    v.hunger = 100;
+    v.health = 3;
+    for (let t = 0; t < TICKS_PER_DAY && v.alive; t++) step(world);
+    expect(v.alive).toBe(false);
+    expect(world.deaths.find((d) => d.id === v.id)?.cause).toBe('starvation');
+    const [x, z] = [v.x, v.z];
+    for (let t = 0; t < 100; t++) step(world);
+    expect([v.x, v.z]).toEqual([x, z]);
+    expect(v.task.kind).toBe('dead');
+  });
+
+  it('keeps needs within 0–100', () => {
+    const world = createWorld('gamma');
+    for (let t = 0; t < 20 * TICKS_PER_DAY; t++) step(world);
+    for (const v of world.villagers) {
+      for (const need of [v.hunger, v.energy, v.health]) {
+        expect(need).toBeGreaterThanOrEqual(0);
+        expect(need).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it('moves foraging villagers to food that is actually there', () => {
+    const world = createWorld('beta');
+    for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {
+      step(world);
+      for (const v of world.villagers) {
+        if (v.task.kind === 'eat') {
+          const patch = world.patches[v.task.patchId]!;
+          expect(cellDistance(Math.floor(v.z + 24) * 48 + Math.floor(v.x + 24), patch.cell)).toBe(0);
+          expect([cellX(patch.cell), cellZ(patch.cell)]).toEqual([v.x, v.z]);
+        }
+      }
+    }
+  });
+});

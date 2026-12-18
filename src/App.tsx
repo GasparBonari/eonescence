@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { Scene } from './scene/Scene';
 import { startSimulation } from './state/simBridge';
+import { OpeningPrompt, Toast } from './ui/Overlays';
+import { ToolBar } from './ui/ToolBar';
 import { TopBar } from './ui/TopBar';
 import { VillagerPanel } from './ui/VillagerPanel';
-import { WorldPanel } from './ui/WorldPanel';
+import { WorldCard } from './ui/WorldCard';
 import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
 
 const DEFAULT_SEED = 'riverbend';
@@ -22,9 +24,11 @@ export function App() {
       <Scene />
       <div className="overlay">
         <TopBar />
-        <WorldPanel />
+        <WorldCard />
+        <OpeningPrompt />
         <VillagerPanel />
-        <p className="hint panel">Drag to pan · scroll to zoom · click a villager to select · Space to pause</p>
+        <Toast />
+        <ToolBar />
       </div>
     </div>
   );

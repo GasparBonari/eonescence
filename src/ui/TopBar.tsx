@@ -1,5 +1,6 @@
 import { selectDay, useAppStore } from '../state/store';
-import { SPEEDS } from '../worker/protocol';
+import { SPEEDS, type Speed } from '../worker/protocol';
+import { LogoIcon, PauseIcon, PlayIcon } from './icons';
 
 export function TopBar() {
   const paused = useAppStore((s) => s.paused);
@@ -8,18 +9,33 @@ export function TopBar() {
   const setSpeed = useAppStore((s) => s.setSpeed);
 
   return (
-    <header className="top-bar panel">
-      <h1 className="wordmark">Eonescence</h1>
-      <DayCounter />
-      <div className="controls" role="group" aria-label="Time controls">
-        <button type="button" onClick={togglePaused} aria-pressed={paused} title="Pause (Space)">
-          {paused ? 'Resume' : 'Pause'}
+    <header className="top-bar">
+      <div className="brand">
+        <LogoIcon />
+        <h1>Eonescence</h1>
+      </div>
+      <div className="time-controls">
+        <DayCounter />
+        <button
+          type="button"
+          className="icon-button"
+          onClick={togglePaused}
+          aria-pressed={paused}
+          aria-label={paused ? 'Resume (Space)' : 'Pause (Space)'}
+          title={paused ? 'Resume (Space)' : 'Pause (Space)'}
+        >
+          {paused ? <PlayIcon /> : <PauseIcon />}
         </button>
-        {SPEEDS.map((s) => (
-          <button key={s} type="button" onClick={() => setSpeed(s)} aria-pressed={speed === s}>
-            {s}×
-          </button>
-        ))}
+        <label className="speed">
+          <span className="visually-hidden">Simulation speed</span>
+          <select value={speed} onChange={(e) => setSpeed(Number(e.target.value) as Speed)}>
+            {SPEEDS.map((s) => (
+              <option key={s} value={s}>
+                {s}×
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </header>
   );

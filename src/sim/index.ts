@@ -5,5 +5,19 @@
 export * from './constants';
 export * from './rng';
 export * from './types';
-export { createWorld, CLOTHING_COLOURS } from './world';
-export { step, isMoving } from './step';
+export * from './grid';
+export { findPath, reachableFrom } from './pathfinding';
+export { createWorld, CLOTHING_COLOURS, HAIR_COLOURS } from './world';
+export { step } from './step';
+export {
+  applyCommand,
+  checkFoodPlacement,
+  placementProblem,
+  replayTo,
+  PLACEMENT_MESSAGES,
+  type PlacementProblem,
+  type CommandResult,
+} from './commands';
+export { worldStats, type WorldStats } from './stats';
+export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
+export { isWalking, regionAt, currentCell, scoreGoals } from './villager';

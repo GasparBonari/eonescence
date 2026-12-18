@@ -1,17 +1,25 @@
 import { useEffect } from 'react';
 import { useAppStore } from '../state/store';
 
-/** Space pauses, Escape clears the selection. Ignored while typing or on a focused button. */
+/**
+ * Space pauses (unless a control has focus). Escape cancels the active tool,
+ * then clears the selection.
+ */
 export function useKeyboardShortcuts(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('button, input, select, textarea, [contenteditable="true"]')) return;
-      if (event.code === 'Space') {
+      const state = useAppStore.getState();
+      if (event.key === 'Escape') {
+        if (target?.closest('input, select, textarea, [contenteditable="true"]')) return;
+        if (state.tool !== 'select') state.setTool('select');
+        else state.select(null);
+        return;
+      }
+      // Space activates focused buttons, so only treat it as pause elsewhere.
+      if (event.code === 'Space' && !target?.closest('button, input, select, textarea, [contenteditable="true"]')) {
         event.preventDefault();
-        useAppStore.getState().togglePaused();
-      } else if (event.key === 'Escape') {
-        useAppStore.getState().select(null);
+        state.togglePaused();
       }
     };
     window.addEventListener('keydown', onKeyDown);

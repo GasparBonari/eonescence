@@ -4,7 +4,7 @@
 
 A browser civilisation simulator. Visitors change the environment of Riverbend, a small low-poly village, follow individual villagers and watch how each one's own experience changes its decisions. Everything runs locally in the browser: no backend, no accounts, no paid APIs.
 
-> **Status:** project skeleton. Villagers wander at random; foraging, weather and learning arrive in milestones 1–2. See [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status:** milestone 1, a playable village. 50 rule-based villagers forage, rest and starve; you can trigger drought, bring rain and drop food. Individual learning arrives in milestone 2. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Run it
 
@@ -34,7 +34,7 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:e2e
 
 ## Controls
 
-Drag to pan, scroll or pinch to zoom, right-drag to rotate. Click a villager to select it. **Space** pauses, **Escape** clears the selection.
+Drag to pan, scroll or pinch to zoom, right-drag to rotate. Click a villager to select it, then **Follow** to keep the camera on them. **Add food** shows who would notice before you place it. **Space** pauses, **Escape** cancels a tool, then clears the selection.
 
 ## How it is built
 

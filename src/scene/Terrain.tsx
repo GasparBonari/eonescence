@@ -1,0 +1,150 @@
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
+import { BufferAttribute, BufferGeometry, Color, type Mesh, type MeshStandardMaterial } from 'three';
+import { Cell, GRID_SIZE, MAP_HALF_SIZE, cellIndex, inBounds, nextFloat, type Terrain as TerrainData } from '../sim';
+import { frames } from '../state/simBridge';
+import { GRASS, GRASS_DARK, GRASS_DRY, PATH, PATH_DRY, RIVERBED_DRY, RIVERBED_WET, SOIL } from './palette';
+import { decorRng } from './util';
+
+const BED_DEPTH = -0.45;
+const OUTER = 200;
+const H = MAP_HALF_SIZE;
+/** Centre x, centre z, width and depth of the four strips around the map. */
+const SKIRT: [number, number, number, number][] = [
+  [0, -H - OUTER / 2, 2 * (H + OUTER), OUTER],
+  [0, H + OUTER / 2, 2 * (H + OUTER), OUTER],
+  [-H - OUTER / 2, 0, OUTER, 2 * H],
+  [H + OUTER / 2, 0, OUTER, 2 * H],
+];
+const BANK_DEPTH = -0.18;
+
+/** Height of a grid corner: sunk where it touches water, otherwise gently faceted. */
+function cornerHeights(cells: Uint8Array, seed: string): Float32Array {
+  const rng = decorRng(seed, 'ground');
+  const n = GRID_SIZE + 1;
+  const heights = new Float32Array(n * n);
+  for (let vj = 0; vj < n; vj++) {
+    for (let vi = 0; vi < n; vi++) {
+      let water = 0;
+      let around = 0;
+      for (const [di, dj] of [
+        [-1, -1],
+        [0, -1],
+        [-1, 0],
+        [0, 0],
+      ] as const) {
+        const i = vi + di;
+        const j = vj + dj;
+        if (!inBounds(i, j)) continue;
+        around++;
+        const type = cells[cellIndex(i, j)];
+        if (type === Cell.Water || type === Cell.Bridge) water++;
+      }
+      const jitter = (nextFloat(rng) - 0.5) * 0.12;
+      heights[vj * n + vi] = water === around && around > 0 ? BED_DEPTH : water > 0 ? BANK_DEPTH : jitter;
+    }
+  }
+  return heights;
+}
+
+function cellColours(type: number, wetBed: boolean): [string, string] {
+  switch (type) {
+    case Cell.Path:
+      return [PATH, PATH_DRY];
+    case Cell.Field:
+      return [SOIL, SOIL];
+    case Cell.Water:
+      return [RIVERBED_WET, RIVERBED_DRY];
+    case Cell.Bridge:
+      return wetBed ? [RIVERBED_WET, RIVERBED_DRY] : [GRASS, GRASS_DRY];
+    case Cell.Tree:
+      return [GRASS_DARK, GRASS_DRY];
+    default:
+      return [GRASS, GRASS_DRY];
+  }
+}
+
+/**
+ * Faceted ground: two triangles per cell, flat-shaded, coloured by cell type.
+ * Drought blends every vertex colour toward its dry variant.
+ */
+export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string }) {
+  const meshRef = useRef<Mesh>(null);
+  const skirtMaterials = useRef<Record<string, MeshStandardMaterial | null>>({});
+  const applied = useRef(-1);
+
+  const { geometry, wet, dry } = useMemo(() => {
+    const { cells } = terrain;
+    const heights = cornerHeights(cells, seed);
+    const rng = decorRng(seed, 'ground-colour');
+    const n = GRID_SIZE + 1;
+    const vertexCount = GRID_SIZE * GRID_SIZE * 6;
+    const positions = new Float32Array(vertexCount * 3);
+    const wetColours = new Float32Array(vertexCount * 3);
+    const dryColours = new Float32Array(vertexCount * 3);
+    const a = new Color();
+    const b = new Color();
+    let v = 0;
+    for (let j = 0; j < GRID_SIZE; j++) {
+      for (let i = 0; i < GRID_SIZE; i++) {
+        const type = cells[cellIndex(i, j)] ?? Cell.Grass;
+        const bedBelow = (heights[j * n + i] ?? 0) < BANK_DEPTH + 0.01;
+        const [wetHex, dryHex] = cellColours(type, bedBelow);
+        const shade = 0.97 + nextFloat(rng) * 0.05;
+        a.set(wetHex).multiplyScalar(shade);
+        b.set(dryHex).multiplyScalar(shade);
+        const x0 = i - MAP_HALF_SIZE;
+        const z0 = j - MAP_HALF_SIZE;
+        const corner = (ci: number, cj: number): [number, number, number] => [
+          x0 + ci,
+          heights[(j + cj) * n + (i + ci)] ?? 0,
+          z0 + cj,
+        ];
+        const quad = [corner(0, 0), corner(0, 1), corner(1, 0), corner(1, 0), corner(0, 1), corner(1, 1)];
+        for (const [x, y, z] of quad) {
+          positions.set([x, y, z], v * 3);
+          wetColours.set([a.r, a.g, a.b], v * 3);
+          dryColours.set([b.r, b.g, b.b], v * 3);
+          v++;
+        }
+      }
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new BufferAttribute(wetColours.slice(), 3));
+    geometry.computeVertexNormals();
+    return { geometry, wet: wetColours, dry: dryColours };
+  }, [terrain, seed]);
+
+  useFrame(() => {
+    const level = frames.droughtLevel;
+    if (Math.abs(level - applied.current) < 0.01) return;
+    applied.current = level;
+    const colour = geometry.getAttribute('color') as BufferAttribute;
+    const out = colour.array as Float32Array;
+    for (let k = 0; k < out.length; k++) out[k] = (wet[k] ?? 0) + ((dry[k] ?? 0) - (wet[k] ?? 0)) * level;
+    colour.needsUpdate = true;
+    for (const m of Object.values(skirtMaterials.current)) m?.color.set(GRASS_DARK).lerp(new Color(GRASS_DRY), level);
+  });
+
+  return (
+    <group>
+      <mesh ref={meshRef} geometry={geometry} receiveShadow>
+        <meshStandardMaterial vertexColors flatShading roughness={1} />
+      </mesh>
+      {/* Land beyond the map, framing it on four sides so the river stays visible. */}
+      {SKIRT.map(([x, z, w, d]) => (
+        <mesh key={`${x},${z}`} rotation-x={-Math.PI / 2} position={[x, -0.02, z]} receiveShadow>
+          <planeGeometry args={[w, d]} />
+          <meshStandardMaterial
+            ref={(m) => {
+              skirtMaterials.current[`${x},${z}`] = m;
+            }}
+            color={GRASS_DARK}
+            roughness={1}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}

@@ -2,15 +2,34 @@
  * Runs the simulation off the main thread. Wall-clock time is used here only to
  * decide how many fixed ticks to run; the engine itself never sees it.
  */
-import { TICKS_PER_SECOND, createWorld, isMoving, step, type World } from '../sim';
-import { SNAPSHOT_INTERVAL_MS, SNAPSHOT_STRIDE, type Command, type Speed, type WorkerMessage } from './protocol';
+import {
+  ACTIVITY_CODES,
+  TICKS_PER_SECOND,
+  applyCommand,
+  createWorld,
+  step,
+  worldStats,
+  type Activity,
+  type Villager,
+  type World,
+} from '../sim';
+import {
+  SNAPSHOT_INTERVAL_MS,
+  SNAPSHOT_STRIDE,
+  type Command,
+  type PatchInfo,
+  type Speed,
+  type VillagerDetail,
+  type WorkerMessage,
+} from './protocol';
 
-/** Never run more than this much simulated catch-up after a stall (e.g. a background tab). */
+/** Never run more than this much simulated catch-up after a stall. */
 const MAX_CATCH_UP_MS = 250;
 
 let world: World | null = null;
 let paused = false;
 let speed: Speed = 1;
+let selectedId: number | null = null;
 let pendingTicks = 0;
 let lastTime = performance.now();
 let lastSentTick = -1;
@@ -19,15 +38,60 @@ function post(message: WorkerMessage, transfer: Transferable[] = []): void {
   self.postMessage(message, { transfer });
 }
 
+function activityOf(v: Villager): Activity {
+  if (!v.alive) return 'dead';
+  if (v.pathIndex < v.path.length) return 'walking';
+  if (v.task.kind === 'eat') return 'eating';
+  if (v.task.kind === 'rest' && v.task.resting) return 'resting';
+  return 'standing';
+}
+
+function patchInfo(w: World, id: number): PatchInfo {
+  const p = w.patches[id];
+  if (!p) throw new Error(`No patch ${id}`);
+  return { id: p.id, kind: p.kind, cell: p.cell, capacity: p.capacity };
+}
+
+function detailOf(v: Villager): VillagerDetail {
+  return structuredClone({
+    id: v.id,
+    alive: v.alive,
+    x: v.x,
+    z: v.z,
+    hunger: v.hunger,
+    energy: v.energy,
+    health: v.health,
+    task: v.task,
+    route: v.path.slice(v.pathIndex),
+    scores: v.scores,
+    memory: v.memory,
+    events: v.events,
+  });
+}
+
 function sendSnapshot(w: World): void {
   const positions = new Float32Array(w.villagers.length * SNAPSHOT_STRIDE);
   for (const v of w.villagers) {
     const o = v.id * SNAPSHOT_STRIDE;
     positions[o] = v.x;
     positions[o + 1] = v.z;
-    positions[o + 2] = isMoving(v) ? 1 : 0;
+    positions[o + 2] = ACTIVITY_CODES[activityOf(v)];
   }
-  post({ type: 'snapshot', tick: w.tick, positions }, [positions.buffer]);
+  const portions = new Float32Array(w.patches.length);
+  for (const p of w.patches) portions[p.id] = p.active ? p.portions : -1;
+  const selected = selectedId === null ? null : w.villagers[selectedId];
+  post(
+    {
+      type: 'snapshot',
+      tick: w.tick,
+      positions,
+      portions,
+      droughtLevel: w.droughtLevel,
+      stats: worldStats(w),
+      selected: selected ? detailOf(selected) : null,
+    },
+    [positions.buffer, portions.buffer],
+  );
   lastSentTick = w.tick;
 }
 
@@ -39,8 +103,12 @@ self.onmessage = (event: MessageEvent<Command>) => {
       pendingTicks = 0;
       post({
         type: 'ready',
-        seed: world.seed,
-        villagers: world.villagers.map(({ id, name, clothing }) => ({ id, name, clothing })),
+        world: {
+          seed: world.seed,
+          terrain: world.terrain,
+          villagers: world.villagers.map(({ id, name, clothing, hair }) => ({ id, name, clothing, hair })),
+          patches: world.patches.map((p) => patchInfo(world as World, p.id)),
+        },
       });
       sendSnapshot(world);
       break;
@@ -51,6 +119,19 @@ self.onmessage = (event: MessageEvent<Command>) => {
     case 'setSpeed':
       speed = command.speed;
       break;
+    case 'select':
+      selectedId = command.id;
+      if (world) sendSnapshot(world);
+      break;
+    case 'world': {
+      if (!world) break;
+      const before = world.patches.length;
+      const result = applyCommand(world, command.command);
+      for (let id = before; id < world.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(world, id) });
+      post({ type: 'commandResult', requestId: command.requestId, result });
+      sendSnapshot(world);
+      break;
+    }
   }
 };
 

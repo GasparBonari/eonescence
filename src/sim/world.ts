@@ -1,33 +1,144 @@
-import { ENGINE_VERSION, VILLAGER_COUNT, WANDER_RADIUS } from './constants';
+import {
+  BERRY_PATCH_COUNT,
+  DECISION_INTERVAL_TICKS,
+  ENGINE_VERSION,
+  HOME_KNOWLEDGE_RADIUS,
+  MEMORY_SIZE,
+  PATCH_CAPACITY,
+  PERCEPTION_RADIUS,
+  VILLAGER_COUNT,
+} from './constants';
+import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { VILLAGER_NAMES } from './names';
-import { deriveRng, nextInt, nextRange } from './rng';
-import type { Villager, World } from './types';
+import { reachableFrom } from './pathfinding';
+import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
+import { generateTerrain } from './terrain';
+import type { BerryColour, FoodPatch, Memory, Terrain, Villager, World } from './types';
 
 export const CLOTHING_COLOURS = 8;
+export const HAIR_COLOURS = 5;
 
 /** Creates the initial world for a seed. The same seed always gives the same world. */
 export function createWorld(seed: string): World {
   const gen = deriveRng(seed, 'world-gen');
-  const villagers: Villager[] = [];
+  const terrain = generateTerrain(gen);
+  const amberNourishes = nextFloat(gen) < 0.5;
+  const roles = {
+    amber: amberNourishes ? 'nourishing' : 'hardy',
+    violet: amberNourishes ? 'hardy' : 'nourishing',
+  } as const;
+  const patches = placePatches(terrain, gen);
+  const villagers = createVillagers(seed, terrain, patches, gen);
 
+  return {
+    engineVersion: ENGINE_VERSION,
+    seed,
+    tick: 0,
+    terrain,
+    roles,
+    weather: 'normal',
+    droughtLevel: 0,
+    patches,
+    villagers,
+    deaths: [],
+    commandLog: [],
+    streams: { claims: deriveRng(seed, 'claims') },
+  };
+}
+
+/** Cells reachable from the plaza without crossing the bridge. */
+function westSide(terrain: Terrain): Uint8Array {
+  const cells = terrain.cells.slice();
+  for (const b of terrain.bridge) cells[b] = Cell.Water;
+  return reachableFrom(cells, terrain.plaza);
+}
+
+/** Berry patches on both banks, more of them across the bridge, colours alternating. */
+function placePatches(terrain: Terrain, rng: RngState): FoodPatch[] {
+  const reachable = reachableFrom(terrain.cells, terrain.plaza);
+  const west = westSide(terrain);
+  const eastCount = Math.ceil(BERRY_PATCH_COUNT * 0.55);
+  const targets = [
+    { onWest: false, count: eastCount },
+    { onWest: true, count: BERRY_PATCH_COUNT - eastCount },
+  ];
+  const cells: { cell: number; colour: BerryColour }[] = [];
+  const doors = new Set([terrain.mill.door, ...terrain.cottages.map((c) => c.door)]);
+
+  for (const { onWest, count } of targets) {
+    let colour: BerryColour = nextFloat(rng) < 0.5 ? 'amber' : 'violet';
+    let placed = 0;
+    for (let attempt = 0; attempt < 4000 && placed < count; attempt++) {
+      const c = nextInt(rng, terrain.cells.length);
+      if (terrain.cells[c] !== Cell.Grass || !reachable[c] || Boolean(west[c]) !== onWest || doors.has(c)) continue;
+      if (cellDistance(c, terrain.plaza) < 7) continue;
+      if (cells.some((p) => cellDistance(p.cell, c) < 4.5)) continue;
+      cells.push({ cell: c, colour });
+      colour = colour === 'amber' ? 'violet' : 'amber';
+      placed++;
+    }
+  }
+
+  return cells.map(({ cell, colour }, id) => ({
+    id,
+    kind: colour,
+    cell,
+    portions: PATCH_CAPACITY - nextInt(rng, 3),
+    capacity: PATCH_CAPACITY,
+    regrowth: 0,
+    active: true,
+  }));
+}
+
+function randomWalkableNear(terrain: Terrain, centre: number, radius: number, rng: RngState): number {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const i = cellI(centre) + nextInt(rng, radius * 2 + 1) - radius;
+    const j = cellJ(centre) + nextInt(rng, radius * 2 + 1) - radius;
+    if (inBounds(i, j) && isWalkableType(terrain.cells[cellIndex(i, j)] ?? Cell.Water)) return cellIndex(i, j);
+  }
+  return centre;
+}
+
+function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], gen: RngState): Villager[] {
+  const villagers: Villager[] = [];
   for (let id = 0; id < VILLAGER_COUNT; id++) {
-    const name = VILLAGER_NAMES[id] ?? `Villager ${id + 1}`;
-    // Mira starts near the centre so the opening prompt always finds her.
-    const spread = id === 0 ? 2 : WANDER_RADIUS;
-    const x = nextRange(gen, -spread, spread);
-    const z = nextRange(gen, -spread, spread);
+    const home = id % terrain.cottages.length;
+    const door = terrain.cottages[home]?.door ?? terrain.plaza;
+    // Mira starts at the plaza so the opening prompt always finds her.
+    const start =
+      id === 0 ? randomWalkableNear(terrain, terrain.plaza, 1, gen) : randomWalkableNear(terrain, door, 3, gen);
+    // Long-time residents know the sites near home, and one further afield.
+    const known = patches.filter(
+      (p) => cellDistance(p.cell, door) <= HOME_KNOWLEDGE_RADIUS || cellDistance(p.cell, start) <= PERCEPTION_RADIUS,
+    );
+    const extra = patches[nextInt(gen, patches.length)];
+    if (extra && !known.includes(extra)) known.push(extra);
+    const memory: Memory[] = known
+      .slice(0, MEMORY_SIZE)
+      .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: 0 }));
     villagers.push({
       id,
-      name,
-      clothing: nextInt(gen, CLOTHING_COLOURS),
-      x,
-      z,
-      targetX: x,
-      targetZ: z,
-      restTicks: nextInt(gen, 20),
+      name: VILLAGER_NAMES[id] ?? `Villager ${id + 1}`,
+      clothing: id === 0 ? 1 : nextInt(gen, CLOTHING_COLOURS),
+      hair: id === 0 ? 0 : nextInt(gen, HAIR_COLOURS),
+      curiosity: id === 0 ? 1 : nextRange(gen, 0.6, 1.4),
+      home,
+      x: cellX(start),
+      z: cellZ(start),
+      hunger: id === 0 ? 30 : nextRange(gen, 5, 45),
+      energy: id === 0 ? 80 : nextRange(gen, 60, 100),
+      health: 100,
+      alive: true,
+      task: { kind: 'idle', untilTick: nextInt(gen, 20) },
+      path: [],
+      pathIndex: 0,
+      nextDecisionTick: id % DECISION_INTERVAL_TICKS,
+      scores: { food: 0, rest: 0, wander: 0 },
+      memory,
+      events: [],
+      lastHarm: null,
       rng: deriveRng(seed, `agent/${id}`),
     });
   }
-
-  return { engineVersion: ENGINE_VERSION, seed, tick: 0, villagers };
+  return villagers;
 }

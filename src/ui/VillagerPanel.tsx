@@ -1,19 +1,112 @@
+import type { Scores } from '../sim';
 import { useAppStore } from '../state/store';
+import { dayOf, eventText, taskText } from './describe';
+import { CloseIcon, FollowIcon } from './icons';
+
+const SCORE_LABELS: Record<keyof Scores, string> = { food: 'Seek food', rest: 'Rest', wander: 'Wander' };
+const SCORE_MAX = 110;
+
+function Need({ label, value, invert }: { label: string; value: number; invert?: boolean }) {
+  const level = invert ? 100 - value : value;
+  const tone = level < 25 ? 'bad' : level < 50 ? 'warn' : 'good';
+  return (
+    <div className="need">
+      <span>{label}</span>
+      <div
+        className="bar"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(value)}
+      >
+        <div className={`fill ${tone}`} style={{ width: `${value}%` }} />
+      </div>
+      <span className="value">{Math.round(value)}</span>
+    </div>
+  );
+}
 
 export function VillagerPanel() {
-  const villager = useAppStore((s) => (s.selectedId === null ? null : s.villagers[s.selectedId]));
+  const world = useAppStore((s) => s.world);
+  const patches = useAppStore((s) => s.patches);
+  const selectedId = useAppStore((s) => s.selectedId);
+  const detail = useAppStore((s) => s.selected);
+  const following = useAppStore((s) => s.following);
   const select = useAppStore((s) => s.select);
-  if (!villager) return null;
+  const setFollowing = useAppStore((s) => s.setFollowing);
+  if (!world || selectedId === null) return null;
+  const info = world.villagers[selectedId];
+  if (!info) return null;
+
+  const scores = detail?.scores;
+  const best = scores
+    ? (Object.keys(scores) as (keyof Scores)[]).reduce((a, b) => (scores[b] > scores[a] ? b : a))
+    : null;
+  const knownFood = detail ? detail.memory.filter((m) => m.portionsSeen > 0).length : 0;
 
   return (
-    <aside className="villager-panel panel" aria-label={`Selected villager: ${villager.name}`}>
+    <aside className="villager-panel panel" aria-label={`Selected villager: ${info.name}`}>
       <div className="panel-heading">
-        <h2>{villager.name}</h2>
-        <button type="button" onClick={() => select(null)} aria-label="Close (Escape)">
-          ×
+        <h2>{info.name}</h2>
+        <button type="button" className="icon-button" onClick={() => select(null)} aria-label="Close (Escape)">
+          <CloseIcon />
         </button>
       </div>
-      <p className="muted">Wandering. Needs, routes and learned preferences arrive in milestones 1 and 2.</p>
+      {detail && (
+        <>
+          <p className="task" data-testid="task">
+            {taskText(detail, patches, world.terrain)}
+          </p>
+          {detail.alive && (
+            <section aria-label="Needs">
+              <Need label="Hunger" value={detail.hunger} invert />
+              <Need label="Energy" value={detail.energy} />
+              <Need label="Health" value={detail.health} />
+            </section>
+          )}
+          {detail.alive && scores && (
+            <section aria-label="Next action">
+              <h3>Next action</h3>
+              {(Object.keys(SCORE_LABELS) as (keyof Scores)[]).map((key) => (
+                <div className={key === best ? 'score chosen' : 'score'} key={key}>
+                  <span>{SCORE_LABELS[key]}</span>
+                  <div className="bar">
+                    <div className="fill" style={{ width: `${Math.min(100, (scores[key] / SCORE_MAX) * 100)}%` }} />
+                  </div>
+                  <span className="value">{Math.round(scores[key])}</span>
+                </div>
+              ))}
+              <p className="fine-print">
+                Utility scores, not probabilities: the highest wins, and the current goal gets +10 so villagers don't
+                flip-flop. Knows of food at {knownFood} {knownFood === 1 ? 'place' : 'places'}.
+              </p>
+            </section>
+          )}
+          <section aria-label="Recent events">
+            <h3>Recent events</h3>
+            {detail.events.length === 0 ? (
+              <p className="muted">Nothing notable yet.</p>
+            ) : (
+              <ol className="events">
+                {[...detail.events]
+                  .reverse()
+                  .slice(0, 6)
+                  .map((e, i) => (
+                    <li key={`${e.tick}-${i}`}>
+                      <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e)}
+                    </li>
+                  ))}
+              </ol>
+            )}
+          </section>
+          {detail.alive && (
+            <button type="button" className="primary" aria-pressed={following} onClick={() => setFollowing(!following)}>
+              <FollowIcon /> {following ? `Following ${info.name}` : `Follow ${info.name}`}
+            </button>
+          )}
+        </>
+      )}
     </aside>
   );
 }
