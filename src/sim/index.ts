@@ -7,7 +7,7 @@ export * from './rng';
 export * from './types';
 export * from './grid';
 export { findPath, reachableFrom } from './pathfinding';
-export { createWorld, CLOTHING_COLOURS, HAIR_COLOURS } from './world';
+export { createWorld, CLOTHING_COLOURS, HAIR_COLOURS, type WorldOptions } from './world';
 export { step } from './step';
 export {
   applyCommand,
@@ -20,4 +20,5 @@ export {
 } from './commands';
 export { worldStats, type WorldStats } from './stats';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
-export { isWalking, regionAt, currentCell, scoreGoals } from './villager';
+export { isWalking, regionAt, currentCell, scoreGoals, knownColours, validActions } from './villager';
+export { choiceReward, hungerBand } from './learning';

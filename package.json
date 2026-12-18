@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "compare": "node scripts/run-ts.mjs scripts/compare-learning.ts",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {

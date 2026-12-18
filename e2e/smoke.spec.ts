@@ -76,6 +76,17 @@ test('Find Mira opens her panel with real needs and follows her', async ({ page 
   await expect(panel).toBeHidden();
 });
 
+test("Mira's learned preferences show a real decision and the value it changed", async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Find Mira' }).click();
+  await page.getByRole('combobox').selectOption('4');
+  const learned = page.getByRole('region', { name: 'Learned preferences' });
+  await expect(learned.getByRole('row')).toHaveCount(3);
+  // Mira decides what to seek once she is hungry, and the value moves once the trip is over.
+  await expect(learned.getByTestId('decision')).toContainText(/Mira chose|random try/, { timeout: 45_000 });
+  await expect(learned.getByTestId('decision')).toContainText(/Afterwards: .* → /, { timeout: 45_000 });
+});
+
 test('food can be dropped on land but not in the river', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Dismiss' }).click();

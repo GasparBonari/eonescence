@@ -2,6 +2,7 @@ import type { Scores } from '../sim';
 import { useAppStore } from '../state/store';
 import { dayOf, eventText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
+import { LearnedPreferences } from './LearnedPreferences';
 
 const SCORE_LABELS: Record<keyof Scores, string> = { food: 'Seek food', rest: 'Rest', wander: 'Wander' };
 const SCORE_MAX = 110;
@@ -78,11 +79,13 @@ export function VillagerPanel() {
                 </div>
               ))}
               <p className="fine-print">
-                Utility scores, not probabilities: the highest wins, and the current goal gets +10 so villagers don't
-                flip-flop. Knows of food at {knownFood} {knownFood === 1 ? 'place' : 'places'}.
+                Rule-based utility scores, not probabilities: the highest wins, and the current goal gets +10 so
+                villagers don&apos;t flip-flop. What to seek is learned (below). Remembers {knownFood}{' '}
+                {knownFood === 1 ? 'site' : 'sites'} with food.
               </p>
             </section>
           )}
+          <LearnedPreferences name={info.name} detail={detail} />
           <section aria-label="Recent events">
             <h3>Recent events</h3>
             {detail.events.length === 0 ? (

@@ -10,25 +10,28 @@ src/
   scene/      React Three Fiber scene: terrain, villagers, lights, camera.
   ui/         HTML overlay: panels, controls, keyboard shortcuts.
   storage/    (milestone 3) IndexedDB saves.
+scripts/      Headless tools run with Node (`npm run compare`), through Vite's module runner.
 e2e/          Playwright browser tests.
-docs/         Brief, architecture, decisions, progress.
+docs/         Brief, architecture, decisions, progress. `docs/reports/` holds generated reports.
 ```
 
 ## Engine modules (`src/sim`)
 
-| Module           | Responsibility                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `constants.ts`   | Every tuning value, in one place (changes are logged in DECISIONS.md)                              |
-| `rng.ts`         | Seeded sfc32 streams with plain-object state                                                       |
-| `grid.ts`        | Cell types, indices, world ↔ cell conversion, walkability                                          |
-| `terrain.ts`     | Seeded Riverbend layout: river, bridge, fields, mill, cottages, paths, woods, rocks, named regions |
-| `pathfinding.ts` | A* (8 directions, no corner cutting, paths cheaper) and reachability flood fill                    |
-| `world.ts`       | `createWorld(seed)`: terrain, berry roles, patches, villagers (Mira is id 0)                       |
-| `villager.ts`    | Needs, perception and memory, utility scores, rule-based foraging, movement, claims                |
-| `food.ts`        | Regrowth (with drought multipliers by role), the effect of eating, food counts                     |
-| `commands.ts`    | Tick-stamped world commands (food drops, weather), placement rules, replay                         |
-| `step.ts`        | One fixed tick: weather → regrowth → needs → decisions → movement → claims → timers                |
-| `stats.ts`       | HUD numbers, read straight from the world                                                          |
+| Module           | Responsibility                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `constants.ts`   | Every tuning value, in one place (changes are logged in DECISIONS.md)                                                        |
+| `rng.ts`         | Seeded sfc32 streams with plain-object state                                                                                 |
+| `grid.ts`        | Cell types, indices, world ↔ cell conversion, walkability                                                                    |
+| `terrain.ts`     | Seeded Riverbend layout: river, bridge, fields, mill, cottages, paths, woods, rocks, named regions                           |
+| `pathfinding.ts` | A* (8 directions, no corner cutting, paths cheaper) and reachability flood fill                                              |
+| `world.ts`       | `createWorld(seed)`: terrain, berry roles, patches, villagers (Mira is id 0)                                                 |
+| `villager.ts`    | Needs, perception and memory, utility scores, foraging (drop rule, learned choice, nearest site), searches, movement, claims |
+| `learning.ts`    | Per-villager learned values: choice (ε-greedy or random policy), pending choices, reward, update                             |
+| `experiments.ts` | Headless only: equal-access and drought test setups, `runDays` with a choice recorder                                        |
+| `food.ts`        | Regrowth (with drought multipliers by role), the effect of eating, food counts                                               |
+| `commands.ts`    | Tick-stamped world commands (food drops, weather), placement rules, replay                                                   |
+| `step.ts`        | One fixed tick: weather → regrowth → needs → decisions → movement → claims → timers                                          |
+| `stats.ts`       | HUD numbers, read straight from the world                                                                                    |
 
 ## Data flow
 
@@ -44,7 +47,7 @@ docs/         Brief, architecture, decisions, progress.
 - **Commands** (`src/worker/protocol.ts`) are a discriminated union. Add a variant there first, and the compiler shows everything that must handle it. From milestone 1, commands that change the world carry the tick at which they execute, so runs can be replayed.
 - **Snapshots** pack each villager's `x, z, moving` into a `Float32Array` indexed by villager id and transfer it without copying. The renderer interpolates between the last two snapshots.
 - **React state** holds only slow-changing UI data (static world, patches, stats, selected villager's detail, pause, speed, tool). Per-frame positions, portions and drought level never go through React.
-- **The selected villager** gets a full detail record in every snapshot (needs, task, remaining route, scores, memory, events). Everyone else is just `x, z, activity`.
+- **The selected villager** gets a full detail record in every snapshot (needs, task, remaining route, scores, memory, events, learned values, last decision and recent updates). Everyone else is just `x, z, activity`.
 - **World commands** go through `sendWorldCommand`, which resolves with the worker's result, so rejected placements can show their reason.
 
 ## Scene notes
@@ -68,7 +71,19 @@ The renderer may use any maths it likes. Decorative motion (bobbing, the river, 
 
 ## Randomness
 
-`src/sim/rng.ts` provides sfc32 streams with plain-object state. Derive independent streams by name with `deriveRng(seed, 'stream-name')`. World generation uses `world-gen`, and each villager has `agent/<id>`. Adding draws to one stream never shifts another, so tuning one system doesn't reshuffle the rest of the world.
+`src/sim/rng.ts` provides sfc32 streams with plain-object state. Derive independent streams by name with `deriveRng(seed, 'stream-name')`. World generation uses `world-gen`, each villager has `agent/<id>` for movement and sickness, and `choices/<id>` for foraging choices (so the learning and random policies draw from the same stream structure). Adding draws to one stream never shifts another, so tuning one system doesn't reshuffle the rest of the world.
+
+## Learning
+
+Three layers, so the inspector can say which part is learned:
+
+1. **Rules** (`villager.ts`, `food.ts`): what villagers can do and what food does. A known food drop is always taken.
+2. **Utility scores** (`scoreGoals`): _when_ to seek food, rest or wander.
+3. **Learned values** (`learning.ts`): _what_ to seek: amber, violet or explore. Then the nearest known site of that colour is the destination.
+
+A choice opens a `PendingChoice` on the villager (saved with the world). It resolves once: when the meal ends (all portions eaten to satiety count as one), when the food turns out to be gone (failed), when a search gives up (failed), or on death. The reward is measured from needs since the choice: `0.2 × hunger reduced − health lost`, −1 if failed. Values are keyed by hunger band only; the colours a villager knows a site for form the action mask. See DECISIONS.md, milestone 2, for why.
+
+`npm run compare` runs learning against random-choice villagers over 20 seeds and writes `docs/reports/learning-comparison.md`.
 
 ## Timing
 

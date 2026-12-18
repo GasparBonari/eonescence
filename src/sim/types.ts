@@ -80,8 +80,10 @@ export const ACTIVITY_CODES: Record<Activity, number> = { standing: 0, walking: 
 export type Task =
   | { kind: 'idle'; untilTick: number }
   | { kind: 'wander'; destination: number }
-  | { kind: 'forage'; patchId: number; destination: number }
-  | { kind: 'explore'; destination: number }
+  /** `secondHelping`: still hungry after a portion, so claiming another from the same food. */
+  | { kind: 'forage'; patchId: number; destination: number; secondHelping: boolean }
+  /** A search for food that gives up at `giveUpTick`. */
+  | { kind: 'explore'; destination: number; giveUpTick: number }
   | { kind: 'eat'; patchId: number; untilTick: number }
   | { kind: 'rest'; destination: number; resting: boolean }
   | { kind: 'dead' };
@@ -99,7 +101,7 @@ export type VillagerEvent =
   | { tick: number; kind: 'found'; food: FoodKind; region: RegionId }
   | { tick: number; kind: 'noticedDrop'; region: RegionId }
   | { tick: number; kind: 'unreachable'; food: FoodKind; region: RegionId }
-  | { tick: number; kind: 'exploring'; region: RegionId }
+  | { tick: number; kind: 'exploring'; region: RegionId; knewFood: boolean }
   | { tick: number; kind: 'starving' }
   | { tick: number; kind: 'died'; cause: DeathCause };
 
@@ -138,7 +140,78 @@ export interface Villager {
   events: VillagerEvent[];
   /** What last cost health, used to name the cause of death. */
   lastHarm: DeathCause | null;
+  /** Health lost from sickness and starvation over the villager's life. */
+  healthLost: number;
+  learning: Learning;
   /** This villager's own random stream. */
+  rng: RngState;
+}
+
+// ── Learning (contextual bandit: tabular Q-learning with discount 0) ─────────
+
+/** What a villager can choose to do when it looks for food. */
+export type ForageAction = BerryColour | 'explore';
+export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore'];
+/** The learning state: below or at/above HIGH_HUNGER. */
+export type HungerBand = 'low' | 'high';
+export const HUNGER_BANDS: readonly HungerBand[] = ['low', 'high'];
+/** How villagers choose: from their learned values, or uniformly at random (the comparison baseline). */
+export type ChoicePolicy = 'learning' | 'random';
+export type ChoiceOutcome = 'ate' | 'failed' | 'died';
+
+export type ValueTable = Record<HungerBand, Record<ForageAction, number>>;
+
+/** One foraging choice exactly as it was made. */
+export interface ForageDecision {
+  tick: number;
+  band: HungerBand;
+  hunger: number;
+  /** Valid actions: the berry colours the villager knew a site for, and explore. */
+  valid: ForageAction[];
+  /** The villager's values for this hunger band at the moment of choosing. */
+  values: Record<ForageAction, number>;
+  action: ForageAction;
+  /** True for a random try (or every choice under the random policy), false for the highest value. */
+  random: boolean;
+}
+
+/** A choice whose outcome is not known yet. Saved with the villager, so it survives save and load. */
+export interface PendingChoice {
+  decision: ForageDecision;
+  startHunger: number;
+  /** Health lost to sickness or starvation since the decision. */
+  healthLost: number;
+  /** Portions eaten since the decision. */
+  portions: number;
+}
+
+/** One learning update, kept so the inspector can show the old and new value. */
+export interface LearningUpdate {
+  tick: number;
+  band: HungerBand;
+  action: ForageAction;
+  outcome: ChoiceOutcome;
+  hungerReduced: number;
+  healthLost: number;
+  portions: number;
+  reward: number;
+  before: number;
+  after: number;
+}
+
+export interface Learning {
+  values: ValueTable;
+  /** How many updates each value has had. */
+  tries: ValueTable;
+  pending: PendingChoice | null;
+  lastDecision: ForageDecision | null;
+  /** Most recent last. */
+  updates: LearningUpdate[];
+  /** Foraging choices made so far. */
+  decisions: number;
+  /** Portions of each berry eaten, and how many made the villager ill. */
+  eaten: Record<BerryColour, { portions: number; ill: number }>;
+  /** Random stream for choices only, so the learning and random policies draw alike. */
   rng: RngState;
 }
 
@@ -161,6 +234,8 @@ export interface World {
   tick: number;
   readonly terrain: Terrain;
   readonly roles: Record<BerryColour, BerryRole>;
+  /** How villagers choose what to forage. The app always uses 'learning'; 'random' is the baseline. */
+  readonly policy: ChoicePolicy;
   weather: Weather;
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */
   droughtLevel: number;

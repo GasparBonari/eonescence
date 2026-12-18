@@ -7,6 +7,7 @@ import {
   TICKS_PER_SECOND,
   applyCommand,
   createWorld,
+  knownColours,
   step,
   worldStats,
   type Activity,
@@ -52,7 +53,8 @@ function patchInfo(w: World, id: number): PatchInfo {
   return { id: p.id, kind: p.kind, cell: p.cell, capacity: p.capacity };
 }
 
-function detailOf(v: Villager): VillagerDetail {
+function detailOf(w: World, v: Villager): VillagerDetail {
+  const { values, tries, lastDecision, pending, updates, eaten } = v.learning;
   return structuredClone({
     id: v.id,
     alive: v.alive,
@@ -66,6 +68,8 @@ function detailOf(v: Villager): VillagerDetail {
     scores: v.scores,
     memory: v.memory,
     events: v.events,
+    known: knownColours(w, v),
+    learning: { values, tries, lastDecision, pending: pending !== null, updates, eaten },
   });
 }
 
@@ -88,7 +92,7 @@ function sendSnapshot(w: World): void {
       portions,
       droughtLevel: w.droughtLevel,
       stats: worldStats(w),
-      selected: selected ? detailOf(selected) : null,
+      selected: selected ? detailOf(w, selected) : null,
     },
     [positions.buffer, portions.buffer],
   );

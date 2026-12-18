@@ -1,11 +1,15 @@
 /** Typed messages between the main thread and the simulation worker. */
 import type {
+  BerryColour,
   CommandResult,
+  ForageDecision,
+  LearningUpdate,
   FoodKind,
   Memory,
   Scores,
   Task,
   Terrain,
+  ValueTable,
   VillagerEvent,
   WorldCommand,
   WorldStats,
@@ -60,6 +64,17 @@ export interface VillagerDetail {
   scores: Scores;
   memory: Memory[];
   events: VillagerEvent[];
+  /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
+  known: BerryColour[];
+  learning: {
+    values: ValueTable;
+    tries: ValueTable;
+    lastDecision: ForageDecision | null;
+    /** True while the last decision's outcome is not known yet. */
+    pending: boolean;
+    updates: LearningUpdate[];
+    eaten: Record<BerryColour, { portions: number; ill: number }>;
+  };
 }
 
 /** Floats per villager in `positions`: x, z, activity code. Indexed by villager id. */

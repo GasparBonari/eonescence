@@ -13,13 +13,19 @@ import { VILLAGER_NAMES } from './names';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
-import type { BerryColour, FoodPatch, Memory, Terrain, Villager, World } from './types';
+import { createLearning } from './learning';
+import type { BerryColour, ChoicePolicy, FoodPatch, Memory, Terrain, Villager, World } from './types';
 
 export const CLOTHING_COLOURS = 8;
 export const HAIR_COLOURS = 5;
 
+export interface WorldOptions {
+  /** 'random' makes every villager choose uniformly at random: the comparison baseline. */
+  policy?: ChoicePolicy;
+}
+
 /** Creates the initial world for a seed. The same seed always gives the same world. */
-export function createWorld(seed: string): World {
+export function createWorld(seed: string, options: WorldOptions = {}): World {
   const gen = deriveRng(seed, 'world-gen');
   const terrain = generateTerrain(gen);
   const amberNourishes = nextFloat(gen) < 0.5;
@@ -36,6 +42,7 @@ export function createWorld(seed: string): World {
     tick: 0,
     terrain,
     roles,
+    policy: options.policy ?? 'learning',
     weather: 'normal',
     droughtLevel: 0,
     patches,
@@ -137,6 +144,8 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       memory,
       events: [],
       lastHarm: null,
+      healthLost: 0,
+      learning: createLearning(seed, id),
       rng: deriveRng(seed, `agent/${id}`),
     });
   }

@@ -8,6 +8,7 @@ import {
   PATCH_REGROWTH_PER_DAY,
   TICKS_PER_DAY,
 } from './constants';
+import { noteHealthLost } from './learning';
 import { nextFloat } from './rng';
 import type { BerryColour, BerryRole, FoodKind, Villager, World } from './types';
 
@@ -48,6 +49,7 @@ export function eat(world: World, villager: Villager, kind: FoodKind): { hungerR
   const healthLost = sick ? Math.min(villager.health, HARDY_HEALTH_LOSS) : 0;
   villager.hunger -= relief;
   villager.health -= healthLost;
+  noteHealthLost(villager, healthLost);
   if (sick) villager.lastHarm = 'sickness';
   return { hungerRelief: relief, healthLost };
 }

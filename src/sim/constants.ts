@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -71,6 +71,20 @@ export const DROUGHT_REGROWTH_HARDY = 0.8;
 export const FOOD_DROP_PORTIONS = 12;
 /** Villagers within this distance notice a food drop as soon as it lands. */
 export const FOOD_DROP_NOTICE_RADIUS = 10;
+
+// ── Learning (docs/BRIEF.md §3) ─────────────────────────────────────────────
+/** Hunger at or above this is the "high" band of the learning state. */
+export const HIGH_HUNGER = 60;
+export const LEARNING_RATE = 0.2;
+/** Chance of a random try among valid actions instead of the highest value (ε). */
+export const RANDOM_TRY_CHANCE = 0.1;
+export const REWARD_PER_HUNGER_REDUCED = 0.2;
+export const REWARD_PER_HEALTH_LOST = 1;
+export const FAILED_TRIP_PENALTY = 1;
+/** A search (the explore action) gives up as a failed trip if it finds no new food in this time. */
+export const SEARCH_TICKS = TICKS_PER_DAY;
+/** Learning updates kept per villager for the inspector. */
+export const RECENT_UPDATES = 6;
 
 // ── Weather visuals ─────────────────────────────────────────────────────────
 /** Ticks for the visible drought level to go fully from 0 to 1 (regrowth changes at once). */

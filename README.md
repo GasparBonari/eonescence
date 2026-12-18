@@ -15,16 +15,17 @@ npm install
 npm run dev          # http://localhost:5173 (add ?seed=anything for another world)
 ```
 
-| Script              | What it does                                               |
-| ------------------- | ---------------------------------------------------------- |
-| `npm run dev`       | Development server with hot reload                         |
-| `npm run typecheck` | Strict TypeScript: engine (no DOM), app, then config files |
-| `npm run lint`      | ESLint, including the engine's determinism rules           |
-| `npm test`          | Vitest unit and headless simulation tests                  |
-| `npm run test:e2e`  | Playwright smoke tests against the production build        |
-| `npm run check`     | Typecheck, lint and unit tests together                    |
-| `npm run build`     | Typecheck, then static production build into `dist/`       |
-| `npm run preview`   | Serve `dist/` locally                                      |
+| Script              | What it does                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`       | Development server with hot reload                                                    |
+| `npm run typecheck` | Strict TypeScript: engine (no DOM), app, then config files                            |
+| `npm run lint`      | ESLint, including the engine's determinism rules                                      |
+| `npm test`          | Vitest unit and headless simulation tests                                             |
+| `npm run test:e2e`  | Playwright smoke tests against the production build                                   |
+| `npm run compare`   | Learning vs random choice over 20 seeds; writes `docs/reports/learning-comparison.md` |
+| `npm run check`     | Typecheck, lint and unit tests together                                               |
+| `npm run build`     | Typecheck, then static production build into `dist/`                                  |
+| `npm run preview`   | Serve `dist/` locally                                                                 |
 
 Browser tests use Playwright's bundled Chromium (`npx playwright install chromium`). To use an installed Google Chrome instead:
 
@@ -54,6 +55,7 @@ The simulation is deterministic: the same seed and the same commands give the sa
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised and the rules it follows
 - [docs/DECISIONS.md](docs/DECISIONS.md): changes to the brief and tuning values, with reasons
 - [docs/PROGRESS.md](docs/PROGRESS.md): what is done, what was verified and what comes next
+- [docs/reports/learning-comparison.md](docs/reports/learning-comparison.md): measured learning vs random choice (generated)
 
 ## Asset credits
 

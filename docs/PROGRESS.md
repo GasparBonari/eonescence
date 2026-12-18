@@ -2,6 +2,45 @@
 
 Short log for continuing between sessions. Newest first.
 
+## 2026-12-19 · Session 3: Milestone 2, visible learning ✅
+
+**Done**
+
+- **Learning engine** (`src/sim/learning.ts`): every villager has its own table of learned values (hunger band × amber / violet / explore), all starting at 0. ε-greedy choice (10% random tries) with ties broken by a new `choices/<id>` stream. Pending choices are saved on the villager and resolve once: end of the meal, food gone (failed, −1), search found nothing in a day (failed), or death. Reward `0.2 × hunger reduced − health lost` since the choice; update `Q += 0.2 × (reward − Q)`. A `random` world policy is the comparison baseline. Engine version 3.
+- **Rules around it** (`villager.ts`): the colours a villager knows a site for are the action mask; explore is a search that lasts until it finds new food or gives up after a day; a known food drop is always taken (rule, not learned); "where" is still the nearest known site of the chosen colour. Reasons and measurements in DECISIONS.md.
+- **Inspector**: a Learned preferences section in the villager panel. It shows the value table (band × action, untried shown as –, current hunger band outlined, update counts on hover), how often each berry made the villager ill, and the last food decision in sentences built from the values it was made with: random tries and ties shown explicitly, forced searches marked as not learned from, and "Afterwards: old → new" with what was measured. The world card notice now says what is learned and what is rule-based.
+- **Headless comparison** (`npm run compare` → `docs/reports/learning-comparison.md`, deterministic, every seed listed): controlled equal-access test, survival in the village (normal and Long Dry weather), drought test with nourishing food removed. Runs through Vite's module runner (`scripts/run-ts.mjs`), so no new dependency.
+
+**Measured** (20 seeds, see the report)
+
+- Harmful-choice rate with equal access: learning 28.9% → 6.0% (days 1–10 → 21–30, about 2,200 choices per window); random 33.3% → 34.5%. Learning lower on 20 of 20 seeds.
+- Survival, no interventions: normal 47.9 (learning) vs 47.3 (random); Long Dry weather 35.5 vs 35.8. **Learning does not improve survival.** Preferring one colour makes trips longer, and time is deadlier than sickness in this world.
+- Drought test: hardy chosen 36% below hunger 60, 56% at 60+. Hardy values −1.49 (low) vs −1.20 (high); explore slightly higher than hardy in both bands. Values are noisy.
+- The first design (explore resolving per walk) made learning villagers survive _worse_ than random. Diagnosed and changed (DECISIONS.md, with the rejected variants).
+
+**Verified**
+
+- `npm run check`: typecheck, lint, **39 unit tests** (11 new: reward formula, action masks, masked actions never chosen, ε rate, random policy ignores values, one update per meal, food gone → failed, unreachable site forgotten → failed, death resolves the choice and stops learning, search gives up and forced searches aren't learned from, save/load mid-choice continues identically, learning beats random in a 2-seed controlled run).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: **7 browser tests** pass (new: Mira's panel shows a real decision and the value it changed).
+- `npm run compare` twice: identical reports.
+- Screenshots (desktop 1440×900, phone 390×844): the Learned preferences table, decision and update text fit both layouts.
+
+**Known issues / notes**
+
+- The high hunger band is rarely reached in normal weather, so most villagers show – there until food gets short.
+- On phones, the Mira label draws over the bottom sheet, the opening prompt is cut off at both edges, and after Follow the visible part of the scene above the sheet renders dark in headless Chrome. Not changed this session (no scene code touched); milestone 4, with the follow offset.
+- The browser test for learning waits up to 45 s for Mira to finish a trip at 4×.
+- Assets: still procedural; the user hasn't chosen how to get the CC0 kits yet.
+
+## Next: milestone 3 · A reason to replay
+
+1. **The Long Dry**: 50 villagers, drought days 6–24, 3 food drops of 12 and 2 rain bursts (normal regrowth for two days each), sandbox tools hidden. Win: at least 40 alive at day 30; end early below 40. End screen: survivors, supplies spent, causes of loss, Retry (same seed).
+2. **Intervention history**: from `commandLog`, shown in the challenge and kept with saves.
+3. **IndexedDB saves**: save/load the whole world (learned values and pending choices included); reload resumes. Engine version check.
+4. **Experiment, "What if it never rained?"**: fork one state into A (rain) and B (drought), 60 days, side by side with one renderer and scissored viewports, chart strip (population, food, hunger), progress bar, A/B fallback on phones or under 30 FPS.
+5. **Headless balance runner** for The Long Dry: ≥ 20 seeds × (no interventions, random timing and placement, documented sensible plan). Doing nothing must lose on most seeds and the plan win on most. Current no-intervention survival with learning is about 35 (below 40), a starting point. Remember that the old nearest-food rule survived better (DECISIONS.md, milestone 2).
+6. Tests: charge limits, end states, save/load continuity, experiment isolation, replay.
+
 ## 2026-12-18 · Session 2: Milestone 1, a playable village ✅
 
 **Done**
@@ -25,16 +64,6 @@ Short log for continuing between sessions. Newest first.
 - Nobody may take a food drop if no one nearby is hungry. That's correct behaviour, and the panel shows why.
 - Bundle about 330 KB gzipped (Three.js). `THREE.Clock` deprecation warning comes from React Three Fiber.
 - E2E placement test uses fixed screen points for seed `riverbend` and the default camera (see `RIVER_POINT`).
-
-## Next: milestone 2 · Visible learning
-
-1. Per-villager learning table: state (hunger band × which berry colours are reachable or remembered) → values for seek amber / seek violet / explore. Mask unavailable berries; explore always valid.
-2. ε-greedy choice (0.1) with ties broken by the agent's stream. Record each decision (state, action, starting hunger and health, explored or not) as a pending choice.
-3. Reward on resolution: `0.2 × hunger reduced − 1 × health lost` between decision and resolution, −1 for a failed trip; update `Q += 0.2 × (reward − Q)`. Resolve on death with the health lost so far.
-4. Keep milestone 1's rule (nearest site) for _where_, within the chosen colour.
-5. Inspector: Learned preferences table per hunger band, the last update (old → new), exploration shown explicitly, decision sentence built from real values.
-6. Headless comparison runner: learning vs random-choice agents, ≥ 20 seeds, controlled equal access to both foods; early vs late harmful-choice rates with sample counts and variability; survival in the village; drought test reporting values per hunger band. Keep failed runs in the report.
-7. Tests: reward computation, action masks, depletion, death mid-trip, unreachable targets.
 
 ## 2026-12-18 · Session 1: brief revision and project skeleton
 

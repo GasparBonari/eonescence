@@ -39,7 +39,9 @@ export function WorldCard() {
           ? `Drought · regrowth amber ${percent(regrowth.amber)}, violet ${percent(regrowth.violet)}`
           : 'Normal rainfall · full regrowth'}
       </p>
-      <p className="notice">Rule-based villagers: they go for the nearest food they know. Learning arrives next.</p>
+      <p className="notice">
+        Each villager learns which berry to seek from its own meals. When to eat, rest or wander is rule-based.
+      </p>
     </section>
   );
 }

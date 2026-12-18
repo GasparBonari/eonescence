@@ -1,6 +1,7 @@
 import {
   DECISION_INTERVAL_TICKS,
   EAT_TICKS,
+  SEARCH_TICKS,
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_REST_GAIN_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
@@ -25,11 +26,14 @@ import {
   WANDER_UTILITY,
 } from './constants';
 import { eat } from './food';
+import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
 import {
   Region,
+  type BerryColour,
+  type ForageAction,
   type FoodPatch,
   type Memory,
   type RegionId,
@@ -77,7 +81,9 @@ export function updateNeeds(world: World, v: Villager): void {
 
   if (v.hunger >= STARVING_HUNGER) {
     if (!wasStarving) record(v, { tick: world.tick, kind: 'starving' });
-    v.health = clamp100(v.health - STARVATION_HEALTH_PER_DAY / TICKS_PER_DAY);
+    const lost = Math.min(v.health, STARVATION_HEALTH_PER_DAY / TICKS_PER_DAY);
+    v.health -= lost;
+    noteHealthLost(v, lost);
     v.lastHarm = 'starvation';
   } else if (v.hunger < RECOVERY_MAX_HUNGER) {
     v.health = clamp100(v.health + HEALTH_RECOVERY_PER_DAY / TICKS_PER_DAY);
@@ -87,6 +93,8 @@ export function updateNeeds(world: World, v: Villager): void {
 
 export function die(world: World, v: Villager): void {
   const cause = v.lastHarm ?? 'starvation';
+  // The choice in progress resolves with the health lost so far; learning stops here.
+  resolveChoice(world, v, 'died');
   v.alive = false;
   v.health = 0;
   v.task = { kind: 'dead' };
@@ -180,8 +188,24 @@ export function decide(world: World, v: Villager): void {
   const current = goalOf(v);
 
   if (goal === 'food') {
-    if (v.task.kind === 'forage' && forageTargetStillValid(world, v, v.task.patchId)) return;
-    if (v.task.kind === 'explore' && !knowsFood(world, v)) return;
+    if (v.task.kind === 'forage') {
+      if (v.task.secondHelping) return;
+      const onDrop = world.patches[v.task.patchId]?.kind === 'drop';
+      const valid = forageTargetStillValid(world, v, v.task.patchId);
+      if (valid && (onDrop || !knowsDrop(world, v))) return;
+      // The food turned out to be gone before arrival: a failed trip. Otherwise a drop
+      // appeared, and the villager drops its plan for it.
+      if (valid) endChoice(world, v);
+      else resolveChoice(world, v, 'failed');
+    } else if (v.task.kind === 'explore') {
+      // A search goes on until it turns up new food, which it then eats as part of the
+      // same choice, or until it runs out of time: a failed trip.
+      if (goToNearestSite(world, v, (p) => isNewFind(v, p))) return;
+      if (world.tick < v.task.giveUpTick) return;
+      resolveChoice(world, v, 'failed');
+    } else {
+      endChoice(world, v);
+    }
     startForaging(world, v);
     return;
   }
@@ -210,8 +234,26 @@ function forageTargetStillValid(world: World, v: Villager, patchId: number): boo
   return Boolean(memory && worthVisiting(world, memory));
 }
 
-function knowsFood(world: World, v: Villager): boolean {
-  return v.memory.some((m) => worthVisiting(world, m));
+function knowsDrop(world: World, v: Villager): boolean {
+  return v.memory.some((m) => world.patches[m.patchId]?.kind === 'drop' && worthVisiting(world, m));
+}
+
+/** Berry colours the villager knows a site worth visiting for: its valid berry actions. */
+export function knownColours(world: World, v: Villager): BerryColour[] {
+  return (['amber', 'violet'] as const).filter((colour) =>
+    v.memory.some((m) => world.patches[m.patchId]?.kind === colour && worthVisiting(world, m)),
+  );
+}
+
+export function validActions(world: World, v: Villager): ForageAction[] {
+  return [...knownColours(world, v), 'explore'];
+}
+
+/** Food a search was looking for: a drop, or a berry colour the villager had no site for when it chose. */
+function isNewFind(v: Villager, patch: FoodPatch): boolean {
+  if (patch.kind === 'drop') return true;
+  const chosenFrom = v.learning.pending?.decision.valid ?? ['explore'];
+  return !chosenFrom.includes(patch.kind);
 }
 
 function setRoute(v: Villager, path: number[]): void {
@@ -220,13 +262,13 @@ function setRoute(v: Villager, path: number[]): void {
 }
 
 /**
- * Rule-based (milestone 1): walk to the nearest remembered site worth visiting;
- * explore if there is none.
+ * Walks to the nearest remembered site that passes `accept`, trying further
+ * sites if a route can't be found. Returns false if none could be reached.
  */
-export function startForaging(world: World, v: Villager): void {
+function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) => boolean): boolean {
   const here = currentCell(v);
   const candidates = v.memory
-    .filter((m) => worthVisiting(world, m))
+    .filter((m) => worthVisiting(world, m) && accept(world.patches[m.patchId] as FoodPatch))
     .map((m) => ({ m, distance: cellDistance(world.patches[m.patchId]?.cell ?? here, here) }))
     .sort((a, b) => a.distance - b.distance || a.m.patchId - b.m.patchId);
 
@@ -235,14 +277,36 @@ export function startForaging(world: World, v: Villager): void {
     if (!patch) continue;
     const path = findPath(world.terrain.cells, here, patch.cell);
     if (path) {
-      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell };
+      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: false };
       setRoute(v, path);
-      return;
+      return true;
     }
     record(v, { tick: world.tick, kind: 'unreachable', food: patch.kind, region: regionAt(world, patch.cell) });
     forget(v, patch.id);
   }
-  startExplore(world, v);
+  return false;
+}
+
+/**
+ * Goes looking for food. A known food drop is always taken (a rule, not
+ * learned). Otherwise the villager's learning picks amber, violet or explore
+ * among the colours it knows a site for, and walks to the nearest such site.
+ */
+export function startForaging(world: World, v: Villager): void {
+  if (goToNearestSite(world, v, (p) => p.kind === 'drop')) return;
+
+  const decision = chooseAction(world, v, validActions(world, v));
+  beginChoice(v, decision);
+  if (decision.action === 'explore') {
+    startExplore(world, v, world.tick + SEARCH_TICKS);
+    return;
+  }
+  const colour = decision.action;
+  if (goToNearestSite(world, v, (p) => p.kind === colour)) return;
+  // Every known site of that colour turned out to be unreachable.
+  resolveChoice(world, v, 'failed');
+  v.task = { kind: 'idle', untilTick: world.tick + 1 };
+  setRoute(v, []);
 }
 
 function randomReachableCell(world: World, v: Villager, minDistance: number, maxDistance: number): number[] | null {
@@ -262,23 +326,27 @@ function randomReachableCell(world: World, v: Villager, minDistance: number, max
   return null;
 }
 
-export function startExplore(world: World, v: Villager): void {
+/** Searches for food: walks to random places until `giveUpTick`. */
+export function startExplore(world: World, v: Villager, giveUpTick: number): void {
   const path = randomReachableCell(world, v, 5, 12 * v.curiosity);
   if (!path || path.length === 0) {
+    endChoice(world, v);
     v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
     setRoute(v, []);
     return;
   }
   const destination = path[path.length - 1] ?? currentCell(v);
+  const knewFood = (v.learning.pending?.decision.valid.length ?? 1) > 1;
   const last = v.events[v.events.length - 1];
-  if (last?.kind !== 'exploring')
-    record(v, { tick: world.tick, kind: 'exploring', region: regionAt(world, destination) });
-  v.task = { kind: 'explore', destination };
+  if (last?.kind !== 'exploring' || last.knewFood !== knewFood)
+    record(v, { tick: world.tick, kind: 'exploring', region: regionAt(world, destination), knewFood });
+  v.task = { kind: 'explore', destination, giveUpTick };
   setRoute(v, path);
 }
 
 /** Rests at home if it's close, otherwise where they stand. */
 export function startRest(world: World, v: Villager): void {
+  endChoice(world, v);
   const here = currentCell(v);
   const door = world.terrain.cottages[v.home]?.door ?? world.terrain.plaza;
   const path = findPath(world.terrain.cells, here, door);
@@ -292,6 +360,7 @@ export function startRest(world: World, v: Villager): void {
 }
 
 export function startWander(world: World, v: Villager): void {
+  endChoice(world, v);
   const path = randomReachableCell(world, v, 2, 7);
   if (!path) {
     v.task = { kind: 'idle', untilTick: world.tick + 20 };
@@ -329,8 +398,14 @@ function arrive(world: World, v: Villager): void {
       v.task.resting = true;
       break;
     case 'explore':
-      v.task = { kind: 'idle', untilTick: world.tick };
-      v.nextDecisionTick = world.tick + 1;
+      // Nothing new found here yet: search on somewhere else until the time runs out.
+      if (world.tick < v.task.giveUpTick) {
+        startExplore(world, v, v.task.giveUpTick);
+      } else {
+        resolveChoice(world, v, 'failed');
+        v.task = { kind: 'idle', untilTick: world.tick };
+        v.nextDecisionTick = world.tick + 1;
+      }
       break;
     case 'wander':
       v.task = { kind: 'idle', untilTick: world.tick + 20 + nextInt(v.rng, 40) };
@@ -367,12 +442,19 @@ export function resolveClaims(world: World): void {
       patch.portions -= 1;
       if (patch.kind === 'drop' && patch.portions === 0) patch.active = false;
       const effect = eat(world, v, patch.kind);
+      noteMeal(v, patch.kind, effect.healthLost);
       record(v, { tick: world.tick, kind: 'ate', food: patch.kind, region, ...effect });
       remember(world, v, patch);
       v.task = { kind: 'eat', patchId: patch.id, untilTick: world.tick + EAT_TICKS };
       if (v.health <= 0) die(world, v);
     } else {
-      record(v, { tick: world.tick, kind: 'emptyPatch', food: patch.kind, region });
+      // Someone else took the last portion. Mid-meal, what was eaten still counts.
+      if (v.task.secondHelping) {
+        resolveChoice(world, v, 'ate');
+      } else {
+        record(v, { tick: world.tick, kind: 'emptyPatch', food: patch.kind, region });
+        resolveChoice(world, v, 'failed');
+      }
       remember(world, v, patch);
       v.task = { kind: 'idle', untilTick: world.tick };
       v.nextDecisionTick = world.tick + 1;
@@ -380,7 +462,6 @@ export function resolveClaims(world: World): void {
   }
 }
 
-/** Ends eating and idling when their time is up, so the villager decides again next tick. */
 /**
  * Ends eating and idling when their time is up. A villager who is still hungry
  * claims another portion from the same food (through resolveClaims next tick).
@@ -390,10 +471,11 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if (v.task.kind === 'eat') {
     const patch = world.patches[v.task.patchId];
     if (patch?.active && patch.portions >= 1 && v.hunger >= SATED_HUNGER) {
-      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell };
+      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: true };
       setRoute(v, []);
       return;
     }
+    resolveChoice(world, v, 'ate');
     v.task = { kind: 'idle', untilTick: world.tick };
   }
   v.nextDecisionTick = Math.min(v.nextDecisionTick, world.tick + 1);
