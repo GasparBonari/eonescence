@@ -2,7 +2,7 @@
 
 What is built and what is left. For the reasons behind each feature see [BRIEF.md](BRIEF.md); for the session-by-session log see [PROGRESS.md](PROGRESS.md); for measured results see [reports/](reports/).
 
-✅ done · ⬜ not started · ⏸ waiting on a decision
+✅ done · 🟡 partly done · ⬜ not started · ⏸ waiting on a decision
 
 ## Milestones (the MVP)
 
@@ -27,13 +27,35 @@ All four milestones from the brief are done.
 | Time travel            | ⬜     | Restore a snapshot, replay commands to a chosen tick and branch into another future.                                                                           |
 | Sharing and challenges | ⬜     | Export worlds, more survival scenarios and local achievements. Seed links (`?seed=`) already work.                                                             |
 
+## Product direction
+
+Goals for where the project goes next. Each one says what exists today and what the next step would be. Anything new a villager does must still come from real rules, never scripted show.
+
+| Goal                    | Status | Where it stands                                                                                                                                                  | Next step                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Follow any villager     | 🟡     | Already works: click any villager, or pick one from the Show list in its panel, then press Follow. But it is easy to miss: there is no list of people to browse. | A People list (search, sort by hunger or health, mark favourites) reachable from the top bar. Overlaps with Life stories.                                                                                                                                                                                  |
+| Your own character      | 🟡     | Create a villager adds a named villager with chosen traits, then selects and follows it. Up to 5 per world.                                                      | Choose how it looks, a Find button like Find Mira, and keep your character between worlds (saved in the browser).                                                                                                                                                                                          |
+| Different personalities | 🟡     | Every villager has curiosity, stamina and sociability, but generated villagers only differ in curiosity.                                                         | Give every generated villager varied traits, and add traits for habits such as resting a lot or wandering, each changing a real rule (for example, the energy level at which it chooses to rest). This changes the balance, so rerun `compare` and `balance`.                                              |
+| Materials and building  | ⬜     | Nothing yet. Villagers only gather berries.                                                                                                                      | Design first, as a brief revision: which materials (wood, stone), what can be built (food stores that last through a drought, shelters, a second bridge), whether building is learned or rule-based, and how it ties into the drought dilemma.                                                             |
+| Better 3D models        | ⏸      | Buildings, trees and villagers are procedural stand-ins. The components can take models.                                                                         | CC0 kits for buildings, trees and characters (waiting on how to download them), then animations for new activities such as carrying and building.                                                                                                                                                          |
+| Clean, clear interface  | ⬜     | Works and is accessible, but has grown feature by feature.                                                                                                       | A usability pass with fresh eyes: the first visit, fewer controls on screen at once, consistent wording. For Compare worlds: choose what to compare, make clear what differs between A and B, and add a plain-language summary built from the real numbers (for example "B had 9 fewer people by day 60"). |
+| Reasons to come back    | ⬜     | The Long Dry, same-seed retry and autosave.                                                                                                                      | Pick from the ideas below and build the strongest one or two.                                                                                                                                                                                                                                              |
+
+**Ideas for reasons to come back** (none decided yet). The site has no backend and costs nothing to run, so no accounts or online leaderboards:
+
+- **World of the day:** a seed computed from today's date in the browser, the same for everyone, with a Long Dry run on it.
+- **Personal bests and achievements**, saved in the browser.
+- **More scenarios** besides The Long Dry, such as a flood, a cold winter or newcomers arriving.
+- **A village that grows** over many sessions (building, evolution), so there is progress to come back to. No progress while the page is closed.
+- **Your villager's diary:** what your character did, learned and survived, from its recorded events.
+- **Share a link** to a world with your villagers and interventions, so a friend can watch the same run.
+
 ## Release work still open
 
-| Item               | Status | Notes                                                                                                                                |
-| ------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| CC0 asset kits     | ⏸      | Buildings, trees and characters are still procedural stand-ins. Waiting on how to download the kits; the components can take models. |
-| Publish the site   | ⏸      | Your decision. Steps for free static hosting are in [DEPLOYMENT.md](DEPLOYMENT.md).                                                  |
-| Test other devices | ⬜     | Only this laptop (Chrome, Iris Xe) has been measured. Phones, other GPUs, Firefox and Safari are untested.                           |
+| Item               | Status | Notes                                                                                                      |
+| ------------------ | ------ | ---------------------------------------------------------------------------------------------------------- |
+| Publish the site   | ⏸      | Your decision. Steps for free static hosting are in [DEPLOYMENT.md](DEPLOYMENT.md).                        |
+| Test other devices | ⬜     | Only this laptop (Chrome, Iris Xe) has been measured. Phones, other GPUs, Firefox and Safari are untested. |
 
 ## Known issues
 
