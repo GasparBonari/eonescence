@@ -131,9 +131,7 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
   for (let id = 0; id < VILLAGER_COUNT; id++) {
     const home = id % terrain.cottages.length;
     const door = terrain.cottages[home]?.door ?? terrain.plaza;
-    // Mira starts at the plaza so the opening prompt always finds her.
-    const start =
-      id === 0 ? randomWalkableNear(terrain, terrain.plaza, 1, gen) : randomWalkableNear(terrain, door, 3, gen);
+    const start = randomWalkableNear(terrain, door, 3, gen);
     // Long-time residents know the sites near home, and one further afield.
     const known = patches.filter(
       (p) => cellDistance(p.cell, door) <= HOME_KNOWLEDGE_RADIUS || cellDistance(p.cell, start) <= PERCEPTION_RADIUS,
@@ -146,10 +144,10 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
     villagers.push({
       id,
       name: VILLAGER_NAMES[id] ?? `Villager ${id + 1}`,
-      clothing: id === 0 ? 1 : nextInt(gen, CLOTHING_COLOURS),
-      hair: id === 0 ? 0 : nextInt(gen, HAIR_COLOURS),
+      clothing: nextInt(gen, CLOTHING_COLOURS),
+      hair: nextInt(gen, HAIR_COLOURS),
       traits: {
-        curiosity: id === 0 ? 1 : nextRange(gen, GENERATED_CURIOSITY_MIN, GENERATED_CURIOSITY_MAX),
+        curiosity: nextRange(gen, GENERATED_CURIOSITY_MIN, GENERATED_CURIOSITY_MAX),
         stamina: 1,
         sociability: 1,
       },
@@ -157,8 +155,8 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       home,
       x: cellX(start),
       z: cellZ(start),
-      hunger: id === 0 ? 30 : nextRange(gen, 5, 45),
-      energy: id === 0 ? 80 : nextRange(gen, 60, 100),
+      hunger: nextRange(gen, 5, 45),
+      energy: nextRange(gen, 60, 100),
       health: 100,
       alive: true,
       task: { kind: 'idle', untilTick: nextInt(gen, 20) },
@@ -188,7 +186,7 @@ function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatc
 
 /**
  * Adds a villager made by the player (Create a villager). It starts at the
- * plaza with Mira's starting needs, moves into the cottage with the fewest
+ * plaza with average starting needs (hunger 30, energy 80), moves into the cottage with the fewest
  * residents, and knows the berry sites near that home like everyone else, minus
  * the one random extra site, so no random draws are taken from existing
  * streams. Its own streams are new, named by its id. Validation is in commands.ts.

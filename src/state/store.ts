@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  ACTIVITY_CODES,
   COMMAND_MESSAGES,
   cellI,
   cellIndex,
@@ -16,7 +17,14 @@ import {
   type Weather,
   type WorldStats,
 } from '../sim';
-import type { PatchInfo, Speed, StaticWorld, VillagerDetail, WorldMode } from '../worker/protocol';
+import {
+  SNAPSHOT_STRIDE,
+  type PatchInfo,
+  type Speed,
+  type StaticWorld,
+  type VillagerDetail,
+  type WorldMode,
+} from '../worker/protocol';
 import { frames, initWorld, sendCommand, sendWorldCommand } from './simBridge';
 
 export type Tool = 'select' | 'addFood';
@@ -42,6 +50,8 @@ interface AppState {
   paused: boolean;
   speed: Speed;
   selectedId: number | null;
+  /** The villager under the pointer, whose name is shown. */
+  hoveredId: number | null;
   following: boolean;
   tool: Tool;
   /** The drop preview moved with the keyboard (arrow keys); null when the pointer leads. */
@@ -75,6 +85,9 @@ interface AppState {
   togglePaused: () => void;
   setSpeed: (speed: Speed) => void;
   select: (id: number | null) => void;
+  setHovered: (id: number | null) => void;
+  /** Selects and follows a random living villager: nobody is the protagonist. */
+  meetVillager: () => void;
   setFollowing: (following: boolean) => void;
   setTool: (tool: Tool) => void;
   /** Moves the keyboard drop preview by whole cells, starting from the plaza. */
@@ -98,6 +111,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   paused: false,
   speed: 1,
   selectedId: null,
+  hoveredId: null,
   following: false,
   tool: 'select',
   placementCell: null,
@@ -148,6 +162,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({
       selected: null,
       selectedId: null,
+      hoveredId: null,
       following: false,
       tool: 'select',
       toast: null,
@@ -178,6 +193,22 @@ export const useAppStore = create<AppState>()((set, get) => ({
   select: (selectedId) => {
     set({ selectedId, following: selectedId === null ? false : get().following, selected: null });
     sendCommand({ type: 'select', id: selectedId });
+  },
+  setHovered: (hoveredId) => {
+    if (get().hoveredId !== hoveredId) set({ hoveredId });
+  },
+  meetVillager: () => {
+    const { world, selectedId } = get();
+    if (!world) return;
+    // Alive or not comes from the latest snapshot (read once, at click time).
+    const curr = frames.curr;
+    const living = world.villagers.filter(
+      (v) => v.id !== selectedId && curr?.[v.id * SNAPSHOT_STRIDE + 2] !== ACTIVITY_CODES.dead,
+    );
+    const pick = living[Math.floor(Math.random() * living.length)];
+    if (!pick) return;
+    get().select(pick.id);
+    set({ following: true });
   },
   setFollowing: (following) => set({ following }),
   setTool: (tool) => set({ tool, placementCell: null }),

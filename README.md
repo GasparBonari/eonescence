@@ -39,7 +39,7 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:e2e
 
 Drag to pan, scroll or pinch to zoom, right-drag to rotate. Click a villager to select it, then **Follow** to keep the camera on them. **Add food** shows who would notice before you place it. **Space** pauses, **Escape** cancels a tool, then clears the selection.
 
-Without a mouse: Tab through the controls; with **Add food** armed, the arrow keys move the drop (Shift for bigger steps) and **Enter** drops it. **Inspect** opens Mira's panel, where a list reaches every villager. **How it learns** explains the learning and what it was measured to change. In the sandbox, **Create a villager** adds your own named villager with chosen curiosity, stamina and sociability. Villagers learn from their own meals and from neighbours they see fall ill.
+Without a mouse: Tab through the controls; with **Add food** armed, the arrow keys move the drop (Shift for bigger steps) and **Enter** drops it. **Inspect** opens a random villager's panel, where a list reaches every villager. **How it learns** explains the learning and what it was measured to change. In the sandbox, **Create a villager** adds your own named villager with chosen curiosity, stamina and sociability. Villagers learn from their own meals and from the meals they see neighbours eat.
 
 ## How it is built
 

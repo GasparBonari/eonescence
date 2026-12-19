@@ -11,18 +11,16 @@ function run(world: World, ticks: number): World {
 }
 
 describe('world generation', () => {
-  it('creates 50 villagers, with Mira near the plaza in every seed', () => {
+  it('creates 50 villagers with unique names, none of them special', () => {
     for (const seed of SEEDS) {
       const world = createWorld(seed);
       expect(world.villagers).toHaveLength(VILLAGER_COUNT);
-      const mira = world.villagers[0];
-      expect(mira?.name).toBe('Mira');
-      expect(
-        cellDistance(
-          Math.floor(mira!.z + MAP_HALF_SIZE) * 48 + Math.floor(mira!.x + MAP_HALF_SIZE),
-          world.terrain.plaza,
-        ),
-      ).toBeLessThan(2);
+      expect(new Set(world.villagers.map((v) => v.name)).size).toBe(VILLAGER_COUNT);
+      for (const v of world.villagers) {
+        const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
+        // Everyone starts near their own cottage.
+        expect(cellDistance(cell, world.terrain.cottages[v.home]!.door)).toBeLessThanOrEqual(5);
+      }
     }
   });
 

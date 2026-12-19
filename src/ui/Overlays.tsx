@@ -7,21 +7,20 @@ export function OpeningPrompt() {
   const selectedId = useAppStore((s) => s.selectedId);
   const dismiss = useAppStore((s) => s.dismissPrompt);
   const challenge = useAppStore((s) => s.challenge !== null);
+  const ready = useAppStore((s) => s.world !== null);
   if (dismissed || selectedId !== null) return null;
   return (
     <div className="opening-prompt panel" role="status">
       <p>
-        {challenge ? 'The drought comes on day 6.' : 'Try a drought.'} <strong>Can Mira still find food?</strong>
+        {challenge ? 'The drought comes on day 6.' : 'Try a drought.'} <strong>Can the village still find food?</strong>
       </p>
       <button
         type="button"
         className="primary small"
-        onClick={() => {
-          useAppStore.getState().select(0);
-          useAppStore.getState().setFollowing(true);
-        }}
+        disabled={!ready}
+        onClick={() => useAppStore.getState().meetVillager()}
       >
-        Find Mira
+        Meet a villager
       </button>
       <button type="button" className="link" onClick={dismiss}>
         Dismiss

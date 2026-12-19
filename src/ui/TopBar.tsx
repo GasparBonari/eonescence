@@ -44,7 +44,7 @@ export function TopBar() {
 
 type Tab = 'world' | 'inspect' | 'experiments';
 
-/** World · Inspect · Experiments. Inspect opens the villager panel (Mira if nobody is selected). */
+/** World · Inspect · Experiments. Inspect opens the villager panel (a random living villager if nobody is selected). */
 function Tabs() {
   const view = useAppStore((s) => s.view);
   const selectedId = useAppStore((s) => s.selectedId);
@@ -57,7 +57,7 @@ function Tabs() {
     }
     if (state.view === 'experiment') state.leaveExperiment();
     if (tab === 'world') state.select(null);
-    else if (state.selectedId === null) state.select(0);
+    else if (state.selectedId === null) state.meetVillager();
   };
   return (
     <nav className="tabs" aria-label="Views">

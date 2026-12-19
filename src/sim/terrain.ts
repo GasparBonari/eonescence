@@ -102,7 +102,7 @@ function placeCottages(cells: Uint8Array, plaza: number, rng: RngState): Buildin
     fillRect(cells, i, j, 2, 2, Cell.Building);
     cottages.push({ cell: cellIndex(i, j), door: cellIndex(i, j + 2) });
   }
-  // Nearest the plaza first: cottage 0 is Mira's.
+  // Nearest the plaza first.
   return cottages.sort((a, b) => cellDistance(a.door, plaza) - cellDistance(b.door, plaza) || a.cell - b.cell);
 }
 

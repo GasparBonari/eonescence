@@ -42,6 +42,7 @@ export function VillagerPanel() {
   const following = useAppStore((s) => s.following);
   const select = useAppStore((s) => s.select);
   const setFollowing = useAppStore((s) => s.setFollowing);
+  const meetVillager = useAppStore((s) => s.meetVillager);
   if (!world || selectedId === null) return null;
   const info = world.villagers[selectedId];
   if (!info) return null;
@@ -91,6 +92,11 @@ export function VillagerPanel() {
           <p className="task" data-testid="task">
             {taskText(detail, patches, world.terrain)}
           </p>
+          {!detail.alive && (
+            <button type="button" className="primary small meet-another" onClick={meetVillager}>
+              Meet another villager
+            </button>
+          )}
           {detail.alive && (
             <section aria-label="Needs">
               <Need label="Hunger" value={detail.hunger} invert />

@@ -29,9 +29,9 @@ export const BERRY: Record<'amber' | 'violet', string> = { amber: '#f2a12e', vio
 export const CRATE = '#a8743f';
 export const BREAD = '#e9c27f';
 
-/** Clothing colours, indexed by Villager.clothing (CLOTHING_COLOURS entries). Index 1 is Mira's blue. */
+/** Clothing colours, indexed by Villager.clothing (CLOTHING_COLOURS entries). */
 export const CLOTHING = ['#c8553d', '#3d6fb8', '#e0a43a', '#6a4c93', '#2f9e7a', '#d97a9c', '#8a6a4a', '#4f7a8c'];
-/** Hair colours, indexed by Villager.hair (HAIR_COLOURS entries). Index 0 is Mira's auburn. */
+/** Hair colours, indexed by Villager.hair (HAIR_COLOURS entries). */
 export const HAIR = ['#a5512a', '#3b2a1e', '#d8b46a', '#6b4630', '#1f1a17'];
 export const SKIN = ['#f1c7a0', '#d9a477', '#b5835a', '#8d5f3e'];
 export const TROUSERS = '#4a3b2c';

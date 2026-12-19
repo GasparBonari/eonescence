@@ -1192,3 +1192,7 @@ button.link.small {
   display: grid;
   gap: 4px;
 }
+.meet-another {
+  justify-self: start;
+  align-self: flex-start;
+}

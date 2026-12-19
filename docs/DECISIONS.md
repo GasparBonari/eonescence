@@ -2,6 +2,25 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-19 · No protagonist (brief revision 4)
+
+| Change                                                                                                                                                                                                                                                                                                                                       | Reason                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mira is an ordinary villager: no fixed start near the plaza, no fixed outfit or curiosity, no fixed starting needs. Every villager is generated the same way. Engine version 8 → **9**.                                                                                                                                                      | The user doesn't want the project to centre on one character.                                                                                     |
+| The opening prompt asks "Can the village still find food?". **Find Mira** becomes **Meet a villager**, which selects and follows a random living villager, a different one each time. Inspect with nobody selected does the same; a dead villager's panel offers "Meet another villager". The button is disabled until the world has loaded. | The prompt has to work for every seed without a fixed character.                                                                                  |
+| Names are hidden by default. A name appears on hover and stays on the selected or followed villager. Created villagers keep their label.                                                                                                                                                                                                     | Showing all 50 names clutters the scene, and showing only Mira's singled her out. Created villagers belong to the visitor, so they stay labelled. |
+
+**Measured after the change** (20 seeds; no rule or tuning value changed, only how the 50 villagers start):
+
+|                                                       | Before (engine 8) | Now (engine 9)                           |
+| ----------------------------------------------------- | ----------------- | ---------------------------------------- |
+| Harmful choices, early → late (learning)              | –                 | 20.3% → 4.2% (random: 33.3% → 34.7%)     |
+| Survivors, normal weather (learning / random)         | 44.9 / 44.8       | 45.1 / 45.3                              |
+| Survivors, The Long Dry's weather (learning / random) | 27.7 / 32.1       | 27.8 / 33.0 (learning worse on 19 of 20) |
+| The Long Dry: none / random / plan                    | 0 / 6 / 14 of 20  | 0 / 10 / 17 of 20                        |
+
+The Long Dry's win rates moved because the villagers' starting positions, needs and curiosity changed on every seed, not because of a rule change. The brief's ordering still holds (nothing loses, random falls between, the plan wins most). The plan lost on `balance-1` (where random play won), `balance-6` and `balance-16`.
+
 ## 2026-12-19 · Villager panel redesign
 
 | Change                                                                                                                                                                                                                                                                                                                                                     | Reason                                                                                                                                                                                                                                          |

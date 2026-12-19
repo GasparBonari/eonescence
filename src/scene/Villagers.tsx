@@ -205,6 +205,18 @@ export function Villagers() {
     useAppStore.getState().select(event.instanceId);
   };
 
+  // Hovering shows the villager's name (Selection.tsx); only changes of villager reach the store.
+  const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
+    if (event.instanceId === undefined || useAppStore.getState().view !== 'world') return;
+    event.stopPropagation();
+    useAppStore.getState().setHovered(event.instanceId);
+    document.body.style.cursor = 'pointer';
+  };
+  const onPointerOut = () => {
+    useAppStore.getState().setHovered(null);
+    document.body.style.cursor = '';
+  };
+
   if (villagers.length === 0) return null;
   const count = villagers.length;
   return (
@@ -214,6 +226,8 @@ export function Villagers() {
         args={[undefined, undefined, count]}
         castShadow
         onClick={onClick}
+        onPointerMove={onPointerMove}
+        onPointerOut={onPointerOut}
         frustumCulled={false}
       >
         <cylinderGeometry args={[0.15, 0.22, 0.5, 6]} />
@@ -224,6 +238,8 @@ export function Villagers() {
         args={[undefined, undefined, count]}
         castShadow
         onClick={onClick}
+        onPointerMove={onPointerMove}
+        onPointerOut={onPointerOut}
         frustumCulled={false}
       >
         <icosahedronGeometry args={[0.15, 1]} />

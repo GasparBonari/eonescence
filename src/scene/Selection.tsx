@@ -8,8 +8,6 @@ import { MINT } from './palette';
 import { useHtmlPortal } from './htmlPortal';
 import { interpolatedPosition } from './positions';
 
-const MIRA = 0;
-
 /** Keeps a group on a villager's interpolated position every frame. */
 function useFollow(id: number | null) {
   const ref = useRef<Group>(null);
@@ -52,10 +50,15 @@ function NameTag({
 
 const CREATED_SLOTS = Array.from({ length: MAX_CREATED_VILLAGERS }, (_, k) => k);
 
-/** Mint ring, name tag and dotted route for the selected villager; Mira and created villagers are always labelled. */
+/**
+ * Mint ring, name tag and dotted route for the selected villager. Names show on
+ * hover and selection only, so no villager is singled out; villagers you created
+ * stay labelled because they are yours.
+ */
 export function Selection() {
   const world = useAppStore((s) => s.world);
   const selectedId = useAppStore((s) => s.selectedId);
+  const hoveredId = useAppStore((s) => s.hoveredId);
   const selected = useAppStore((s) => s.selected);
   // The split experiment view draws two half-width worlds; screen-space labels would be misplaced there.
   const experiment = useAppStore((s) => s.view === 'experiment');
@@ -71,13 +74,18 @@ export function Selection() {
   const destination = route?.[route.length - 1];
 
   if (!world) return null;
-  const mira = world.villagers[MIRA];
   const chosen = selectedId === null ? null : world.villagers[selectedId];
+  const hovered = hoveredId === null ? null : world.villagers[hoveredId];
   const created = world.villagers.filter((v) => v.created);
 
   return (
     <group>
-      <NameTag id={MIRA} name={mira?.name ?? 'Mira'} emphasis={selectedId === MIRA} hidden={!mira || experiment} />
+      <NameTag
+        id={hoveredId}
+        name={hovered?.name ?? ''}
+        emphasis={false}
+        hidden={!hovered || hoveredId === selectedId || hovered.created || experiment}
+      />
       {/* A fixed set of slots, so labels are never unmounted (see NameTag). */}
       {CREATED_SLOTS.map((k) => {
         const v = created[k];
@@ -91,7 +99,7 @@ export function Selection() {
           />
         );
       })}
-      <NameTag id={selectedId} name={chosen?.name ?? ''} emphasis hidden={selectedId === null || selectedId === MIRA} />
+      <NameTag id={selectedId} name={chosen?.name ?? ''} emphasis hidden={selectedId === null || experiment} />
       {selectedId !== null && (
         <group ref={ring}>
           <mesh rotation-x={-Math.PI / 2} position-y={0.04}>

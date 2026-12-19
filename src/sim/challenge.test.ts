@@ -35,7 +35,7 @@ describe('The Long Dry', () => {
     expect(world.weather).toBe('drought');
     // Keep everyone alive to check the weather alone.
     for (const v of world.villagers) v.health = 100;
-    while (world.tick < DROUGHT_END_TICK) {
+    while (world.tick < DROUGHT_END_TICK && !isOver(world)) {
       step(world);
       for (const v of world.villagers) if (v.alive) v.hunger = 0;
     }
@@ -122,7 +122,8 @@ describe('The Long Dry', () => {
   it('replays a challenge with its interventions identically', () => {
     const played = createWorld('beta', { challenge: true });
     const act = sensiblePlan.create('beta');
-    while (played.tick < 21 * TICKS_PER_DAY) {
+    // The engine stops advancing once a challenge ends, so stop there too.
+    while (played.tick < 21 * TICKS_PER_DAY && !isOver(played)) {
       act(played);
       step(played);
     }

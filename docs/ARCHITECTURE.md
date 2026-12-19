@@ -26,7 +26,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | `grid.ts`        | Cell types, indices, world ↔ cell conversion, walkability                                                                                     |
 | `terrain.ts`     | Seeded Riverbend layout: river, bridge, fields, mill, cottages, paths, woods, rocks, named regions                                            |
 | `pathfinding.ts` | A* (8 directions, no corner cutting, paths cheaper) and reachability flood fill                                                               |
-| `world.ts`       | `createWorld(seed, { policy, socialLearning, challenge })`: terrain, berry roles, patches, villagers (Mira is id 0); `addCreatedVillager`     |
+| `world.ts`       | `createWorld(seed, { policy, socialLearning, challenge })`: terrain, berry roles, patches, villagers (none special); `addCreatedVillager`     |
 | `villager.ts`    | Needs, perception and memory, utility scores, foraging (drop rule, learned choice, nearest site), searches, movement, claims                  |
 | `learning.ts`    | Per-villager learned values: choice (ε-greedy or random policy), pending choices, reward, update                                              |
 | `experiments.ts` | Headless only: equal-access and drought test setups, `runDays` with a choice recorder                                                         |

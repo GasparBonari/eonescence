@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-19 · Session 12: No protagonist ✅
+
+**Done**
+
+- Mira is an ordinary villager; every villager is generated the same way (engine version 9, brief revision 4).
+- Names show on hover and stay on the selected or followed villager; created villagers keep their label.
+- **Meet a villager** (opening prompt, and Inspect with nobody selected) selects and follows a random living villager. A dead villager's panel offers "Meet another villager". The button waits for the world to load.
+- The challenge unit tests stop waiting for day 21 once The Long Dry is lost (a lost seed used to hang vitest).
+
+**Measured** (details in DECISIONS.md)
+
+- Harmful choices with both foods: learning 20.3% → 4.2%, random 33.3% → 34.7%.
+- Survivors: normal weather 45.1 (random 45.3); The Long Dry's weather 27.8 (random 33.0, learning worse on 19 of 20).
+- The Long Dry: nothing 0, random play 10, sensible plan 17 of 20 (was 0 / 6 / 14). Only the starting conditions changed.
+
+**Verified**
+
+- `npm run check`: 66 unit tests. `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 15 browser tests (no name tags on load; Meet a villager selects, follows and labels a villager).
+- `npm run compare` and `npm run balance` regenerated.
+
+**Still open from session 10:** keep learning from neighbours' good meals or go back to illness only, and adding scarcity to the learning state.
+
 ## 2026-12-19 · Session 11: Villager panel redesign ✅
 
 **Done**

@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 3 · 2026-12-18. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 4 · 2026-12-19. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -17,19 +17,19 @@ The numbers below are starting values for playtesting. Record changes and their 
 
 ## 1 · What the visitor experiences
 
-Open straight into **Riverbend**, a busy low-poly village. No account, character setup or long tutorial. A small prompt says “Try a drought. Can Mira still find food?” The scene is already moving.
+Open straight into **Riverbend**, a busy low-poly village. No account, character setup or long tutorial. A small prompt says “Try a drought. Can the village still find food?” The scene is already moving.
 
 | Moment | Visitor action | Visible response |
 |---|---|---|
 | First 5 seconds | Pan and zoom | Villagers walk to distinct destinations, a mill turns and the river moves. |
-| First 15 seconds | Select Mira | Highlight her route, destination, current need and last relevant experience. |
+| First 15 seconds | Meet a villager | Highlight their route, destination, current need and last relevant experience. |
 | First 30 seconds | Start a drought | Riverbanks recede and fields fade. The nourishing berry's regrowth falls to 20% while the hardy, harmful berry keeps growing. Show the actual change immediately. |
 | Next minute | Add food across the bridge | Nearby villagers reassess as they detect it. Follow one who changes destination and one who stays put. |
 | Next 2–3 minutes | Try the survival challenge | Spend limited rain and food supplies. Finish with an outcome and a same-seed retry. |
 
 Keep the response honest. If nobody changes course, show why using the simulation state. Never force a dramatic outcome or invent a villager's reasoning.
 
-**Mira** exists in every generated world, starts near the village centre with average needs and is always selectable, so the opening prompt works for any seed. If she dies, say so plainly and suggest another named villager to follow.
+**No villager is the protagonist.** The opening prompt is about the village. **Meet a villager** selects and follows a random living villager, a different one each time, so it works for any seed. Names appear on hover and stay on the selected or followed villager (and on villagers the visitor created). If the selected villager dies, say so plainly and offer to meet another.
 
 ### Play modes
 
@@ -54,7 +54,7 @@ Use cool charcoal surfaces, warm white text and mint highlights (colour tokens i
 
 ## 3 · How the villagers work
 
-Each browser owns an independent world. Start with 50 named villagers including Mira. Store a stable ID, appearance, position, path, hunger, energy, health, current task, remembered resource sites, recent events, individual learning table and random generator state for each. Seeded variation in initial position, needs and curiosity gives people different experiences.
+Each browser owns an independent world. Start with 50 named villagers. Store a stable ID, appearance, position, path, hunger, energy, health, current task, remembered resource sites, recent events, individual learning table and random generator state for each. Seeded variation in initial position, needs and curiosity gives people different experiences.
 
 **Start with food as the scarce resource.** At each fixed step, advance weather, regrow food, update needs, process decisions, move, resolve interactions and record outcomes. Hunger rises over time, walking costs energy, resting restores it, eating reduces hunger and prolonged starvation reduces health. Clamp needs to 0–100. Dead agents stop acting. Buildings are scenery until their mechanics exist. Introduce thirst and drinking only after the food loop works.
 
@@ -125,7 +125,7 @@ Boundaries are `src/sim` for state, rules, learning and navigation, `src/worker`
 
 Build one attractive, compact Riverbend scene with 50 mobile villagers, both berry types, a bridge, hunger, simple foraging rules, pause, speed, selection and weather tools. Placeholder low-poly figures are fine. Include one automated headless simulation test.
 
-**Pass when** a visitor can select Mira, follow a valid route, trigger drought and add food. Weather changes actual regrowth for each berry type. The HUD reflects real counts. Pause freezes the world. Clearly label the initial behaviour as rule-based until milestone 2.
+**Pass when** a visitor can select any villager, follow a valid route, trigger drought and add food. Weather changes actual regrowth for each berry type. The HUD reflects real counts. Pause freezes the world. Clearly label the initial behaviour as rule-based until milestone 2.
 
 ### Milestone 2 — Visible learning
 

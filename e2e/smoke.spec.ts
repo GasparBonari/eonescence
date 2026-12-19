@@ -18,10 +18,11 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   });
 
   await page.goto('/');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
-  await expect(page.getByText('Try a drought. Can Mira still find food?')).toBeVisible();
-  // Mira is always labelled (a label whose root remounted used to render empty).
-  await expect(page.locator('.name-tag', { hasText: 'Mira' })).toBeVisible();
+  // The first load builds the world and compiles shaders in software rendering: allow for a busy machine.
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
+  // Nobody is singled out: no name is shown until a villager is pointed at or selected.
+  await expect(page.locator('.name-tag:visible')).toHaveCount(0);
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeVisible();
@@ -66,21 +67,28 @@ test('drought changes regrowth immediately, and rain restores it', async ({ page
   await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
 });
 
-test('Find Mira opens her panel with real needs and follows her', async ({ page }) => {
+test('Meet a villager opens a random villager’s panel with real needs, labelled and followed', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Find Mira' }).click();
-  const panel = page.getByRole('complementary', { name: 'Selected villager: Mira' });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Meet a villager' }).click();
+  const panel = page.getByRole('complementary', { name: /^Selected villager: / });
   await expect(panel).toBeVisible();
+  const name = (await panel.getByRole('heading', { level: 2 }).textContent()) ?? '';
   await expect(panel.getByTestId('task')).not.toBeEmpty();
   await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Following Mira' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('button', { name: `Following ${name}` })).toHaveAttribute('aria-pressed', 'true');
+  // The selected villager is labelled (a label whose root remounted used to render empty).
+  await expect(page.locator('.name-tag.selected', { hasText: name })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 });
 
-test("Mira's learned preferences show a real decision and the value it changed", async ({ page }) => {
+test("a villager's learned preferences show a real decision and the value it changed", async ({ page }) => {
+  // Waits for a whole foraging trip at 4×.
+  test.setTimeout(60_000);
   await page.goto('/?seed=riverbend');
-  await page.getByRole('button', { name: 'Find Mira' }).click();
+  await page.getByRole('button', { name: 'Meet a villager' }).click();
+  await page.getByRole('combobox', { name: 'Villager to show' }).selectOption({ label: 'Mira' });
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   const learned = page.getByRole('region', { name: 'What Mira has learned' });
   await expect(learned.getByRole('listitem')).toHaveCount(3);
@@ -120,7 +128,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('population')).toHaveText(/51 people/);
-  // Like Mira, a created villager stays labelled when it isn't selected.
+  // A created villager stays labelled when it isn't selected: it is yours.
   await panel.getByRole('button', { name: 'Close (Escape)' }).click();
   await expect(page.locator('.name-tag:not(.selected)', { hasText: 'Ottilie' })).toBeVisible();
 });
@@ -260,6 +268,7 @@ test('food can be dropped and villagers chosen with the keyboard alone', async (
   await page.getByRole('button', { name: 'Select' }).click();
   await page.getByRole('button', { name: 'Inspect' }).click();
   const picker = page.getByRole('combobox', { name: 'Villager to show' });
+  const fifth = (await picker.locator('option').nth(5).textContent()) ?? '';
   await picker.selectOption({ index: 5 });
-  await expect(page.getByRole('complementary')).not.toHaveAccessibleName('Selected villager: Mira');
+  await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${fifth}`);
 });

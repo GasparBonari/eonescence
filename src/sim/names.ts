@@ -1,4 +1,4 @@
-/** Mira is always first, so she exists in every generated world. */
+/** Villager names, by id. No villager is special: every name is an ordinary villager. */
 export const VILLAGER_NAMES: readonly string[] = [
   'Mira',
   'Tobin',
