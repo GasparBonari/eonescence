@@ -1,5 +1,6 @@
 import { CHALLENGE_DAYS, CHALLENGE_SURVIVORS_NEEDED } from '../sim';
 import { useAppStore } from '../state/store';
+import { HowItLearnsButton } from './HowItLearns';
 import { challengeWeatherText, dayOf } from './describe';
 import { PeopleIcon } from './icons';
 import { randomSeed } from './seeds';
@@ -60,7 +61,8 @@ export function WorldCard() {
             : 'Normal rainfall · full regrowth'}
       </p>
       <p className="notice">
-        Each villager learns which berry to seek from its own meals. When to eat, rest or wander is rule-based.
+        Each villager learns which berry to seek from its own meals. When to eat, rest or wander is rule-based.{' '}
+        <HowItLearnsButton className="link inline" />
       </p>
       <div className="world-actions">
         {challenge ? (
@@ -86,6 +88,7 @@ export function WorldCard() {
         <button type="button" className="link phone-only" onClick={startExperiment}>
           Compare worlds
         </button>
+        <HowItLearnsButton className="link phone-only" />
       </div>
     </section>
   );

@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "compare": "node scripts/run-ts.mjs scripts/compare-learning.ts",
     "balance": "node scripts/run-ts.mjs scripts/balance-long-dry.ts",
+    "bench": "npm run build && node scripts/benchmark.mjs",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {

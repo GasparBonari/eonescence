@@ -95,6 +95,9 @@ function handleMessage(message: WorkerMessage): void {
         },
       });
       break;
+    case 'fatal':
+      useAppStore.setState({ fatal: message.message });
+      break;
     case 'notice':
       useAppStore.getState().showToast(message.text);
       break;
@@ -118,6 +121,12 @@ export function startSimulation(seed: string, mode: WorldMode): () => void {
   const w = new Worker(new URL('../worker/sim.worker.ts', import.meta.url), { type: 'module' });
   worker = w;
   w.onmessage = (event: MessageEvent<WorkerMessage>) => handleMessage(event.data);
+  // Errors the worker couldn't catch itself, such as failing to load.
+  w.onerror = (event) => {
+    event.preventDefault();
+    useAppStore.setState({ fatal: event.message || 'The simulation stopped unexpectedly.' });
+  };
+  w.onmessageerror = () => useAppStore.setState({ fatal: 'A message from the simulation could not be read.' });
   const { paused, speed, selectedId } = useAppStore.getState();
   // Resume the autosave if it holds this seed and mode.
   w.postMessage({ type: 'init', seed, mode, resume: true } satisfies Command);

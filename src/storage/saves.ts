@@ -63,6 +63,16 @@ export async function saveWorld(world: World, now: number): Promise<boolean> {
   }
 }
 
+/** Removes the autosave, so the next start is a fresh world. Resolves false if storage failed. */
+export async function deleteSave(): Promise<boolean> {
+  try {
+    await transaction('readwrite', (store) => store.delete(SLOT));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function loadWorld(): Promise<LoadResult> {
   let record: SaveRecord | undefined;
   try {

@@ -1,0 +1,211 @@
+/**
+ * Performance benchmark (docs/BRIEF.md, milestone 4). Serves the production
+ * build, opens it in Chrome at 1920×1080 with the GPU enabled, and measures 60
+ * seconds after a 10-second warm-up for: the village at 1×, at 4×, and the
+ * side-by-side experiment. Writes docs/reports/performance.md.
+ *
+ *   npm run bench               # builds first, headless Chrome with the GPU
+ *   npm run bench -- --headed   # a visible window instead
+ *   npm run bench -- --quick    # 3 s warm-up, 10 s windows: checks the script, not the numbers
+ *
+ * Frame times come from requestAnimationFrame in the page. Simulation speed is
+ * the change in the world's tick over the measured wall-clock time.
+ */
+/* global requestAnimationFrame, document -- used inside page.evaluate, which runs in the browser */
+import { chromium } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import { resolve } from 'node:path';
+
+const args = process.argv.slice(2);
+const headed = args.includes('--headed');
+const quick = args.includes('--quick');
+const WARMUP_S = quick ? 3 : 10;
+const MEASURE_S = quick ? 10 : 60;
+const PORT = 4175;
+const URL = `http://localhost:${PORT}/?seed=riverbend`;
+const VIEWPORT = { width: 1920, height: 1080 };
+const TICKS_PER_SECOND = 10;
+const OUT = resolve('docs/reports/performance.md');
+
+function cpuModel() {
+  try {
+    const line = readFileSync('/proc/cpuinfo', 'utf8')
+      .split('\n')
+      .find((l) => l.startsWith('model name'));
+    if (line) return line.split(':')[1].trim();
+  } catch {
+    // Not Linux: fall through.
+  }
+  return os.cpus()[0]?.model ?? 'unknown';
+}
+
+async function waitForServer() {
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(URL)).ok) return;
+    } catch {
+      // Not up yet.
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`Preview server did not start on port ${PORT}`);
+}
+
+const quantile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+
+/** Warms up, then records every frame time for MEASURE_S seconds and the ticks run meanwhile. */
+async function measure(page, readTicks) {
+  await page.waitForTimeout(WARMUP_S * 1000);
+  const tick0 = await readTicks();
+  const t0 = Date.now();
+  const deltas = await page.evaluate(
+    (ms) =>
+      new Promise((done) => {
+        const out = [];
+        let last = performance.now();
+        const start = last;
+        const frame = (now) => {
+          out.push(now - last);
+          last = now;
+          if (now - start < ms) requestAnimationFrame(frame);
+          else done(out);
+        };
+        requestAnimationFrame(frame);
+      }),
+    MEASURE_S * 1000,
+  );
+  const tick1 = await readTicks();
+  const seconds = (Date.now() - t0) / 1000;
+  const sorted = [...deltas].sort((a, b) => a - b);
+  const total = deltas.reduce((s, d) => s + d, 0);
+  return {
+    frames: deltas.length,
+    medianFps: 1000 / quantile(sorted, 0.5),
+    meanFps: (deltas.length * 1000) / total,
+    p95Ms: quantile(sorted, 0.95),
+    worstMs: sorted[sorted.length - 1],
+    ticksPerSecond: (tick1 - tick0) / seconds,
+  };
+}
+
+async function openVillage(browser, speed) {
+  const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+  await page.goto(URL);
+  await page.getByTestId('population').waitFor();
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption(String(speed));
+  return page;
+}
+
+const mainTicks = (page) => async () => Number(await page.getByTestId('day').getAttribute('data-tick'));
+const alive = async (page) => (await page.getByTestId('population').textContent())?.match(/\d+/)?.[0] ?? '?';
+
+// Vite itself, not through npx: killing npx would leave the server running.
+const server = spawn(
+  process.execPath,
+  [resolve('node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort'],
+  {
+    stdio: 'ignore',
+  },
+);
+const results = [];
+let gpu = 'unknown';
+let browserVersion;
+try {
+  await waitForServer();
+  const browser = await chromium.launch({
+    channel: process.env.PLAYWRIGHT_CHANNEL ?? 'chrome',
+    headless: !headed,
+    args: ['--enable-gpu', '--ignore-gpu-blocklist'],
+  });
+  browserVersion = browser.version();
+
+  for (const speed of [1, 4]) {
+    const page = await openVillage(browser, speed);
+    if (gpu === 'unknown') {
+      gpu = await page.evaluate(() => {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+        return gl && ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
+      });
+    }
+    console.log(`Village at ${speed}×…`);
+    const r = await measure(page, mainTicks(page));
+    results.push({
+      scenario: `Village, 50 villagers, ${speed}×`,
+      target: TICKS_PER_SECOND * speed,
+      ...r,
+      note: `${await alive(page)} alive at the end`,
+    });
+    await page.close();
+  }
+
+  {
+    const page = await openVillage(browser, 1);
+    await page.getByRole('button', { name: 'Compare worlds' }).click();
+    const progress = page.getByRole('progressbar', { name: 'Days run' });
+    await progress.waitFor();
+    console.log('Side-by-side experiment at 1×…');
+    const r = await measure(page, async () => Number(await progress.getAttribute('data-ticks')));
+    const fellBack = await page.getByText('Showing one world at a time').isVisible();
+    results.push({
+      scenario: 'Experiment, two worlds side by side, 1×',
+      target: TICKS_PER_SECOND * 2,
+      ...r,
+      // Both branches step each tick, so simulation work is twice the ticks shown.
+      ticksPerSecond: r.ticksPerSecond * 2,
+      note: `${fellBack ? 'fell back to one view (below 30 FPS)' : 'stayed side by side'}; ticks counted for both worlds`,
+    });
+    await page.close();
+  }
+  await browser.close();
+} finally {
+  server.kill();
+}
+
+const fmt = (x, d = 1) => x.toFixed(d);
+const verdict = (r) =>
+  r.medianFps >= 59 && r.p95Ms <= 1000 / 50
+    ? '60 FPS (stretch goal)'
+    : r.medianFps >= 30 && r.p95Ms <= 1000 / 30
+      ? 'stable 30 FPS'
+      : 'below the 30 FPS target';
+
+const lines = [
+  '# Performance',
+  '',
+  `Generated by \`npm run bench\`${quick ? ' **in quick mode (short windows): not a valid measurement**' : ''} on ${new Date().toISOString().slice(0, 10)}. Numbers vary between runs and machines; rerun rather than edit.`,
+  '',
+  '## Setup',
+  '',
+  `- CPU: ${cpuModel()}, ${os.cpus().length} threads, ${Math.round(os.totalmem() / 2 ** 30)} GB RAM`,
+  `- GPU (WebGL renderer): ${gpu}`,
+  `- OS: ${os.type()} ${os.release()}`,
+  `- Browser: Chrome ${browserVersion}, ${headed ? 'visible window' : 'headless'} with GPU acceleration`,
+  `- Resolution: ${VIEWPORT.width}×${VIEWPORT.height}, device pixel ratio 1`,
+  `- Method: production build, seed \`riverbend\`, ${WARMUP_S} s warm-up then ${MEASURE_S} s of frames timed with requestAnimationFrame. Simulation speed is ticks run per wall-clock second (target: 10 per second at 1×).`,
+  '',
+  '## Results',
+  '',
+  '| Scenario | Median FPS | Mean FPS | 95th-percentile frame time | Worst frame | Simulation ticks/s (target) | Result | Notes |',
+  '|---|---|---|---|---|---|---|---|',
+  ...results.map(
+    (r) =>
+      `| ${r.scenario} | ${fmt(r.medianFps)} | ${fmt(r.meanFps)} | ${fmt(r.p95Ms)} ms | ${fmt(r.worstMs)} ms | ${fmt(r.ticksPerSecond)} (${r.target}) | ${verdict(r)} | ${r.note}; ${r.frames} frames |`,
+  ),
+  '',
+  '"Stable 30 FPS" means a median of at least 30 FPS with 95% of frames within 33.3 ms. The display refresh rate caps the frame rate (60 Hz here).',
+  '',
+  '## Untested',
+  '',
+  '- Phones and tablets (no device available)',
+  '- Other GPUs, including discrete graphics and older integrated chips',
+  '- Firefox and Safari',
+  '- Resolutions above 1080p and device pixel ratios above 1 (the renderer caps pixel ratio at 1.75)',
+  '',
+];
+writeFileSync(OUT, lines.join('\n'));
+console.log(lines.join('\n'));
+console.log(`Wrote ${OUT}`);

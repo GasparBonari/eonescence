@@ -1,4 +1,6 @@
-import { useAppStore } from '../state/store';
+import { COMMAND_MESSAGES } from '../sim';
+import { placementProblemAt, useAppStore } from '../state/store';
+import { placePhrase } from './describe';
 import { FoodIcon, PointerIcon, RainIcon, SunIcon } from './icons';
 
 function Uses({ left }: { left: number }) {
@@ -14,6 +16,13 @@ export function ToolBar() {
   const rainBurst = useAppStore((s) => s.rainBurst);
   const over = challenge !== null && challenge.status !== 'playing';
   const dropsLeft = challenge?.dropsLeft ?? Infinity;
+  const world = useAppStore((s) => s.world);
+  const keyboardCell = useAppStore((s) => s.placementCell);
+  const problem = keyboardCell !== null ? placementProblemAt(keyboardCell) : null;
+  const announcement =
+    world && keyboardCell !== null
+      ? `Drop ${placePhrase(world.terrain, keyboardCell)}: ${problem ? COMMAND_MESSAGES[problem] : 'press Enter to drop'}`
+      : '';
 
   return (
     <nav className="tool-bar panel" aria-label="Tools">
@@ -26,7 +35,9 @@ export function ToolBar() {
         aria-pressed={tool === 'addFood'}
         disabled={over || dropsLeft <= 0}
         onClick={() => setTool(tool === 'addFood' ? 'select' : 'addFood')}
-        title="Drop 12 portions of food (Escape to cancel)"
+        title="Drop 12 portions of food: click the map, or use the arrow keys and Enter (Escape cancels)"
+        aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Enter"
+        data-add-food
       >
         <FoodIcon />
         <span>Add food</span>
@@ -66,6 +77,12 @@ export function ToolBar() {
           </button>
         </>
       )}
+      {tool === 'addFood' && (
+        <p className="tool-hint panel">Click the map, or move with the arrow keys and press Enter.</p>
+      )}
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
     </nav>
   );
 }

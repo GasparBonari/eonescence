@@ -5,6 +5,7 @@ import type { Group } from 'three';
 import { cellX, cellZ } from '../sim';
 import { useAppStore } from '../state/store';
 import { MINT } from './palette';
+import { useHtmlPortal } from './htmlPortal';
 import { interpolatedPosition } from './positions';
 
 const MIRA = 0;
@@ -37,9 +38,10 @@ function NameTag({
   hidden: boolean;
 }) {
   const ref = useFollow(id);
+  const portal = useHtmlPortal();
   return (
     <group ref={ref}>
-      <Html position={[0, 1.55, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+      <Html position={[0, 1.55, 0]} center portal={portal} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
         <div className={emphasis ? 'name-tag selected' : 'name-tag'} style={{ display: hidden ? 'none' : undefined }}>
           {name}
         </div>

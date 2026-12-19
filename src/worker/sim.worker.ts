@@ -242,12 +242,26 @@ function stepExperiment(ticks: number): void {
   }
 }
 
+/** Stops the engine after an error and tells the page, which offers a restart. */
+function fail(error: unknown): void {
+  world = null;
+  experiment = null;
+  post({ type: 'fatal', message: error instanceof Error ? error.message : String(error) });
+}
+
 self.onmessage = (event: MessageEvent<Command>) => {
-  const command = event.data;
+  try {
+    handle(event.data);
+  } catch (error) {
+    fail(error);
+  }
+};
+
+function handle(command: Command): void {
   switch (command.type) {
     case 'init':
       experiment = null;
-      void init(command.seed, command.mode, command.resume);
+      init(command.seed, command.mode, command.resume).catch(fail);
       break;
     case 'setPaused':
       paused = command.paused;
@@ -283,9 +297,17 @@ self.onmessage = (event: MessageEvent<Command>) => {
       break;
     }
   }
-};
+}
 
 setInterval(() => {
+  try {
+    tickLoop();
+  } catch (error) {
+    fail(error);
+  }
+}, SNAPSHOT_INTERVAL_MS);
+
+function tickLoop(): void {
   const now = performance.now();
   const elapsed = Math.min(now - lastTime, MAX_CATCH_UP_MS);
   lastTime = now;
@@ -305,4 +327,4 @@ setInterval(() => {
   }
   if (world.tick !== lastSentTick) sendSnapshot(world);
   if (isOver(world) || now - lastSaveTime >= AUTOSAVE_INTERVAL_MS) void autosave(world);
-}, SNAPSHOT_INTERVAL_MS);
+}

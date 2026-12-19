@@ -54,6 +54,17 @@ export function VillagerPanel() {
           <CloseIcon />
         </button>
       </div>
+      {/* Keyboard and screen reader route to every villager, not just the one under the pointer. */}
+      <label className="villager-picker">
+        <span>Show</span>
+        <select aria-label="Villager to show" value={selectedId} onChange={(e) => select(Number(e.target.value))}>
+          {world.villagers.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
+          ))}
+        </select>
+      </label>
       {detail && (
         <>
           <p className="task" data-testid="task">

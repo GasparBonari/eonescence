@@ -2,6 +2,48 @@
 
 Short log for continuing between sessions. Newest first.
 
+## 2026-12-19 · Session 5: Milestone 4, first part (in progress)
+
+**Done**
+
+- **How it learns** panel (native dialog: focus trapped, Escape closes). It explains what is learned, how a choice is made and scored, the method's name, the measured results and the limits. The numbers come from `src/generated/learningSummary.ts`, which `npm run compare` writes from the same runs as the report. Opened from the village card and from Learned preferences.
+- **Keyboard**: with Add food armed, the arrow keys move the drop preview (Shift for three cells) and Enter drops it, with a visible hint and a screen-reader announcement of the place and whether it's allowed. A villager picker in the panel reaches all 50 villagers. The end screen focuses Retry.
+- **Errors and loading**: a loading screen until the first world arrives, a restart screen for worker or render errors (Reload, or discard the autosave and reload), and an explanation when WebGL is unavailable.
+- **Phones**: the opening prompt wraps instead of running off the screen, panels draw above scene labels, the village card hides while the villager sheet is open, and following keeps the villager in the strip above the sheet.
+- **Bug fixed**: Mira's always-on label had stopped appearing (drei `<Html>` remount race, since milestone 3). Labels now get a fixed container, and the first browser test checks the label.
+- **Benchmark**: `npm run bench` builds, serves and measures the app in Chrome with the GPU, then writes `docs/reports/performance.md`.
+- **Deployment**: relative asset paths, so the build works under any subpath (checked under `/eonescence/`). `docs/DEPLOYMENT.md` covers free static hosts and a GitHub Pages workflow that is documented but not added. Nothing published.
+- Contrast check of the colour tokens: every text colour is at least 6:1 against the panel surfaces (WCAG AA needs 4.5:1).
+
+**Measured** (docs/reports/performance.md: i7-1355U with Iris Xe, Chrome 158 headless with the GPU, 1920×1080, 10 s warm-up then 60 s)
+
+- Village at 1×: median 59.9 FPS, p95 frame 16.7 ms, 10.0 ticks/s (target 10).
+- Village at 4×: median 59.9 FPS, p95 16.7 ms, 40.0 ticks/s (target 40).
+- Side-by-side experiment at 1×: median 59.9 FPS (mean 58.5), p95 16.8 ms, both worlds at 10 ticks/s; it stayed side by side.
+- All three meet the 60 FPS stretch goal on this laptop, which is the brief's target device. The frame rate is capped by a 60 Hz frame clock, so headroom above 60 is unknown. Phones, other GPUs, Firefox and Safari are untested.
+
+**Verified**
+
+- `npm run check`: typecheck, lint, 50 unit tests.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: **14 browser tests** (new: restart screen on a worker error, no-WebGL message, How it learns with measured text and Escape, food drop and villager choice by keyboard alone, Mira's label present).
+- Screenshots at 1440×900 and 390×844: How it learns, phone follow view, prompt, experiment.
+
+**Known issues / notes**
+
+- Arrow keys move the drop along the map's axes, which match the screen only in the default camera direction.
+- Polish of animation and lighting is not started.
+- The experiment panel on phones still scrolls to reach the third chart and the table.
+- Bundle over 500 kB (Vite warning); loading is fast locally, so code-splitting is not done.
+- Assets are still procedural; getting the CC0 kits is still the user's call.
+
+## Next: milestone 4, remaining
+
+1. Polish: animation and lighting pass (keep behaviour honest: animate only real activities).
+2. Phones: a more compact experiment panel; arrow keys relative to the camera direction.
+3. Assets: swap in CC0 kits if the user chooses how to get them; credits in README.
+4. Optional: code-split drei and the experiment view if loading time matters on slower connections.
+5. Final release check: build, preview, full test suite, benchmark, docs.
+
 ## 2026-12-19 · Session 4: Milestone 3, a reason to replay ✅
 
 **Done**
@@ -33,16 +75,6 @@ Short log for continuing between sessions. Newest first.
 - The Mira label still draws over the phone bottom sheet, and the opening prompt is cut off at the edges on phones (from session 3).
 - Production bundle is over 500 kB (Vite warning). Code-splitting is a milestone 4 item if loading needs it.
 - Assets: still procedural; how to get the CC0 kits is still the user's call.
-
-## Next: milestone 4 · Portfolio release
-
-1. **"How it learns" panel**: the measured comparison and its limits, from the generated report (learning avoids the harmful berry but barely changes survival).
-2. **Performance**: 60-second runs after warm-up at 1× and 4×, then the split experiment view. Report hardware, browser, resolution, median FPS, p95 frame time, ticks per second; mark unavailable devices untested. Add a benchmark script.
-3. **Polish**: animation, lighting, loading state, error handling (worker crash, WebGL unavailable).
-4. **Accessibility**: keyboard paths through tools, panels and the end screen; screen reader labels; reduced motion; contrast check.
-5. **Mobile**: Mira label vs bottom sheet, opening prompt width, follow offset above the sheet, a more compact experiment panel.
-6. **Assets**: swap in CC0 kits if the user chooses a way to get them; credits in README.
-7. Verify the built app locally and document deployment without publishing.
 
 ## 2026-12-19 · Session 3: Milestone 2, visible learning ✅
 

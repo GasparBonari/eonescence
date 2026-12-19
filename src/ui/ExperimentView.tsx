@@ -68,6 +68,7 @@ export function ExperimentView() {
               aria-valuemin={0}
               aria-valuemax={days}
               aria-valuenow={daysRun}
+              data-ticks={experiment.ticksRun}
             >
               <div className="fill" style={{ width: `${(experiment.ticksRun / experiment.totalTicks) * 100}%` }} />
             </div>

@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import {
   COMMAND_MESSAGES,
+  cellI,
+  cellIndex,
+  cellJ,
+  inBounds,
+  placementProblem,
+  type PlacementProblem,
   TICKS_PER_DAY,
   type BranchSample,
   type ChallengeState,
@@ -9,7 +15,7 @@ import {
   type WorldStats,
 } from '../sim';
 import type { PatchInfo, Speed, StaticWorld, VillagerDetail, WorldMode } from '../worker/protocol';
-import { initWorld, sendCommand, sendWorldCommand } from './simBridge';
+import { frames, initWorld, sendCommand, sendWorldCommand } from './simBridge';
 
 export type Tool = 'select' | 'addFood';
 export type View = 'world' | 'experiment';
@@ -36,6 +42,8 @@ interface AppState {
   selectedId: number | null;
   following: boolean;
   tool: Tool;
+  /** The drop preview moved with the keyboard (arrow keys); null when the pointer leads. */
+  placementCell: number | null;
   toast: { id: number; text: string } | null;
   promptDismissed: boolean;
   challenge: ChallengeState | null;
@@ -46,6 +54,10 @@ interface AppState {
   experimentSide: 'a' | 'b';
   /** True when the split view measured too slow and fell back to one view. */
   experimentSlow: boolean;
+  /** Set when the simulation or the page failed; the app shows a restart screen. */
+  fatal: string | null;
+  howItLearnsOpen: boolean;
+  setHowItLearnsOpen: (open: boolean) => void;
 
   startExperiment: () => void;
   restartExperiment: () => void;
@@ -59,6 +71,9 @@ interface AppState {
   select: (id: number | null) => void;
   setFollowing: (following: boolean) => void;
   setTool: (tool: Tool) => void;
+  /** Moves the keyboard drop preview by whole cells, starting from the plaza. */
+  movePlacement: (di: number, dj: number) => void;
+  setPlacementCell: (cell: number | null) => void;
   placeFood: (cell: number) => void;
   setWeather: (weather: Weather) => void;
   rainBurst: () => void;
@@ -79,6 +94,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   selectedId: null,
   following: false,
   tool: 'select',
+  placementCell: null,
   toast: null,
   promptDismissed: false,
   challenge: null,
@@ -87,6 +103,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
   experiment: null,
   experimentSide: 'b',
   experimentSlow: false,
+  fatal: null,
+  howItLearnsOpen: false,
+  setHowItLearnsOpen: (howItLearnsOpen) => set({ howItLearnsOpen }),
 
   startExperiment: () => {
     get().select(null);
@@ -141,7 +160,16 @@ export const useAppStore = create<AppState>()((set, get) => ({
     sendCommand({ type: 'select', id: selectedId });
   },
   setFollowing: (following) => set({ following }),
-  setTool: (tool) => set({ tool }),
+  setTool: (tool) => set({ tool, placementCell: null }),
+  movePlacement: (di, dj) => {
+    const { world, placementCell } = get();
+    if (!world) return;
+    const from = placementCell ?? world.terrain.plaza;
+    const i = cellI(from) + di;
+    const j = cellJ(from) + dj;
+    if (inBounds(i, j)) set({ placementCell: cellIndex(i, j) });
+  },
+  setPlacementCell: (placementCell) => set({ placementCell }),
   placeFood: (cell) => {
     void sendWorldCommand({ type: 'placeFood', cell }).then((result) => {
       if (!result.ok) get().showToast(COMMAND_MESSAGES[result.problem]);
@@ -162,3 +190,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
 }));
 
 export const selectDay = (s: AppState): number => Math.floor(s.tick / TICKS_PER_DAY) + 1;
+
+/** Why food can't be dropped on this cell right now, or null if it can. Shared by pointer and keyboard. */
+export function placementProblemAt(cell: number): PlacementProblem | null {
+  const { world, patches } = useAppStore.getState();
+  if (!world) return 'outOfBounds';
+  const portions = frames.portions;
+  const food = patches.filter((p) => (portions?.[p.id] ?? 0) >= 0).map((p) => p.cell);
+  return placementProblem(world.terrain.cells, food, frames.reachable ?? new Uint8Array(0), cell);
+}

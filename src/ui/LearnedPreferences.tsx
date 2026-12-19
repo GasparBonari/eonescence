@@ -1,6 +1,7 @@
 import { FORAGE_ACTIONS, HUNGER_BANDS, hungerBand } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import { ACTION_LABELS, BAND_LABELS, decisionText, illnessText, signed, updateText } from './describe';
+import { HowItLearnsButton } from './HowItLearns';
 
 /**
  * The villager's own learned values and its last decision. Everything shown is
@@ -16,7 +17,10 @@ export function LearnedPreferences({ name, detail }: { name: string; detail: Vil
 
   return (
     <section aria-label="Learned preferences" data-testid="learned">
-      <h3>Learned preferences</h3>
+      <div className="section-head">
+        <h3>Learned preferences</h3>
+        <HowItLearnsButton className="link small" />
+      </div>
       <table className="q-table">
         <thead>
           <tr>

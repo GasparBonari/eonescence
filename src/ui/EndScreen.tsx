@@ -45,7 +45,8 @@ export function EndScreen() {
           </ol>
         )}
         <div className="end-actions">
-          <button type="button" className="primary" onClick={() => startWorld(world.seed, 'challenge')}>
+          {/* The dialog takes focus, so keyboard users land on its first action. */}
+          <button type="button" className="primary" autoFocus onClick={() => startWorld(world.seed, 'challenge')}>
             Retry this world
           </button>
           <button type="button" onClick={() => startWorld(randomSeed(), 'challenge')}>

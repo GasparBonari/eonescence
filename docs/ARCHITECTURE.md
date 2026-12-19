@@ -8,11 +8,13 @@ src/
   worker/     Runs the engine in a Web Worker: scheduling, typed messages, snapshots.
   state/      Main-thread bridge to the worker, and the Zustand store for UI state.
   scene/      React Three Fiber scene: terrain, villagers, lights, camera.
-  ui/         HTML overlay: panels, controls, keyboard shortcuts.
+  ui/         HTML overlay: panels, controls, keyboard shortcuts, loading and error screens.
+  generated/  Written by scripts (do not edit): the How it learns numbers from `npm run compare`.
   storage/    IndexedDB autosave (one slot).
-scripts/      Headless tools run with Node (`npm run compare`, `npm run balance`), through Vite's module runner.
+scripts/      Node tools: `compare` and `balance` (headless, through Vite's module runner) and
+              `bench` (drives the production build in Chrome with Playwright).
 e2e/          Playwright browser tests.
-docs/         Brief, architecture, decisions, progress. `docs/reports/` holds generated reports.
+docs/         Brief, architecture, decisions, progress, deployment. `docs/reports/` holds generated reports.
 ```
 
 ## Engine modules (`src/sim`)
@@ -59,7 +61,9 @@ docs/         Brief, architecture, decisions, progress. `docs/reports/` holds ge
 
 - Everything repeated is instanced: cottages are 5 draw calls, villagers 5, trees and rocks a handful.
 - Drought visuals (ground, wheat, canopies, hills, water level) read `frames.droughtLevel`, which eases in the engine. They never use their own timer.
-- drei `<Html>` labels create their own React root. Unmounting one mid-render races with React and crashed in production, so labels are **always mounted and hidden** instead of conditionally rendered.
+- drei `<Html>` labels create their own React root. Unmounting one mid-render races with React and crashed in production, so labels are **always mounted and hidden** instead of conditionally rendered. They also get a fixed container from `useHtmlPortal()`: when `<Html>`'s default container changed after mount it remounted into the same element, and the late unmount emptied the label.
+- The HTML overlay (`.overlay`, z-index 20) sits above the labels (`zIndexRange` up to 10), so panels cover them.
+- On phones, following a villager shifts the projection with `camera.setViewOffset` so the villager sits above the bottom sheet (`CameraRig.tsx`).
 - Decoration (tree placement, colour variation, river flecks) uses its own `decor/*` random streams, so it never shifts the simulation.
 
 ### Experiment rendering
@@ -99,6 +103,11 @@ A choice opens a `PendingChoice` on the villager (saved with the world). It reso
 ## The Long Dry
 
 `world.challenge` holds the charges left, any rain burst in progress, and the status. `updateChallengeWeather` applies the fixed drought schedule (days 6–24) at the start of each tick; `checkChallengeEnd` runs after it and ends the run below 40 alive or at the end of day 30. Once over, `step` does nothing. Commands check `challengeProblem` first, so refused drops and bursts return a reason. `npm run balance` plays the three strategies on 20 seeds and writes `docs/reports/long-dry-balance.md`.
+
+## Failures
+
+- The worker wraps its message handler, tick loop and start-up; an exception stops the engine and posts `fatal` with the message. The bridge also listens for the worker's `error` events. Either sets `fatal` in the store, and the app shows a restart screen (Reload, or discard the autosave and reload).
+- An error boundary around the app catches render errors the same way. Without WebGL the app explains that instead of mounting the canvas.
 
 ## Timing
 

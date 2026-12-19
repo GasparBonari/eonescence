@@ -1,17 +1,9 @@
 import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { useState } from 'react';
-import {
-  FOOD_DROP_NOTICE_RADIUS,
-  COMMAND_MESSAGES,
-  cellAt,
-  cellX,
-  cellZ,
-  placementProblem,
-  MAP_HALF_SIZE,
-} from '../sim';
-import { frames } from '../state/simBridge';
-import { useAppStore } from '../state/store';
+import { FOOD_DROP_NOTICE_RADIUS, COMMAND_MESSAGES, cellAt, cellX, cellZ, MAP_HALF_SIZE } from '../sim';
+import { placementProblemAt, useAppStore } from '../state/store';
+import { useHtmlPortal } from './htmlPortal';
 import { INVALID, MINT } from './palette';
 
 const DRAG_THRESHOLD_PX = 5;
@@ -24,19 +16,21 @@ export function GroundInput() {
   const tool = useAppStore((s) => s.tool);
   const patches = useAppStore((s) => s.patches);
   const world = useAppStore((s) => s.world);
-  const [hover, setHover] = useState<number | null>(null);
+  const keyboardCell = useAppStore((s) => s.placementCell);
+  const [pointerCell, setPointerCell] = useState<number | null>(null);
+  const portal = useHtmlPortal();
 
   if (!world) return null;
-
-  const problemAt = (cell: number) => {
-    const portions = frames.portions;
-    const food = patches.filter((p) => (portions?.[p.id] ?? 0) >= 0).map((p) => p.cell);
-    return placementProblem(world.terrain.cells, food, frames.reachable ?? new Uint8Array(0), cell);
-  };
+  // Re-render when food changes, since that changes which cells are free.
+  void patches;
+  const problemAt = placementProblemAt;
+  const hover = keyboardCell ?? pointerCell;
 
   const onMove = (e: ThreeEvent<PointerEvent>) => {
     if (tool !== 'addFood') return;
-    setHover(cellAt(e.point.x, e.point.z));
+    // The pointer takes over from the keyboard preview.
+    if (useAppStore.getState().placementCell !== null) useAppStore.getState().setPlacementCell(null);
+    setPointerCell(cellAt(e.point.x, e.point.z));
   };
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
@@ -62,7 +56,7 @@ export function GroundInput() {
         rotation-x={-Math.PI / 2}
         position-y={0.01}
         onPointerMove={onMove}
-        onPointerOut={() => setHover(null)}
+        onPointerOut={() => setPointerCell(null)}
         onClick={onClick}
       >
         <planeGeometry args={[MAP_HALF_SIZE * 2, MAP_HALF_SIZE * 2]} />
@@ -82,7 +76,7 @@ export function GroundInput() {
           <meshStandardMaterial color={colour} transparent opacity={0.6} />
         </mesh>
         {/* Always mounted (see Selection.tsx): hidden rather than removed. */}
-        <Html position={[0, 0.9, 0]} center style={{ pointerEvents: 'none' }}>
+        <Html position={[0, 0.9, 0]} center portal={portal} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
           <div
             className={problem ? 'place-hint invalid' : 'place-hint'}
             style={{ display: showing ? undefined : 'none' }}

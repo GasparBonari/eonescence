@@ -20,6 +20,8 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   await page.goto('/');
   await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await expect(page.getByText('Try a drought. Can Mira still find food?')).toBeVisible();
+  // Mira is always labelled (a label whose root remounted used to render empty).
+  await expect(page.locator('.name-tag', { hasText: 'Mira' })).toBeVisible();
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeVisible();
@@ -79,7 +81,7 @@ test('Find Mira opens her panel with real needs and follows her', async ({ page 
 test("Mira's learned preferences show a real decision and the value it changed", async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Find Mira' }).click();
-  await page.getByRole('combobox').selectOption('4');
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   const learned = page.getByRole('region', { name: 'Learned preferences' });
   await expect(learned.getByRole('row')).toHaveCount(3);
   // Mira decides what to seek once she is hungry, and the value moves once the trip is over.
@@ -126,7 +128,7 @@ test('The Long Dry shows its goal and counts down the food drops', async ({ page
 test('reloading resumes the saved world instead of starting over', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
-  await page.getByRole('combobox').selectOption('4');
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   const day = page.getByTestId('day');
   await expect.poll(async () => Number(await day.getAttribute('data-tick')), { timeout: 20_000 }).toBeGreaterThan(150);
   await page.keyboard.press('Space'); // pausing saves
@@ -140,7 +142,7 @@ test('reloading resumes the saved world instead of starting over', async ({ page
 test('comparing worlds runs both branches while the village waits', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
-  await page.getByRole('combobox').selectOption('4');
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   await expect.poll(() => currentTick(page)).toBeGreaterThan(20);
 
   const before = await currentTick(page);
@@ -156,4 +158,66 @@ test('comparing worlds runs both branches while the village waits', async ({ pag
   await expect(page.getByTestId('day')).toBeVisible();
   // At 4× the village would have gone 180+ ticks further had it kept running.
   expect((await currentTick(page)) - before).toBeLessThan(60);
+});
+
+test('a simulation failure shows a restart screen with the error', async ({ page }) => {
+  // A worker that reports an uncaught error 1.5 s after starting (browser code, so passed as text).
+  await page.addInitScript({
+    content: `{
+      const RealWorker = window.Worker;
+      window.Worker = class extends RealWorker {
+        constructor(url, options) {
+          super(url, options);
+          setTimeout(() => this.dispatchEvent(new ErrorEvent('error', { message: 'test failure' })), 1500);
+        }
+      };
+    }`,
+  });
+  await page.goto('/');
+  const dialog = page.getByRole('alertdialog', { name: 'Riverbend stopped' });
+  await expect(dialog).toContainText('Error: test failure');
+  await expect(dialog.getByRole('button', { name: 'Reload' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Discard the save and start again' })).toBeVisible();
+});
+
+test('without WebGL the page explains why nothing is drawn', async ({ page }) => {
+  await page.addInitScript({ content: 'HTMLCanvasElement.prototype.getContext = () => null;' });
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('Riverbend needs WebGL');
+});
+
+test('How it learns shows the measured comparison and closes with Escape', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'How it learns' }).click();
+  const dialog = page.getByRole('dialog', { name: 'How it learns' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/chose the hardy berry in \d+\.\d% of choices on days 1–10/);
+  await expect(dialog).toContainText('tabular Q-learning in bandit form');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('food can be dropped and villagers chosen with the keyboard alone', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  const addFood = page.getByRole('button', { name: 'Add food' });
+  await addFood.focus();
+  await page.keyboard.press('Enter');
+  await expect(addFood).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('move with the arrow keys and press Enter')).toBeVisible();
+  // From the plaza, step until the announcement says the cell accepts food, then drop it.
+  const announcement = page.locator('.tool-bar [aria-live="polite"]');
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press(i % 2 ? 'ArrowRight' : 'ArrowDown');
+    if ((await announcement.textContent())?.includes('press Enter to drop')) break;
+  }
+  await expect(announcement).toContainText('press Enter to drop');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('food')).toContainText('12 dropped');
+
+  await page.getByRole('button', { name: 'Select' }).click();
+  await page.getByRole('button', { name: 'Inspect' }).click();
+  const picker = page.getByRole('combobox', { name: 'Villager to show' });
+  await picker.selectOption({ index: 5 });
+  await expect(page.getByRole('complementary')).not.toHaveAccessibleName('Selected villager: Mira');
 });

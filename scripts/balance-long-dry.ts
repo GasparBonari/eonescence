@@ -78,7 +78,11 @@ const exceptions = SEEDS.flatMap((seed, i) => {
   return notes.length ? [`\`${seed}\`: ${notes.join('; ')}`] : [];
 });
 out();
-out(exceptions.length ? `**Seeds against the pattern:** ${exceptions.join('. ')}.` : '**Seeds against the pattern:** none.');
+out(
+  exceptions.length
+    ? `**Seeds against the pattern:** ${exceptions.join('. ')}.`
+    : '**Seeds against the pattern:** none.',
+);
 out();
 out('<details><summary>Every seed</summary>');
 out();

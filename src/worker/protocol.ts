@@ -108,6 +108,8 @@ export type WorkerMessage =
   | { type: 'ready'; world: StaticWorld; resumed: boolean }
   /** Something the player should know, e.g. that saving isn't available. */
   | { type: 'notice'; text: string }
+  /** The engine threw. The worker has stopped stepping; the page offers a restart. */
+  | { type: 'fatal'; message: string }
   | {
       type: 'snapshot';
       tick: number;
