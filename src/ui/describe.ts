@@ -6,10 +6,10 @@ import {
   DROUGHT_END_TICK,
   DROUGHT_START_TICK,
   HIGH_HUNGER,
+  FORAGE_ACTIONS,
   RANDOM_TRY_CHANCE,
   REGIONS,
   TICKS_PER_DAY,
-  type BerryColour,
   type ChallengeState,
   type DeathCause,
   type FoodKind,
@@ -20,6 +20,7 @@ import {
   type LoggedCommand,
   type RegionId,
   type Terrain,
+  type ValueTable,
   type VillagerEvent,
 } from '../sim';
 import type { PatchInfo, VillagerDetail } from '../worker/protocol';
@@ -94,11 +95,22 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
 // ── Learning ────────────────────────────────────────────────────────────────
 
 export const ACTION_LABELS: Record<ForageAction, string> = { amber: 'Amber', violet: 'Violet', explore: 'Explore' };
-export const BAND_LABELS: Record<HungerBand, string> = {
-  low: `Hunger below ${HIGH_HUNGER}`,
-  high: `Hunger ${HIGH_HUNGER}+`,
+/** The two hunger levels the learning tells apart. */
+export const BAND_LABELS: Record<HungerBand, string> = { low: 'Less hungry', high: 'Very hungry' };
+export const BAND_RANGES: Record<HungerBand, string> = {
+  low: `hunger below ${HIGH_HUNGER}`,
+  high: `hunger ${HIGH_HUNGER} or more`,
 };
-const BAND_PHRASE: Record<HungerBand, string> = { low: 'when hunger is low', high: 'when hunger is high' };
+const OPTION_NAMES: Record<ForageAction, string> = {
+  amber: 'amber berries',
+  violet: 'violet berries',
+  explore: 'searching for new food',
+};
+const CHOICE_NAMES: Record<ForageAction, string> = {
+  amber: 'amber berries',
+  violet: 'violet berries',
+  explore: 'to search for new food',
+};
 
 /** A value in reward points with an explicit sign, e.g. +0.8 or −2.1. */
 export function signed(x: number, digits = 1): string {
@@ -106,8 +118,13 @@ export function signed(x: number, digits = 1): string {
   return `${rounded < 0 ? '−' : '+'}${Math.abs(rounded).toFixed(digits)}`;
 }
 
-function actionPhrase(a: ForageAction): string {
-  return a === 'explore' ? 'to explore' : a;
+function listText(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 function knownText(valid: readonly ForageAction[]): string {
@@ -117,57 +134,82 @@ function knownText(valid: readonly ForageAction[]): string {
   return 'knew of amber and violet berries';
 }
 
-/** The last foraging decision, in sentences built from the values it was made with. */
-export function decisionText(name: string, d: ForageDecision): string[] {
-  const lines = [`Day ${dayOf(d.tick)}: hunger ${Math.round(d.hunger)}, and ${name} ${knownText(d.valid)}.`];
-  if (d.valid.length === 1) {
-    lines.push('Exploring was the only option, so there was no choice to learn from.');
-    return lines;
+/** One sentence on what a villager's learned values say at one hunger level. */
+export function preferenceSummary(
+  name: string,
+  band: HungerBand,
+  learning: { values: ValueTable; tries: ValueTable; seen: ValueTable },
+): string {
+  const when = `When ${BAND_LABELS[band].toLowerCase()}`;
+  const tried = FORAGE_ACTIONS.filter((a) => learning.tries[band][a] + learning.seen[band][a] > 0);
+  if (tried.length === 0) return `${when}, ${name} hasn't learned anything yet. Every option starts at 0.`;
+  const v = learning.values[band];
+  const best = tried.reduce((a, b) => (v[b] > v[a] ? b : a));
+  if (v[best] > 0.05) {
+    const avoided = tried.filter((a) => a !== best && v[a] < -0.05).map((a) => OPTION_NAMES[a]);
+    return `${when}, ${name} expects the most from ${OPTION_NAMES[best]}${avoided.length ? ` and avoids ${listText(avoided)}` : ''}.`;
   }
-  lines.push(
-    `Values ${BAND_PHRASE[d.band]}: ${d.valid.map((a) => `${ACTION_LABELS[a].toLowerCase()} ${signed(d.values[a])}`).join(', ')}.`,
-  );
+  const untried = tried.length < FORAGE_ACTIONS.length ? ' Untried options still count as 0.' : '';
+  return `${when}, nothing has gone well for ${name} yet: ${OPTION_NAMES[best]} ${best === 'explore' ? 'looks' : 'look'} least bad.${untried}`;
+}
+
+/** What a berry has done to the villager so far, e.g. "So far: ill after 3 of 4 portions". */
+export function berryRecord(eaten: { portions: number; ill: number }, mealsSeen = 0): string {
+  if (eaten.portions === 0) {
+    if (mealsSeen === 0) return 'Not eaten yet';
+    return `Not eaten yet; learned from ${mealsSeen === 1 ? "a neighbour's meal" : `${mealsSeen} neighbours' meals`}`;
+  }
+  if (eaten.ill === 0) return `So far: ${plural(eaten.portions, 'portion', 'portions')}, never ill`;
+  return `So far: ill after ${eaten.ill} of ${plural(eaten.portions, 'portion', 'portions')}`;
+}
+
+/** The last food choice, from the values it was made with: what was chosen and why, then the context. */
+export function choiceText(name: string, d: ForageDecision): { main: string; context: string } {
+  const hunger = `Hunger ${Math.round(d.hunger)}, ${knownText(d.valid)}.`;
+  if (d.valid.length === 1) {
+    return {
+      main: `Searched for new food: ${name} knew of no berries, so there was nothing to choose between and nothing to learn.`,
+      context: hunger,
+    };
+  }
+  const values = `Values then: ${d.valid.map((a) => `${ACTION_LABELS[a].toLowerCase()} ${signed(d.values[a])}`).join(', ')}.`;
+  let main: string;
   if (d.random) {
-    lines.push(
-      `${name} made a random try and chose ${actionPhrase(d.action)} (${Math.round(RANDOM_TRY_CHANCE * 100)}% of choices are random, so other options keep getting tested).`,
-    );
+    main = `Made a random try: ${CHOICE_NAMES[d.action]}. ${Math.round(RANDOM_TRY_CHANCE * 100)}% of choices are random, so other options keep getting tested.`;
   } else {
     const best = d.values[d.action];
     const tied = d.valid.filter((a) => d.values[a] === best).length > 1;
-    lines.push(
-      tied
-        ? `${name} chose ${actionPhrase(d.action)}: tied for the highest value, picked at random.`
-        : `${name} chose ${actionPhrase(d.action)}, the highest value.`,
-    );
+    main = tied
+      ? `Chose ${CHOICE_NAMES[d.action]}: tied for the highest value, picked at random.`
+      : `Chose ${CHOICE_NAMES[d.action]}, the highest value.`;
   }
-  return lines;
+  return { main, context: `${hunger} ${values}` };
 }
 
 function hungerChange(reduced: number): string {
   const r = Math.round(reduced);
-  return r >= 0 ? `hunger −${r}` : `hunger +${-r}`;
+  if (r === 0) return 'hunger unchanged';
+  return r > 0 ? `hunger −${r}` : `hunger +${-r}`;
 }
 
-/** What one learning update measured and how the value moved. */
+/** What one learning update measured (`detail`) and how the value moved (`headline`). */
 export function updateText(
   u: LearningUpdate,
   nameOf: (id: number) => string = () => 'a neighbour',
 ): { headline: string; detail: string } {
-  const headline = `${ACTION_LABELS[u.action]} ${BAND_PHRASE[u.band]}: ${signed(u.before)} → ${signed(u.after)}`;
-  const health = u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : '';
-  const portions = `${u.portions} ${u.portions === 1 ? 'portion' : 'portions'}`;
+  const headline = `${ACTION_LABELS[u.action]}, ${BAND_LABELS[u.band].toLowerCase()}: ${signed(u.before)} → ${signed(u.after)}`;
+  const measured = `${hungerChange(u.hungerReduced)}${u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : ''}, reward ${signed(u.reward)}`;
+  const portions = plural(u.portions, 'portion', 'portions');
   if (u.source === 'neighbour') {
     const who = u.neighbourId === null ? 'a neighbour' : nameOf(u.neighbourId);
+    const of = u.action === 'explore' ? '' : ` of ${OPTION_NAMES[u.action]}`;
     const seenWhat =
       u.outcome === 'died'
-        ? `Saw ${who} die after eating ${portions}`
+        ? `Saw ${who} die after eating ${portions}${of}`
         : u.sickness > 0
-          ? `Saw ${who} fall ill after eating ${portions}`
-          : `Saw ${who} eat ${portions} without falling ill`;
-    return {
-      headline,
-      detail: `${seenWhat} (${hungerChange(u.hungerReduced)}${health}, reward ${signed(u.reward)}). Learned at half the weight of its own meals.`,
-    };
+          ? `Saw ${who} fall ill after eating ${portions}${of}`
+          : `Saw ${who} eat ${portions}${of} without falling ill`;
+    return { headline, detail: `${seenWhat} (${measured}).` };
   }
   let what: string;
   switch (u.outcome) {
@@ -184,22 +226,7 @@ export function updateText(
       what = 'Died before it was over';
       break;
   }
-  return {
-    headline,
-    detail: `${what}. Since the choice: ${hungerChange(u.hungerReduced)}${health}. Reward ${signed(u.reward)}.`,
-  };
-}
-
-/** How often each berry has made the villager ill so far. */
-export function illnessText(
-  name: string,
-  eaten: Record<BerryColour, { portions: number; ill: number }>,
-): string | null {
-  const parts = (['amber', 'violet'] as const)
-    .filter((c) => eaten[c].portions > 0)
-    .map((c) => `${c} ${eaten[c].ill} of ${eaten[c].portions} portions`);
-  if (parts.length === 0) return null;
-  return `So far ${name} has felt ill after ${parts.join(' and ')}.`;
+  return { headline, detail: `${what} (${measured}).` };
 }
 
 // ── The Long Dry ────────────────────────────────────────────────────────────

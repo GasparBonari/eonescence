@@ -52,13 +52,28 @@ export function VillagerPanel() {
     : null;
   const knownFood = detail ? detail.memory.filter((m) => m.portionsSeen > 0).length : 0;
 
+  const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
+
   return (
     <aside className="villager-panel panel" aria-label={`Selected villager: ${info.name}`}>
       <div className="panel-heading">
         <h2>{info.name}</h2>
-        <button type="button" className="icon-button" onClick={() => select(null)} aria-label="Close (Escape)">
-          <CloseIcon />
-        </button>
+        <div className="heading-actions">
+          {detail?.alive && (
+            <button
+              type="button"
+              className="primary small follow"
+              aria-pressed={following}
+              aria-label={following ? `Following ${info.name}` : `Follow ${info.name}`}
+              onClick={() => setFollowing(!following)}
+            >
+              <FollowIcon /> {following ? 'Following' : 'Follow'}
+            </button>
+          )}
+          <button type="button" className="icon-button" onClick={() => select(null)} aria-label="Close (Escape)">
+            <CloseIcon />
+          </button>
+        </div>
       </div>
       {/* Keyboard and screen reader route to every villager, not just the one under the pointer. */}
       <label className="villager-picker">
@@ -83,50 +98,7 @@ export function VillagerPanel() {
               <Need label="Health" value={detail.health} />
             </section>
           )}
-          {detail.alive && scores && (
-            <section aria-label="Next action">
-              <h3>Next action</h3>
-              {(Object.keys(SCORE_LABELS) as (keyof Scores)[]).map((key) => (
-                <div className={key === best ? 'score chosen' : 'score'} key={key}>
-                  <span>{SCORE_LABELS[key]}</span>
-                  <div className="bar">
-                    <div className="fill" style={{ width: `${Math.min(100, (scores[key] / SCORE_MAX) * 100)}%` }} />
-                  </div>
-                  <span className="value">{Math.round(scores[key])}</span>
-                </div>
-              ))}
-              <p className="fine-print">
-                Rule-based utility scores, not probabilities: the highest wins, and the current goal gets +10 so
-                villagers don&apos;t flip-flop. What to seek is learned (below). Remembers {knownFood}{' '}
-                {knownFood === 1 ? 'site' : 'sites'} with food.
-              </p>
-            </section>
-          )}
-          <section aria-label="Traits" className="traits">
-            <h3>Traits{info.created ? ', chosen by you' : ''}</h3>
-            <p className="trait-row">
-              {TRAIT_LABELS.map(([key, label]) => (
-                <span key={key}>
-                  {label} <strong>{info.traits[key].toFixed(1)}×</strong>
-                </span>
-              ))}
-            </p>
-            <details>
-              <summary>What these change</summary>
-              <ul className="fine-print">
-                {TRAIT_LABELS.map(([key, label]) => (
-                  <li key={key}>
-                    {label}: {traitEffects(info.traits)[key]}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </section>
-          <LearnedPreferences
-            name={info.name}
-            detail={detail}
-            nameOf={(id) => world.villagers[id]?.name ?? 'a neighbour'}
-          />
+          <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
           <section aria-label="Recent events">
             <h3>Recent events</h3>
             {detail.events.length === 0 ? (
@@ -135,21 +107,54 @@ export function VillagerPanel() {
               <ol className="events">
                 {[...detail.events]
                   .reverse()
-                  .slice(0, 6)
+                  .slice(0, 5)
                   .map((e, i) => (
                     <li key={`${e.tick}-${i}`}>
-                      <span className="event-day">Day {dayOf(e.tick)}</span>{' '}
-                      {eventText(e, (id) => world.villagers[id]?.name ?? 'a neighbour')}
+                      <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e, nameOf)}
                     </li>
                   ))}
               </ol>
             )}
           </section>
-          {detail.alive && (
-            <button type="button" className="primary" aria-pressed={following} onClick={() => setFollowing(!following)}>
-              <FollowIcon /> {following ? `Following ${info.name}` : `Follow ${info.name}`}
-            </button>
-          )}
+          <details className="how-decides">
+            <summary>How {info.name} decides what to do</summary>
+            {detail.alive && scores && (
+              <section aria-label="Next action">
+                <h3>Next action</h3>
+                {(Object.keys(SCORE_LABELS) as (keyof Scores)[]).map((key) => (
+                  <div className={key === best ? 'score chosen' : 'score'} key={key}>
+                    <span>{SCORE_LABELS[key]}</span>
+                    <div className="bar">
+                      <div className="fill" style={{ width: `${Math.min(100, (scores[key] / SCORE_MAX) * 100)}%` }} />
+                    </div>
+                    <span className="value">{Math.round(scores[key])}</span>
+                  </div>
+                ))}
+                <p className="fine-print">
+                  Fixed rules score each goal from {info.name}&apos;s needs; the highest wins, and the current goal gets
+                  +10 so villagers don&apos;t flip-flop. Only what food to seek is learned. Remembers {knownFood}{' '}
+                  {knownFood === 1 ? 'site' : 'sites'} with food.
+                </p>
+              </section>
+            )}
+            <section aria-label="Traits" className="traits">
+              <h3>Traits{info.created ? ', chosen by you' : ''}</h3>
+              <p className="trait-row">
+                {TRAIT_LABELS.map(([key, label]) => (
+                  <span key={key}>
+                    {label} <strong>{info.traits[key].toFixed(1)}×</strong>
+                  </span>
+                ))}
+              </p>
+              <ul className="fine-print trait-effects">
+                {TRAIT_LABELS.map(([key, label]) => (
+                  <li key={key}>
+                    {label}: {traitEffects(info.traits)[key]}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </details>
         </>
       )}
     </aside>

@@ -82,11 +82,14 @@ test("Mira's learned preferences show a real decision and the value it changed",
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Find Mira' }).click();
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
-  const learned = page.getByRole('region', { name: 'Learned preferences' });
-  await expect(learned.getByRole('row')).toHaveCount(3);
+  const learned = page.getByRole('region', { name: 'What Mira has learned' });
+  await expect(learned.getByRole('listitem')).toHaveCount(3);
+  await expect(learned).toContainText(/When (less|very) hungry, /);
   // Mira decides what to seek once she is hungry, and the value moves once the trip is over.
-  await expect(learned.getByTestId('decision')).toContainText(/Mira chose|random try/, { timeout: 45_000 });
-  await expect(learned.getByTestId('decision')).toContainText(/Afterwards: .* → /, { timeout: 45_000 });
+  await expect(learned.getByTestId('decision')).toContainText(/Chose|random try|Searched for new food/, {
+    timeout: 45_000,
+  });
+  await expect(learned.getByTestId('decision')).toContainText(/Result: .* → /, { timeout: 45_000 });
 });
 
 test('a created villager joins with the chosen traits, labelled and selected', async ({ page }) => {
@@ -112,6 +115,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await expect(dialog).toBeHidden();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
   await expect(panel).toBeVisible();
+  await panel.getByText('How Ottilie decides what to do').click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');

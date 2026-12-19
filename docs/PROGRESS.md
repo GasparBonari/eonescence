@@ -2,6 +2,22 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-19 · Session 11: Villager panel redesign ✅
+
+**Done**
+
+- The villager panel reads as a story first: Follow moved next to the name; then task, needs, **What {name} has learned**, recent events; the utility scores and traits are in a collapsed "How {name} decides what to do".
+- What it has learned: a generated summary sentence ("When less hungry, Mira expects the most from violet berries and avoids amber berries."), a less hungry / very hungry switch starting at the current level, diverging bars per option with value and a plain note, and how many own trips and neighbours' meals the values come from.
+- The last food choice and the latest lesson from a neighbour are matching cards (the neighbour lesson used to render unstyled and oversized).
+- Wording fixes: "hunger unchanged" instead of "hunger −0"; no "now" marker for the dead.
+
+**Verified**
+
+- `npm run check`: 66 unit tests. `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 15 browser tests (updated for the new section names and the collapsed traits).
+- Screenshots at 1440×900 (a run where Mira died on day 23, so the dead state was checked) and 390×844.
+
+**Still open from session 10:** keep learning from neighbours' good meals or go back to illness only, and adding scarcity to the learning state.
+
 ## 2026-12-19 · Session 10: Neighbours' good meals noticed too (fix did not work)
 
 **Done**
