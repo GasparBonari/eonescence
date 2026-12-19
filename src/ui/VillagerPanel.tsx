@@ -96,7 +96,11 @@ export function VillagerPanel() {
               </p>
             </section>
           )}
-          <LearnedPreferences name={info.name} detail={detail} />
+          <LearnedPreferences
+            name={info.name}
+            detail={detail}
+            nameOf={(id) => world.villagers[id]?.name ?? 'a neighbour'}
+          />
           <section aria-label="Recent events">
             <h3>Recent events</h3>
             {detail.events.length === 0 ? (
@@ -108,7 +112,8 @@ export function VillagerPanel() {
                   .slice(0, 6)
                   .map((e, i) => (
                     <li key={`${e.tick}-${i}`}>
-                      <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e)}
+                      <span className="event-day">Day {dayOf(e.tick)}</span>{' '}
+                      {eventText(e, (id) => world.villagers[id]?.name ?? 'a neighbour')}
                     </li>
                   ))}
               </ol>

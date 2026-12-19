@@ -62,7 +62,8 @@ export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terra
   }
 }
 
-export function eventText(e: VillagerEvent): string {
+/** Event text. `nameOf` turns a villager id into a name, for events about neighbours. */
+export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () => 'a neighbour'): string {
   const where = 'region' in e ? REGIONS[e.region].phrase : '';
   switch (e.kind) {
     case 'ate': {
@@ -83,6 +84,8 @@ export function eventText(e: VillagerEvent): string {
       return 'Started starving';
     case 'died':
       return `Died of ${e.cause}`;
+    case 'sawIll':
+      return `Saw ${nameOf(e.neighbourId)} fall ill after eating ${foodName(e.food)} ${where}`;
   }
 }
 
@@ -144,10 +147,21 @@ function hungerChange(reduced: number): string {
 }
 
 /** What one learning update measured and how the value moved. */
-export function updateText(u: LearningUpdate): { headline: string; detail: string } {
+export function updateText(
+  u: LearningUpdate,
+  nameOf: (id: number) => string = () => 'a neighbour',
+): { headline: string; detail: string } {
   const headline = `${ACTION_LABELS[u.action]} ${BAND_PHRASE[u.band]}: ${signed(u.before)} → ${signed(u.after)}`;
   const health = u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : '';
   const portions = `${u.portions} ${u.portions === 1 ? 'portion' : 'portions'}`;
+  if (u.source === 'neighbour') {
+    const who = u.neighbourId === null ? 'a neighbour' : nameOf(u.neighbourId);
+    const fate = u.outcome === 'died' ? 'fall ill and die' : 'fall ill';
+    return {
+      headline,
+      detail: `Saw ${who} ${fate} after eating ${portions} (${hungerChange(u.hungerReduced)}${health}, reward ${signed(u.reward)}). Learned at half the weight of its own meals.`,
+    };
+  }
   let what: string;
   switch (u.outcome) {
     case 'ate':
@@ -193,6 +207,8 @@ export function interventionText(entry: LoggedCommand, terrain: Terrain): string
       return `${when} · Rain burst`;
     case 'setWeather':
       return `${when} · ${entry.command.weather === 'drought' ? 'Drought' : 'Rain'}`;
+    case 'setSocialLearning':
+      return `${when} · Learning from neighbours ${entry.command.on ? 'on' : 'off'}`;
   }
 }
 

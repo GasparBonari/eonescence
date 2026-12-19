@@ -84,6 +84,8 @@ export interface VillagerDetail {
   learning: {
     values: ValueTable;
     tries: ValueTable;
+    /** Updates per value from seeing neighbours fall ill. */
+    seen: ValueTable;
     lastDecision: ForageDecision | null;
     /** True while the last decision's outcome is not known yet. */
     pending: boolean;

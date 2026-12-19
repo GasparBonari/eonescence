@@ -18,6 +18,8 @@ import {
   LEARNING_RATE,
   RANDOM_TRY_CHANCE,
   SEARCH_TICKS,
+  SOCIAL_LEARNING_RATE,
+  SOCIAL_NOTICE_RADIUS,
   TICKS_PER_DAY,
   createWorld,
   type ChoicePolicy,
@@ -33,6 +35,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5. */
+const RUNS_PER_SEED = 12;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -88,8 +92,8 @@ function controlled(seed: string, policy: ChoicePolicy): ControlledRun {
 
 // ── 2. Village survival, default world, no interventions ───────────────────
 
-function survival(seed: string, policy: ChoicePolicy, longDry: boolean): number {
-  const world = createWorld(seed, { policy });
+function survival(seed: string, policy: ChoicePolicy, longDry: boolean, socialLearning = false): number {
+  const world = createWorld(seed, { policy, socialLearning });
   runDays(world, 30, undefined, longDry ? LONG_DRY_WEATHER : {});
   return alive(world);
 }
@@ -104,8 +108,8 @@ interface DroughtRun {
   choices: Record<string, number>;
 }
 
-function droughtTest(seed: string): DroughtRun {
-  const world = createWorld(seed, { policy: 'learning' });
+function droughtTest(seed: string, socialLearning = false): DroughtRun {
+  const world = createWorld(seed, { policy: 'learning', socialLearning });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   runDays(world, DROUGHT_LEARN_DAYS);
@@ -132,6 +136,37 @@ function droughtTest(seed: string): DroughtRun {
   return { alive: alive(world), values, choices };
 }
 
+// ── 4. Social learning: learning alone vs also learning from neighbours ────
+
+/** Day windows for learning speed. */
+const SPEED_WINDOWS = [
+  [1, 5],
+  [6, 10],
+  [11, 20],
+  [21, 30],
+] as const;
+
+/** Harmful-choice counts per window in the controlled test, with or without social learning. */
+function learningSpeed(seed: string, socialLearning: boolean): Window[] {
+  const world = createWorld(seed, { policy: 'learning', socialLearning });
+  setUpEqualAccess(world);
+  const hardy = hardyColour(world);
+  const windows = SPEED_WINDOWS.map(() => ({ harmful: 0, total: 0 }));
+  let seen = 0;
+  runDays(world, CONTROLLED_DAYS, (c) => {
+    if (!c.valid.includes('amber') || !c.valid.includes('violet')) return;
+    const d = day(c.tick);
+    const w = windows[SPEED_WINDOWS.findIndex(([a, b]) => d >= a && d <= b)];
+    if (!w) return;
+    w.total += 1;
+    if (c.action === hardy) w.harmful += 1;
+  });
+  for (const v of world.villagers) seen += v.learning.seen.low[hardy] + v.learning.seen.high[hardy];
+  socialSeen.set(`${seed}/${socialLearning}`, seen);
+  return windows;
+}
+const socialSeen = new Map<string, number>();
+
 // ── Run ─────────────────────────────────────────────────────────────────────
 
 const started = Date.now();
@@ -146,6 +181,19 @@ const survivalRuns = SEEDS.map((seed) => ({
   longDry: { learning: survival(seed, 'learning', true), random: survival(seed, 'random', true) },
 }));
 const droughtRuns = SEEDS.map((seed) => ({ seed, ...droughtTest(seed) }));
+const socialRuns = SEEDS.map((seed) => ({
+  seed,
+  speed: { alone: learningSpeed(seed, false), social: learningSpeed(seed, true) },
+  normal: {
+    alone: survivalRuns.find((r) => r.seed === seed)!.normal.learning,
+    social: survival(seed, 'learning', false, true),
+  },
+  longDry: {
+    alone: survivalRuns.find((r) => r.seed === seed)!.longDry.learning,
+    social: survival(seed, 'learning', true, true),
+  },
+  drought: { alone: droughtRuns.find((r) => r.seed === seed)!, social: droughtTest(seed, true) },
+}));
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
 // ── Report ──────────────────────────────────────────────────────────────────
@@ -280,13 +328,104 @@ out(
   `Survivors at the end of the drought test: ${meanSd(droughtAlive, (x) => x.toFixed(1))} of 50 (lowest ${Math.min(...droughtAlive)}).`,
 );
 out();
-out(`_${SEEDS.length * 7} simulated runs in ${seconds} s._`);
+// 4
+out('## 4. Social learning: learning alone vs also learning from neighbours');
+out();
+out(
+  `A sandbox option (off by default). When a villager's meal makes it ill, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater's measured reward, at rate ${SOCIAL_LEARNING_RATE} (own meals: ${LEARNING_RATE}). Only illness is noticed, never a good meal. Same seeds and rules on both sides; "alone" is the learning column of sections 1–3.`,
+);
+out();
+out('### Learning speed: harmful choices with equal access to both foods');
+out();
+out('| Days | Learning alone | Also from neighbours | Choices counted (alone / with neighbours) |');
+out('|---|---|---|---|');
+const windowRate = (side: 'alone' | 'social', k: number) => {
+  const ws = socialRuns.map((r) => r.speed[side][k]!);
+  const h = ws.reduce((t, w) => t + w.harmful, 0);
+  const n = ws.reduce((t, w) => t + w.total, 0);
+  return { pooled: h / n, n, perSeed: ws.map(rate) };
+};
+SPEED_WINDOWS.forEach(([a, b], k) => {
+  const alone = windowRate('alone', k);
+  const social = windowRate('social', k);
+  out(
+    `| ${a}–${b} | ${pct(alone.pooled)} (${meanSd(alone.perSeed, pct)}) | ${pct(social.pooled)} (${meanSd(social.perSeed, pct)}) | ${alone.n} / ${social.n} |`,
+  );
+});
+const firstAlone = socialRuns.map((r) => rate(r.speed.alone[0]!));
+const firstSocial = socialRuns.map((r) => rate(r.speed.social[0]!));
+const firstDiff = firstSocial.map((x, i) => x - (firstAlone[i] ?? 0));
+const socialSlower = socialRuns.filter((_, i) => (firstDiff[i] ?? 0) >= 0);
+out();
+out(
+  `Pooled rates, with the per-seed mean ± standard deviation in brackets. Days 1–5, with neighbours minus alone, per seed: ${meanSd(firstDiff, (x) => num(x * 100, 1))} percentage points; lower with neighbours on ${SEEDS.length - socialSlower.length} of ${SEEDS.length} seeds. Illness seen per run (times a villager saw a neighbour fall ill from the hardy berry): ${meanSd(
+    SEEDS.map((seed) => socialSeen.get(`${seed}/true`) ?? 0),
+    (x) => x.toFixed(0),
+  )}.`,
+);
+out();
+out(
+  `**Seeds against the pattern:** ${socialSlower.length ? socialSlower.map((r) => `\`${r.seed}\``).join(', ') + ' (days 1–5 not lower with neighbours)' : 'none'}.`,
+);
+out();
+out('### Survival and the drought test');
+out();
+out('| Measure | Learning alone | Also from neighbours | With neighbours minus alone | Seeds better / same / worse |');
+out('|---|---|---|---|---|');
+for (const [label, key] of [
+  ['Survivors, normal weather, 30 days', 'normal'],
+  ["Survivors, The Long Dry's weather, 30 days", 'longDry'],
+] as const) {
+  const a = socialRuns.map((r) => r[key].alone);
+  const b = socialRuns.map((r) => r[key].social);
+  const d = b.map((x, i) => x - (a[i] ?? 0));
+  out(
+    `| ${label} | ${meanSd(a, (x) => x.toFixed(1))} | ${meanSd(b, (x) => x.toFixed(1))} | ${meanSd(d, (x) => num(x, 1))} | ${d.filter((x) => x > 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x < 0).length} |`,
+  );
+}
+const hardyShareOf = (runs: DroughtRun[], band: 'low' | 'high') => {
+  const h = runs.reduce((t, r) => t + (r.choices[`${band}/hardy`] ?? 0), 0);
+  const e = runs.reduce((t, r) => t + (r.choices[`${band}/explore`] ?? 0), 0);
+  return h / Math.max(1, h + e);
+};
+const droughtAloneRuns = socialRuns.map((r) => r.drought.alone);
+const droughtSocialRuns = socialRuns.map((r) => r.drought.social);
+for (const band of ['low', 'high'] as const) {
+  out(
+    `| Drought test: hardy berry chosen, hunger ${band === 'low' ? `below ${HIGH_HUNGER}` : `${HIGH_HUNGER}+`} | ${pct(hardyShareOf(droughtAloneRuns, band))} | ${pct(hardyShareOf(droughtSocialRuns, band))} | ${num((hardyShareOf(droughtSocialRuns, band) - hardyShareOf(droughtAloneRuns, band)) * 100, 1)} points | – |`,
+  );
+}
+{
+  const a = droughtAloneRuns.map((r) => r.alive);
+  const b = droughtSocialRuns.map((r) => r.alive);
+  const d = b.map((x, i) => x - (a[i] ?? 0));
+  out(
+    `| Drought test: survivors | ${meanSd(a, (x) => x.toFixed(1))} | ${meanSd(b, (x) => x.toFixed(1))} | ${meanSd(d, (x) => num(x, 1))} | ${d.filter((x) => x > 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x < 0).length} |`,
+  );
+}
+out();
+out('<details><summary>Every seed</summary>');
+out();
+out(
+  '| Seed | Harmful days 1–5: alone | with neighbours | Normal survivors: alone | with neighbours | Long Dry survivors: alone | with neighbours |',
+);
+out('|---|---|---|---|---|---|---|');
+for (const r of socialRuns) {
+  const w = (x: Window) => `${pct(rate(x))} (${x.harmful}/${x.total})`;
+  out(
+    `| ${r.seed} | ${w(r.speed.alone[0]!)} | ${w(r.speed.social[0]!)} | ${r.normal.alone} | ${r.normal.social} | ${r.longDry.alone} | ${r.longDry.social} |`,
+  );
+}
+out();
+out('</details>');
+out();
+out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(
   OUT,
-  lines.join('\n').replace(/_\d+ simulated runs in \d+ s\._/, `_${SEEDS.length * 7} simulated runs._`),
+  lines.join('\n').replace(/_\d+ simulated runs in \d+ s\._/, `_${SEEDS.length * RUNS_PER_SEED} simulated runs._`),
 );
 // Headline numbers for the interface, from the same runs as the report.
 const round = (x: number, digits: number) => Number(x.toFixed(digits));
@@ -328,6 +467,31 @@ const summary = {
   },
   survival: { normal: survivalSummary('normal'), longDry: survivalSummary('longDry') },
   drought: { hardyShareLow: hardyShare('low'), hardyShareHigh: hardyShare('high'), highHunger: HIGH_HUNGER },
+  social: {
+    windows: SPEED_WINDOWS.map(([a, b], k) => ({
+      days: `${a}–${b}`,
+      alone: round(windowRate('alone', k).pooled, 3),
+      social: round(windowRate('social', k).pooled, 3),
+    })),
+    seedsFasterFirstWindow: SEEDS.length - socialSlower.length,
+    survival: (['normal', 'longDry'] as const).map((key) => {
+      const d = socialRuns.map((r) => r[key].social - r[key].alone);
+      return {
+        weather: key,
+        alone: round(mean(socialRuns.map((r) => r[key].alone)), 1),
+        social: round(mean(socialRuns.map((r) => r[key].social)), 1),
+        better: d.filter((x) => x > 0).length,
+        same: d.filter((x) => x === 0).length,
+        worse: d.filter((x) => x < 0).length,
+      };
+    }),
+    drought: {
+      hardyShareLow: round(hardyShareOf(droughtSocialRuns, 'low'), 3),
+      hardyShareHigh: round(hardyShareOf(droughtSocialRuns, 'high'), 3),
+      alive: round(mean(droughtSocialRuns.map((r) => r.alive)), 1),
+      aliveAlone: round(mean(droughtAloneRuns.map((r) => r.alive)), 1),
+    },
+  },
 };
 mkdirSync(dirname(SUMMARY_OUT), { recursive: true });
 writeFileSync(

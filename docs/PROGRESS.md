@@ -2,7 +2,32 @@
 
 Short log for continuing between sessions. Newest first.
 
-## 2026-12-19 · Session 6: Milestone 4, polish ✅
+## 2026-12-19 · Session 7: Expansion, social learning ✅
+
+**Done**
+
+- **Engine:** villagers who see a neighbour fall ill from a meal (awake, within 7 cells) update their own value for that berry at half the usual rate. Illness only, never good meals. Deterministic, saved with the world, engine version 5. Design in DECISIONS.md.
+- **Sandbox option:** "Villagers learn from neighbours who fall ill" in the world card; hidden in The Long Dry, and the engine refuses it there.
+- **Villager panel:** "Saw {name} fall ill after eating {berry} {place}" events, decision entries for what was learned from a neighbour, and value cells that count own meals and neighbours seen separately.
+- **Measurement:** `npm run compare` has a section 4, learning alone against learning with neighbours on the same 20 seeds; the How it learns panel shows the results from the generated summary.
+
+**Measured** (docs/reports/learning-comparison.md, section 4)
+
+- Learning is faster: harmful choices fell from 37.7% to 33.0% on days 1–5 (17 of 20 seeds) and from 16.6% to 8.3% on days 6–10.
+- Survival in The Long Dry's weather is **worse**: 29.0 against 32.8 (fewer on 18 of 20 seeds). Normal weather: 45.8 against 46.1, within the noise.
+- With only the hardy berry left, villagers eat it about half as often (16% / 29% against 36% / 55%). Seeing only illness makes them over-avoid it. That is why the option is off by default.
+- Sections 1–3 of the report and the Long Dry balance are unchanged apart from the engine version line.
+
+**Verified**
+
+- `npm run check`: typecheck, lint, **60 unit tests** (7 new for social learning).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: **15 browser tests** (new: the sandbox toggle; the challenge hides it).
+- `npm run compare` and `npm run balance` rerun. `npm run bench` not rerun: no rendering changes.
+
+**Notes**
+
+- Saves from engine version 4 are reported as incompatible and start a new world.
+- Possible follow-up: noticing good meals too, which should remove the one-sided bias. Not built.
 
 **Done**
 
@@ -35,7 +60,7 @@ The brief's four milestones are done. Possible next steps, for the user to choos
 
 1. CC0 asset kits, if the user downloads them or picks a source.
 2. Publish, following docs/DEPLOYMENT.md (the user's decision; nothing is published).
-3. An expansion from the brief's section 6 (create a villager, life stories, evolution, social learning, social experiments, time travel, sharing).
+3. Another expansion from the brief's section 6 (create a villager, life stories, evolution, social experiments, time travel, sharing). Social learning is done (session 7).
 
 ## 2026-12-19 · Session 5: Milestone 4, first part (in progress)
 

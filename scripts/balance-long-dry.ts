@@ -106,7 +106,8 @@ function describe(seed: string, log: LoggedCommand[]): string[] {
       return `${when}: food drop ${region} (cell ${command.cell})`;
     }
     if (command.type === 'rainBurst') return `${when}: rain burst`;
-    return `${when}: weather ${command.weather}`;
+    if (command.type === 'setWeather') return `${when}: weather ${command.weather}`;
+    return `${when}: learning from neighbours ${command.on ? 'on' : 'off'}`;
   });
 }
 const examples = [0, 1].map((i) => SEEDS[i] as string);

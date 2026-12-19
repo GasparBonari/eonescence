@@ -89,6 +89,22 @@ test("Mira's learned preferences show a real decision and the value it changed",
   await expect(learned.getByTestId('decision')).toContainText(/Afterwards: .* → /, { timeout: 45_000 });
 });
 
+test('the sandbox can let villagers learn from neighbours who fall ill', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Villagers learn from neighbours who fall ill' });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click(); // controlled by the world: it ticks once the worker confirms
+  // The world confirms the change in its stats, and the notice describes it.
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText(/and from neighbours it sees fall ill/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'How it learns' }).first().click();
+  const result = page.getByTestId('social-learning-result');
+  await expect(result).toContainText('Learning from neighbours');
+  await expect(result).toContainText(/Harmful choices: \d+\.\d% on days 1–5 with neighbours/);
+});
+
 test('food can be dropped on land but not in the river', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Dismiss' }).click();
@@ -116,6 +132,8 @@ test('The Long Dry shows its goal and counts down the food drops', async ({ page
   await expect(tools.getByRole('button', { name: 'Drought' })).toHaveCount(0);
   await expect(tools.getByRole('button', { name: /Rain burst/ })).toBeDisabled(); // no drought before day 6
   await expect(tools.getByRole('button', { name: /Add food/ })).toContainText('3 left');
+  // Social learning is a sandbox option; the challenge keeps the rules it was balanced with.
+  await expect(page.getByRole('checkbox', { name: 'Villagers learn from neighbours who fall ill' })).toHaveCount(0);
 
   await tools.getByRole('button', { name: /Add food/ }).click();
   await page.mouse.move(820, 700, { steps: 4 });

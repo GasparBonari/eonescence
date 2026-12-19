@@ -7,12 +7,22 @@ import { HowItLearnsButton } from './HowItLearns';
  * The villager's own learned values and its last decision. Everything shown is
  * read from the simulation: values, the decision as made, and the update it led to.
  */
-export function LearnedPreferences({ name, detail }: { name: string; detail: VillagerDetail }) {
-  const { values, tries, lastDecision, pending, updates, eaten } = detail.learning;
+export function LearnedPreferences({
+  name,
+  detail,
+  nameOf,
+}: {
+  name: string;
+  detail: VillagerDetail;
+  nameOf: (id: number) => string;
+}) {
+  const { values, tries, seen, lastDecision, pending, updates, eaten } = detail.learning;
   const band = hungerBand(detail.hunger);
-  const last = updates.at(-1);
-  // The newest update belongs to the last decision only if it came after it.
+  const last = updates.filter((u) => u.source === 'own').at(-1);
+  const lastSeen = updates.filter((u) => u.source === 'neighbour').at(-1);
+  // The newest own update belongs to the last decision only if it came after it.
   const outcome = lastDecision && !pending && last && last.tick >= lastDecision.tick ? updateText(last) : null;
+  const fromNeighbour = lastSeen ? updateText(lastSeen, nameOf) : null;
   const illness = illnessText(name, eaten);
 
   return (
@@ -41,8 +51,9 @@ export function LearnedPreferences({ name, detail }: { name: string; detail: Vil
               <th scope="row">{BAND_LABELS[b]}</th>
               {FORAGE_ACTIONS.map((a) => {
                 const n = tries[b][a];
+                const s = seen[b][a];
                 const v = values[b][a];
-                if (n === 0)
+                if (n === 0 && s === 0)
                   return (
                     <td key={a} className="untried" title="Not tried yet">
                       –
@@ -52,7 +63,7 @@ export function LearnedPreferences({ name, detail }: { name: string; detail: Vil
                   <td
                     key={a}
                     className={v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : undefined}
-                    title={`${n} ${n === 1 ? 'update' : 'updates'}`}
+                    title={`${n} from own meals${s ? `, ${s} from neighbours seen falling ill` : ''}`}
                   >
                     {signed(v)}
                   </td>
@@ -68,6 +79,13 @@ export function LearnedPreferences({ name, detail }: { name: string; detail: Vil
         {detail.alive && ` Knows of ${detail.known.length ? detail.known.join(' and ') + ' berries' : 'no berries'}.`}
       </p>
       {illness && <p className="illness">{illness}</p>}
+      {fromNeighbour && (
+        <p className="update" data-testid="from-neighbour">
+          <strong>Learned from a neighbour: {fromNeighbour.headline}</strong>
+          <br />
+          <span className="muted">{fromNeighbour.detail}</span>
+        </p>
+      )}
       {lastDecision ? (
         <div className="decision" data-testid="decision">
           <h4>Last food decision</h4>

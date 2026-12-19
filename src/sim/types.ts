@@ -103,6 +103,7 @@ export type VillagerEvent =
   | { tick: number; kind: 'unreachable'; food: FoodKind; region: RegionId }
   | { tick: number; kind: 'exploring'; region: RegionId; knewFood: boolean }
   | { tick: number; kind: 'starving' }
+  | { tick: number; kind: 'sawIll'; neighbourId: number; food: BerryColour; region: RegionId }
   | { tick: number; kind: 'died'; cause: DeathCause };
 
 export type DeathCause = 'starvation' | 'sickness';
@@ -183,11 +184,19 @@ export interface PendingChoice {
   healthLost: number;
   /** Portions eaten since the decision. */
   portions: number;
+  /** What was eaten, if anything: a choice's meal comes from one patch. */
+  food: FoodKind | null;
+  /** Health lost to sickness from the food itself (not starvation), which neighbours can see. */
+  sickness: number;
 }
 
 /** One learning update, kept so the inspector can show the old and new value. */
 export interface LearningUpdate {
   tick: number;
+  /** 'own': the villager's own meal. 'neighbour': it saw a neighbour fall ill after eating (social learning). */
+  source: 'own' | 'neighbour';
+  /** The neighbour seen, for 'neighbour' updates. */
+  neighbourId: number | null;
   band: HungerBand;
   action: ForageAction;
   outcome: ChoiceOutcome;
@@ -201,8 +210,10 @@ export interface LearningUpdate {
 
 export interface Learning {
   values: ValueTable;
-  /** How many updates each value has had. */
+  /** How many updates each value has had from the villager's own meals. */
   tries: ValueTable;
+  /** How many updates each value has had from seeing neighbours fall ill. */
+  seen: ValueTable;
   pending: PendingChoice | null;
   lastDecision: ForageDecision | null;
   /** Most recent last. */
@@ -223,7 +234,9 @@ export type WorldCommand =
   | { type: 'placeFood'; cell: number }
   | { type: 'setWeather'; weather: Weather }
   /** Challenge only: normal regrowth for two days. */
-  | { type: 'rainBurst' };
+  | { type: 'rainBurst' }
+  /** Sandbox only: villagers also learn from seeing neighbours fall ill. */
+  | { type: 'setSocialLearning'; on: boolean };
 
 /** Progress through The Long Dry. */
 export interface ChallengeState {
@@ -251,6 +264,8 @@ export interface World {
   readonly roles: Record<BerryColour, BerryRole>;
   /** How villagers choose what to forage. The app always uses 'learning'; 'random' is the baseline. */
   readonly policy: ChoicePolicy;
+  /** Villagers also learn from seeing neighbours fall ill after eating (sandbox option, off by default). */
+  socialLearning: boolean;
   weather: Weather;
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */
   droughtLevel: number;

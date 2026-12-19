@@ -80,7 +80,7 @@ function patchInfo(w: World, id: number): PatchInfo {
 }
 
 function detailOf(w: World, v: Villager): VillagerDetail {
-  const { values, tries, lastDecision, pending, updates, eaten } = v.learning;
+  const { values, tries, seen, lastDecision, pending, updates, eaten } = v.learning;
   return structuredClone({
     id: v.id,
     alive: v.alive,
@@ -95,7 +95,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     memory: v.memory,
     events: v.events,
     known: knownColours(w, v),
-    learning: { values, tries, lastDecision, pending: pending !== null, updates, eaten },
+    learning: { values, tries, seen, lastDecision, pending: pending !== null, updates, eaten },
   });
 }
 

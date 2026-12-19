@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
   FAILED_TRIP_PENALTY,
+  SOCIAL_LEARNING_RATE,
+  SOCIAL_NOTICE_RADIUS,
   HIGH_HUNGER,
   LEARNING_RATE,
   RANDOM_TRY_CHANCE,
@@ -19,6 +21,16 @@ function survivalPhrase(s: { learning: number; random: number; differenceSd: num
   const gap = s.learning - s.random;
   if (Math.abs(gap) < s.differenceSd) return 'about the same as random choosers';
   return gap > 0 ? `${gap.toFixed(1)} more than random choosers` : `${(-gap).toFixed(1)} fewer than random choosers`;
+}
+
+/** With neighbours vs alone, counted per world: "fewer on 18 of 20 worlds, more on 2". */
+function socialSurvivalPhrase(s: { better: number; same: number; worse: number }, seeds: number): string {
+  const parts = [
+    s.worse && `fewer on ${s.worse} of ${seeds} worlds`,
+    s.better && `more on ${s.better}`,
+    s.same && `the same on ${s.same}`,
+  ].filter(Boolean);
+  return parts.join(', ');
 }
 
 /**
@@ -41,6 +53,11 @@ export function HowItLearns() {
   const normal = S.survival.normal;
   const dry = S.survival.longDry;
   const survivalSimilar = [normal, dry].every((s) => Math.abs(s.learning - s.random) < s.differenceSd);
+  const social = S.social;
+  const firstWindow = social.windows[0];
+  const lastWindow = social.windows[social.windows.length - 1];
+  const socialWary =
+    social.drought.hardyShareHigh < S.drought.hardyShareHigh && social.drought.hardyShareLow < S.drought.hardyShareLow;
 
   return (
     <dialog
@@ -122,6 +139,45 @@ export function HowItLearns() {
           </ul>
         </section>
 
+        <section data-testid="social-learning-result">
+          <h3>Learning from neighbours (sandbox option)</h3>
+          <p>
+            With this option on, when a villager falls ill from a meal, awake villagers within {SOCIAL_NOTICE_RADIUS}{' '}
+            cells move their own value for that berry towards the eater&apos;s reward, at {SOCIAL_LEARNING_RATE} instead
+            of {LEARNING_RATE}. They notice illness only, never a good meal. It is off by default and not part of The
+            Long Dry.
+          </p>
+          <p className="muted">Same {S.seeds} worlds, learning alone against learning with neighbours:</p>
+          <ul>
+            {firstWindow && lastWindow && (
+              <li>
+                <strong>Harmful choices</strong>: {pct(firstWindow.social)} on days {firstWindow.days} with neighbours (
+                {pct(firstWindow.alone)} alone), {pct(lastWindow.social)} on days {lastWindow.days} (
+                {pct(lastWindow.alone)} alone). Lower in the first days on {social.seedsFasterFirstWindow} of {S.seeds}{' '}
+                worlds.
+              </li>
+            )}
+            {social.survival.map((s) => (
+              <li key={s.weather}>
+                <strong>Survival, {s.weather === 'normal' ? 'normal weather' : 'The Long Dry’s weather'}</strong>:{' '}
+                {s.social} with neighbours, {s.alone} alone; {socialSurvivalPhrase(s, S.seeds)}.
+              </li>
+            ))}
+            <li>
+              <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
+              {share(social.drought.hardyShareLow)} of food choices when less hungry and{' '}
+              {share(social.drought.hardyShareHigh)} when very hungry ({share(S.drought.hardyShareLow)} and{' '}
+              {share(S.drought.hardyShareHigh)} alone).
+            </li>
+          </ul>
+          {socialWary && (
+            <p>
+              Seeing only illness, never a good meal, makes villagers warier of the hardy berry, including when it is
+              the only food left.
+            </p>
+          )}
+        </section>
+
         <section>
           <h3>Limits</h3>
           <ul>
@@ -131,7 +187,10 @@ export function HowItLearns() {
                 berry means longer walks, and in this world time costs more lives than sickness does.
               </li>
             )}
-            <li>Villagers learn only from their own meals. They don&apos;t watch or tell each other.</li>
+            <li>
+              By default villagers learn only from their own meals. With the sandbox option they also learn from
+              neighbours they see fall ill; they never tell each other anything.
+            </li>
             <li>Values are noisy, and the very-hungry row is rarely used until food runs short.</li>
             <li>
               This is one simulated world with hand-set rules. The results describe these rules, not real animals or

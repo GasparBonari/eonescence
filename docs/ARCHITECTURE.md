@@ -100,7 +100,9 @@ Three layers, so the inspector can say which part is learned:
 
 A choice opens a `PendingChoice` on the villager (saved with the world). It resolves once: when the meal ends (all portions eaten to satiety count as one), when the food turns out to be gone (failed), when a search gives up (failed), or on death. The reward is measured from needs since the choice: `0.2 × hunger reduced − health lost`, −1 if failed. Values are keyed by hunger band only; the colours a villager knows a site for form the action mask. See DECISIONS.md, milestone 2, for why.
 
-`npm run compare` runs learning against random-choice villagers over 20 seeds and writes `docs/reports/learning-comparison.md`.
+**Social learning** (sandbox option, `world.socialLearning`, off by default): when a choice resolves with a meal that made the eater ill (`PendingChoice.sickness`, not starvation), `witnessIllness` updates the value of that berry for every awake villager within `SOCIAL_NOTICE_RADIUS`, at `SOCIAL_LEARNING_RATE`. Each witness gets a `LearningUpdate` with `source: 'neighbour'`, a `sawIll` event and a `learning.seen` count. No randomness is drawn. It never applies to random choosers and is refused in the challenge.
+
+`npm run compare` runs learning against random-choice villagers, and learning alone against learning with neighbours, over 20 seeds and writes `docs/reports/learning-comparison.md`.
 
 ## The Long Dry
 
