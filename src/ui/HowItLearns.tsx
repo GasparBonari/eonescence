@@ -89,9 +89,9 @@ export function HowItLearns() {
             villagers ill. Which is which changes from world to world, and nobody is told.
           </p>
           <p>
-            Villagers also learn from each other. When a villager falls ill from a meal, awake villagers within{' '}
+            Villagers also learn from each other. When a villager eats berries, awake villagers within{' '}
             {SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater&apos;s reward, at{' '}
-            {SOCIAL_LEARNING_RATE} instead of {LEARNING_RATE}. They notice illness only, never a good meal.
+            {SOCIAL_LEARNING_RATE} instead of {LEARNING_RATE}. They notice good meals and illness alike.
           </p>
           <p>
             Only the choice of <em>what</em> to seek is learned. <em>When</em> to eat, rest or wander comes from fixed
@@ -175,8 +175,8 @@ export function HowItLearns() {
           </ul>
           {socialWary && (
             <p>
-              Seeing only illness, never a good meal, makes villagers warier of the hardy berry, including when it is
-              the only food left.
+              Learning from neighbours makes villagers warier of the hardy berry, including when it is the only food
+              left.
             </p>
           )}
         </section>
@@ -197,8 +197,8 @@ export function HowItLearns() {
               </li>
             )}
             <li>
-              Villagers learn from what they eat and from neighbours they see fall ill. They never tell each other
-              anything, and never notice a neighbour&apos;s good meal.
+              Villagers learn from what they eat and from the meals they see neighbours eat. They never tell each other
+              anything.
             </li>
             <li>Values are noisy, and the very-hungry row is rarely used until food runs short.</li>
             <li>

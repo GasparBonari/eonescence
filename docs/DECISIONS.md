@@ -2,6 +2,26 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-19 · Social learning: neighbours' good meals are noticed too
+
+| Change                                                                                                                                           | Reason                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Witnesses learn from every berry meal they see, good or bad (`witnessMeal`), not only illness. Same radius, rate 0.1, awake only, once per meal. | Seeing only illness was a one-sided signal, and was expected to be why villagers over-avoided the hardy berry in a drought. |
+| Only illness becomes a `sawIll` event; the latest witnessed update is kept in `learning.lastSeen`, apart from the villager's own updates.        | Good meals nearby are frequent: as events or updates they would push out everything else in the panel.                      |
+| Engine version 7 → **8**.                                                                                                                        | `Learning` gained `lastSeen`, `LearningUpdate` gained `sickness`.                                                           |
+
+**Measured: the fix did not help survival.** Learning got faster still, but survival got slightly worse (20 seeds; "illness only" is the previous version):
+
+|                                                          | Without neighbours | Illness only     | Good meals too (now)                                |
+| -------------------------------------------------------- | ------------------ | ---------------- | --------------------------------------------------- |
+| Harmful choices, days 1–5                                | 37.7%              | 33.0%            | 29.1% (lower than without on 19 of 20)              |
+| Survivors, normal weather                                | 46.1               | 45.8             | 44.9 (random: 44.8)                                 |
+| Survivors, The Long Dry's weather                        | 32.8               | 29.0             | 27.7 (random: 32.1; fewer than without on 18 of 20) |
+| Hardy berry eaten with only it left (less / very hungry) | 36% / 55%          | 16% / 29%        | 21% / 30%                                           |
+| The Long Dry: none / random / plan                       | –                  | 0 / 8 / 14 of 20 | 0 / 6 / 14 of 20                                    |
+
+What this shows: the one-sided signal explained only a small part (hardy share 16% → 21% when less hungry). The main cause is that villagers learn faster and more surely that the hardy berry is bad, which is true in normal times. In a drought it is the only food, but the learning state (hunger band only) can't tell a drought from normal times, and the reward of a single trip doesn't count the starvation that follows from not eating. So more learning means more avoidance and more deaths. The brief's Long Dry ordering still holds (nothing 0, random 30%, plan 70%). Kept for now as the unbiased version; whether to keep it, and how to address drought survival, is open (see PROGRESS.md).
+
 ## 2026-12-19 · Social learning is part of the game
 
 | Change                                                                                                                                                                                                                                                                              | Reason                                                                                                                                                                           |

@@ -71,7 +71,9 @@ describe('social learning', () => {
     expect(near.learning.values.low[hardy]).toBeCloseTo(SOCIAL_LEARNING_RATE * reward);
     expect(near.learning.seen.low[hardy]).toBe(1);
     expect(near.learning.tries.low[hardy]).toBe(0);
-    expect(near.learning.updates.at(-1)).toMatchObject({ source: 'neighbour', neighbourId: eater.id, action: hardy });
+    expect(near.learning.lastSeen).toMatchObject({ source: 'neighbour', neighbourId: eater.id, action: hardy });
+    // A neighbour's meal never crowds out the villager's own recent updates.
+    expect(near.learning.updates).toEqual([]);
     expect(near.events.at(-1)).toMatchObject({ kind: 'sawIll', neighbourId: eater.id, food: hardy });
 
     expect(far.learning.values.low[hardy]).toBe(0);
@@ -101,12 +103,17 @@ describe('social learning', () => {
     expect(eater.learning.seen.low[hardy]).toBe(0);
   });
 
-  it('only reacts to illness from the food, not to a starving villager eating safe food', () => {
+  it('learns from a good meal too, but only records illness as an event', () => {
     const { world, eater, near, hardy } = scene();
     const safe: BerryColour = hardy === 'amber' ? 'violet' : 'amber';
-    meal(world, eater, safe, { sickness: 0, starvation: 5 });
-    expect(eater.learning.updates.at(-1)?.healthLost).toBe(5);
-    expect(near.learning.seen.low[safe]).toBe(0);
+    // A starving villager eating safe food: health is lost, but not to the food.
+    const own = meal(world, eater, safe, { sickness: 0, starvation: 5 });
+    expect(own?.healthLost).toBe(5);
+    expect(own?.sickness).toBe(0);
+    expect(near.learning.seen.low[safe]).toBe(1);
+    expect(near.learning.values.low[safe]).toBeCloseTo(SOCIAL_LEARNING_RATE * (own?.reward ?? NaN));
+    expect(near.learning.lastSeen).toMatchObject({ action: safe, sickness: 0 });
+    expect(near.events.some((e) => e.kind === 'sawIll')).toBe(false);
   });
 
   it('learns about the berry eaten even when the eater was exploring, or had no choice', () => {
@@ -128,7 +135,7 @@ describe('social learning', () => {
       return world;
     };
     const a = run();
-    const seen = a.villagers.reduce((n, v) => n + v.learning.updates.filter((u) => u.source === 'neighbour').length, 0);
+    const seen = a.villagers.reduce((n, v) => n + (v.learning.lastSeen ? 1 : 0), 0);
     expect(seen).toBeGreaterThan(0);
     expect(JSON.stringify(run())).toBe(JSON.stringify(a));
 

@@ -62,8 +62,8 @@ export function WorldCard() {
             : 'Normal rainfall · full regrowth'}
       </p>
       <p className="notice">
-        Each villager learns which berry to seek from its own meals and from neighbours it sees fall ill. When to eat,
-        rest or wander is rule-based. <HowItLearnsButton className="link inline" />
+        Each villager learns which berry to seek from its own meals and from the meals it sees neighbours eat. When to
+        eat, rest or wander is rule-based. <HowItLearnsButton className="link inline" />
       </p>
       <div className="world-actions">
         {challenge ? (

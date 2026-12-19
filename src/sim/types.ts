@@ -207,7 +207,7 @@ export interface PendingChoice {
 /** One learning update, kept so the inspector can show the old and new value. */
 export interface LearningUpdate {
   tick: number;
-  /** 'own': the villager's own meal. 'neighbour': it saw a neighbour fall ill after eating (social learning). */
+  /** 'own': the villager's own meal. 'neighbour': it saw a neighbour's meal (social learning). */
   source: 'own' | 'neighbour';
   /** The neighbour seen, for 'neighbour' updates. */
   neighbourId: number | null;
@@ -216,6 +216,8 @@ export interface LearningUpdate {
   outcome: ChoiceOutcome;
   hungerReduced: number;
   healthLost: number;
+  /** Health lost to sickness from the food itself (not starvation). */
+  sickness: number;
   portions: number;
   reward: number;
   before: number;
@@ -226,12 +228,14 @@ export interface Learning {
   values: ValueTable;
   /** How many updates each value has had from the villager's own meals. */
   tries: ValueTable;
-  /** How many updates each value has had from seeing neighbours fall ill. */
+  /** How many updates each value has had from seeing neighbours' meals. */
   seen: ValueTable;
   pending: PendingChoice | null;
   lastDecision: ForageDecision | null;
-  /** Most recent last. */
+  /** Updates from the villager's own meals, most recent last. */
   updates: LearningUpdate[];
+  /** The latest update from seeing a neighbour's meal (kept apart: they are frequent). */
+  lastSeen: LearningUpdate | null;
   /** Foraging choices made so far. */
   decisions: number;
   /** Portions of each berry eaten, and how many made the villager ill. */
@@ -278,7 +282,7 @@ export interface World {
   readonly roles: Record<BerryColour, BerryRole>;
   /** How villagers choose what to forage. The app always uses 'learning'; 'random' is the baseline. */
   readonly policy: ChoicePolicy;
-  /** Villagers also learn from seeing neighbours fall ill after eating. Always on in the app; off only in headless comparisons. */
+  /** Villagers also learn from seeing neighbours' berry meals. Always on in the app; off only in headless comparisons. */
   socialLearning: boolean;
   weather: Weather;
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */

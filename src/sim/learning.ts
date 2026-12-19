@@ -52,6 +52,7 @@ export function createLearning(seed: string, id: number): Learning {
     pending: null,
     lastDecision: null,
     updates: [],
+    lastSeen: null,
     decisions: 0,
     eaten: { amber: { portions: 0, ill: 0 }, violet: { portions: 0, ill: 0 } },
     rng: deriveRng(seed, `choices/${id}`),
@@ -151,15 +152,14 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
     outcome,
     hungerReduced,
     healthLost: pending.healthLost,
+    sickness: pending.sickness,
     portions: pending.portions,
     reward,
   };
 
-  // A meal that made the villager ill (or killed it) is visible to neighbours.
+  // A berry meal, and whether it made the villager ill, is visible to neighbours.
   const food = pending.food;
-  if (outcome !== 'failed' && pending.sickness > 0 && food !== null && food !== 'drop') {
-    witnessIllness(world, v, food, seen);
-  }
+  if (outcome !== 'failed' && food !== null && food !== 'drop') witnessMeal(world, v, food, seen);
 
   // With nothing else known, searching was the only option: there was no choice to learn from.
   if (pending.decision.valid.length === 1) return null;
@@ -179,18 +179,18 @@ function pushUpdate(learning: Learning, update: LearningUpdate): void {
 }
 
 /**
- * Social learning: awake villagers near a neighbour whose meal made it ill
+ * Social learning: awake villagers near a neighbour who has just eaten berries
  * update their own value for that berry towards the neighbour's measured
- * reward, at the social rate. Only illness is noticed, never a good meal, so
- * this is a biased signal by design (docs/DECISIONS.md). Once per meal; no
- * randomness, villagers in id order.
+ * reward, at the social rate. Good meals and illness alike, so what they learn
+ * is not biased towards either (docs/DECISIONS.md). Once per meal; no
+ * randomness, villagers in id order. Only illness is recorded as an event.
  */
 type SeenMeal = Pick<
   LearningUpdate,
-  'tick' | 'band' | 'outcome' | 'hungerReduced' | 'healthLost' | 'portions' | 'reward'
+  'tick' | 'band' | 'outcome' | 'hungerReduced' | 'healthLost' | 'sickness' | 'portions' | 'reward'
 >;
 
-function witnessIllness(world: World, eater: Villager, food: BerryColour, seen: SeenMeal): void {
+function witnessMeal(world: World, eater: Villager, food: BerryColour, seen: SeenMeal): void {
   const band = seen.band;
   if (!world.socialLearning || world.policy !== 'learning') return;
   const here = cellAt(eater.x, eater.z);
@@ -204,7 +204,8 @@ function witnessIllness(world: World, eater: Villager, food: BerryColour, seen: 
     const after = before + SOCIAL_LEARNING_RATE * (seen.reward - before);
     learning.values[band][food] = after;
     learning.seen[band][food] += 1;
-    pushUpdate(learning, { ...seen, source: 'neighbour', neighbourId: eater.id, action: food, before, after });
+    learning.lastSeen = { ...seen, source: 'neighbour', neighbourId: eater.id, action: food, before, after };
+    if (seen.sickness <= 0) continue;
     w.events.push({ tick: world.tick, kind: 'sawIll', neighbourId: eater.id, food, region });
     if (w.events.length > RECENT_EVENTS) w.events.shift();
   }

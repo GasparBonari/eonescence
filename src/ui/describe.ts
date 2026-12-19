@@ -158,10 +158,15 @@ export function updateText(
   const portions = `${u.portions} ${u.portions === 1 ? 'portion' : 'portions'}`;
   if (u.source === 'neighbour') {
     const who = u.neighbourId === null ? 'a neighbour' : nameOf(u.neighbourId);
-    const fate = u.outcome === 'died' ? 'fall ill and die' : 'fall ill';
+    const seenWhat =
+      u.outcome === 'died'
+        ? `Saw ${who} die after eating ${portions}`
+        : u.sickness > 0
+          ? `Saw ${who} fall ill after eating ${portions}`
+          : `Saw ${who} eat ${portions} without falling ill`;
     return {
       headline,
-      detail: `Saw ${who} ${fate} after eating ${portions} (${hungerChange(u.hungerReduced)}${health}, reward ${signed(u.reward)}). Learned at half the weight of its own meals.`,
+      detail: `${seenWhat} (${hungerChange(u.hungerReduced)}${health}, reward ${signed(u.reward)}). Learned at half the weight of its own meals.`,
     };
   }
   let what: string;

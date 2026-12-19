@@ -16,10 +16,9 @@ export function LearnedPreferences({
   detail: VillagerDetail;
   nameOf: (id: number) => string;
 }) {
-  const { values, tries, seen, lastDecision, pending, updates, eaten } = detail.learning;
+  const { values, tries, seen, lastDecision, pending, updates, lastSeen, eaten } = detail.learning;
   const band = hungerBand(detail.hunger);
-  const last = updates.filter((u) => u.source === 'own').at(-1);
-  const lastSeen = updates.filter((u) => u.source === 'neighbour').at(-1);
+  const last = updates.at(-1);
   // The newest own update belongs to the last decision only if it came after it.
   const outcome = lastDecision && !pending && last && last.tick >= lastDecision.tick ? updateText(last) : null;
   const fromNeighbour = lastSeen ? updateText(lastSeen, nameOf) : null;
@@ -63,7 +62,7 @@ export function LearnedPreferences({
                   <td
                     key={a}
                     className={v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : undefined}
-                    title={`${n} from own meals${s ? `, ${s} from neighbours seen falling ill` : ''}`}
+                    title={`${n} from own meals${s ? `, ${s} from neighbours' meals seen` : ''}`}
                   >
                     {signed(v)}
                   </td>

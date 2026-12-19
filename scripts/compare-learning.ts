@@ -332,7 +332,7 @@ out();
 out('## 4. What learning from neighbours adds');
 out();
 out(
-  `Part of how villagers learn, in the sandbox and The Long Dry. When a villager's meal makes it ill, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater's measured reward, at rate ${SOCIAL_LEARNING_RATE} (own meals: ${LEARNING_RATE}). Only illness is noticed, never a good meal. "With neighbours" is the game as played and the learning column of sections 1–3; "without" switches it off for this comparison only. Same seeds and rules otherwise.`,
+  `Part of how villagers learn, in the sandbox and The Long Dry. When a villager eats berries, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater's measured reward, at rate ${SOCIAL_LEARNING_RATE} (own meals: ${LEARNING_RATE}). Good meals and illness are both noticed. "With neighbours" is the game as played and the learning column of sections 1–3; "without" switches it off for this comparison only. Same seeds and rules otherwise.`,
 );
 out();
 out('### Learning speed: harmful choices with equal access to both foods');
@@ -358,7 +358,7 @@ const firstDiff = firstSocial.map((x, i) => x - (firstAlone[i] ?? 0));
 const socialSlower = socialRuns.filter((_, i) => (firstDiff[i] ?? 0) >= 0);
 out();
 out(
-  `Pooled rates, with the per-seed mean ± standard deviation in brackets. Days 1–5, with neighbours minus without, per seed: ${meanSd(firstDiff, (x) => num(x * 100, 1))} percentage points; lower with neighbours on ${SEEDS.length - socialSlower.length} of ${SEEDS.length} seeds. Illness seen per run (times a villager saw a neighbour fall ill from the hardy berry): ${meanSd(
+  `Pooled rates, with the per-seed mean ± standard deviation in brackets. Days 1–5, with neighbours minus without, per seed: ${meanSd(firstDiff, (x) => num(x * 100, 1))} percentage points; lower with neighbours on ${SEEDS.length - socialSlower.length} of ${SEEDS.length} seeds. Hardy-berry meals seen per run (times a villager saw a neighbour eat the hardy berry): ${meanSd(
     SEEDS.map((seed) => socialSeen.get(`${seed}/true`) ?? 0),
     (x) => x.toFixed(0),
   )}.`,

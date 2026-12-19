@@ -30,7 +30,7 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
     stamina: `Walking costs ${oneDecimal(ENERGY_WALK_COST_PER_DAY / traits.stamina)} energy a day, standing ${oneDecimal(
       ENERGY_IDLE_COST_PER_DAY / traits.stamina,
     )}. Others: ${ENERGY_WALK_COST_PER_DAY} and ${ENERGY_IDLE_COST_PER_DAY}.`,
-    sociability: `Notices a neighbour fall ill up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away, and learns from it. Others: ${SOCIAL_NOTICE_RADIUS}.`,
+    sociability: `Learns from neighbours' meals up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away. Others: ${SOCIAL_NOTICE_RADIUS}.`,
   };
 }
 

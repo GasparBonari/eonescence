@@ -88,12 +88,14 @@ export interface VillagerDetail {
   learning: {
     values: ValueTable;
     tries: ValueTable;
-    /** Updates per value from seeing neighbours fall ill. */
+    /** Updates per value from seeing neighbours' meals. */
     seen: ValueTable;
     lastDecision: ForageDecision | null;
     /** True while the last decision's outcome is not known yet. */
     pending: boolean;
     updates: LearningUpdate[];
+    /** The latest update from seeing a neighbour's meal. */
+    lastSeen: LearningUpdate | null;
     eaten: Record<BerryColour, { portions: number; ill: number }>;
   };
 }

@@ -2,6 +2,30 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-19 · Session 10: Neighbours' good meals noticed too (fix did not work)
+
+**Done**
+
+- Witnesses now learn from every berry meal they see, good or bad, not only illness. Only illness appears as an event; the latest witnessed update is shown separately in the panel. Engine version 8.
+- How it learns, the world card and the sociability text describe the new rule.
+
+**Measured** (details in DECISIONS.md)
+
+- Faster learning: harmful choices on days 1–5 at 29.1% (illness only: 33.0%; without neighbours: 37.7%).
+- **Survival did not recover; it got slightly worse.** The Long Dry's weather: 27.7 survivors (illness only: 29.0; without neighbours: 32.8; random: 32.1). Normal weather: 44.9 (46.1 without). The Long Dry: random play 6 of 20 (was 8), sensible plan 14 of 20, nothing 0.
+- Diagnosis: not mainly the one-sided signal. Faster, surer learning that the hardy berry is bad hurts in a drought, because the learning state can't see that food is scarce and a single trip's reward doesn't count later starvation.
+
+**Verified**
+
+- `npm run check`: 66 unit tests (social tests updated for good meals and the separate last-seen update).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 15 browser tests.
+- `npm run compare` and `npm run balance` regenerated.
+
+**Open decision**
+
+- Keep this version (unbiased, learns fastest, survives droughts worst) or go back to illness only.
+- The real fix is in the learning design: let villagers sense scarcity (for example, whether they know any nourishing food with portions left) as part of the learning state. This is also a natural first input for the neural network on the roadmap.
+
 ## 2026-12-19 · Session 9: Social learning always on ✅
 
 **Done**

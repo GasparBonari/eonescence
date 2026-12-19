@@ -227,7 +227,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog).toContainText(/chose the hardy berry in \d+\.\d% of choices on days 1–10/);
   await expect(dialog).toContainText('tabular Q-learning in bandit form');
   // Learning from neighbours is part of how villagers learn, with what it adds measured.
-  await expect(dialog).toContainText('Villagers also learn from each other.');
+  await expect(dialog).toContainText('They notice good meals and illness alike.');
   await expect(dialog.getByTestId('social-learning-result')).toContainText(
     /Harmful choices: \d+\.\d% on days 1–5 with neighbours \(\d+\.\d% without\)/,
   );

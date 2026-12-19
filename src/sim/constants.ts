@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 7;
+export const ENGINE_VERSION = 8;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -88,11 +88,7 @@ export const FAILED_TRIP_PENALTY = 1;
 export const SEARCH_TICKS = TICKS_PER_DAY;
 /** Learning updates kept per villager for the inspector. */
 export const RECENT_UPDATES = 6;
-/**
- * Social learning (sandbox option): awake villagers within this distance of a
- * neighbour who falls ill from a meal update their own value for that berry,
- * at this rate (half of learning from their own meals).
- */
+/** Social learning: awake villagers within this distance of a neighbour's berry meal (good or bad) update their own value for that berry, at this rate (half of learning from their own meals). */
 export const SOCIAL_NOTICE_RADIUS = PERCEPTION_RADIUS;
 export const SOCIAL_LEARNING_RATE = 0.1;
 
