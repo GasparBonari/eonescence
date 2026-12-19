@@ -1,13 +1,17 @@
 import { useEffect } from 'react';
 import { placementProblemAt, useAppStore } from '../state/store';
 import { COMMAND_MESSAGES } from '../sim';
+import { screenAxes } from '../scene/screenAxes';
 
-const ARROWS: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
+/** Grid step for an arrow key, following the camera so Up moves the drop up the screen. */
+function arrowStep(key: string): [number, number] | null {
+  const { up, right } = screenAxes;
+  if (key === 'ArrowUp') return up;
+  if (key === 'ArrowDown') return [-up[0], -up[1]];
+  if (key === 'ArrowRight') return right;
+  if (key === 'ArrowLeft') return [-right[0], -right[1]];
+  return null;
+}
 
 /**
  * Space pauses (unless a control has focus). Escape cancels the active tool,
@@ -28,7 +32,7 @@ export function useKeyboardShortcuts(): void {
         return;
       }
       if (state.tool === 'addFood' && !target?.closest('input, select, textarea, [contenteditable="true"]')) {
-        const arrow = ARROWS[event.key];
+        const arrow = arrowStep(event.key);
         if (arrow) {
           event.preventDefault();
           const step = event.shiftKey ? 3 : 1;

@@ -63,6 +63,8 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 - Drought visuals (ground, wheat, canopies, hills, water level) read `frames.droughtLevel`, which eases in the engine. They never use their own timer.
 - drei `<Html>` labels create their own React root. Unmounting one mid-render races with React and crashed in production, so labels are **always mounted and hidden** instead of conditionally rendered. They also get a fixed container from `useHtmlPortal()`: when `<Html>`'s default container changed after mount it remounted into the same element, and the late unmount emptied the label.
 - The HTML overlay (`.overlay`, z-index 20) sits above the labels (`zIndexRange` up to 10), so panels cover them.
+- Villager motion (facing, stride, pose blends) is display state in `Villagers.tsx`, per scene, never sent back to the engine. Strides advance by distance travelled, so a paused world stands still.
+- `screenAxes.ts` holds the grid directions pointing up and right on screen, updated by `CameraRig` each frame, so keyboard placement follows a rotated camera.
 - On phones, following a villager shifts the projection with `camera.setViewOffset` so the villager sits above the bottom sheet (`CameraRig.tsx`).
 - Decoration (tree placement, colour variation, river flecks) uses its own `decor/*` random streams, so it never shifts the simulation.
 

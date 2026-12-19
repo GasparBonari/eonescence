@@ -121,8 +121,13 @@ function LineChart({ metric, history, days }: { metric: Metric; history: Sample[
   );
 }
 
-/** Population, food and hunger over time for both branches, plus the same numbers as a table. */
-export function ChartStrip({ history, days }: { history: Sample[]; days: number }) {
+/**
+ * Population, food and hunger over time for both branches, plus the same numbers
+ * as a table. Compact (phones) shows one chart at a time with a switch.
+ */
+export function ChartStrip({ history, days, compact = false }: { history: Sample[]; days: number; compact?: boolean }) {
+  const [shown, setShown] = useState<keyof BranchSample>('alive');
+  const charts = compact ? METRICS.filter((m) => m.key === shown) : METRICS;
   return (
     <div className="chart-strip">
       <div className="chart-legend" aria-hidden="true">
@@ -132,8 +137,17 @@ export function ChartStrip({ history, days }: { history: Sample[]; days: number 
           </span>
         ))}
       </div>
+      {compact && (
+        <div className="segmented chart-switch" role="group" aria-label="Chart to show">
+          {METRICS.map((m) => (
+            <button key={m.key} type="button" aria-pressed={shown === m.key} onClick={() => setShown(m.key)}>
+              {m.title}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="charts">
-        {METRICS.map((m) => (
+        {charts.map((m) => (
           <LineChart key={m.key} metric={m} history={history} days={days} />
         ))}
       </div>

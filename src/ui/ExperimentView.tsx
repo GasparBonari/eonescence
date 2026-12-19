@@ -83,7 +83,7 @@ export function ExperimentView() {
             </button>
           </div>
         </div>
-        <ChartStrip history={experiment.history} days={days} />
+        <ChartStrip history={experiment.history} days={days} compact={width < SPLIT_MIN_WIDTH} />
         <p className="fine-print">
           One simulated scenario: both copies start from day {experiment.forkDay} of this world and follow the same
           rules; only the weather differs. Results describe these rules, not real societies. Your own world waits,

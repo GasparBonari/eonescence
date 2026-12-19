@@ -193,6 +193,14 @@ button.link.small {
   margin-top: -6px;
 }
 
+.chart-switch {
+  justify-self: start;
+}
+.chart-switch button {
+  font-size: 0.75rem;
+  padding: 4px 8px;
+}
+
 /* ── How it learns ───────────────────────────────────────────────────────── */
 .how-it-learns {
   width: min(40rem, calc(100% - 24px));

@@ -31,6 +31,51 @@ const legRotation = new Quaternion();
 const legEuler = new Euler();
 const NO_VILLAGERS: never[] = [];
 
+/** Walking at WALK_SPEED_PER_SECOND (1.8) gives about 9 radians of stride per second, as before. */
+const STRIDE_PER_UNIT = 5;
+/** A jump larger than this between frames (a resumed save, a new world) isn't walking. */
+const MAX_STEP_DISTANCE = 2;
+/** Per-second ease rates: turning, changing pose, and falling when a villager dies. */
+const TURN_RATE = 10;
+const POSE_RATE = 8;
+const FALL_RATE = 4;
+
+/** Display-only motion per villager: never read by the simulation. */
+interface Motion {
+  heading: Float32Array;
+  targetHeading: Float32Array;
+  phase: Float32Array;
+  lastX: Float32Array;
+  lastZ: Float32Array;
+  walk: Float32Array;
+  rest: Float32Array;
+  eat: Float32Array;
+  dead: Float32Array;
+  /** 1 until the first frame, which takes the current pose without easing. */
+  fresh: Uint8Array;
+}
+
+function createMotion(count: number): Motion {
+  const f = () => new Float32Array(count);
+  return {
+    heading: f(),
+    targetHeading: f(),
+    phase: f(),
+    lastX: f(),
+    lastZ: f(),
+    walk: f(),
+    rest: f(),
+    eat: f(),
+    dead: f(),
+    fresh: new Uint8Array(count).fill(1),
+  };
+}
+
+function ease(from: number | undefined, to: number, t: number): number {
+  const a = from ?? 0;
+  return a + (to - a) * t;
+}
+
 /**
  * Low-poly placeholder figures: one instanced mesh per body part (5 draw calls
  * for everyone). Poses come from the activity in each snapshot.
@@ -46,7 +91,7 @@ export function Villagers() {
   const legsLeft = useRef<InstancedMesh>(null);
   const legsRight = useRef<InstancedMesh>(null);
   // Per-frame scratch state lives in refs: the frame loop mutates it.
-  const headings = useRef(new Float32Array(0));
+  const motion = useRef<Motion | null>(null);
   const point = useRef({ x: 0, z: 0 });
 
   useLayoutEffect(() => {
@@ -60,44 +105,68 @@ export function Villagers() {
       if (mesh?.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [villagers]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const { prev, curr } = frames;
     if (!curr || !bodies.current) return;
     const paused = useAppStore.getState().paused;
     const time = clock.elapsedTime;
-    if (headings.current.length !== villagers.length) headings.current = new Float32Array(villagers.length);
-    const heading = headings.current;
+    if (motion.current?.heading.length !== villagers.length) motion.current = createMotion(villagers.length);
+    const m = motion.current;
+    const animate = !reducedMotion && !paused;
+    // Ease factors for this frame; reduced motion snaps straight to the target pose.
+    const turn = reducedMotion ? 1 : 1 - Math.exp(-delta * TURN_RATE);
+    const blend = reducedMotion ? 1 : 1 - Math.exp(-delta * POSE_RATE);
+    const fall = reducedMotion ? 1 : 1 - Math.exp(-delta * FALL_RATE);
 
     for (let id = 0; id < villagers.length; id++) {
       const { x, z } = interpolatedPosition(id, point.current, frames);
       const activity = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
+      let target = m.targetHeading[id] ?? 0;
       if (prev) {
         const dx = (curr[id * SNAPSHOT_STRIDE] ?? 0) - (prev[id * SNAPSHOT_STRIDE] ?? 0);
         const dz = (curr[id * SNAPSHOT_STRIDE + 1] ?? 0) - (prev[id * SNAPSHOT_STRIDE + 1] ?? 0);
-        if (dx * dx + dz * dz > 1e-6) heading[id] = Math.atan2(dx, dz);
+        if (dx * dx + dz * dz > 1e-6) target = m.targetHeading[id] = Math.atan2(dx, dz);
       }
-      const walking = activity === ACTIVITY_CODES.walking;
-      const animate = !reducedMotion && !paused;
-      const phase = animate && walking ? time * 9 + id : 0;
-      const bob = walking && animate ? Math.abs(Math.sin(phase)) * 0.05 : 0;
 
-      let y = bob;
-      let tilt = 0;
-      let roll = 0;
-      let legSwing = walking ? Math.sin(phase) * 0.6 : 0;
-      if (activity === ACTIVITY_CODES.resting) {
-        y = -0.3;
-        legSwing = -Math.PI / 2;
-      } else if (activity === ACTIVITY_CODES.eating) {
-        tilt = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
-      } else if (activity === ACTIVITY_CODES.dead) {
-        roll = Math.PI / 2;
-        y = 0.12;
-        legSwing = 0;
-      }
+      const walking = activity === ACTIVITY_CODES.walking;
+      const resting = activity === ACTIVITY_CODES.resting;
+      const eating = activity === ACTIVITY_CODES.eating;
+      const dead = activity === ACTIVITY_CODES.dead;
+      const fresh = m.fresh[id] === 1;
+      m.fresh[id] = 0;
+
+      // Turn along the shortest way round instead of snapping at each snapshot.
+      let heading = m.heading[id] ?? 0;
+      let diff = target - heading;
+      diff -= Math.round(diff / (2 * Math.PI)) * 2 * Math.PI;
+      heading = fresh ? target : heading + diff * turn;
+      m.heading[id] = heading;
+
+      // Steps follow ground covered, so legs match the pace at every speed and stop when paused.
+      const moved = Math.hypot(x - (m.lastX[id] ?? x), z - (m.lastZ[id] ?? z));
+      m.lastX[id] = x;
+      m.lastZ[id] = z;
+      if (walking && moved < MAX_STEP_DISTANCE) m.phase[id] = (m.phase[id] ?? 0) + moved * STRIDE_PER_UNIT;
+      m.walk[id] = ease(m.walk[id], walking ? 1 : 0, fresh ? 1 : blend);
+      m.rest[id] = ease(m.rest[id], resting ? 1 : 0, fresh ? 1 : blend);
+      m.eat[id] = ease(m.eat[id], eating ? 1 : 0, fresh ? 1 : blend);
+      m.dead[id] = ease(m.dead[id], dead ? 1 : 0, fresh ? 1 : fall);
+      const walk = reducedMotion ? 0 : (m.walk[id] ?? 0);
+      const rest = m.rest[id] ?? 0;
+      const eat = m.eat[id] ?? 0;
+      const down = m.dead[id] ?? 0;
+
+      const phase = (m.phase[id] ?? 0) + id;
+      const stride = Math.sin(phase) * 0.6 * walk * (1 - down);
+      const legSwing = stride * (1 - rest) + rest * (-Math.PI / 2);
+      const bob = Math.abs(Math.sin(phase)) * 0.05 * walk;
+      const y = bob * (1 - rest) + rest * -0.3 + down * 0.12;
+      const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
+      const tilt = eat * nod;
+      const roll = down * (Math.PI / 2);
 
       position.set(x, y, z);
-      rotation.setFromEuler(euler.set(tilt, heading[id] ?? 0, roll, 'YXZ'));
+      rotation.setFromEuler(euler.set(tilt, heading, roll, 'YXZ'));
       figure.compose(position, rotation, unit);
 
       bodies.current.setMatrixAt(id, part.multiplyMatrices(figure, BODY));
@@ -105,7 +174,7 @@ export function Villagers() {
       hair.current?.setMatrixAt(id, part.multiplyMatrices(figure, HAIR_OFFSET));
       for (const [mesh, side, swing] of [
         [legsLeft.current, -0.08, legSwing],
-        [legsRight.current, 0.08, activity === ACTIVITY_CODES.resting ? legSwing : -legSwing],
+        [legsRight.current, 0.08, stride * -(1 - rest) + rest * (-Math.PI / 2)],
       ] as const) {
         legMatrix.compose(legPosition.set(side, 0.34, 0), legRotation.setFromEuler(legEuler.set(swing, 0, 0)), unit);
         mesh?.setMatrixAt(id, part.multiplyMatrices(figure, legMatrix));

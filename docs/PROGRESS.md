@@ -2,6 +2,41 @@
 
 Short log for continuing between sessions. Newest first.
 
+## 2026-12-19 · Session 6: Milestone 4, polish ✅
+
+**Done**
+
+- **Lighting** to the art direction: lower, warmer sun, cool sky fill with warm ground bounce, soft shadow filtering. Compared side by side with the old setup in normal and drought weather.
+- **Animation** (display only): villagers turn smoothly, blend between walking, resting and eating, fall over when they die instead of snapping, and step in time with the ground they cover, so there is no sliding at 4×.
+- **Keyboard placement follows the camera**: Up moves the drop up the screen after rotating (3 unit tests).
+- **Phones**: the experiment shows one chart at a time with a switch; the panel fits at 390×844 without scrolling.
+
+**Measured** (docs/reports/performance.md, same laptop and method as session 5): median 59.9 FPS at 1×, 4× and in the side-by-side experiment; p95 frame time 16.7–16.8 ms; simulation on target (10, 40 and 2 × 10 ticks/s). The new lighting and animation made no measurable difference.
+
+**Verified**
+
+- `npm run check`: typecheck, lint, **53 unit tests**.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 14 browser tests.
+- `npm run bench` on the final build; no servers left running afterwards.
+- Screenshots: lighting before and after (normal and drought), phone experiment panel.
+
+**Milestone 4 status:** the brief's items are done: How it learns panel, animation and lighting polish, accessibility (keyboard paths, labels, reduced motion, contrast), mobile controls, error handling and loading, scripts for development, typecheck, tests, benchmark and build, the built app verified locally, and deployment documented without publishing.
+
+**Known issues / notes**
+
+- Assets are still procedural. Swapping in CC0 kits (buildings, trees, characters) waits on the user choosing how to download them; components are ready to take models.
+- Bundle over 500 kB (Vite warning), almost all Three.js. Not split: it loads quickly locally, and splitting the small UI parts wouldn't change much.
+- Chart tick labels are small on phones (about 7.5 px).
+- Only this laptop has been measured; phones, other GPUs, Firefox and Safari are untested.
+
+## Next
+
+The brief's four milestones are done. Possible next steps, for the user to choose:
+
+1. CC0 asset kits, if the user downloads them or picks a source.
+2. Publish, following docs/DEPLOYMENT.md (the user's decision; nothing is published).
+3. An expansion from the brief's section 6 (create a villager, life stories, evolution, social learning, social experiments, time travel, sharing).
+
 ## 2026-12-19 · Session 5: Milestone 4, first part (in progress)
 
 **Done**
@@ -35,14 +70,6 @@ Short log for continuing between sessions. Newest first.
 - The experiment panel on phones still scrolls to reach the third chart and the table.
 - Bundle over 500 kB (Vite warning); loading is fast locally, so code-splitting is not done.
 - Assets are still procedural; getting the CC0 kits is still the user's call.
-
-## Next: milestone 4, remaining
-
-1. Polish: animation and lighting pass (keep behaviour honest: animate only real activities).
-2. Phones: a more compact experiment panel; arrow keys relative to the camera direction.
-3. Assets: swap in CC0 kits if the user chooses how to get them; credits in README.
-4. Optional: code-split drei and the experiment view if loading time matters on slower connections.
-5. Final release check: build, preview, full test suite, benchmark, docs.
 
 ## 2026-12-19 · Session 4: Milestone 3, a reason to replay ✅
 

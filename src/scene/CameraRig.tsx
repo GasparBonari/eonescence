@@ -5,6 +5,7 @@ import type { MapControls } from 'three-stdlib';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { interpolatedPosition } from './positions';
+import { setScreenAxes } from './screenAxes';
 
 /** Below this width the villager panel is a bottom sheet (styles.css). */
 const SHEET_MAX_WIDTH = 720;
@@ -25,6 +26,7 @@ export function CameraRig() {
     const { following, selectedId, view } = useAppStore.getState();
     const camera = state.camera;
     const active = following && selectedId !== null && view === 'world';
+    if (controls) setScreenAxes(controls.target.x - camera.position.x, controls.target.z - camera.position.z);
 
     // View offset for the bottom sheet. The experiment view draws its own viewports, so it never applies there.
     let sheetLift = 0;

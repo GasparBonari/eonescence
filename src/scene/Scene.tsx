@@ -23,11 +23,11 @@ const SHADOW_EXTENT = 32;
 export function Lights({ shadowMapSize = 2048 }: { shadowMapSize?: number }) {
   return (
     <>
-      <hemisphereLight args={['#fff1d6', '#6b7a3a', 1.1]} />
+      <hemisphereLight args={['#d9e4f2', '#7a6a3c', 1.0]} />
       <directionalLight
-        position={[-22, 30, 16]}
-        intensity={2.6}
-        color="#ffd9a6"
+        position={[-26, 21, 14]}
+        intensity={3.0}
+        color="#ffcf94"
         castShadow
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-bias={-0.0004}
@@ -70,7 +70,7 @@ export function Scene() {
 
   return (
     <Canvas
-      shadows="percentage"
+      shadows="soft"
       dpr={[1, 1.75]}
       camera={{ position: [0, 34, 34], fov: 34, near: 0.5, far: 400 }}
       aria-label={
