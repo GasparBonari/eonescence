@@ -2,7 +2,8 @@
 
 Browser village simulator (Vite, React 19, strict TypeScript, React Three Fiber, Web Worker engine). Read before working:
 
-1. `docs/PROGRESS.md`: current state and the next milestone. Update it at the end of every session.
+1. `docs/PROGRESS.md`: what each session did and verified. Update it at the end of every session.
+   `docs/ROADMAP.md`: what is built and what is left. Update it when a feature's status changes.
 2. `docs/BRIEF.md`: the brief and acceptance criteria. Don't change it silently: record every change, and every tuning value that departs from it, in `docs/DECISIONS.md` with the reason.
 3. `docs/ARCHITECTURE.md`: layout, data flow and engine rules.
 

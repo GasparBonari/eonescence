@@ -1,6 +1,6 @@
 # Progress
 
-Short log for continuing between sessions. Newest first.
+Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
 ## 2026-12-19 · Session 7: Expansion, social learning ✅
 
@@ -53,14 +53,6 @@ Short log for continuing between sessions. Newest first.
 - Bundle over 500 kB (Vite warning), almost all Three.js. Not split: it loads quickly locally, and splitting the small UI parts wouldn't change much.
 - Chart tick labels are small on phones (about 7.5 px).
 - Only this laptop has been measured; phones, other GPUs, Firefox and Safari are untested.
-
-## Next
-
-The brief's four milestones are done. Possible next steps, for the user to choose:
-
-1. CC0 asset kits, if the user downloads them or picks a source.
-2. Publish, following docs/DEPLOYMENT.md (the user's decision; nothing is published).
-3. Another expansion from the brief's section 6 (create a villager, life stories, evolution, social experiments, time travel, sharing). Social learning is done (session 7).
 
 ## 2026-12-19 · Session 5: Milestone 4, first part (in progress)
 
