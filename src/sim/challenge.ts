@@ -1,5 +1,5 @@
 /**
- * The Long Dry: keep at least 40 of 50 villagers alive through day 30. Drought
+ * The Long Dry: keep at least 43 of 50 villagers alive through day 30. Drought
  * runs from the start of day 6 through day 24. The player has three food drops
  * and two rain bursts, each restoring normal regrowth for two days.
  */

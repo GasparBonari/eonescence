@@ -4,7 +4,7 @@
 
 A browser civilisation simulator. Visitors change the environment of Riverbend, a small low-poly village, follow individual villagers and watch how each one's own experience changes its decisions. Everything runs locally in the browser: no backend, no accounts, no paid APIs.
 
-> **Status:** milestone 4, portfolio release, done. 50 villagers each learn which berry to seek. Play the sandbox, the challenge **The Long Dry** (keep 40 of 50 alive through a drought with 3 food drops and 2 rain bursts), or **Compare worlds** to run the same village with and without rain side by side. Progress is saved in the browser. A How it learns panel shows what the learning was measured to change, and the app runs at 60 FPS on the target laptop. Nothing is published yet; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). See [docs/ROADMAP.md](docs/ROADMAP.md) for what is built and what is left.
+> **Status:** milestone 4, portfolio release, done. 50 villagers each learn which berry to seek. Play the sandbox, the challenge **The Long Dry** (keep 43 of 50 alive through a drought with 3 food drops and 2 rain bursts), or **Compare worlds** to run the same village with and without rain side by side. Progress is saved in the browser. A How it learns panel shows what the learning was measured to change, and the app runs at 60 FPS on the target laptop. Nothing is published yet; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). See [docs/ROADMAP.md](docs/ROADMAP.md) for what is built and what is left.
 
 ## Run it
 

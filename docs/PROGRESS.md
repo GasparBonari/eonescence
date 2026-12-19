@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-19 · Session 13: Learning no longer hurts drought survival ✅
+
+**Done**
+
+- Diagnosed why learning villagers survived droughts worse than random choosers. Food runs short for everyone; even always eating the hardy berry saves only about 34 of 50. The reward priced hunger the same at 40 as at 85, so a sickening meal always looked worse than one more search.
+- Reward now charges hunger more above 50, where health stops recovering (brief revision 5, engine version 10). How it learns shows the new formula and why.
+- The Long Dry needs 43 survivors instead of 40, to keep its balance.
+- Prototyped a "seen with food" scarcity sense first. It helped too little and was dropped.
+
+**Measured** (details in DECISIONS.md)
+
+- Harmful choices with both foods: learning 21.0% → 4.3% (unchanged).
+- Survivors, The Long Dry's weather: 32.7, random 33.0 (was 27.8). Normal weather: 46.9, random 45.3 (was 45.1).
+- The Long Dry at 43: nothing 0, random play 10, sensible plan 18 of 20 (plan lost `balance-6` and `balance-14`).
+
+**Verified**
+
+- `npm run check`: 66 unit tests. `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 15 browser tests.
+- `npm run compare` and `npm run balance` regenerated.
+
+**Resolved from session 10:** learning from neighbours' good meals stays; it no longer costs survival (32.5 without, 32.7 with).
+
 ## 2026-12-19 · Session 12: No protagonist ✅
 
 **Done**

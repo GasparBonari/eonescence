@@ -9,6 +9,8 @@ import {
   RANDOM_TRY_CHANCE,
   REWARD_PER_HEALTH_LOST,
   REWARD_PER_HUNGER_REDUCED,
+  REWARD_PER_URGENT_HUNGER_REDUCED,
+  URGENT_HUNGER,
 } from '../sim';
 import { useAppStore } from '../state/store';
 
@@ -107,11 +109,18 @@ export function HowItLearns() {
             scores the outcome from its own needs:
           </p>
           <p className="formula">
-            reward = {weight(REWARD_PER_HUNGER_REDUCED)}hunger reduced − {weight(REWARD_PER_HEALTH_LOST)}health lost
+            reward = hunger cost before − hunger cost after − {weight(REWARD_PER_HEALTH_LOST)}health lost
+            <br />
+            hunger cost = {REWARD_PER_HUNGER_REDUCED} a point,{' '}
+            {REWARD_PER_HUNGER_REDUCED + REWARD_PER_URGENT_HUNGER_REDUCED} a point above {URGENT_HUNGER}
             <br />
             (−{FAILED_TRIP_PENALTY} more if the food was gone or a search found nothing)
             <br />
             value ← value + {LEARNING_RATE} × (reward − value)
+          </p>
+          <p className="muted">
+            Hunger costs more above {URGENT_HUNGER} because health stops recovering there: a meal matters more the
+            closer a villager is to starving, even if it makes them ill.
           </p>
           <p className="muted">
             Technically: tabular Q-learning in bandit form (no discounting), with ε-greedy exploration. The villager

@@ -16,8 +16,10 @@ import {
   RECENT_UPDATES,
   REWARD_PER_HEALTH_LOST,
   REWARD_PER_HUNGER_REDUCED,
+  REWARD_PER_URGENT_HUNGER_REDUCED,
   SOCIAL_LEARNING_RATE,
   SOCIAL_NOTICE_RADIUS,
+  URGENT_HUNGER,
 } from './constants';
 import { cellAt, cellDistance } from './grid';
 import { deriveRng, nextFloat, nextInt } from './rng';
@@ -63,10 +65,22 @@ export function hungerBand(hunger: number): HungerBand {
   return hunger >= HIGH_HUNGER ? 'high' : 'low';
 }
 
-/** Reward for one resolved choice, in reward points. */
-export function choiceReward(hungerReduced: number, healthLost: number, failed: boolean): number {
+/**
+ * How much a level of hunger costs, in reward points: REWARD_PER_HUNGER_REDUCED
+ * per point, plus REWARD_PER_URGENT_HUNGER_REDUCED per point above URGENT_HUNGER.
+ */
+export function hungerCost(hunger: number): number {
+  const urgent = hunger > URGENT_HUNGER ? hunger - URGENT_HUNGER : 0;
+  return REWARD_PER_HUNGER_REDUCED * hunger + REWARD_PER_URGENT_HUNGER_REDUCED * urgent;
+}
+
+/** Reward for one resolved choice, in reward points: hunger cost removed, minus health lost. */
+export function choiceReward(startHunger: number, endHunger: number, healthLost: number, failed: boolean): number {
   return (
-    REWARD_PER_HUNGER_REDUCED * hungerReduced - REWARD_PER_HEALTH_LOST * healthLost - (failed ? FAILED_TRIP_PENALTY : 0)
+    hungerCost(startHunger) -
+    hungerCost(endHunger) -
+    REWARD_PER_HEALTH_LOST * healthLost -
+    (failed ? FAILED_TRIP_PENALTY : 0)
   );
 }
 
@@ -145,11 +159,12 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
   learning.pending = null;
   const { band, action } = pending.decision;
   const hungerReduced = pending.startHunger - v.hunger;
-  const reward = choiceReward(hungerReduced, pending.healthLost, outcome === 'failed');
+  const reward = choiceReward(pending.startHunger, v.hunger, pending.healthLost, outcome === 'failed');
   const seen = {
     tick: world.tick,
     band,
     outcome,
+    startHunger: pending.startHunger,
     hungerReduced,
     healthLost: pending.healthLost,
     sickness: pending.sickness,
@@ -187,7 +202,7 @@ function pushUpdate(learning: Learning, update: LearningUpdate): void {
  */
 type SeenMeal = Pick<
   LearningUpdate,
-  'tick' | 'band' | 'outcome' | 'hungerReduced' | 'healthLost' | 'sickness' | 'portions' | 'reward'
+  'tick' | 'band' | 'outcome' | 'startHunger' | 'hungerReduced' | 'healthLost' | 'sickness' | 'portions' | 'reward'
 >;
 
 function witnessMeal(world: World, eater: Villager, food: BerryColour, seen: SeenMeal): void {

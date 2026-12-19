@@ -214,6 +214,8 @@ export interface LearningUpdate {
   band: HungerBand;
   action: ForageAction;
   outcome: ChoiceOutcome;
+  /** Hunger when the choice was made. */
+  startHunger: number;
   hungerReduced: number;
   healthLost: number;
   /** Health lost to sickness from the food itself (not starvation). */

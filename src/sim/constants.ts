@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 9;
+export const ENGINE_VERSION = 10;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -82,6 +82,13 @@ export const LEARNING_RATE = 0.2;
 /** Chance of a random try among valid actions instead of the highest value (ε). */
 export const RANDOM_TRY_CHANCE = 0.1;
 export const REWARD_PER_HUNGER_REDUCED = 0.2;
+/**
+ * Above this hunger health stops recovering, so each point of hunger reduced
+ * above it is worth this much more: a meal matters more the closer a villager
+ * is to starving (docs/DECISIONS.md).
+ */
+export const URGENT_HUNGER = RECOVERY_MAX_HUNGER;
+export const REWARD_PER_URGENT_HUNGER_REDUCED = 0.8;
 export const REWARD_PER_HEALTH_LOST = 1;
 export const FAILED_TRIP_PENALTY = 1;
 /** A search (the explore action) gives up as a failed trip if it finds no new food in this time. */
@@ -107,7 +114,8 @@ export const GENERATED_CURIOSITY_MAX = 1.4;
 
 // ── The Long Dry (challenge) ────────────────────────────────────────────────
 export const CHALLENGE_DAYS = 30;
-export const CHALLENGE_SURVIVORS_NEEDED = 40;
+/** Brief: 40. Raised to 43 when learning got better at droughts, to keep the balance (docs/DECISIONS.md). */
+export const CHALLENGE_SURVIVORS_NEEDED = 43;
 export const CHALLENGE_DROUGHT_FIRST_DAY = 6;
 export const CHALLENGE_DROUGHT_LAST_DAY = 24;
 export const CHALLENGE_DROPS = 3;

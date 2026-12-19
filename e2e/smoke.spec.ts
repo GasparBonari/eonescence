@@ -154,7 +154,7 @@ test('food can be dropped on land but not in the river', async ({ page }) => {
 test('The Long Dry shows its goal and counts down the food drops', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Play The Long Dry' }).click();
-  await expect(page.getByTestId('goal')).toContainText('Keep 40 of 50 alive through day 30');
+  await expect(page.getByTestId('goal')).toContainText('Keep 43 of 50 alive through day 30');
   await expect(page).toHaveURL(/mode=challenge/);
   const tools = page.getByRole('navigation', { name: 'Tools' });
   await expect(tools.getByRole('button', { name: 'Drought' })).toHaveCount(0);

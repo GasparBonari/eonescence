@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FAILED_TRIP_PENALTY, LEARNING_RATE, SEARCH_TICKS, TICKS_PER_DAY } from './constants';
 import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds } from './grid';
-import { beginChoice, chooseAction, choiceReward } from './learning';
+import { beginChoice, chooseAction, choiceReward, hungerCost } from './learning';
 import { step } from './step';
 import type { BerryColour, FoodPatch, Villager, World } from './types';
 import { validActions } from './villager';
@@ -39,11 +39,15 @@ function stepUntil(world: World, done: () => boolean, maxTicks = 20 * TICKS_PER_
 }
 
 describe('learning', () => {
-  it('computes reward from needs: 0.2 × hunger reduced − health lost, −1 for a failed trip', () => {
-    expect(choiceReward(35, 0, false)).toBeCloseTo(7);
-    expect(choiceReward(25, 8, false)).toBeCloseTo(-3);
-    expect(choiceReward(0, 0, true)).toBeCloseTo(-FAILED_TRIP_PENALTY);
-    expect(choiceReward(-5, 10, true)).toBeCloseTo(-12);
+  it('computes reward from needs: hunger cost removed − health lost, −1 for a failed trip', () => {
+    // 0.2 a point of hunger...
+    expect(choiceReward(40, 5, 0, false)).toBeCloseTo(7);
+    expect(choiceReward(30, 5, 8, false)).toBeCloseTo(-3);
+    expect(choiceReward(40, 40, 0, true)).toBeCloseTo(-FAILED_TRIP_PENALTY);
+    // ...and 0.8 more for each point above 50, where health stops recovering.
+    expect(hungerCost(80)).toBeCloseTo(40);
+    expect(choiceReward(80, 45, 0, false)).toBeCloseTo(31);
+    expect(choiceReward(60, 65, 10, true)).toBeCloseTo(-16);
   });
 
   it('masks berry colours the villager knows no site for, and always allows explore', () => {
@@ -105,7 +109,7 @@ describe('learning', () => {
     const u = meals[0]!;
     expect(u.outcome).toBe('ate');
     expect(u.portions).toBeGreaterThan(1);
-    expect(u.reward).toBeCloseTo(choiceReward(u.hungerReduced, u.healthLost, false));
+    expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, u.healthLost, false));
     expect(u.after).toBeCloseTo(u.before + LEARNING_RATE * (u.reward - u.before));
     expect(v.learning.values.high.amber).toBeCloseTo(u.after);
     expect(v.learning.tries.high.amber).toBe(1);
@@ -126,7 +130,10 @@ describe('learning', () => {
     const u = v.learning.updates[0]!;
     expect(u.action).toBe('amber');
     expect(u.outcome).toBe('failed');
-    expect(u.reward).toBeCloseTo(0.2 * u.hungerReduced - FAILED_TRIP_PENALTY);
+    expect(u.startHunger).toBeGreaterThanOrEqual(50);
+    expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, 0, true));
+    // Above 50 hunger the extra hunger costs more than 0.2 a point.
+    expect(u.reward).toBeLessThan(0.2 * u.hungerReduced - FAILED_TRIP_PENALTY);
     expect(u.hungerReduced).toBeLessThan(0); // walking made it hungrier
   });
 

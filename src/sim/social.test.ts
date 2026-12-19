@@ -64,7 +64,7 @@ describe('social learning', () => {
   it('moves a nearby, awake villager’s value for that berry at half the rate, once per meal', () => {
     const { world, eater, near, far, hardy } = scene();
     const own = meal(world, eater, hardy, { portions: 3 });
-    const reward = choiceReward(30, 24, false);
+    const reward = choiceReward(50, 20, 24, false);
     expect(own?.reward).toBeCloseTo(reward);
     expect(eater.learning.values.low[hardy]).toBeCloseTo(LEARNING_RATE * reward);
 

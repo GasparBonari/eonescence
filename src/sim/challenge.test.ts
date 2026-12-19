@@ -89,7 +89,7 @@ describe('The Long Dry', () => {
     expect(applyCommand(sandbox, { type: 'rainBurst' })).toEqual({ ok: false, problem: 'challengeOnly' });
   });
 
-  it('is lost as soon as fewer than 40 remain, and the world stops', () => {
+  it('is lost as soon as fewer than the needed survivors remain, and the world stops', () => {
     const world = createWorld('riverbend', { challenge: true });
     stepTo(world, 30);
     for (const v of world.villagers.slice(1, 50 - CHALLENGE_SURVIVORS_NEEDED + 2)) die(world, v);
@@ -105,7 +105,7 @@ describe('The Long Dry', () => {
     });
   });
 
-  it('is won with 40 or more alive at the end of day 30', () => {
+  it('is won with enough alive at the end of day 30', () => {
     const world = createWorld('riverbend', { challenge: true });
     world.tick = CHALLENGE_END_TICK - 1;
     step(world);

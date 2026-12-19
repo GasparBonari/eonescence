@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 4 · 2026-12-19. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 5 · 2026-12-19. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -87,14 +87,14 @@ The learner is a **contextual bandit**: tabular Q-learning with a discount of ze
 | State | Hunger band (low below 60, high at 60 or more) and which berry types are currently reachable or remembered |
 | Actions | Seek amber, seek violet or explore. Mask berry choices that are neither reachable nor remembered. Explore is always valid. |
 | Choice | With probability 0.1 explore among valid choices, otherwise choose the highest Q-value. Break ties with the agent's seeded random stream. |
-| Reward | Measured from the villager's needs between decision and resolution: 0.2 × hunger reduced − 1 × health lost, from sickness and starvation alike. A failed trip adds −1. Apply once, on resolution. |
+| Reward | Measured from the villager's needs between decision and resolution: hunger cost removed − 1 × health lost, from sickness and starvation alike. Hunger costs 0.2 a point, and 1 a point above 50, where health stops recovering. A failed trip adds −1. Apply once, on resolution. |
 | Update | Learning rate 0.2. Every Q-value starts at zero. |
 
 ```text
 Q(state, action) += 0.2 * (reward - Q(state, action))
 ```
 
-Q-values are each villager's running estimate of the reward a choice brings in that situation, in reward points. They are not percentages or probabilities. With the starting values a nourishing meal is worth about +7 and a sickening hardy meal about −3. Because starvation costs health during a fruitless search, exploring while starving can score worse than eating the hardy berry. Check in headless runs whether villagers' values for the hardy berry actually differ between hunger bands, and report what you find. Do not tune toward a desired story.
+Q-values are each villager's running estimate of the reward a choice brings in that situation, in reward points. They are not percentages or probabilities. With the starting values, below 50 hunger a nourishing meal is worth about +7 and a sickening hardy meal about −3; above 50 both are worth more, so a very hungry villager can come out ahead eating the hardy berry. Because starvation costs health during a fruitless search, exploring while starving can score worse than eating the hardy berry. Check in headless runs whether villagers' values for the hardy berry actually differ between hunger bands, and report what you find. Do not tune toward a desired story.
 
 Persist each unresolved choice with its state, action, starting hunger and starting health, so a trip interrupted by a save resolves correctly after loading. On death, resolve the pending choice with the health lost so far and stop learning. Never award points repeatedly for standing beside a bush.
 

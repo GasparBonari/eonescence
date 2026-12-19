@@ -2,6 +2,34 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-19 · Hunger costs more near starvation (brief revision 5)
+
+| Change                                                                                                                                                                                                                                                           | Reason                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reward = hunger cost removed − health lost (−1 more for a failed trip). Hunger costs 0.2 a point as before, plus 0.8 more a point above 50 (`URGENT_HUNGER`, equal to `RECOVERY_MAX_HUNGER`, where health stops recovering). Below 50 every reward is unchanged. | The old reward priced hunger at 0.2 a point everywhere, though above 90 it kills. So a sickening hardy meal (about −5.6 health a portion) scored worse than a long-shot trip for nourishing food even for a starving villager, and learning made villagers survive droughts worse than random choosers. |
+| The Long Dry needs **43** survivors, not 40 (`CHALLENGE_SURVIVORS_NEEDED`). The brief's 40 stays as the starting point.                                                                                                                                          | With the new reward the challenge got much easier: none / random / plan won 1 / 16 / 20 of 20 at 40. 43 gives 0 / 10 / 18, the same balance as before this change (0 / 10 / 17). At 42: 0 / 13 / 19; at 44: 0 / 8 / 14, with random play beating the plan on one seed.                                  |
+| Engine version 9 → **10**. `LearningUpdate` gained `startHunger`.                                                                                                                                                                                                | Rewards and saved values change.                                                                                                                                                                                                                                                                        |
+
+**How this was found, and a caution.** The brief asks not to tune toward a desired story, and this change was made after seeing a bad result, so here is the evidence that led to it (10 seeds, The Long Dry's weather, before the change):
+
+- Food runs short for everyone: when very hungry, trips for the hardy berry failed 55% of the time, nourishing trips 80%, searches 86%.
+- Ceiling: with every villager eating the hardy berry whenever it knew a site in a drought, 33.7 survived; always choosing nourishing food, 24.9. Learning: 30.7, random choice: 33.0. So the choice can only move survival by a few villagers.
+- A "scarcity sense" (whether a site was last seen with food) was prototyped first: 31.2 survivors, too small an effect for the extra state. Dropped.
+
+The reward change was the one that matched the cause: it makes the learner price hunger by its real danger. The reason (health stops recovering above 50) is a rule that already existed.
+
+**Measured** (20 seeds, `npm run compare` and `npm run balance`):
+
+|                                                                   | Before (engine 9)        | Now (engine 10)                            |
+| ----------------------------------------------------------------- | ------------------------ | ------------------------------------------ |
+| Harmful choices, early → late (learning; random 33.3% → 34.7%)    | 20.3% → 4.2%             | 21.0% → 4.3%                               |
+| Survivors, normal weather (random 45.3)                           | 45.1                     | 46.9 (better on 11, same on 4, worse on 5) |
+| Survivors, The Long Dry's weather (random 33.0)                   | 27.8 (worse on 19 of 20) | 32.7 (better on 8, same on 5, worse on 7)  |
+| Hardy berry chosen with only it left (less / very hungry)         | 20.1% / 29.3%            | 46.1% / 76.9%                              |
+| Learning from neighbours, The Long Dry's weather (without / with) | 32.1 / 27.8              | 32.5 / 32.7                                |
+
+Learning still doesn't survive droughts _better_ than random choice: the drought is mostly a food shortage. Learning from neighbours' good meals (session 10) no longer costs survival, so it stays.
+
 ## 2026-12-19 · No protagonist (brief revision 4)
 
 | Change                                                                                                                                                                                                                                                                                                                                       | Reason                                                                                                                                            |
