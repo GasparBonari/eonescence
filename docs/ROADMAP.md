@@ -17,15 +17,15 @@ All four milestones from the brief are done.
 
 ## Expansions (brief section 6)
 
-| Feature                | Status | Notes                                                                                                                                                     |
-| ---------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Social learning        | ✅     | Sandbox option, off by default. Villagers learn faster with it but survive The Long Dry's weather worse. See section 4 of the learning comparison report. |
-| Create a villager      | ⬜     | A named character with curiosity, stamina and sociability, each changing a real rule.                                                                     |
-| Life stories           | ⬜     | Favourites, relationships and family trees built from recorded events.                                                                                    |
-| Evolution              | ⬜     | Births, inherited traits and mutation, kept separate from learned experience.                                                                             |
-| Social experiments     | ⬜     | Compare sharing rules, cooperation and trade across repeated seeds.                                                                                       |
-| Time travel            | ⬜     | Restore a snapshot, replay commands to a chosen tick and branch into another future.                                                                      |
-| Sharing and challenges | ⬜     | Export worlds, more survival scenarios and local achievements. Seed links (`?seed=`) already work.                                                        |
+| Feature                | Status | Notes                                                                                                                                                          |
+| ---------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Social learning        | ✅     | Sandbox option, off by default. Villagers learn faster with it but survive The Long Dry's weather worse. See section 4 of the learning comparison report.      |
+| Create a villager      | ✅     | Sandbox: name a villager and set curiosity, stamina and sociability, each scaling one real rule. Up to 5 per world. How traits change outcomes isn't measured. |
+| Life stories           | ⬜     | Favourites, relationships and family trees built from recorded events.                                                                                         |
+| Evolution              | ⬜     | Births, inherited traits and mutation, kept separate from learned experience.                                                                                  |
+| Social experiments     | ⬜     | Compare sharing rules, cooperation and trade across repeated seeds.                                                                                            |
+| Time travel            | ⬜     | Restore a snapshot, replay commands to a chosen tick and branch into another future.                                                                           |
+| Sharing and challenges | ⬜     | Export worlds, more survival scenarios and local achievements. Seed links (`?seed=`) already work.                                                             |
 
 ## Release work still open
 

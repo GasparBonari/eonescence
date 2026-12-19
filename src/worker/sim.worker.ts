@@ -28,6 +28,7 @@ import {
   type PatchInfo,
   type Speed,
   type VillagerDetail,
+  type VillagerInfo,
   type WorkerMessage,
   type WorldMode,
 } from './protocol';
@@ -71,6 +72,10 @@ function activityOf(v: Villager): Activity {
   if (v.task.kind === 'eat') return 'eating';
   if (v.task.kind === 'rest' && v.task.resting) return 'resting';
   return 'standing';
+}
+
+function villagerInfo({ id, name, clothing, hair, traits, created }: Villager): VillagerInfo {
+  return { id, name, clothing, hair, traits: { ...traits }, created };
 }
 
 function patchInfo(w: World, id: number): PatchInfo {
@@ -177,7 +182,7 @@ async function init(seed: string, mode: WorldMode, resume: boolean): Promise<voi
       seed: w.seed,
       mode: w.challenge ? 'challenge' : 'sandbox',
       terrain: w.terrain,
-      villagers: w.villagers.map(({ id, name, clothing, hair }) => ({ id, name, clothing, hair })),
+      villagers: w.villagers.map(villagerInfo),
       patches: w.patches.map((p) => patchInfo(w, p.id)),
     },
   });
@@ -290,8 +295,13 @@ function handle(command: Command): void {
     case 'world': {
       if (!world || experiment) break;
       const before = world.patches.length;
+      const villagersBefore = world.villagers.length;
       const result = applyCommand(world, command.command);
       for (let id = before; id < world.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(world, id) });
+      for (let id = villagersBefore; id < world.villagers.length; id++) {
+        const v = world.villagers[id];
+        if (v) post({ type: 'villagerAdded', villager: villagerInfo(v) });
+      }
       post({ type: 'commandResult', requestId: command.requestId, result });
       sendSnapshot(world);
       break;

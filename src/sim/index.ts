@@ -15,6 +15,7 @@ export {
   placementProblem,
   replayTo,
   COMMAND_MESSAGES,
+  newVillagerProblem,
   type CommandProblem,
   type PlacementProblem,
   type CommandResult,

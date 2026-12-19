@@ -1057,3 +1057,78 @@ button.link.small {
     border-radius: var(--radius) var(--radius) 0 0;
   }
 }
+
+/* ── Create a villager ───────────────────────────────────────────────────── */
+.create-villager {
+  width: min(30rem, calc(100% - 24px));
+}
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.field input {
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.field input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.trait {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr 2.6rem;
+  align-items: center;
+  column-gap: 10px;
+}
+.trait label {
+  font-weight: 600;
+}
+.trait input {
+  accent-color: var(--mint);
+  width: 100%;
+}
+.trait output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.trait-effect {
+  grid-column: 1 / -1;
+  margin: 2px 0 0 !important;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.form-problem {
+  min-height: 1.2em;
+  margin: 0 !important;
+  color: var(--bad);
+  font-size: 0.85rem;
+}
+.trait-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.trait-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.traits details summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.traits details ul {
+  margin: 6px 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 4px;
+}

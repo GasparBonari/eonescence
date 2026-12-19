@@ -104,6 +104,11 @@ function handleMessage(message: WorkerMessage): void {
     case 'patchAdded':
       useAppStore.setState((s) => ({ patches: [...s.patches, message.patch] }));
       break;
+    case 'villagerAdded':
+      useAppStore.setState((s) =>
+        s.world ? { world: { ...s.world, villagers: [...s.world.villagers, message.villager] } } : {},
+      );
+      break;
     case 'commandResult':
       pending.get(message.requestId)?.(message.result);
       pending.delete(message.requestId);

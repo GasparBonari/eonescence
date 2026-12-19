@@ -2,10 +2,16 @@ import type { Scores } from '../sim';
 import { useAppStore } from '../state/store';
 import { dayOf, eventText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
+import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
 
 const SCORE_LABELS: Record<keyof Scores, string> = { food: 'Seek food', rest: 'Rest', wander: 'Wander' };
 const SCORE_MAX = 110;
+const TRAIT_LABELS = [
+  ['curiosity', 'Curiosity'],
+  ['stamina', 'Stamina'],
+  ['sociability', 'Sociability'],
+] as const;
 
 function Need({ label, value, invert }: { label: string; value: number; invert?: boolean }) {
   const level = invert ? 100 - value : value;
@@ -36,6 +42,7 @@ export function VillagerPanel() {
   const following = useAppStore((s) => s.following);
   const select = useAppStore((s) => s.select);
   const setFollowing = useAppStore((s) => s.setFollowing);
+  const socialLearning = useAppStore((s) => s.stats?.socialLearning ?? false);
   if (!world || selectedId === null) return null;
   const info = world.villagers[selectedId];
   if (!info) return null;
@@ -96,6 +103,26 @@ export function VillagerPanel() {
               </p>
             </section>
           )}
+          <section aria-label="Traits" className="traits">
+            <h3>Traits{info.created ? ', chosen by you' : ''}</h3>
+            <p className="trait-row">
+              {TRAIT_LABELS.map(([key, label]) => (
+                <span key={key}>
+                  {label} <strong>{info.traits[key].toFixed(1)}×</strong>
+                </span>
+              ))}
+            </p>
+            <details>
+              <summary>What these change</summary>
+              <ul className="fine-print">
+                {TRAIT_LABELS.map(([key, label]) => (
+                  <li key={key}>
+                    {label}: {traitEffects(info.traits, socialLearning)[key]}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
           <LearnedPreferences
             name={info.name}
             detail={detail}

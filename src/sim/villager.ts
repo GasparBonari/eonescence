@@ -1,6 +1,8 @@
 import {
   DECISION_INTERVAL_TICKS,
   EAT_TICKS,
+  SEARCH_MAX_DISTANCE,
+  SEARCH_MIN_DISTANCE,
   SEARCH_TICKS,
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_REST_GAIN_PER_DAY,
@@ -72,11 +74,10 @@ export function updateNeeds(world: World, v: Villager): void {
   const resting = v.task.kind === 'rest' && v.task.resting;
   const wasStarving = v.hunger >= STARVING_HUNGER;
   v.hunger = clamp100(v.hunger + HUNGER_PER_DAY / TICKS_PER_DAY);
+  // Stamina divides the cost of walking and standing; resting recovers at the same rate for everyone.
   const energyChange = resting
     ? ENERGY_REST_GAIN_PER_DAY
-    : isWalking(v)
-      ? -ENERGY_WALK_COST_PER_DAY
-      : -ENERGY_IDLE_COST_PER_DAY;
+    : -(isWalking(v) ? ENERGY_WALK_COST_PER_DAY : ENERGY_IDLE_COST_PER_DAY) / v.traits.stamina;
   v.energy = clamp100(v.energy + energyChange / TICKS_PER_DAY);
 
   if (v.hunger >= STARVING_HUNGER) {
@@ -328,7 +329,7 @@ function randomReachableCell(world: World, v: Villager, minDistance: number, max
 
 /** Searches for food: walks to random places until `giveUpTick`. */
 export function startExplore(world: World, v: Villager, giveUpTick: number): void {
-  const path = randomReachableCell(world, v, 5, 12 * v.curiosity);
+  const path = randomReachableCell(world, v, SEARCH_MIN_DISTANCE, SEARCH_MAX_DISTANCE * v.traits.curiosity);
   if (!path || path.length === 0) {
     endChoice(world, v);
     v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };

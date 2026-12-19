@@ -103,6 +103,7 @@ export type VillagerEvent =
   | { tick: number; kind: 'unreachable'; food: FoodKind; region: RegionId }
   | { tick: number; kind: 'exploring'; region: RegionId; knewFood: boolean }
   | { tick: number; kind: 'starving' }
+  | { tick: number; kind: 'joined'; region: RegionId }
   | { tick: number; kind: 'sawIll'; neighbourId: number; food: BerryColour; region: RegionId }
   | { tick: number; kind: 'died'; cause: DeathCause };
 
@@ -115,6 +116,18 @@ export interface Scores {
   wander: number;
 }
 
+/**
+ * Each trait scales one rule; 1 is the village norm.
+ * curiosity: how far a search for food goes. stamina: divides the energy cost of
+ * walking and standing. sociability: how far away it notices a neighbour fall ill
+ * (social learning only).
+ */
+export interface Traits {
+  curiosity: number;
+  stamina: number;
+  sociability: number;
+}
+
 export interface Villager {
   /** Stable for the life of the world; also the index into snapshot buffers. */
   readonly id: number;
@@ -122,8 +135,9 @@ export interface Villager {
   /** Index into the renderer's clothing palette. */
   readonly clothing: number;
   readonly hair: number;
-  /** Scales how far this villager explores. */
-  readonly curiosity: number;
+  readonly traits: Traits;
+  /** Added by the player (Create a villager) rather than generated with the world. */
+  readonly created: boolean;
   readonly home: number;
   x: number;
   z: number;
@@ -236,7 +250,9 @@ export type WorldCommand =
   /** Challenge only: normal regrowth for two days. */
   | { type: 'rainBurst' }
   /** Sandbox only: villagers also learn from seeing neighbours fall ill. */
-  | { type: 'setSocialLearning'; on: boolean };
+  | { type: 'setSocialLearning'; on: boolean }
+  /** Sandbox only: a villager made by the player joins at the plaza. */
+  | { type: 'addVillager'; name: string; traits: Traits };
 
 /** Progress through The Long Dry. */
 export interface ChallengeState {

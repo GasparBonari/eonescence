@@ -2,6 +2,8 @@ import {
   BERRY_PATCH_COUNT,
   DECISION_INTERVAL_TICKS,
   ENGINE_VERSION,
+  GENERATED_CURIOSITY_MAX,
+  GENERATED_CURIOSITY_MIN,
   HOME_KNOWLEDGE_RADIUS,
   MEMORY_SIZE,
   PATCH_CAPACITY,
@@ -15,7 +17,18 @@ import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
 import { createChallenge } from './challenge';
 import { createLearning } from './learning';
-import type { BerryColour, ChoicePolicy, FoodPatch, Memory, Terrain, Villager, World } from './types';
+import {
+  Region,
+  type BerryColour,
+  type ChoicePolicy,
+  type FoodPatch,
+  type Memory,
+  type RegionId,
+  type Terrain,
+  type Traits,
+  type Villager,
+  type World,
+} from './types';
 
 export const CLOTHING_COLOURS = 8;
 export const HAIR_COLOURS = 5;
@@ -135,7 +148,12 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       name: VILLAGER_NAMES[id] ?? `Villager ${id + 1}`,
       clothing: id === 0 ? 1 : nextInt(gen, CLOTHING_COLOURS),
       hair: id === 0 ? 0 : nextInt(gen, HAIR_COLOURS),
-      curiosity: id === 0 ? 1 : nextRange(gen, 0.6, 1.4),
+      traits: {
+        curiosity: id === 0 ? 1 : nextRange(gen, GENERATED_CURIOSITY_MIN, GENERATED_CURIOSITY_MAX),
+        stamina: 1,
+        sociability: 1,
+      },
+      created: false,
       home,
       x: cellX(start),
       z: cellZ(start),
@@ -157,4 +175,60 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
     });
   }
   return villagers;
+}
+
+/** Sites a resident knows on arrival: near its home door, or within sight of where it starts. */
+function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatch[] {
+  return patches.filter(
+    (p) =>
+      p.kind !== 'drop' &&
+      (cellDistance(p.cell, door) <= HOME_KNOWLEDGE_RADIUS || cellDistance(p.cell, start) <= PERCEPTION_RADIUS),
+  );
+}
+
+/**
+ * Adds a villager made by the player (Create a villager). It starts at the
+ * plaza with Mira's starting needs, moves into the cottage with the fewest
+ * residents, and knows the berry sites near that home like everyone else, minus
+ * the one random extra site, so no random draws are taken from existing
+ * streams. Its own streams are new, named by its id. Validation is in commands.ts.
+ */
+export function addCreatedVillager(world: World, name: string, traits: Traits): Villager {
+  const { terrain } = world;
+  const id = world.villagers.length;
+  const residents = terrain.cottages.map((_, home) => world.villagers.filter((v) => v.home === home).length);
+  const home = residents.indexOf(Math.min(...residents));
+  const door = terrain.cottages[home]?.door ?? terrain.plaza;
+  const start = terrain.plaza;
+  const memory: Memory[] = knownSites(world.patches, door, start)
+    .slice(0, MEMORY_SIZE)
+    .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: world.tick }));
+  const villager: Villager = {
+    id,
+    name,
+    clothing: id % CLOTHING_COLOURS,
+    hair: id % HAIR_COLOURS,
+    traits: { ...traits },
+    created: true,
+    home,
+    x: cellX(start),
+    z: cellZ(start),
+    hunger: 30,
+    energy: 80,
+    health: 100,
+    alive: true,
+    task: { kind: 'idle', untilTick: world.tick },
+    path: [],
+    pathIndex: 0,
+    nextDecisionTick: world.tick,
+    scores: { food: 0, rest: 0, wander: 0 },
+    memory,
+    events: [{ tick: world.tick, kind: 'joined', region: (terrain.regions[start] ?? Region.None) as RegionId }],
+    lastHarm: null,
+    healthLost: 0,
+    learning: createLearning(world.seed, id),
+    rng: deriveRng(world.seed, `agent/${id}`),
+  };
+  world.villagers.push(villager);
+  return villager;
 }

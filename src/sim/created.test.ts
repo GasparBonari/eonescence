@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ENERGY_IDLE_COST_PER_DAY,
+  GRID_SIZE,
+  MAX_CREATED_VILLAGERS,
+  SEARCH_MAX_DISTANCE,
+  SOCIAL_LEARNING_RATE,
+  SOCIAL_NOTICE_RADIUS,
+  TICKS_PER_DAY,
+  VILLAGER_COUNT,
+} from './constants';
+import { applyCommand, replayTo } from './commands';
+import { hardyColour } from './experiments';
+import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ } from './grid';
+import { beginChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
+import { step } from './step';
+import type { Traits, Villager, World } from './types';
+import { startExplore, updateNeeds } from './villager';
+import { createWorld } from './world';
+
+const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1 };
+
+function add(world: World, name: string, traits: Partial<Traits> = {}): Villager {
+  const result = applyCommand(world, { type: 'addVillager', name, traits: { ...AVERAGE, ...traits } });
+  expect(result).toEqual({ ok: true });
+  return world.villagers.at(-1)!;
+}
+
+describe('creating a villager', () => {
+  it('joins at the plaza with its own traits, knows the sites near its new home, and is logged', () => {
+    const world = createWorld('riverbend');
+    for (let t = 0; t < 30; t++) step(world);
+    const before = JSON.stringify(world.villagers);
+    const v = add(world, '  Ottilie ', { curiosity: 1.5, stamina: 0.5, sociability: 1.2 });
+
+    expect(v.id).toBe(VILLAGER_COUNT);
+    expect(v.name).toBe('Ottilie');
+    expect(v.created).toBe(true);
+    expect(v.traits).toEqual({ curiosity: 1.5, stamina: 0.5, sociability: 1.2 });
+    expect(cellAt(v.x, v.z)).toBe(world.terrain.plaza);
+    expect(v.events).toEqual([{ tick: 30, kind: 'joined', region: world.terrain.regions[world.terrain.plaza] }]);
+    expect(v.memory.length).toBeGreaterThan(0);
+    expect(v.nextDecisionTick).toBe(world.tick);
+    // Everyone else is untouched.
+    expect(JSON.stringify(world.villagers.slice(0, VILLAGER_COUNT))).toBe(before);
+    expect(world.commandLog.at(-1)).toMatchObject({ tick: 30, command: { type: 'addVillager' } });
+  });
+
+  it('refuses bad names, out-of-range traits, too many villagers and The Long Dry, without logging', () => {
+    const world = createWorld('riverbend');
+    const tryAdd = (name: string, traits: Partial<Traits> = {}) =>
+      applyCommand(world, { type: 'addVillager', name, traits: { ...AVERAGE, ...traits } });
+    expect(tryAdd('   ')).toEqual({ ok: false, problem: 'nameMissing' });
+    expect(tryAdd('A name far too long to fit')).toEqual({ ok: false, problem: 'nameTooLong' });
+    expect(tryAdd('mira')).toEqual({ ok: false, problem: 'nameTaken' });
+    expect(tryAdd('Ottilie', { stamina: 0.4 })).toEqual({ ok: false, problem: 'traitOutOfRange' });
+    expect(tryAdd('Ottilie', { curiosity: Number.NaN })).toEqual({ ok: false, problem: 'traitOutOfRange' });
+    expect(world.commandLog).toEqual([]);
+
+    for (let k = 0; k < MAX_CREATED_VILLAGERS; k++) add(world, `Newcomer ${k}`);
+    expect(tryAdd('One too many')).toEqual({ ok: false, problem: 'villagerLimit' });
+    expect(tryAdd('newcomer 0')).toEqual({ ok: false, problem: 'nameTaken' });
+
+    const challenge = createWorld('riverbend', { challenge: true });
+    expect(applyCommand(challenge, { type: 'addVillager', name: 'Ottilie', traits: AVERAGE })).toEqual({
+      ok: false,
+      problem: 'sandboxOnly',
+    });
+    expect(challenge.villagers).toHaveLength(VILLAGER_COUNT);
+  });
+
+  it('gives generated villagers the village norm for stamina and sociability', () => {
+    const world = createWorld('riverbend');
+    for (const v of world.villagers) {
+      expect(v.created).toBe(false);
+      expect(v.traits.stamina).toBe(1);
+      expect(v.traits.sociability).toBe(1);
+    }
+  });
+});
+
+describe('traits change real rules', () => {
+  it('stamina divides the energy cost of standing and walking', () => {
+    const world = createWorld('riverbend');
+    const weak = add(world, 'Weak', { stamina: 0.5 });
+    const strong = add(world, 'Strong', { stamina: 1.5 });
+    for (const v of [weak, strong]) {
+      v.energy = 80;
+      v.task = { kind: 'idle', untilTick: 1e9 };
+    }
+    for (let t = 0; t < TICKS_PER_DAY; t++) {
+      updateNeeds(world, weak);
+      updateNeeds(world, strong);
+    }
+    expect(80 - weak.energy).toBeCloseTo(ENERGY_IDLE_COST_PER_DAY / 0.5, 6);
+    expect(80 - strong.energy).toBeCloseTo(ENERGY_IDLE_COST_PER_DAY / 1.5, 6);
+  });
+
+  it('curiosity sets how far a search for food goes', () => {
+    const furthest = (curiosity: number) => {
+      const world = createWorld('riverbend');
+      const v = add(world, 'Seeker', { curiosity });
+      let max = 0;
+      for (let k = 0; k < 60; k++) {
+        startExplore(world, v, world.tick + 100);
+        if (v.task.kind === 'explore') max = Math.max(max, cellDistance(v.task.destination, world.terrain.plaza));
+      }
+      return max;
+    };
+    expect(furthest(0.5)).toBeLessThanOrEqual(SEARCH_MAX_DISTANCE * 0.5);
+    expect(furthest(1.5)).toBeGreaterThan(SEARCH_MAX_DISTANCE);
+  });
+
+  it('sociability sets how far away a neighbour falling ill is noticed', () => {
+    const world = createWorld('riverbend', { socialLearning: true });
+    const eater = world.villagers[3]!;
+    const plain = add(world, 'Plain');
+    const sociable = add(world, 'Sociable', { sociability: 1.5 });
+    for (const v of world.villagers) if (![eater.id, plain.id, sociable.id].includes(v.id)) v.alive = false;
+    // Both stand just outside the normal notice radius, inside the sociable one.
+    const here = cellAt(eater.x, eater.z);
+    const offset = SOCIAL_NOTICE_RADIUS + 1;
+    const i = cellI(here) + offset < GRID_SIZE ? cellI(here) + offset : cellI(here) - offset;
+    for (const v of [plain, sociable]) {
+      v.x = cellX(cellIndex(i, cellJ(here)));
+      v.z = cellZ(cellIndex(i, cellJ(here)));
+      v.task = { kind: 'idle', untilTick: 0 };
+    }
+    const hardy = hardyColour(world);
+    beginChoice(eater, {
+      tick: world.tick,
+      band: 'low',
+      hunger: 50,
+      valid: ['amber', 'violet', 'explore'],
+      values: { amber: 0, violet: 0, explore: 0 },
+      action: hardy,
+      random: false,
+    });
+    eater.hunger = 40;
+    noteHealthLost(eater, 8);
+    noteMeal(eater, hardy, 8);
+    const own = resolveChoice(world, eater, 'ate');
+
+    expect(plain.learning.seen.low[hardy]).toBe(0);
+    expect(sociable.learning.seen.low[hardy]).toBe(1);
+    expect(sociable.learning.values.low[hardy]).toBeCloseTo(SOCIAL_LEARNING_RATE * (own?.reward ?? NaN));
+  });
+});
+
+describe('determinism with a created villager', () => {
+  it('replays from the command log and continues identically after a save', () => {
+    const play = () => {
+      const world = createWorld('created-1');
+      for (let t = 0; t < 40; t++) step(world);
+      add(world, 'Ottilie', { curiosity: 1.3, stamina: 0.7, sociability: 1.1 });
+      for (let t = 0; t < 3 * TICKS_PER_DAY; t++) step(world);
+      return world;
+    };
+    const a = play();
+    expect(JSON.stringify(play())).toBe(JSON.stringify(a));
+
+    const replayed = createWorld('created-1');
+    replayTo(replayed, a.commandLog, a.tick, step);
+    expect(JSON.stringify(replayed)).toBe(JSON.stringify(a));
+
+    const saved = structuredClone(a);
+    for (let t = 0; t < TICKS_PER_DAY; t++) {
+      step(a);
+      step(saved);
+    }
+    expect(JSON.stringify(saved)).toBe(JSON.stringify(a));
+  });
+});

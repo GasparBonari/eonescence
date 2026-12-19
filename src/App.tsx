@@ -11,6 +11,7 @@ import { EndScreen } from './ui/EndScreen';
 import { ExperimentView } from './ui/ExperimentView';
 import { worldFromUrl } from './ui/seeds';
 import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
+import { CreateVillager } from './ui/CreateVillager';
 import { HowItLearns } from './ui/HowItLearns';
 import { ErrorBoundary, FatalScreen, Loading, NoWebGL, webglAvailable } from './ui/AppStatus';
 
@@ -80,6 +81,7 @@ function Village() {
         <Toast />
       </div>
       <HowItLearns />
+      <CreateVillager />
     </div>
   );
 }

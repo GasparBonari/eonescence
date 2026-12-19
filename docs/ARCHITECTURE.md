@@ -19,24 +19,24 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 
 ## Engine modules (`src/sim`)
 
-| Module           | Responsibility                                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `constants.ts`   | Every tuning value, in one place (changes are logged in DECISIONS.md)                                                         |
-| `rng.ts`         | Seeded sfc32 streams with plain-object state                                                                                  |
-| `grid.ts`        | Cell types, indices, world ↔ cell conversion, walkability                                                                     |
-| `terrain.ts`     | Seeded Riverbend layout: river, bridge, fields, mill, cottages, paths, woods, rocks, named regions                            |
-| `pathfinding.ts` | A* (8 directions, no corner cutting, paths cheaper) and reachability flood fill                                               |
-| `world.ts`       | `createWorld(seed, { policy, challenge })`: terrain, berry roles, patches, villagers (Mira is id 0)                           |
-| `villager.ts`    | Needs, perception and memory, utility scores, foraging (drop rule, learned choice, nearest site), searches, movement, claims  |
-| `learning.ts`    | Per-villager learned values: choice (ε-greedy or random policy), pending choices, reward, update                              |
-| `experiments.ts` | Headless only: equal-access and drought test setups, `runDays` with a choice recorder                                         |
-| `food.ts`        | Regrowth (with drought multipliers by role), the effect of eating, food counts                                                |
-| `commands.ts`    | Tick-stamped world commands (food drops, weather, rain bursts), placement and challenge rules, replay                         |
-| `challenge.ts`   | The Long Dry: drought schedule, charges, rain bursts, win and loss checks                                                     |
-| `strategies.ts`  | Headless only: scripted challenge strategies (none, random, sensible plan) and `playChallenge`                                |
-| `branches.ts`    | Experiment branches: `clonePlain`, `forkBranch` (a sandbox copy with its own weather), daily samples                          |
-| `step.ts`        | One fixed tick: challenge weather → weather → regrowth → needs → decisions → movement → claims → timers → challenge end check |
-| `stats.ts`       | HUD numbers, read straight from the world                                                                                     |
+| Module           | Responsibility                                                                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `constants.ts`   | Every tuning value, in one place (changes are logged in DECISIONS.md)                                                                         |
+| `rng.ts`         | Seeded sfc32 streams with plain-object state                                                                                                  |
+| `grid.ts`        | Cell types, indices, world ↔ cell conversion, walkability                                                                                     |
+| `terrain.ts`     | Seeded Riverbend layout: river, bridge, fields, mill, cottages, paths, woods, rocks, named regions                                            |
+| `pathfinding.ts` | A* (8 directions, no corner cutting, paths cheaper) and reachability flood fill                                                               |
+| `world.ts`       | `createWorld(seed, { policy, socialLearning, challenge })`: terrain, berry roles, patches, villagers (Mira is id 0); `addCreatedVillager`     |
+| `villager.ts`    | Needs, perception and memory, utility scores, foraging (drop rule, learned choice, nearest site), searches, movement, claims                  |
+| `learning.ts`    | Per-villager learned values: choice (ε-greedy or random policy), pending choices, reward, update                                              |
+| `experiments.ts` | Headless only: equal-access and drought test setups, `runDays` with a choice recorder                                                         |
+| `food.ts`        | Regrowth (with drought multipliers by role), the effect of eating, food counts                                                                |
+| `commands.ts`    | Tick-stamped world commands (food drops, weather, rain bursts, social learning, added villagers), placement, name and challenge rules, replay |
+| `challenge.ts`   | The Long Dry: drought schedule, charges, rain bursts, win and loss checks                                                                     |
+| `strategies.ts`  | Headless only: scripted challenge strategies (none, random, sensible plan) and `playChallenge`                                                |
+| `branches.ts`    | Experiment branches: `clonePlain`, `forkBranch` (a sandbox copy with its own weather), daily samples                                          |
+| `step.ts`        | One fixed tick: challenge weather → weather → regrowth → needs → decisions → movement → claims → timers → challenge end check                 |
+| `stats.ts`       | HUD numbers, read straight from the world                                                                                                     |
 
 ## Data flow
 
@@ -103,6 +103,10 @@ A choice opens a `PendingChoice` on the villager (saved with the world). It reso
 **Social learning** (sandbox option, `world.socialLearning`, off by default): when a choice resolves with a meal that made the eater ill (`PendingChoice.sickness`, not starvation), `witnessIllness` updates the value of that berry for every awake villager within `SOCIAL_NOTICE_RADIUS`, at `SOCIAL_LEARNING_RATE`. Each witness gets a `LearningUpdate` with `source: 'neighbour'`, a `sawIll` event and a `learning.seen` count. No randomness is drawn. It never applies to random choosers and is refused in the challenge.
 
 `npm run compare` runs learning against random-choice villagers, and learning alone against learning with neighbours, over 20 seeds and writes `docs/reports/learning-comparison.md`.
+
+## Traits and created villagers
+
+Every villager has `traits` (curiosity, stamina, sociability; 1 is the norm), each scaling one rule: the search distance (`startExplore`), the energy cost of walking and standing (`updateNeeds`), and the social-learning notice distance (`witnessIllness`). Generated villagers have stamina and sociability 1. The `addVillager` command appends a villager with `created: true` and a new id; the worker then sends `villagerAdded` before the command's result, so the store can select it. The scene keeps `MAX_CREATED_VILLAGERS` label slots mounted, and grows its animation state without resetting anyone's pose.
 
 ## The Long Dry
 

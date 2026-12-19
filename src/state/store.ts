@@ -10,7 +10,9 @@ import {
   TICKS_PER_DAY,
   type BranchSample,
   type ChallengeState,
+  type CommandProblem,
   type LoggedCommand,
+  type Traits,
   type Weather,
   type WorldStats,
 } from '../sim';
@@ -58,6 +60,10 @@ interface AppState {
   fatal: string | null;
   howItLearnsOpen: boolean;
   setHowItLearnsOpen: (open: boolean) => void;
+  createVillagerOpen: boolean;
+  setCreateVillagerOpen: (open: boolean) => void;
+  /** Adds a villager made by the player, then selects and follows it. Resolves with the reason if refused. */
+  addVillager: (name: string, traits: Traits) => Promise<CommandProblem | null>;
 
   startExperiment: () => void;
   restartExperiment: () => void;
@@ -107,6 +113,20 @@ export const useAppStore = create<AppState>()((set, get) => ({
   fatal: null,
   howItLearnsOpen: false,
   setHowItLearnsOpen: (howItLearnsOpen) => set({ howItLearnsOpen }),
+  createVillagerOpen: false,
+  setCreateVillagerOpen: (createVillagerOpen) => set({ createVillagerOpen }),
+  addVillager: async (name, traits) => {
+    const result = await sendWorldCommand({ type: 'addVillager', name, traits });
+    if (!result.ok) return result.problem;
+    // The worker sends the new villager before the command's result, so it is already in the list.
+    const villagers = get().world?.villagers ?? [];
+    const added = villagers[villagers.length - 1];
+    if (added?.created) {
+      get().select(added.id);
+      set({ following: true, createVillagerOpen: false });
+    }
+    return null;
+  },
 
   startExperiment: () => {
     get().select(null);

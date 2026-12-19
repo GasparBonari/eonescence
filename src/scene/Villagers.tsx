@@ -71,6 +71,17 @@ function createMotion(count: number): Motion {
   };
 }
 
+/** Resizes motion for a changed villager count, keeping everyone's current pose. */
+function resizeMotion(old: Motion | null, count: number): Motion {
+  const next = createMotion(count);
+  if (!old) return next;
+  for (const key of Object.keys(next) as (keyof Motion)[]) {
+    const from = old[key];
+    (next[key] as Float32Array | Uint8Array).set(from.subarray(0, Math.min(from.length, count)));
+  }
+  return next;
+}
+
 function ease(from: number | undefined, to: number, t: number): number {
   const a = from ?? 0;
   return a + (to - a) * t;
@@ -110,7 +121,8 @@ export function Villagers() {
     if (!curr || !bodies.current) return;
     const paused = useAppStore.getState().paused;
     const time = clock.elapsedTime;
-    if (motion.current?.heading.length !== villagers.length) motion.current = createMotion(villagers.length);
+    if (motion.current?.heading.length !== villagers.length)
+      motion.current = resizeMotion(motion.current, villagers.length);
     const m = motion.current;
     const animate = !reducedMotion && !paused;
     // Ease factors for this frame; reduced motion snaps straight to the target pose.

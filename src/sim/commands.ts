@@ -1,8 +1,16 @@
-import { FOOD_DROP_NOTICE_RADIUS, FOOD_DROP_PORTIONS } from './constants';
+import {
+  FOOD_DROP_NOTICE_RADIUS,
+  FOOD_DROP_PORTIONS,
+  MAX_CREATED_VILLAGERS,
+  TRAIT_MAX,
+  TRAIT_MIN,
+  VILLAGER_NAME_MAX_LENGTH,
+} from './constants';
 import { startRainBurst } from './challenge';
 import { Cell, cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
-import type { LoggedCommand, World, WorldCommand } from './types';
+import type { LoggedCommand, Traits, World, WorldCommand } from './types';
+import { addCreatedVillager } from './world';
 import { currentCell, record, regionAt, remember } from './villager';
 
 export type PlacementProblem =
@@ -17,7 +25,12 @@ export type CommandProblem =
   | 'challengeOnly'
   | 'notInChallenge'
   | 'sandboxOnly'
-  | 'challengeOver';
+  | 'challengeOver'
+  | 'nameMissing'
+  | 'nameTooLong'
+  | 'nameTaken'
+  | 'traitOutOfRange'
+  | 'villagerLimit';
 
 export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   outOfBounds: 'That is outside Riverbend.',
@@ -36,7 +49,31 @@ export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   notInChallenge: 'The weather follows the challenge schedule.',
   sandboxOnly: 'The Long Dry keeps the rules it was balanced with.',
   challengeOver: 'The challenge is over.',
+  nameMissing: 'Give your villager a name.',
+  nameTooLong: `Names can be up to ${VILLAGER_NAME_MAX_LENGTH} characters.`,
+  nameTaken: 'Someone in Riverbend already has that name.',
+  traitOutOfRange: `Traits go from ${TRAIT_MIN} to ${TRAIT_MAX}.`,
+  villagerLimit: `Up to ${MAX_CREATED_VILLAGERS} villagers can be added to one world.`,
 };
+
+/** Why a new villager can't be added, or null if it can. The UI checks names with the same rule. */
+export function newVillagerProblem(
+  existingNames: readonly string[],
+  createdCount: number,
+  name: string,
+  traits: Traits,
+): CommandProblem | null {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) return 'nameMissing';
+  if (trimmed.length > VILLAGER_NAME_MAX_LENGTH) return 'nameTooLong';
+  const lower = trimmed.toLowerCase();
+  if (existingNames.some((n) => n.toLowerCase() === lower)) return 'nameTaken';
+  for (const value of [traits.curiosity, traits.stamina, traits.sociability]) {
+    if (!(value >= TRAIT_MIN && value <= TRAIT_MAX)) return 'traitOutOfRange';
+  }
+  if (createdCount >= MAX_CREATED_VILLAGERS) return 'villagerLimit';
+  return null;
+}
 
 /**
  * Why food can't be dropped on a cell, or null if it can. Pure, so the UI can
@@ -86,6 +123,7 @@ function challengeProblem(world: World, command: WorldCommand): CommandProblem |
     case 'setWeather':
       return 'notInChallenge';
     case 'setSocialLearning':
+    case 'addVillager':
       return 'sandboxOnly';
     case 'rainBurst':
       if (c.rainBurstsLeft <= 0) return 'noRainLeft';
@@ -135,6 +173,17 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
     case 'setSocialLearning':
       world.socialLearning = command.on;
       break;
+    case 'addVillager': {
+      const problem = newVillagerProblem(
+        world.villagers.map((v) => v.name),
+        world.villagers.filter((v) => v.created).length,
+        command.name,
+        command.traits,
+      );
+      if (problem) return { ok: false, problem };
+      addCreatedVillager(world, command.name.trim(), command.traits);
+      break;
+    }
   }
   world.commandLog.push({ tick: world.tick, command });
   return { ok: true };

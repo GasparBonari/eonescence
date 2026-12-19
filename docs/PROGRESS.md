@@ -2,6 +2,31 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-19 · Session 8: Expansion, create a villager ✅
+
+**Done**
+
+- **Traits** on every villager: curiosity (how far a search for food goes), stamina (divides the energy cost of walking and standing) and sociability (how far away it notices a neighbour fall ill; social learning only). Generated villagers keep their curiosity and have stamina and sociability 1, so default runs are unchanged. Engine version 6.
+- **Create a villager** (sandbox): a dialog with a name and three sliders, each with a live description of its rule computed from the engine's constants. The villager joins the running world at the plaza through a replayable `addVillager` command, is selected and followed, and stays labelled like Mira. Up to 5 per world; names must be unique. Hidden and refused in The Long Dry.
+- **Villager panel:** a Traits row for every villager, with "What these change", and a "Joined Riverbend" event for created villagers.
+
+**Measured**
+
+- `npm run compare` and `npm run balance`: identical to session 7 apart from the engine version line, as expected with stamina and sociability at 1.
+- How traits change survival or learning is not measured; the interface describes rules only.
+
+**Verified**
+
+- `npm run check`: typecheck, lint, **67 unit tests** (7 new: joining, refusals and the limit, generated norms, stamina, curiosity and sociability each changing their rule, replay and save with a created villager).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: **16 browser tests** (new: creating a villager, with refusals, traits, selection, population and label; the challenge hides the button).
+- Screenshots of the dialog and the panel at 1440×900 and 390×844.
+- `npm run bench` (five label slots added to the scene): median 59.9 FPS at 1×, 4× and side by side, p95 16.7–16.8 ms, unchanged. The benchmark runs without created villagers.
+
+**Notes**
+
+- Clothing colour for created villagers is assigned, not chosen.
+- Possible follow-up: a headless comparison of trait settings.
+
 ## 2026-12-19 · Session 7: Expansion, social learning ✅
 
 **Done**

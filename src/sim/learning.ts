@@ -198,7 +198,7 @@ function witnessIllness(world: World, eater: Villager, food: BerryColour, seen: 
   for (const w of world.villagers) {
     if (w.id === eater.id || !w.alive) continue;
     if (w.task.kind === 'rest' && w.task.resting) continue;
-    if (cellDistance(cellAt(w.x, w.z), here) > SOCIAL_NOTICE_RADIUS) continue;
+    if (cellDistance(cellAt(w.x, w.z), here) > SOCIAL_NOTICE_RADIUS * w.traits.sociability) continue;
     const learning = w.learning;
     const before = learning.values[band][food];
     const after = before + SOCIAL_LEARNING_RATE * (seen.reward - before);

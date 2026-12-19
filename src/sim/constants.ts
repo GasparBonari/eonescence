@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 5;
+export const ENGINE_VERSION = 6;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -34,6 +34,9 @@ export const RECHECK_AFTER_TICKS = TICKS_PER_DAY;
 export const EAT_TICKS = 10;
 /** Villagers keep eating portions until hunger falls below this or the food runs out. */
 export const SATED_HUNGER = 20;
+/** A search for food walks to random places between these distances (cells); the far limit scales with curiosity. */
+export const SEARCH_MIN_DISTANCE = 5;
+export const SEARCH_MAX_DISTANCE = 12;
 /** Villagers further than this (in path cells) from home rest where they are. */
 export const REST_AT_HOME_MAX_STEPS = 8;
 
@@ -92,6 +95,19 @@ export const RECENT_UPDATES = 6;
  */
 export const SOCIAL_NOTICE_RADIUS = PERCEPTION_RADIUS;
 export const SOCIAL_LEARNING_RATE = 0.1;
+
+// ── Created villagers (sandbox) ─────────────────────────────────────────────
+/** How many villagers the player can add to one world. */
+export const MAX_CREATED_VILLAGERS = 5;
+export const VILLAGER_NAME_MAX_LENGTH = 16;
+/**
+ * Trait range for created villagers. 1 is the village norm: generated villagers
+ * have stamina and sociability 1, and curiosity between 0.6 and 1.4.
+ */
+export const TRAIT_MIN = 0.5;
+export const TRAIT_MAX = 1.5;
+export const GENERATED_CURIOSITY_MIN = 0.6;
+export const GENERATED_CURIOSITY_MAX = 1.4;
 
 // ── The Long Dry (challenge) ────────────────────────────────────────────────
 export const CHALLENGE_DAYS = 30;

@@ -1,4 +1,4 @@
-import { CHALLENGE_DAYS, CHALLENGE_SURVIVORS_NEEDED } from '../sim';
+import { CHALLENGE_DAYS, CHALLENGE_SURVIVORS_NEEDED, MAX_CREATED_VILLAGERS } from '../sim';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
 import { challengeWeatherText, dayOf } from './describe';
@@ -19,6 +19,7 @@ export function WorldCard() {
   const startExperiment = useAppStore((s) => s.startExperiment);
   const social = useAppStore((s) => s.stats?.socialLearning ?? false);
   const setSocialLearning = useAppStore((s) => s.setSocialLearning);
+  const setCreateVillagerOpen = useAppStore((s) => s.setCreateVillagerOpen);
   if (!stats || !world) return null;
   const { food, regrowth } = stats;
   const lost = stats.total - stats.alive;
@@ -88,6 +89,11 @@ export function WorldCard() {
             <button type="button" className="primary small" onClick={() => startWorld(world.seed, 'challenge')}>
               Play The Long Dry
             </button>
+            {world.villagers.filter((v) => v.created).length < MAX_CREATED_VILLAGERS && (
+              <button type="button" className="link" onClick={() => setCreateVillagerOpen(true)}>
+                Create a villager
+              </button>
+            )}
             <button type="button" className="link" onClick={() => startWorld(randomSeed(), 'sandbox')}>
               New world
             </button>

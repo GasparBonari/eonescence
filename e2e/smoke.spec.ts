@@ -105,6 +105,38 @@ test('the sandbox can let villagers learn from neighbours who fall ill', async (
   await expect(result).toContainText(/Harmful choices: \d+\.\d% on days 1–5 with neighbours/);
 });
 
+test('a created villager joins with the chosen traits, labelled and selected', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await page.getByRole('button', { name: 'Create a villager' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create a villager' });
+  await expect(dialog).toBeVisible();
+
+  const add = dialog.getByRole('button', { name: 'Add to Riverbend' });
+  await add.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Give your villager a name.');
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('mira');
+  await add.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Someone in Riverbend already has that name.');
+
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Ottilie');
+  await dialog.getByRole('slider', { name: 'Stamina' }).fill('1.5');
+  await expect(dialog.getByText('Walking costs 6.7 energy a day, standing 1.3.', { exact: false })).toBeVisible();
+  await add.click();
+
+  await expect(dialog).toBeHidden();
+  const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
+  await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
+  await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('population')).toHaveText(/51 people/);
+  // Like Mira, a created villager stays labelled when it isn't selected.
+  await panel.getByRole('button', { name: 'Close (Escape)' }).click();
+  await expect(page.locator('.name-tag:not(.selected)', { hasText: 'Ottilie' })).toBeVisible();
+});
+
 test('food can be dropped on land but not in the river', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Dismiss' }).click();
@@ -134,6 +166,7 @@ test('The Long Dry shows its goal and counts down the food drops', async ({ page
   await expect(tools.getByRole('button', { name: /Add food/ })).toContainText('3 left');
   // Social learning is a sandbox option; the challenge keeps the rules it was balanced with.
   await expect(page.getByRole('checkbox', { name: 'Villagers learn from neighbours who fall ill' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create a villager' })).toHaveCount(0);
 
   await tools.getByRole('button', { name: /Add food/ }).click();
   await page.mouse.move(820, 700, { steps: 4 });

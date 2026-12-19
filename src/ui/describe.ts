@@ -82,6 +82,8 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
       return e.knewFood ? `Set out to explore ${where}` : `Knew of no food, so set out to explore ${where}`;
     case 'starving':
       return 'Started starving';
+    case 'joined':
+      return `Joined Riverbend ${where}`;
     case 'died':
       return `Died of ${e.cause}`;
     case 'sawIll':
@@ -209,6 +211,8 @@ export function interventionText(entry: LoggedCommand, terrain: Terrain): string
       return `${when} · ${entry.command.weather === 'drought' ? 'Drought' : 'Rain'}`;
     case 'setSocialLearning':
       return `${when} · Learning from neighbours ${entry.command.on ? 'on' : 'off'}`;
+    case 'addVillager':
+      return `${when} · ${entry.command.name.trim()} joined`;
   }
 }
 

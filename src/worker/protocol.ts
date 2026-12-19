@@ -12,6 +12,7 @@ import type {
   Scores,
   Task,
   Terrain,
+  Traits,
   ValueTable,
   VillagerEvent,
   WorldCommand,
@@ -46,6 +47,9 @@ export interface VillagerInfo {
   name: string;
   clothing: number;
   hair: number;
+  traits: Traits;
+  /** Added by the player (Create a villager). */
+  created: boolean;
 }
 
 export interface PatchInfo {
@@ -138,6 +142,8 @@ export type WorkerMessage =
       history: { a: BranchSample; b: BranchSample }[];
     }
   | { type: 'patchAdded'; patch: PatchInfo }
+  /** A villager joined the running world (Create a villager); sent before the command's result. */
+  | { type: 'villagerAdded'; villager: VillagerInfo }
   | { type: 'commandResult'; requestId: number; result: CommandResult };
 
 /** How often the worker sends a snapshot, in wall-clock milliseconds. */

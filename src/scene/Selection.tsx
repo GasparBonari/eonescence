@@ -2,7 +2,7 @@ import { Html, Line } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
-import { cellX, cellZ } from '../sim';
+import { MAX_CREATED_VILLAGERS, cellX, cellZ } from '../sim';
 import { useAppStore } from '../state/store';
 import { MINT } from './palette';
 import { useHtmlPortal } from './htmlPortal';
@@ -50,7 +50,9 @@ function NameTag({
   );
 }
 
-/** Mint ring, name tag and dotted route for the selected villager; Mira is always labelled. */
+const CREATED_SLOTS = Array.from({ length: MAX_CREATED_VILLAGERS }, (_, k) => k);
+
+/** Mint ring, name tag and dotted route for the selected villager; Mira and created villagers are always labelled. */
 export function Selection() {
   const world = useAppStore((s) => s.world);
   const selectedId = useAppStore((s) => s.selectedId);
@@ -71,10 +73,24 @@ export function Selection() {
   if (!world) return null;
   const mira = world.villagers[MIRA];
   const chosen = selectedId === null ? null : world.villagers[selectedId];
+  const created = world.villagers.filter((v) => v.created);
 
   return (
     <group>
       <NameTag id={MIRA} name={mira?.name ?? 'Mira'} emphasis={selectedId === MIRA} hidden={!mira || experiment} />
+      {/* A fixed set of slots, so labels are never unmounted (see NameTag). */}
+      {CREATED_SLOTS.map((k) => {
+        const v = created[k];
+        return (
+          <NameTag
+            key={k}
+            id={v?.id ?? null}
+            name={v?.name ?? ''}
+            emphasis={false}
+            hidden={!v || v.id === selectedId || experiment}
+          />
+        );
+      })}
       <NameTag id={selectedId} name={chosen?.name ?? ''} emphasis hidden={selectedId === null || selectedId === MIRA} />
       {selectedId !== null && (
         <group ref={ring}>
