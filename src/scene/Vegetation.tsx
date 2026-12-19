@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Color, type Matrix4, type MeshStandardMaterial } from 'three';
 import { Cell, MAP_HALF_SIZE, cellX, cellZ, nextFloat, nextInt, type Terrain } from '../sim';
-import { frames } from '../state/simBridge';
+import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
 import { CANOPY, DROUGHT_CANOPY_TINT, GRASS_DARK, PINE, STONE, TRUNK } from './palette';
 import { decorRng, placement } from './util';
@@ -37,6 +37,7 @@ function treeSpots(terrain: Terrain, seed: string): TreeSpot[] {
 }
 
 export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }) {
+  const frames = useFrames();
   const canopyMaterial = useRef<MeshStandardMaterial>(null);
   const hillMaterial = useRef<MeshStandardMaterial>(null);
 

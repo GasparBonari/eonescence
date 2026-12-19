@@ -219,7 +219,22 @@ export interface Learning {
 
 export type Weather = 'normal' | 'drought';
 
-export type WorldCommand = { type: 'placeFood'; cell: number } | { type: 'setWeather'; weather: Weather };
+export type WorldCommand =
+  | { type: 'placeFood'; cell: number }
+  | { type: 'setWeather'; weather: Weather }
+  /** Challenge only: normal regrowth for two days. */
+  | { type: 'rainBurst' };
+
+/** Progress through The Long Dry. */
+export interface ChallengeState {
+  dropsLeft: number;
+  rainBurstsLeft: number;
+  /** While a rain burst lasts, the tick it ends; otherwise null. */
+  rainUntilTick: number | null;
+  status: 'playing' | 'won' | 'lost';
+  /** The tick the challenge ended at. */
+  endTick: number | null;
+}
 
 /** A command and the tick it executed at, for replays and intervention history. */
 export interface LoggedCommand {
@@ -243,6 +258,8 @@ export interface World {
   villagers: Villager[];
   deaths: { id: number; tick: number; cause: DeathCause }[];
   commandLog: LoggedCommand[];
+  /** The Long Dry's progress, or null in the sandbox. */
+  challenge: ChallengeState | null;
   streams: {
     /** Seeded order for resolving competing claims on food. */
     claims: RngState;

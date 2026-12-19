@@ -3,16 +3,21 @@
  * recorded events; nothing here invents a villager's reasoning.
  */
 import {
+  DROUGHT_END_TICK,
+  DROUGHT_START_TICK,
   HIGH_HUNGER,
   RANDOM_TRY_CHANCE,
   REGIONS,
   TICKS_PER_DAY,
   type BerryColour,
+  type ChallengeState,
+  type DeathCause,
   type FoodKind,
   type ForageAction,
   type ForageDecision,
   type HungerBand,
   type LearningUpdate,
+  type LoggedCommand,
   type RegionId,
   type Terrain,
   type VillagerEvent,
@@ -174,4 +179,35 @@ export function illnessText(
     .map((c) => `${c} ${eaten[c].ill} of ${eaten[c].portions} portions`);
   if (parts.length === 0) return null;
   return `So far ${name} has felt ill after ${parts.join(' and ')}.`;
+}
+
+// ── The Long Dry ────────────────────────────────────────────────────────────
+
+/** One intervention, e.g. "Day 12 · Food drop in the village". */
+export function interventionText(entry: LoggedCommand, terrain: Terrain): string {
+  const when = `Day ${dayOf(entry.tick)}`;
+  switch (entry.command.type) {
+    case 'placeFood':
+      return `${when} · Food drop ${placePhrase(terrain, entry.command.cell)}`;
+    case 'rainBurst':
+      return `${when} · Rain burst`;
+    case 'setWeather':
+      return `${when} · ${entry.command.weather === 'drought' ? 'Drought' : 'Rain'}`;
+  }
+}
+
+/** The challenge's weather in words, from the schedule and any rain burst. */
+export function challengeWeatherText(tick: number, challenge: ChallengeState): string {
+  if (challenge.rainUntilTick !== null && tick < challenge.rainUntilTick) {
+    const days = (challenge.rainUntilTick - tick) / TICKS_PER_DAY;
+    return `Rain burst · full regrowth for ${days.toFixed(1)} more ${days > 1.05 ? 'days' : 'day'}`;
+  }
+  if (tick < DROUGHT_START_TICK) return `Normal rainfall · drought from day ${dayOf(DROUGHT_START_TICK)}`;
+  if (tick < DROUGHT_END_TICK) return `Drought until the end of day ${dayOf(DROUGHT_END_TICK - 1)}`;
+  return 'The rain is back · full regrowth';
+}
+
+export function lossesText(losses: Record<DeathCause, number>): string {
+  const parts = (['starvation', 'sickness'] as const).filter((c) => losses[c] > 0).map((c) => `${losses[c]} to ${c}`);
+  return parts.length ? parts.join(', ') : 'none';
 }

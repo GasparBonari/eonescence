@@ -4,17 +4,24 @@
  */
 import {
   ACTIVITY_CODES,
+  EXPERIMENT_TICKS,
+  TICKS_PER_DAY,
   TICKS_PER_SECOND,
   applyCommand,
+  forkBranch,
+  sampleBranch,
   createWorld,
+  isOver,
   knownColours,
   step,
   worldStats,
   type Activity,
+  type BranchSample,
   type Villager,
   type World,
 } from '../sim';
 import {
+  type BranchFrame,
   SNAPSHOT_INTERVAL_MS,
   SNAPSHOT_STRIDE,
   type Command,
@@ -22,7 +29,9 @@ import {
   type Speed,
   type VillagerDetail,
   type WorkerMessage,
+  type WorldMode,
 } from './protocol';
+import { loadWorld, saveWorld } from '../storage/saves';
 
 /** Never run more than this much simulated catch-up after a stall. */
 const MAX_CATCH_UP_MS = 250;
@@ -34,6 +43,23 @@ let selectedId: number | null = null;
 let pendingTicks = 0;
 let lastTime = performance.now();
 let lastSentTick = -1;
+let lastSavedTick = -1;
+let lastSaveTime = performance.now();
+let initToken = 0;
+let saveFailedNoticeSent = false;
+
+/** While an experiment runs, the main world waits untouched and these two branches advance instead. */
+let experiment: {
+  source: World;
+  a: World;
+  b: World;
+  ticksRun: number;
+  history: { a: BranchSample; b: BranchSample }[];
+  lastSentTicks: number;
+} | null = null;
+
+/** Autosave this often (wall-clock), and also on pause and when a challenge ends. */
+const AUTOSAVE_INTERVAL_MS = 10_000;
 
 function post(message: WorkerMessage, transfer: Transferable[] = []): void {
   self.postMessage(message, { transfer });
@@ -73,7 +99,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
   });
 }
 
-function sendSnapshot(w: World): void {
+function packPositions(w: World): Float32Array {
   const positions = new Float32Array(w.villagers.length * SNAPSHOT_STRIDE);
   for (const v of w.villagers) {
     const o = v.id * SNAPSHOT_STRIDE;
@@ -81,8 +107,18 @@ function sendSnapshot(w: World): void {
     positions[o + 1] = v.z;
     positions[o + 2] = ACTIVITY_CODES[activityOf(v)];
   }
+  return positions;
+}
+
+function packPortions(w: World): Float32Array {
   const portions = new Float32Array(w.patches.length);
   for (const p of w.patches) portions[p.id] = p.active ? p.portions : -1;
+  return portions;
+}
+
+function sendSnapshot(w: World): void {
+  const positions = packPositions(w);
+  const portions = packPortions(w);
   const selected = selectedId === null ? null : w.villagers[selectedId];
   post(
     {
@@ -93,32 +129,130 @@ function sendSnapshot(w: World): void {
       droughtLevel: w.droughtLevel,
       stats: worldStats(w),
       selected: selected ? detailOf(w, selected) : null,
+      challenge: w.challenge ? { ...w.challenge } : null,
+      interventions: w.challenge ? structuredClone(w.commandLog) : [],
     },
     [positions.buffer, portions.buffer],
   );
   lastSentTick = w.tick;
 }
 
+const NOTICES = {
+  incompatible: 'Your saved village came from an older version of Eonescence, so a new one has started.',
+  unavailable: "Saving isn't available in this browser, so progress won't survive a reload.",
+  saveFailed: "Couldn't save progress in this browser, so it won't survive a reload.",
+};
+
+/** Starts a world, restoring the autosave when asked and it matches. */
+async function init(seed: string, mode: WorldMode, resume: boolean): Promise<void> {
+  const token = ++initToken;
+  world = null;
+  let next: World | null = null;
+  if (resume) {
+    const saved = await loadWorld();
+    if (token !== initToken) return; // a newer init arrived meanwhile
+    if (
+      saved.kind === 'loaded' &&
+      saved.world.seed === seed &&
+      (saved.world.challenge !== null) === (mode === 'challenge')
+    ) {
+      next = saved.world;
+    } else if (saved.kind === 'incompatible') {
+      post({ type: 'notice', text: NOTICES.incompatible });
+    } else if (saved.kind === 'unavailable') {
+      post({ type: 'notice', text: NOTICES.unavailable });
+      saveFailedNoticeSent = true;
+    }
+  }
+  const resumed = next !== null;
+  const w = next ?? createWorld(seed, { challenge: mode === 'challenge' });
+  world = w;
+  pendingTicks = 0;
+  lastSentTick = -1;
+  lastSavedTick = resumed ? w.tick : -1;
+  post({
+    type: 'ready',
+    resumed,
+    world: {
+      seed: w.seed,
+      mode: w.challenge ? 'challenge' : 'sandbox',
+      terrain: w.terrain,
+      villagers: w.villagers.map(({ id, name, clothing, hair }) => ({ id, name, clothing, hair })),
+      patches: w.patches.map((p) => patchInfo(w, p.id)),
+    },
+  });
+  sendSnapshot(w);
+}
+
+/** Saves the world if it changed since the last save. */
+async function autosave(w: World): Promise<void> {
+  if (w.tick === lastSavedTick) return;
+  lastSavedTick = w.tick;
+  lastSaveTime = performance.now();
+  const ok = await saveWorld(w, Date.now());
+  if (!ok && !saveFailedNoticeSent) {
+    saveFailedNoticeSent = true;
+    post({ type: 'notice', text: NOTICES.saveFailed });
+  }
+}
+
+// ── Experiments ─────────────────────────────────────────────────────────────
+
+function branchFrame(w: World): BranchFrame {
+  return { positions: packPositions(w), portions: packPortions(w), droughtLevel: w.droughtLevel, stats: worldStats(w) };
+}
+
+function startExperiment(source: World): void {
+  const a = forkBranch(source, 'normal');
+  const b = forkBranch(source, 'drought');
+  experiment = { source, a, b, ticksRun: 0, history: [{ a: sampleBranch(a), b: sampleBranch(b) }], lastSentTicks: -1 };
+  pendingTicks = 0;
+  sendExperimentSnapshot();
+}
+
+function sendExperimentSnapshot(): void {
+  if (!experiment) return;
+  const a = branchFrame(experiment.a);
+  const b = branchFrame(experiment.b);
+  post(
+    {
+      type: 'experimentSnapshot',
+      ticksRun: experiment.ticksRun,
+      totalTicks: EXPERIMENT_TICKS,
+      forkDay: Math.floor(experiment.source.tick / TICKS_PER_DAY) + 1,
+      a,
+      b,
+      history: experiment.history,
+    },
+    [a.positions.buffer, a.portions.buffer, b.positions.buffer, b.portions.buffer],
+  );
+  experiment.lastSentTicks = experiment.ticksRun;
+}
+
+/** Advances both branches by the same number of ticks, sampling at the end of each day. */
+function stepExperiment(ticks: number): void {
+  if (!experiment) return;
+  for (let i = 0; i < ticks && experiment.ticksRun < EXPERIMENT_TICKS; i++) {
+    step(experiment.a);
+    step(experiment.b);
+    experiment.ticksRun += 1;
+    if (experiment.ticksRun % TICKS_PER_DAY === 0) {
+      experiment.history.push({ a: sampleBranch(experiment.a), b: sampleBranch(experiment.b) });
+    }
+  }
+}
+
 self.onmessage = (event: MessageEvent<Command>) => {
   const command = event.data;
   switch (command.type) {
     case 'init':
-      world = createWorld(command.seed);
-      pendingTicks = 0;
-      post({
-        type: 'ready',
-        world: {
-          seed: world.seed,
-          terrain: world.terrain,
-          villagers: world.villagers.map(({ id, name, clothing, hair }) => ({ id, name, clothing, hair })),
-          patches: world.patches.map((p) => patchInfo(world as World, p.id)),
-        },
-      });
-      sendSnapshot(world);
+      experiment = null;
+      void init(command.seed, command.mode, command.resume);
       break;
     case 'setPaused':
       paused = command.paused;
       pendingTicks = 0;
+      if (paused && world) void autosave(world);
       break;
     case 'setSpeed':
       speed = command.speed;
@@ -127,8 +261,20 @@ self.onmessage = (event: MessageEvent<Command>) => {
       selectedId = command.id;
       if (world) sendSnapshot(world);
       break;
+    case 'startExperiment':
+      // Fork a copy, so the main world stays exactly as it was.
+      if (world) startExperiment(structuredClone(world));
+      break;
+    case 'restartExperiment':
+      if (experiment) startExperiment(experiment.source);
+      break;
+    case 'stopExperiment':
+      experiment = null;
+      pendingTicks = 0;
+      if (world) sendSnapshot(world);
+      break;
     case 'world': {
-      if (!world) break;
+      if (!world || experiment) break;
       const before = world.patches.length;
       const result = applyCommand(world, command.command);
       for (let id = before; id < world.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(world, id) });
@@ -146,9 +292,17 @@ setInterval(() => {
   if (!world || paused) return;
 
   pendingTicks += (elapsed / 1000) * TICKS_PER_SECOND * speed;
+  if (experiment) {
+    const ticks = Math.floor(pendingTicks);
+    pendingTicks -= ticks;
+    stepExperiment(ticks);
+    if (experiment.ticksRun !== experiment.lastSentTicks) sendExperimentSnapshot();
+    return;
+  }
   while (pendingTicks >= 1) {
     step(world);
     pendingTicks -= 1;
   }
   if (world.tick !== lastSentTick) sendSnapshot(world);
+  if (isOver(world) || now - lastSaveTime >= AUTOSAVE_INTERVAL_MS) void autosave(world);
 }, SNAPSHOT_INTERVAL_MS);

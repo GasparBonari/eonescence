@@ -18,7 +18,7 @@ function regrownOver(world: World, colour: BerryColour): number {
     (p as { capacity: number }).capacity = 1000; // measure the rate, not the cap
   }
   for (let t = 0; t < DAYS * TICKS_PER_DAY; t++) regrowPatches(world);
-  return patches.reduce((sum, p) => sum + p.portions, 0) / patches.length;
+  return patches.reduce((sum, p) => sum + p.portions + p.regrowth, 0) / patches.length;
 }
 
 describe('food', () => {

@@ -2,6 +2,48 @@
 
 Short log for continuing between sessions. Newest first.
 
+## 2026-12-19 · Session 4: Milestone 3, a reason to replay ✅
+
+**Done**
+
+- **The Long Dry** (`src/sim/challenge.ts`): 50 villagers, drought from day 6 through day 24, 3 food drops of 12 and 2 rain bursts (two days of normal regrowth, only during the drought). Lost the moment fewer than 40 are alive, won at the end of day 30; the engine stops there. Sandbox weather tools are hidden; Add food and Rain burst show how many are left and refuse with a reason. End screen: outcome, survivors, causes of loss, supplies used, every intervention with its day (and place, for drops), Retry this world (same seed), New world, Back to the sandbox. URL `?mode=challenge`.
+- **Intervention history** from the command log, listed on the end screen and saved with the world.
+- **Saves** (`src/storage/saves.ts`): one IndexedDB autosave slot, written every 10 s, on pause and when a challenge ends; reload resumes when seed and mode match. Notices for an older version (new world started), storage unavailable and failed writes. Engine version 4.
+- **Experiment, "What if it never rained?"**: Compare worlds (or the Experiments tab) forks the current world into A (normal rain) and B (drought) for 60 days while the main world waits. One renderer, one camera, scissored halves; B lives in a portal scene and scene components read their frames from `FramesContext`. Labels with people and food per branch, a progress bar, a chart strip (people alive, food on the map, mean hunger) with legend, crosshair tooltip, keyboard steps and a table view, Restart both, Back to the world. Single view with an A/B switch below 720 px or after sustained frame rates under 30 FPS.
+- **Headless balance runner** (`npm run balance` → `docs/reports/long-dry-balance.md`): no interventions, random play and the sensible plan on 20 seeds, every seed and example actions listed.
+- **Tuning**: berry regrowth 1.5 → 1.3 per day so that interventions decide the challenge. Spoiling drops tried and removed (no effect). Details in DECISIONS.md.
+- **Phones**: scrolling panels with an opaque background made Chrome leave the canvas above them undrawn (the dark area noted in session 3, also seen above the experiment panel). They now use a 98% opaque surface. Compare worlds moves into the world card on phones, where the floating button covered the tool bar. The opening prompt no longer suggests a drought button in the challenge.
+
+**Measured**
+
+- The Long Dry (`balance-1` … `balance-20`): no interventions 0/20, random play 12/20 (60%), sensible plan 16/20 (80%). The plan lost on `balance-1`, `10`, `14` and `16`. Meets the brief's ordering; the plan's 4 losses are listed in the report.
+- Learning comparison rerun at the new regrowth: harmful choices 28.9% → 6.1% for learning, 33.3% → 34.4% for random (learning lower on 20/20 seeds). Survival without interventions: normal 46.1 vs 44.8, Long Dry weather 32.8 vs 32.1, both within the spread between seeds.
+
+**Verified**
+
+- `npm run check`: typecheck, lint, **50 unit tests** (11 new: drought schedule, charge limits, rain bursts, refusals with reasons, loss below 40, win at day 30, won and lost through play, replay gives the same outcome; identical branches stay identical, drought in one branch leaves the other and the source untouched, a challenge forks into sandbox branches).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: **10 browser tests** (new: The Long Dry goal and drop countdown, reload resumes the save, Compare worlds runs both branches and the village waits).
+- `npm run compare` and `npm run balance` regenerated; both deterministic.
+- Screenshots: desktop 1440×900 (split view, single-view fallback, chart tooltip, end screen) and phone 390×844 (challenge, experiment, Mira's sheet).
+
+**Known issues / notes**
+
+- Headless Chrome (software rendering) runs the split view below 30 FPS, so it falls back to single view after about 8 s. Real hardware is untested; milestone 4's performance pass should measure it.
+- On a phone the experiment panel takes half the screen and scrolls to reach the third chart and the table.
+- The Mira label still draws over the phone bottom sheet, and the opening prompt is cut off at the edges on phones (from session 3).
+- Production bundle is over 500 kB (Vite warning). Code-splitting is a milestone 4 item if loading needs it.
+- Assets: still procedural; how to get the CC0 kits is still the user's call.
+
+## Next: milestone 4 · Portfolio release
+
+1. **"How it learns" panel**: the measured comparison and its limits, from the generated report (learning avoids the harmful berry but barely changes survival).
+2. **Performance**: 60-second runs after warm-up at 1× and 4×, then the split experiment view. Report hardware, browser, resolution, median FPS, p95 frame time, ticks per second; mark unavailable devices untested. Add a benchmark script.
+3. **Polish**: animation, lighting, loading state, error handling (worker crash, WebGL unavailable).
+4. **Accessibility**: keyboard paths through tools, panels and the end screen; screen reader labels; reduced motion; contrast check.
+5. **Mobile**: Mira label vs bottom sheet, opening prompt width, follow offset above the sheet, a more compact experiment panel.
+6. **Assets**: swap in CC0 kits if the user chooses a way to get them; credits in README.
+7. Verify the built app locally and document deployment without publishing.
+
 ## 2026-12-19 · Session 3: Milestone 2, visible learning ✅
 
 **Done**
@@ -31,15 +73,6 @@ Short log for continuing between sessions. Newest first.
 - On phones, the Mira label draws over the bottom sheet, the opening prompt is cut off at both edges, and after Follow the visible part of the scene above the sheet renders dark in headless Chrome. Not changed this session (no scene code touched); milestone 4, with the follow offset.
 - The browser test for learning waits up to 45 s for Mira to finish a trip at 4×.
 - Assets: still procedural; the user hasn't chosen how to get the CC0 kits yet.
-
-## Next: milestone 3 · A reason to replay
-
-1. **The Long Dry**: 50 villagers, drought days 6–24, 3 food drops of 12 and 2 rain bursts (normal regrowth for two days each), sandbox tools hidden. Win: at least 40 alive at day 30; end early below 40. End screen: survivors, supplies spent, causes of loss, Retry (same seed).
-2. **Intervention history**: from `commandLog`, shown in the challenge and kept with saves.
-3. **IndexedDB saves**: save/load the whole world (learned values and pending choices included); reload resumes. Engine version check.
-4. **Experiment, "What if it never rained?"**: fork one state into A (rain) and B (drought), 60 days, side by side with one renderer and scissored viewports, chart strip (population, food, hunger), progress bar, A/B fallback on phones or under 30 FPS.
-5. **Headless balance runner** for The Long Dry: ≥ 20 seeds × (no interventions, random timing and placement, documented sensible plan). Doing nothing must lose on most seeds and the plan win on most. Current no-intervention survival with learning is about 35 (below 40), a starting point. Remember that the old nearest-food rule survived better (DECISIONS.md, milestone 2).
-6. Tests: charge limits, end states, save/load continuity, experiment isolation, replay.
 
 ## 2026-12-18 · Session 2: Milestone 1, a playable village ✅
 

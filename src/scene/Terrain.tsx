@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { BufferAttribute, BufferGeometry, Color, type Mesh, type MeshStandardMaterial } from 'three';
 import { Cell, GRID_SIZE, MAP_HALF_SIZE, cellIndex, inBounds, nextFloat, type Terrain as TerrainData } from '../sim';
-import { frames } from '../state/simBridge';
+import { useFrames } from './frameSource';
 import { GRASS, GRASS_DARK, GRASS_DRY, PATH, PATH_DRY, RIVERBED_DRY, RIVERBED_WET, SOIL } from './palette';
 import { decorRng } from './util';
 
@@ -69,6 +69,7 @@ function cellColours(type: number, wetBed: boolean): [string, string] {
  * Drought blends every vertex colour toward its dry variant.
  */
 export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string }) {
+  const frames = useFrames();
   const meshRef = useRef<Mesh>(null);
   const skirtMaterials = useRef<Record<string, MeshStandardMaterial | null>>({});
   const applied = useRef(-1);

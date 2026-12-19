@@ -53,6 +53,8 @@ export function Selection() {
   const world = useAppStore((s) => s.world);
   const selectedId = useAppStore((s) => s.selectedId);
   const selected = useAppStore((s) => s.selected);
+  // The split experiment view draws two half-width worlds; screen-space labels would be misplaced there.
+  const experiment = useAppStore((s) => s.view === 'experiment');
   const ring = useFollow(selectedId);
 
   const route = useMemo(() => {
@@ -70,7 +72,7 @@ export function Selection() {
 
   return (
     <group>
-      <NameTag id={MIRA} name={mira?.name ?? 'Mira'} emphasis={selectedId === MIRA} hidden={!mira} />
+      <NameTag id={MIRA} name={mira?.name ?? 'Mira'} emphasis={selectedId === MIRA} hidden={!mira || experiment} />
       <NameTag id={selectedId} name={chosen?.name ?? ''} emphasis hidden={selectedId === null || selectedId === MIRA} />
       {selectedId !== null && (
         <group ref={ring}>

@@ -1,10 +1,14 @@
 import { MapControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
+import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore } from '../state/store';
+import type { StaticWorld } from '../worker/protocol';
 import { Bridge, Cottages, Mill } from './Buildings';
 import { CameraRig } from './CameraRig';
+import { ExperimentBranch } from './ExperimentBranch';
 import { Fields } from './Fields';
 import { Food } from './Food';
+import { FramesContext } from './frameSource';
 import { FOG } from './palette';
 import { GroundInput } from './PlacementPreview';
 import { Selection } from './Selection';
@@ -15,28 +19,17 @@ import { Water } from './Water';
 
 const SHADOW_EXTENT = 32;
 
-/** Elevated three-quarter view: drag to pan, scroll or pinch to zoom, right-drag to rotate. */
-export function Scene() {
-  const world = useAppStore((s) => s.world);
-  const tool = useAppStore((s) => s.tool);
-
+/** Warm sun and sky light. Each rendered scene (the main one, an experiment branch) needs its own. */
+export function Lights({ shadowMapSize = 2048 }: { shadowMapSize?: number }) {
   return (
-    <Canvas
-      shadows="percentage"
-      dpr={[1, 1.75]}
-      camera={{ position: [0, 34, 34], fov: 34, near: 0.5, far: 400 }}
-      aria-label="Riverbend village, a 3D view of villagers going about their day"
-      style={{ cursor: tool === 'addFood' ? 'crosshair' : 'auto' }}
-    >
-      <color attach="background" args={[FOG]} />
-      <fog attach="fog" args={[FOG, 60, 130]} />
+    <>
       <hemisphereLight args={['#fff1d6', '#6b7a3a', 1.1]} />
       <directionalLight
         position={[-22, 30, 16]}
         intensity={2.6}
         color="#ffd9a6"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-camera-left={-SHADOW_EXTENT}
@@ -44,21 +37,61 @@ export function Scene() {
         shadow-camera-top={SHADOW_EXTENT}
         shadow-camera-bottom={-SHADOW_EXTENT}
       />
+    </>
+  );
+}
+
+/** Everything that shows one world. Reads per-frame data from FramesContext. */
+export function WorldContent({ world }: { world: StaticWorld }) {
+  return (
+    <>
+      <Terrain terrain={world.terrain} seed={world.seed} />
+      <Water terrain={world.terrain} seed={world.seed} />
+      <Bridge terrain={world.terrain} />
+      <Cottages terrain={world.terrain} />
+      <Mill terrain={world.terrain} />
+      <Fields terrain={world.terrain} seed={world.seed} />
+      <Vegetation terrain={world.terrain} seed={world.seed} />
+      <Food />
+      <Villagers />
+    </>
+  );
+}
+
+/**
+ * Elevated three-quarter view: drag to pan, scroll or pinch to zoom, right-drag
+ * to rotate. In the experiment view the main scene shows branch A and a second
+ * scene shows branch B, both through the same camera.
+ */
+export function Scene() {
+  const world = useAppStore((s) => s.world);
+  const tool = useAppStore((s) => s.tool);
+  const experiment = useAppStore((s) => s.view === 'experiment');
+
+  return (
+    <Canvas
+      shadows="percentage"
+      dpr={[1, 1.75]}
+      camera={{ position: [0, 34, 34], fov: 34, near: 0.5, far: 400 }}
+      aria-label={
+        experiment
+          ? 'Two copies of Riverbend side by side: normal rainfall on the left, drought on the right'
+          : 'Riverbend village, a 3D view of villagers going about their day'
+      }
+      style={{ cursor: tool === 'addFood' ? 'crosshair' : 'auto' }}
+    >
+      <color attach="background" args={[FOG]} />
+      <fog attach="fog" args={[FOG, 60, 130]} />
+      <Lights shadowMapSize={experiment ? 1024 : 2048} />
       {world && (
-        <>
-          <Terrain terrain={world.terrain} seed={world.seed} />
-          <Water terrain={world.terrain} seed={world.seed} />
-          <Bridge terrain={world.terrain} />
-          <Cottages terrain={world.terrain} />
-          <Mill terrain={world.terrain} />
-          <Fields terrain={world.terrain} seed={world.seed} />
-          <Vegetation terrain={world.terrain} seed={world.seed} />
-          <Food />
-          <Villagers />
+        <FramesContext.Provider value={experiment ? experimentFrames.a : frames}>
+          <WorldContent world={world} />
+          {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
           <GroundInput />
-        </>
+        </FramesContext.Provider>
       )}
+      {world && experiment && <ExperimentBranch world={world} />}
       <MapControls
         makeDefault
         enableDamping

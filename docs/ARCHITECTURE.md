@@ -9,29 +9,32 @@ src/
   state/      Main-thread bridge to the worker, and the Zustand store for UI state.
   scene/      React Three Fiber scene: terrain, villagers, lights, camera.
   ui/         HTML overlay: panels, controls, keyboard shortcuts.
-  storage/    (milestone 3) IndexedDB saves.
-scripts/      Headless tools run with Node (`npm run compare`), through Vite's module runner.
+  storage/    IndexedDB autosave (one slot).
+scripts/      Headless tools run with Node (`npm run compare`, `npm run balance`), through Vite's module runner.
 e2e/          Playwright browser tests.
 docs/         Brief, architecture, decisions, progress. `docs/reports/` holds generated reports.
 ```
 
 ## Engine modules (`src/sim`)
 
-| Module           | Responsibility                                                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `constants.ts`   | Every tuning value, in one place (changes are logged in DECISIONS.md)                                                        |
-| `rng.ts`         | Seeded sfc32 streams with plain-object state                                                                                 |
-| `grid.ts`        | Cell types, indices, world ↔ cell conversion, walkability                                                                    |
-| `terrain.ts`     | Seeded Riverbend layout: river, bridge, fields, mill, cottages, paths, woods, rocks, named regions                           |
-| `pathfinding.ts` | A* (8 directions, no corner cutting, paths cheaper) and reachability flood fill                                              |
-| `world.ts`       | `createWorld(seed)`: terrain, berry roles, patches, villagers (Mira is id 0)                                                 |
-| `villager.ts`    | Needs, perception and memory, utility scores, foraging (drop rule, learned choice, nearest site), searches, movement, claims |
-| `learning.ts`    | Per-villager learned values: choice (ε-greedy or random policy), pending choices, reward, update                             |
-| `experiments.ts` | Headless only: equal-access and drought test setups, `runDays` with a choice recorder                                        |
-| `food.ts`        | Regrowth (with drought multipliers by role), the effect of eating, food counts                                               |
-| `commands.ts`    | Tick-stamped world commands (food drops, weather), placement rules, replay                                                   |
-| `step.ts`        | One fixed tick: weather → regrowth → needs → decisions → movement → claims → timers                                          |
-| `stats.ts`       | HUD numbers, read straight from the world                                                                                    |
+| Module           | Responsibility                                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `constants.ts`   | Every tuning value, in one place (changes are logged in DECISIONS.md)                                                         |
+| `rng.ts`         | Seeded sfc32 streams with plain-object state                                                                                  |
+| `grid.ts`        | Cell types, indices, world ↔ cell conversion, walkability                                                                     |
+| `terrain.ts`     | Seeded Riverbend layout: river, bridge, fields, mill, cottages, paths, woods, rocks, named regions                            |
+| `pathfinding.ts` | A* (8 directions, no corner cutting, paths cheaper) and reachability flood fill                                               |
+| `world.ts`       | `createWorld(seed, { policy, challenge })`: terrain, berry roles, patches, villagers (Mira is id 0)                           |
+| `villager.ts`    | Needs, perception and memory, utility scores, foraging (drop rule, learned choice, nearest site), searches, movement, claims  |
+| `learning.ts`    | Per-villager learned values: choice (ε-greedy or random policy), pending choices, reward, update                              |
+| `experiments.ts` | Headless only: equal-access and drought test setups, `runDays` with a choice recorder                                         |
+| `food.ts`        | Regrowth (with drought multipliers by role), the effect of eating, food counts                                                |
+| `commands.ts`    | Tick-stamped world commands (food drops, weather, rain bursts), placement and challenge rules, replay                         |
+| `challenge.ts`   | The Long Dry: drought schedule, charges, rain bursts, win and loss checks                                                     |
+| `strategies.ts`  | Headless only: scripted challenge strategies (none, random, sensible plan) and `playChallenge`                                |
+| `branches.ts`    | Experiment branches: `clonePlain`, `forkBranch` (a sandbox copy with its own weather), daily samples                          |
+| `step.ts`        | One fixed tick: challenge weather → weather → regrowth → needs → decisions → movement → claims → timers → challenge end check |
+| `stats.ts`       | HUD numbers, read straight from the world                                                                                     |
 
 ## Data flow
 
@@ -48,6 +51,8 @@ docs/         Brief, architecture, decisions, progress. `docs/reports/` holds ge
 - **Snapshots** pack each villager's `x, z, moving` into a `Float32Array` indexed by villager id and transfer it without copying. The renderer interpolates between the last two snapshots.
 - **React state** holds only slow-changing UI data (static world, patches, stats, selected villager's detail, pause, speed, tool). Per-frame positions, portions and drought level never go through React.
 - **The selected villager** gets a full detail record in every snapshot (needs, task, remaining route, scores, memory, events, learned values, last decision and recent updates). Everyone else is just `x, z, activity`.
+- **Saves**: the worker writes the whole world to IndexedDB (`src/storage/saves.ts`) every 10 s, on pause and when a challenge ends. On start it resumes the save if the seed and mode match the URL. Problems come back as a `notice` message, shown on the world card.
+- **Experiments**: the worker clones the world into branches A and B (`forkBranch`) and steps both instead of the main world, which waits unchanged. It sends `experimentSnapshot` messages with both branches' positions and one sample per simulated day for the chart strip. Experiments aren't saved.
 - **World commands** go through `sendWorldCommand`, which resolves with the worker's result, so rejected placements can show their reason.
 
 ## Scene notes
@@ -56,6 +61,12 @@ docs/         Brief, architecture, decisions, progress. `docs/reports/` holds ge
 - Drought visuals (ground, wheat, canopies, hills, water level) read `frames.droughtLevel`, which eases in the engine. They never use their own timer.
 - drei `<Html>` labels create their own React root. Unmounting one mid-render races with React and crashed in production, so labels are **always mounted and hidden** instead of conditionally rendered.
 - Decoration (tree placement, colour variation, river flecks) uses its own `decor/*` random streams, so it never shifts the simulation.
+
+### Experiment rendering
+
+- Branch B is a second `THREE.Scene` filled through R3F's `createPortal` (`ExperimentBranch.tsx`). A `useFrame` at priority 1 takes over rendering: A on the left half, B on the right, one renderer, one camera, `setViewport` + `setScissor`.
+- Scene components read positions through `useFrames()` (`frameSource.ts`). A `FramesContext` provider decides whether a subtree shows the main world, branch A or branch B, so the same components draw all three.
+- Below 720 px width, or after three consecutive 2-second windows under 30 FPS, it draws one branch with an A/B switch.
 
 ## Engine rules (enforced)
 
@@ -84,6 +95,10 @@ Three layers, so the inspector can say which part is learned:
 A choice opens a `PendingChoice` on the villager (saved with the world). It resolves once: when the meal ends (all portions eaten to satiety count as one), when the food turns out to be gone (failed), when a search gives up (failed), or on death. The reward is measured from needs since the choice: `0.2 × hunger reduced − health lost`, −1 if failed. Values are keyed by hunger band only; the colours a villager knows a site for form the action mask. See DECISIONS.md, milestone 2, for why.
 
 `npm run compare` runs learning against random-choice villagers over 20 seeds and writes `docs/reports/learning-comparison.md`.
+
+## The Long Dry
+
+`world.challenge` holds the charges left, any rain burst in progress, and the status. `updateChallengeWeather` applies the fixed drought schedule (days 6–24) at the start of each tick; `checkChallengeEnd` runs after it and ends the run below 40 alive or at the end of day 30. Once over, `step` does nothing. Commands check `challengeProblem` first, so refused drops and bursts return a reason. `npm run balance` plays the three strategies on 20 seeds and writes `docs/reports/long-dry-balance.md`.
 
 ## Timing
 

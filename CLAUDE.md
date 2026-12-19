@@ -12,6 +12,7 @@ Browser village simulator (Vite, React 19, strict TypeScript, React Three Fiber,
 - `npm run test:e2e`: browser smoke tests (`PLAYWRIGHT_CHANNEL=chrome` on this machine).
 - `npm run dev`: development server.
 - `npm run compare`: headless learning vs random comparison; regenerates `docs/reports/learning-comparison.md`. Rerun after any rule or tuning change and report the numbers as they come out.
+- `npm run balance`: The Long Dry balance over 20 seeds; regenerates `docs/reports/long-dry-balance.md`. Rerun after any rule or tuning change, like `compare`.
 
 ## Rules
 

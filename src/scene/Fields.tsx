@@ -2,13 +2,14 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Color, type Matrix4, type MeshStandardMaterial } from 'three';
 import { cellX, cellZ, nextFloat, type Terrain } from '../sim';
-import { frames } from '../state/simBridge';
+import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
 import { TIMBER, WHEAT, WHEAT_DRY } from './palette';
 import { decorRng, placement } from './util';
 
 /** Fenced wheat fields. Scenery for now: they fade in drought but aren't farmed. */
 export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
+  const frames = useFrames();
   const wheatMaterial = useRef<MeshStandardMaterial>(null);
   const { tufts, posts, rails } = useMemo(() => {
     const rng = decorRng(seed, 'fields');

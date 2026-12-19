@@ -6,17 +6,30 @@ import { ToolBar } from './ui/ToolBar';
 import { TopBar } from './ui/TopBar';
 import { VillagerPanel } from './ui/VillagerPanel';
 import { WorldCard } from './ui/WorldCard';
+import { useAppStore } from './state/store';
+import { EndScreen } from './ui/EndScreen';
+import { ExperimentView } from './ui/ExperimentView';
+import { worldFromUrl } from './ui/seeds';
 import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
 
 const DEFAULT_SEED = 'riverbend';
 
-/** A seed in the URL (?seed=…) recreates the same initial world. */
-function seedFromUrl(): string {
-  return new URLSearchParams(window.location.search).get('seed')?.trim() || DEFAULT_SEED;
+function CompareButton() {
+  const startExperiment = useAppStore((s) => s.startExperiment);
+  return (
+    <button type="button" className="compare-button" onClick={startExperiment}>
+      Compare worlds
+    </button>
+  );
 }
 
 export function App() {
-  useEffect(() => startSimulation(seedFromUrl()), []);
+  const view = useAppStore((s) => s.view);
+  useEffect(() => {
+    // A seed in the URL (?seed=…) recreates the same initial world.
+    const { seed, mode } = worldFromUrl(DEFAULT_SEED);
+    return startSimulation(seed, mode);
+  }, []);
   useKeyboardShortcuts();
 
   return (
@@ -24,11 +37,19 @@ export function App() {
       <Scene />
       <div className="overlay">
         <TopBar />
-        <WorldCard />
-        <OpeningPrompt />
-        <VillagerPanel />
+        {view === 'experiment' ? (
+          <ExperimentView />
+        ) : (
+          <>
+            <WorldCard />
+            <OpeningPrompt />
+            <VillagerPanel />
+            <ToolBar />
+            <CompareButton />
+            <EndScreen />
+          </>
+        )}
         <Toast />
-        <ToolBar />
       </div>
     </div>
   );

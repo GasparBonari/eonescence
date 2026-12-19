@@ -1,8 +1,12 @@
-import { frames } from '../state/simBridge';
+import { frames as mainFrames, type FrameData } from '../state/simBridge';
 import { SNAPSHOT_INTERVAL_MS, SNAPSHOT_STRIDE } from '../worker/protocol';
 
 /** A villager's position between the last two snapshots, for smooth motion. */
-export function interpolatedPosition(id: number, out: { x: number; z: number }): { x: number; z: number } {
+export function interpolatedPosition(
+  id: number,
+  out: { x: number; z: number },
+  frames: FrameData = mainFrames,
+): { x: number; z: number } {
   const { prev, curr, receivedAt } = frames;
   const o = id * SNAPSHOT_STRIDE;
   const cx = curr?.[o] ?? 0;

@@ -6,11 +6,12 @@ export function OpeningPrompt() {
   const dismissed = useAppStore((s) => s.promptDismissed);
   const selectedId = useAppStore((s) => s.selectedId);
   const dismiss = useAppStore((s) => s.dismissPrompt);
+  const challenge = useAppStore((s) => s.challenge !== null);
   if (dismissed || selectedId !== null) return null;
   return (
     <div className="opening-prompt panel" role="status">
       <p>
-        Try a drought. <strong>Can Mira still find food?</strong>
+        {challenge ? 'The drought comes on day 6.' : 'Try a drought.'} <strong>Can Mira still find food?</strong>
       </p>
       <button
         type="button"

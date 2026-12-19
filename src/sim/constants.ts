@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -60,7 +60,7 @@ export const TASK_PERSISTENCE_BONUS = 10;
 // ── Food ────────────────────────────────────────────────────────────────────
 export const BERRY_PATCH_COUNT = 14;
 export const PATCH_CAPACITY = 8;
-export const PATCH_REGROWTH_PER_DAY = 1.5;
+export const PATCH_REGROWTH_PER_DAY = 1.3;
 export const NOURISHING_HUNGER_RELIEF = 35;
 export const HARDY_HUNGER_RELIEF = 25;
 export const HARDY_HEALTH_LOSS = 8;
@@ -85,6 +85,16 @@ export const FAILED_TRIP_PENALTY = 1;
 export const SEARCH_TICKS = TICKS_PER_DAY;
 /** Learning updates kept per villager for the inspector. */
 export const RECENT_UPDATES = 6;
+
+// ── The Long Dry (challenge) ────────────────────────────────────────────────
+export const CHALLENGE_DAYS = 30;
+export const CHALLENGE_SURVIVORS_NEEDED = 40;
+export const CHALLENGE_DROUGHT_FIRST_DAY = 6;
+export const CHALLENGE_DROUGHT_LAST_DAY = 24;
+export const CHALLENGE_DROPS = 3;
+export const CHALLENGE_RAIN_BURSTS = 2;
+/** A rain burst restores normal regrowth for this long. */
+export const RAIN_BURST_TICKS = 2 * TICKS_PER_DAY;
 
 // ── Weather visuals ─────────────────────────────────────────────────────────
 /** Ticks for the visible drought level to go fully from 0 to 1 (regrowth changes at once). */

@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Object3D, type InstancedMesh, type Mesh, type MeshStandardMaterial } from 'three';
 import { Cell, GRID_SIZE, MAP_HALF_SIZE, cellIndex, nextFloat, type Terrain } from '../sim';
-import { frames } from '../state/simBridge';
+import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { WATER } from './palette';
@@ -14,6 +14,7 @@ const FLOW_CELLS_PER_SECOND = 1.1;
 
 /** Water surface and flow. In drought the water sinks below the riverbed and fades out. */
 export function Water({ terrain, seed }: { terrain: Terrain; seed: string }) {
+  const frames = useFrames();
   const surface = useRef<Mesh>(null);
   const material = useRef<MeshStandardMaterial>(null);
   const flecks = useRef<InstancedMesh>(null);

@@ -1,4 +1,5 @@
 import { FOOD_DROP_NOTICE_RADIUS, FOOD_DROP_PORTIONS } from './constants';
+import { startRainBurst } from './challenge';
 import { Cell, cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
 import type { LoggedCommand, World, WorldCommand } from './types';
@@ -7,7 +8,17 @@ import { currentCell, record, regionAt, remember } from './villager';
 export type PlacementProblem =
   'outOfBounds' | 'water' | 'bridge' | 'building' | 'tree' | 'rock' | 'field' | 'occupied' | 'unreachable';
 
-export const PLACEMENT_MESSAGES: Record<PlacementProblem, string> = {
+/** Why a command was refused. */
+export type CommandProblem =
+  | PlacementProblem
+  | 'noDropsLeft'
+  | 'noRainLeft'
+  | 'notInDrought'
+  | 'challengeOnly'
+  | 'notInChallenge'
+  | 'challengeOver';
+
+export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   outOfBounds: 'That is outside Riverbend.',
   water: 'Food would wash away in the river.',
   bridge: 'Keep the bridge clear.',
@@ -17,6 +28,12 @@ export const PLACEMENT_MESSAGES: Record<PlacementProblem, string> = {
   field: 'The fields are fenced off.',
   occupied: 'There is already food right there.',
   unreachable: 'Nobody could reach that spot.',
+  noDropsLeft: 'No food drops left.',
+  noRainLeft: 'No rain bursts left.',
+  notInDrought: 'It is raining already.',
+  challengeOnly: 'Rain bursts belong to The Long Dry.',
+  notInChallenge: 'The weather follows the challenge schedule.',
+  challengeOver: 'The challenge is over.',
 };
 
 /**
@@ -54,13 +71,33 @@ export function checkFoodPlacement(world: World, cell: number): PlacementProblem
   return placementProblem(world.terrain.cells, food, reachableFrom(world.terrain.cells, world.terrain.plaza), cell);
 }
 
-export type CommandResult = { ok: true } | { ok: false; problem: PlacementProblem };
+export type CommandResult = { ok: true } | { ok: false; problem: CommandProblem };
+
+/** Why the challenge rules refuse a command, if they do. */
+function challengeProblem(world: World, command: WorldCommand): CommandProblem | null {
+  const c = world.challenge;
+  if (!c) return command.type === 'rainBurst' ? 'challengeOnly' : null;
+  if (c.status !== 'playing') return 'challengeOver';
+  switch (command.type) {
+    case 'placeFood':
+      return c.dropsLeft > 0 ? null : 'noDropsLeft';
+    case 'setWeather':
+      return 'notInChallenge';
+    case 'rainBurst':
+      if (c.rainBurstsLeft <= 0) return 'noRainLeft';
+      return world.weather === 'drought' ? null : 'notInDrought';
+  }
+}
 
 /**
  * Applies a command now, between ticks, and logs it with the current tick so
- * the run can be replayed exactly. Rejected commands aren't logged.
+ * the run can be replayed exactly. Rejected commands aren't logged. In The
+ * Long Dry, drops and rain bursts use up charges and the weather follows the
+ * schedule.
  */
 export function applyCommand(world: World, command: WorldCommand): CommandResult {
+  const refused = challengeProblem(world, command);
+  if (refused) return { ok: false, problem: refused };
   switch (command.type) {
     case 'placeFood': {
       const problem = checkFoodPlacement(world, command.cell);
@@ -75,6 +112,7 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
         active: true,
       };
       world.patches.push(patch);
+      if (world.challenge) world.challenge.dropsLeft -= 1;
       // Villagers nearby notice it at once and reconsider this tick.
       for (const v of world.villagers) {
         if (!v.alive || cellDistance(currentCell(v), command.cell) > FOOD_DROP_NOTICE_RADIUS) continue;
@@ -86,6 +124,9 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
     }
     case 'setWeather':
       world.weather = command.weather;
+      break;
+    case 'rainBurst':
+      startRainBurst(world);
       break;
   }
   world.commandLog.push({ tick: world.tick, command });

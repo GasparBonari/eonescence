@@ -13,6 +13,7 @@ import { VILLAGER_NAMES } from './names';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
+import { createChallenge } from './challenge';
 import { createLearning } from './learning';
 import type { BerryColour, ChoicePolicy, FoodPatch, Memory, Terrain, Villager, World } from './types';
 
@@ -22,6 +23,8 @@ export const HAIR_COLOURS = 5;
 export interface WorldOptions {
   /** 'random' makes every villager choose uniformly at random: the comparison baseline. */
   policy?: ChoicePolicy;
+  /** Start The Long Dry instead of the sandbox. */
+  challenge?: boolean;
 }
 
 /** Creates the initial world for a seed. The same seed always gives the same world. */
@@ -49,6 +52,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     villagers,
     deaths: [],
     commandLog: [],
+    challenge: options.challenge ? createChallenge() : null,
     streams: { claims: deriveRng(seed, 'claims') },
   };
 }

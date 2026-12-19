@@ -1,3 +1,4 @@
+import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
 import { DROUGHT_TRANSITION_TICKS } from './constants';
 import { regrowPatches } from './food';
 import type { World } from './types';
@@ -5,9 +6,12 @@ import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './vi
 
 /**
  * Advances the world by one fixed tick, in place. Phase order is part of the
- * rules: weather, regrowth, needs, decisions, movement, interactions.
+ * rules: weather, regrowth, needs, decisions, movement, interactions. A
+ * challenge that has ended doesn't advance.
  */
 export function step(world: World): void {
+  if (isOver(world)) return;
+  updateChallengeWeather(world);
   advanceWeather(world);
   regrowPatches(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
@@ -16,6 +20,7 @@ export function step(world: World): void {
   resolveClaims(world);
   for (const v of world.villagers) if (v.alive) finishTimedTasks(world, v);
   world.tick += 1;
+  checkChallengeEnd(world);
 }
 
 function advanceWeather(world: World): void {

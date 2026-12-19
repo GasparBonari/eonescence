@@ -14,11 +14,14 @@ export {
   checkFoodPlacement,
   placementProblem,
   replayTo,
-  PLACEMENT_MESSAGES,
+  COMMAND_MESSAGES,
+  type CommandProblem,
   type PlacementProblem,
   type CommandResult,
 } from './commands';
 export { worldStats, type WorldStats } from './stats';
+export { forkBranch, sampleBranch, EXPERIMENT_DAYS, EXPERIMENT_TICKS, type BranchSample } from './branches';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, scoreGoals, knownColours, validActions } from './villager';
 export { choiceReward, hungerBand } from './learning';
+export { CHALLENGE_END_TICK, DROUGHT_END_TICK, DROUGHT_START_TICK, isOver, scheduledWeather } from './challenge';

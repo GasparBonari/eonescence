@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Matrix4, type InstancedMesh } from 'three';
 import { cellX, cellZ } from '../sim';
-import { frames } from '../state/simBridge';
+import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import type { PatchInfo } from '../worker/protocol';
 import { Instanced } from './Instanced';
@@ -62,6 +62,7 @@ function slotsFor(patches: PatchInfo[]): Slot[] {
 }
 
 export function Food() {
+  const frames = useFrames();
   const patches = useAppStore((s) => s.patches);
   const portionsMesh = useRef<InstancedMesh>(null);
   const cratesMesh = useRef<InstancedMesh>(null);

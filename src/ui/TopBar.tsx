@@ -14,6 +14,7 @@ export function TopBar() {
         <LogoIcon />
         <h1>Eonescence</h1>
       </div>
+      <Tabs />
       <div className="time-controls">
         <DayCounter />
         <button
@@ -41,10 +42,53 @@ export function TopBar() {
   );
 }
 
+type Tab = 'world' | 'inspect' | 'experiments';
+
+/** World · Inspect · Experiments. Inspect opens the villager panel (Mira if nobody is selected). */
+function Tabs() {
+  const view = useAppStore((s) => s.view);
+  const selectedId = useAppStore((s) => s.selectedId);
+  const active: Tab = view === 'experiment' ? 'experiments' : selectedId !== null ? 'inspect' : 'world';
+  const go = (tab: Tab) => {
+    const state = useAppStore.getState();
+    if (tab === 'experiments') {
+      if (state.view !== 'experiment') state.startExperiment();
+      return;
+    }
+    if (state.view === 'experiment') state.leaveExperiment();
+    if (tab === 'world') state.select(null);
+    else if (state.selectedId === null) state.select(0);
+  };
+  return (
+    <nav className="tabs" aria-label="Views">
+      {(
+        [
+          ['world', 'World'],
+          ['inspect', 'Inspect'],
+          ['experiments', 'Experiments'],
+        ] as const
+      ).map(([tab, label]) => (
+        <button
+          key={tab}
+          type="button"
+          className="tab"
+          aria-current={active === tab ? 'page' : undefined}
+          onClick={() => go(tab)}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /** Its own component, so the 10 Hz tick updates re-render only this span. */
 function DayCounter() {
   const day = useAppStore(selectDay);
   const tick = useAppStore((s) => s.tick);
+  // The experiment panel shows the experiment's own day; the main world's would only confuse.
+  const experiment = useAppStore((s) => s.view === 'experiment');
+  if (experiment) return null;
   return (
     <span className="day" data-testid="day" data-tick={tick}>
       Day {day}

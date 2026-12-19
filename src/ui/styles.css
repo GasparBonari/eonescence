@@ -3,6 +3,11 @@
   --surface: #1c2124;
   --surface-translucent: rgb(28 33 36 / 0.92);
   --surface-deep: #171b1a;
+  /*
+   * Scrolling panels over the canvas: an opaque scroller made Chrome skip drawing
+   * the canvas above it on narrow screens (a dark box). 98% looks the same.
+   */
+  --surface-sheet: rgb(23 27 26 / 0.98);
   --surface-raised: #283035;
   --text: #f4efe6;
   --text-muted: #a9b0ad;
@@ -13,6 +18,9 @@
   --amber: #f2a12e;
   --violet: #8b55d6;
   --radius: 10px;
+  /* Experiment branches, validated as a pair on the dark surface (dataviz skill). */
+  --series-a: #338ced;
+  --series-b: #e76624;
   --bar-height: 56px;
   font-family:
     system-ui,
@@ -281,7 +289,7 @@ button.link {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: var(--surface-deep);
+  background: var(--surface-sheet);
   border: 1px solid rgb(255 255 255 / 0.06);
 }
 .panel-heading {
@@ -529,4 +537,356 @@ button.link {
 .decision .update strong {
   color: var(--mint);
   font-weight: 600;
+}
+
+/* ── The Long Dry ────────────────────────────────────────────────────────── */
+.goal {
+  font-size: 0.9rem;
+}
+.world-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.uses {
+  font-size: 0.68rem;
+  color: var(--mint-muted);
+  font-variant-numeric: tabular-nums;
+}
+.end-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(10 14 15 / 0.55);
+  z-index: 3;
+}
+.end-screen > .panel {
+  width: min(30rem, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 22px;
+  display: grid;
+  gap: 12px;
+  background: var(--surface-deep);
+}
+.end-screen h2 {
+  font-size: 1.35rem;
+}
+.end-screen h3 {
+  font-size: 1rem;
+  color: var(--mint);
+}
+.outcome {
+  font-size: 1rem;
+}
+.end-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.end-facts dt {
+  color: var(--text-muted);
+}
+.end-facts dd {
+  margin: 0;
+}
+.end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.end-actions button.primary {
+  width: auto;
+  padding: 8px 14px;
+}
+
+/* ── Tabs ────────────────────────────────────────────────────────────────── */
+.tabs {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  height: 100%;
+}
+.tab {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0 14px;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  height: 100%;
+}
+.tab:hover:not(:disabled) {
+  color: var(--text);
+  border-color: transparent;
+}
+.tab[aria-current='page'] {
+  color: var(--text);
+  border-bottom-color: var(--mint-muted);
+}
+.compare-button {
+  position: absolute;
+  right: 12px;
+  bottom: 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--mint-muted);
+  color: var(--mint);
+  font-weight: 600;
+}
+.villager-panel ~ .compare-button {
+  display: none;
+}
+.phone-only {
+  display: none;
+}
+@media (max-width: 720px) {
+  .compare-button {
+    display: none;
+  }
+  .world-actions .phone-only {
+    display: inline-flex;
+  }
+}
+
+/* ── Experiment ──────────────────────────────────────────────────────────── */
+.experiment-loading {
+  position: absolute;
+  top: calc(var(--bar-height) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+}
+.branch-labels {
+  position: absolute;
+  top: calc(var(--bar-height) + 10px);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  pointer-events: none;
+}
+.branch-labels.single {
+  justify-content: space-between;
+  padding: 0 12px;
+  pointer-events: auto;
+}
+.branch-label {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-translucent);
+  font-size: 0.9rem;
+}
+.branch-label span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.segmented {
+  display: flex;
+  gap: 4px;
+  align-self: start;
+  background: var(--surface-translucent);
+  padding: 4px;
+  border-radius: var(--radius);
+}
+.line-key {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  vertical-align: middle;
+}
+.line-key.a {
+  background: var(--series-a);
+}
+.line-key.b {
+  background: var(--series-b);
+}
+.experiment-panel {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 12px 16px;
+  display: grid;
+  gap: 8px;
+  background: var(--surface-sheet);
+  max-height: 50%;
+  overflow-y: auto;
+}
+.experiment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.experiment-head h2 {
+  font-size: 1.1rem;
+}
+.progress {
+  flex: 1;
+  min-width: 12rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.progress .bar {
+  flex: 1;
+}
+.experiment-actions {
+  display: flex;
+  gap: 6px;
+}
+.chart-strip {
+  display: grid;
+  gap: 6px;
+}
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.charts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.chart {
+  margin: 0;
+}
+.chart figcaption {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+.chart-plot {
+  position: relative;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart svg:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.chart .grid {
+  stroke: #2c3438;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart .tick {
+  fill: var(--text-muted);
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.chart .series {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.chart .series.a {
+  stroke: var(--series-a);
+}
+.chart .series.b {
+  stroke: var(--series-b);
+}
+/* End dots wear a 2px ring in the surface colour so they stay legible where lines cross. */
+.chart .end {
+  stroke: var(--surface-deep);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.chart .end.a {
+  fill: var(--series-a);
+}
+.chart .end.b {
+  fill: var(--series-b);
+}
+.chart .crosshair {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart-tooltip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  background: var(--surface-raised);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 1;
+}
+.tooltip-day {
+  color: var(--text-muted);
+}
+.tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-table summary {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.table-scroll {
+  max-height: 10rem;
+  overflow: auto;
+  margin-top: 6px;
+}
+.chart-table table {
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.chart-table th,
+.chart-table td {
+  padding: 2px 8px;
+  text-align: right;
+  border-bottom: 1px solid #2c3438;
+}
+.chart-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-deep);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+@media (max-width: 720px) {
+  .tabs {
+    display: none;
+  }
+  .charts {
+    grid-template-columns: 1fr;
+  }
+  .experiment-panel {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
 }

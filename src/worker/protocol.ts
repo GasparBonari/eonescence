@@ -1,6 +1,9 @@
 /** Typed messages between the main thread and the simulation worker. */
 import type {
   BerryColour,
+  BranchSample,
+  ChallengeState,
+  LoggedCommand,
   CommandResult,
   ForageDecision,
   LearningUpdate,
@@ -16,14 +19,25 @@ import type {
 } from '../sim';
 
 export const SPEEDS = [1, 2, 4] as const;
+export type WorldMode = 'sandbox' | 'challenge';
 export type Speed = (typeof SPEEDS)[number];
 
 /** Main thread → worker. */
 export type Command =
-  | { type: 'init'; seed: string }
+  /**
+   * Starts a world, replacing the current one. With `resume`, the autosave is
+   * restored instead if it holds the same seed and mode.
+   */
+  | { type: 'init'; seed: string; mode: WorldMode; resume: boolean }
   | { type: 'setPaused'; paused: boolean }
   | { type: 'setSpeed'; speed: Speed }
   | { type: 'select'; id: number | null }
+  /** Forks the current world into branch A (normal rainfall) and B (drought) and runs both. */
+  | { type: 'startExperiment' }
+  /** Runs both branches again from the same fork. */
+  | { type: 'restartExperiment' }
+  /** Back to the main world, which was left untouched. */
+  | { type: 'stopExperiment' }
   /** Changes the world. The worker stamps it with the tick it executes at. */
   | { type: 'world'; requestId: number; command: WorldCommand };
 
@@ -44,6 +58,7 @@ export interface PatchInfo {
 /** Everything that doesn't change while the world runs, sent once. */
 export interface StaticWorld {
   seed: string;
+  mode: WorldMode;
   terrain: Terrain;
   villagers: VillagerInfo[];
   patches: PatchInfo[];
@@ -77,12 +92,22 @@ export interface VillagerDetail {
   };
 }
 
+/** Per-frame data for one experiment branch. */
+export interface BranchFrame {
+  positions: Float32Array;
+  portions: Float32Array;
+  droughtLevel: number;
+  stats: WorldStats;
+}
+
 /** Floats per villager in `positions`: x, z, activity code. Indexed by villager id. */
 export const SNAPSHOT_STRIDE = 3;
 
 /** Worker → main thread. */
 export type WorkerMessage =
-  | { type: 'ready'; world: StaticWorld }
+  | { type: 'ready'; world: StaticWorld; resumed: boolean }
+  /** Something the player should know, e.g. that saving isn't available. */
+  | { type: 'notice'; text: string }
   | {
       type: 'snapshot';
       tick: number;
@@ -92,6 +117,21 @@ export type WorkerMessage =
       droughtLevel: number;
       stats: WorldStats;
       selected: VillagerDetail | null;
+      challenge: ChallengeState | null;
+      /** The challenge's interventions so far (empty in the sandbox). */
+      interventions: LoggedCommand[];
+    }
+  | {
+      type: 'experimentSnapshot';
+      /** Ticks run since the fork, out of `totalTicks`. */
+      ticksRun: number;
+      totalTicks: number;
+      /** The main world's day when it was forked. */
+      forkDay: number;
+      a: BranchFrame;
+      b: BranchFrame;
+      /** One sample per branch at the fork and at the end of each day. */
+      history: { a: BranchSample; b: BranchSample }[];
     }
   | { type: 'patchAdded'; patch: PatchInfo }
   | { type: 'commandResult'; requestId: number; result: CommandResult };

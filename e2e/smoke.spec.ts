@@ -104,3 +104,56 @@ test('food can be dropped on land but not in the river', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('The Long Dry shows its goal and counts down the food drops', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Play The Long Dry' }).click();
+  await expect(page.getByTestId('goal')).toContainText('Keep 40 of 50 alive through day 30');
+  await expect(page).toHaveURL(/mode=challenge/);
+  const tools = page.getByRole('navigation', { name: 'Tools' });
+  await expect(tools.getByRole('button', { name: 'Drought' })).toHaveCount(0);
+  await expect(tools.getByRole('button', { name: /Rain burst/ })).toBeDisabled(); // no drought before day 6
+  await expect(tools.getByRole('button', { name: /Add food/ })).toContainText('3 left');
+
+  await tools.getByRole('button', { name: /Add food/ }).click();
+  await page.mouse.move(820, 700, { steps: 4 });
+  await page.mouse.click(820, 700);
+  await expect(tools.getByRole('button', { name: /Add food/ })).toContainText('2 left');
+  // The tool disarms after each drop in the challenge.
+  await expect(tools.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('reloading resumes the saved world instead of starting over', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await page.getByRole('combobox').selectOption('4');
+  const day = page.getByTestId('day');
+  await expect.poll(async () => Number(await day.getAttribute('data-tick')), { timeout: 20_000 }).toBeGreaterThan(150);
+  await page.keyboard.press('Space'); // pausing saves
+  await page.waitForTimeout(500);
+  const savedTick = Number(await day.getAttribute('data-tick'));
+
+  await page.reload();
+  await expect.poll(async () => Number(await day.getAttribute('data-tick'))).toBeGreaterThanOrEqual(savedTick);
+});
+
+test('comparing worlds runs both branches while the village waits', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await page.getByRole('combobox').selectOption('4');
+  await expect.poll(() => currentTick(page)).toBeGreaterThan(20);
+
+  const before = await currentTick(page);
+  await page.getByRole('button', { name: 'Compare worlds' }).click();
+  await expect(page.getByTestId('branch-b')).toContainText('Drought');
+  const progress = page.getByRole('progressbar', { name: 'Days run' });
+  await expect
+    .poll(async () => Number(await progress.getAttribute('aria-valuenow')), { timeout: 20_000 })
+    .toBeGreaterThanOrEqual(3);
+  await expect(page.getByRole('region', { name: 'Experiment' }).locator('svg')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Back to the world' }).click();
+  await expect(page.getByTestId('day')).toBeVisible();
+  // At 4× the village would have gone 180+ ticks further had it kept running.
+  expect((await currentTick(page)) - before).toBeLessThan(60);
+});

@@ -2,7 +2,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
 import { ACTIVITY_CODES } from '../sim';
-import { frames } from '../state/simBridge';
+import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
@@ -36,6 +36,7 @@ const NO_VILLAGERS: never[] = [];
  * for everyone). Poses come from the activity in each snapshot.
  */
 export function Villagers() {
+  const frames = useFrames();
   const world = useAppStore((s) => s.world);
   const villagers = world?.villagers ?? NO_VILLAGERS;
   const reducedMotion = usePrefersReducedMotion();
@@ -68,7 +69,7 @@ export function Villagers() {
     const heading = headings.current;
 
     for (let id = 0; id < villagers.length; id++) {
-      const { x, z } = interpolatedPosition(id, point.current);
+      const { x, z } = interpolatedPosition(id, point.current, frames);
       const activity = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
       if (prev) {
         const dx = (curr[id * SNAPSHOT_STRIDE] ?? 0) - (prev[id * SNAPSHOT_STRIDE] ?? 0);
@@ -117,7 +118,8 @@ export function Villagers() {
 
   const onClick = (event: ThreeEvent<MouseEvent>) => {
     if (event.delta > DRAG_THRESHOLD_PX || event.instanceId === undefined) return;
-    if (useAppStore.getState().tool !== 'select') return;
+    const { tool, view } = useAppStore.getState();
+    if (tool !== 'select' || view !== 'world') return;
     event.stopPropagation();
     useAppStore.getState().select(event.instanceId);
   };

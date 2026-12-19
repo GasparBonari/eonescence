@@ -3,7 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { useState } from 'react';
 import {
   FOOD_DROP_NOTICE_RADIUS,
-  PLACEMENT_MESSAGES,
+  COMMAND_MESSAGES,
   cellAt,
   cellX,
   cellZ,
@@ -48,7 +48,7 @@ export function GroundInput() {
     }
     const cell = cellAt(e.point.x, e.point.z);
     const problem = problemAt(cell);
-    if (problem) state.showToast(PLACEMENT_MESSAGES[problem]);
+    if (problem) state.showToast(COMMAND_MESSAGES[problem]);
     else state.placeFood(cell);
   };
 
@@ -87,7 +87,7 @@ export function GroundInput() {
             className={problem ? 'place-hint invalid' : 'place-hint'}
             style={{ display: showing ? undefined : 'none' }}
           >
-            {problem ? PLACEMENT_MESSAGES[problem] : 'Villagers within the ring will notice'}
+            {problem ? COMMAND_MESSAGES[problem] : 'Villagers within the ring will notice'}
           </div>
         </Html>
       </group>

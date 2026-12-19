@@ -4,7 +4,7 @@
 
 A browser civilisation simulator. Visitors change the environment of Riverbend, a small low-poly village, follow individual villagers and watch how each one's own experience changes its decisions. Everything runs locally in the browser: no backend, no accounts, no paid APIs.
 
-> **Status:** milestone 1, a playable village. 50 rule-based villagers forage, rest and starve; you can trigger drought, bring rain and drop food. Individual learning arrives in milestone 2. See [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status:** milestone 3, a reason to replay. 50 villagers each learn which berry to seek. Play the sandbox, the challenge **The Long Dry** (keep 40 of 50 alive through a drought with 3 food drops and 2 rain bursts), or **Compare worlds** to run the same village with and without rain side by side. Progress is saved in the browser. Milestone 4 (polish and release) is next. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Run it
 
@@ -12,20 +12,21 @@ Requires Node 22 or later.
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173 (add ?seed=anything for another world)
+npm run dev          # http://localhost:5173 (?seed=anything for another world, &mode=challenge for The Long Dry)
 ```
 
-| Script              | What it does                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| `npm run dev`       | Development server with hot reload                                                    |
-| `npm run typecheck` | Strict TypeScript: engine (no DOM), app, then config files                            |
-| `npm run lint`      | ESLint, including the engine's determinism rules                                      |
-| `npm test`          | Vitest unit and headless simulation tests                                             |
-| `npm run test:e2e`  | Playwright smoke tests against the production build                                   |
-| `npm run compare`   | Learning vs random choice over 20 seeds; writes `docs/reports/learning-comparison.md` |
-| `npm run check`     | Typecheck, lint and unit tests together                                               |
-| `npm run build`     | Typecheck, then static production build into `dist/`                                  |
-| `npm run preview`   | Serve `dist/` locally                                                                 |
+| Script              | What it does                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `npm run dev`       | Development server with hot reload                                                                   |
+| `npm run typecheck` | Strict TypeScript: engine (no DOM), app, then config files                                           |
+| `npm run lint`      | ESLint, including the engine's determinism rules                                                     |
+| `npm test`          | Vitest unit and headless simulation tests                                                            |
+| `npm run test:e2e`  | Playwright smoke tests against the production build                                                  |
+| `npm run compare`   | Learning vs random choice over 20 seeds; writes `docs/reports/learning-comparison.md`                |
+| `npm run balance`   | The Long Dry with three scripted strategies over 20 seeds; writes `docs/reports/long-dry-balance.md` |
+| `npm run check`     | Typecheck, lint and unit tests together                                                              |
+| `npm run build`     | Typecheck, then static production build into `dist/`                                                 |
+| `npm run preview`   | Serve `dist/` locally                                                                                |
 
 Browser tests use Playwright's bundled Chromium (`npx playwright install chromium`). To use an installed Google Chrome instead:
 
@@ -56,6 +57,7 @@ The simulation is deterministic: the same seed and the same commands give the sa
 - [docs/DECISIONS.md](docs/DECISIONS.md): changes to the brief and tuning values, with reasons
 - [docs/PROGRESS.md](docs/PROGRESS.md): what is done, what was verified and what comes next
 - [docs/reports/learning-comparison.md](docs/reports/learning-comparison.md): measured learning vs random choice (generated)
+- [docs/reports/long-dry-balance.md](docs/reports/long-dry-balance.md): The Long Dry win rates by strategy, every seed listed (generated)
 
 ## Asset credits
 
