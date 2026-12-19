@@ -92,7 +92,7 @@ function controlled(seed: string, policy: ChoicePolicy): ControlledRun {
 
 // ── 2. Village survival, default world, no interventions ───────────────────
 
-function survival(seed: string, policy: ChoicePolicy, longDry: boolean, socialLearning = false): number {
+function survival(seed: string, policy: ChoicePolicy, longDry: boolean, socialLearning = true): number {
   const world = createWorld(seed, { policy, socialLearning });
   runDays(world, 30, undefined, longDry ? LONG_DRY_WEATHER : {});
   return alive(world);
@@ -108,7 +108,7 @@ interface DroughtRun {
   choices: Record<string, number>;
 }
 
-function droughtTest(seed: string, socialLearning = false): DroughtRun {
+function droughtTest(seed: string, socialLearning = true): DroughtRun {
   const world = createWorld(seed, { policy: 'learning', socialLearning });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
@@ -136,7 +136,7 @@ function droughtTest(seed: string, socialLearning = false): DroughtRun {
   return { alive: alive(world), values, choices };
 }
 
-// ── 4. Social learning: learning alone vs also learning from neighbours ────
+// ── 4. What learning from neighbours adds: the game vs the same without it ──
 
 /** Day windows for learning speed. */
 const SPEED_WINDOWS = [
@@ -185,14 +185,14 @@ const socialRuns = SEEDS.map((seed) => ({
   seed,
   speed: { alone: learningSpeed(seed, false), social: learningSpeed(seed, true) },
   normal: {
-    alone: survivalRuns.find((r) => r.seed === seed)!.normal.learning,
-    social: survival(seed, 'learning', false, true),
+    alone: survival(seed, 'learning', false, false),
+    social: survivalRuns.find((r) => r.seed === seed)!.normal.learning,
   },
   longDry: {
-    alone: survivalRuns.find((r) => r.seed === seed)!.longDry.learning,
-    social: survival(seed, 'learning', true, true),
+    alone: survival(seed, 'learning', true, false),
+    social: survivalRuns.find((r) => r.seed === seed)!.longDry.learning,
   },
-  drought: { alone: droughtRuns.find((r) => r.seed === seed)!, social: droughtTest(seed, true) },
+  drought: { alone: droughtTest(seed, false), social: droughtRuns.find((r) => r.seed === seed)! },
 }));
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
@@ -329,15 +329,15 @@ out(
 );
 out();
 // 4
-out('## 4. Social learning: learning alone vs also learning from neighbours');
+out('## 4. What learning from neighbours adds');
 out();
 out(
-  `A sandbox option (off by default). When a villager's meal makes it ill, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater's measured reward, at rate ${SOCIAL_LEARNING_RATE} (own meals: ${LEARNING_RATE}). Only illness is noticed, never a good meal. Same seeds and rules on both sides; "alone" is the learning column of sections 1–3.`,
+  `Part of how villagers learn, in the sandbox and The Long Dry. When a villager's meal makes it ill, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater's measured reward, at rate ${SOCIAL_LEARNING_RATE} (own meals: ${LEARNING_RATE}). Only illness is noticed, never a good meal. "With neighbours" is the game as played and the learning column of sections 1–3; "without" switches it off for this comparison only. Same seeds and rules otherwise.`,
 );
 out();
 out('### Learning speed: harmful choices with equal access to both foods');
 out();
-out('| Days | Learning alone | Also from neighbours | Choices counted (alone / with neighbours) |');
+out('| Days | Without neighbours | With neighbours (as played) | Choices counted (without / with) |');
 out('|---|---|---|---|');
 const windowRate = (side: 'alone' | 'social', k: number) => {
   const ws = socialRuns.map((r) => r.speed[side][k]!);
@@ -358,7 +358,7 @@ const firstDiff = firstSocial.map((x, i) => x - (firstAlone[i] ?? 0));
 const socialSlower = socialRuns.filter((_, i) => (firstDiff[i] ?? 0) >= 0);
 out();
 out(
-  `Pooled rates, with the per-seed mean ± standard deviation in brackets. Days 1–5, with neighbours minus alone, per seed: ${meanSd(firstDiff, (x) => num(x * 100, 1))} percentage points; lower with neighbours on ${SEEDS.length - socialSlower.length} of ${SEEDS.length} seeds. Illness seen per run (times a villager saw a neighbour fall ill from the hardy berry): ${meanSd(
+  `Pooled rates, with the per-seed mean ± standard deviation in brackets. Days 1–5, with neighbours minus without, per seed: ${meanSd(firstDiff, (x) => num(x * 100, 1))} percentage points; lower with neighbours on ${SEEDS.length - socialSlower.length} of ${SEEDS.length} seeds. Illness seen per run (times a villager saw a neighbour fall ill from the hardy berry): ${meanSd(
     SEEDS.map((seed) => socialSeen.get(`${seed}/true`) ?? 0),
     (x) => x.toFixed(0),
   )}.`,
@@ -370,7 +370,9 @@ out(
 out();
 out('### Survival and the drought test');
 out();
-out('| Measure | Learning alone | Also from neighbours | With neighbours minus alone | Seeds better / same / worse |');
+out(
+  '| Measure | Without neighbours | With neighbours (as played) | With minus without | Seeds better / same / worse with neighbours |',
+);
 out('|---|---|---|---|---|');
 for (const [label, key] of [
   ['Survivors, normal weather, 30 days', 'normal'],
@@ -407,7 +409,7 @@ out();
 out('<details><summary>Every seed</summary>');
 out();
 out(
-  '| Seed | Harmful days 1–5: alone | with neighbours | Normal survivors: alone | with neighbours | Long Dry survivors: alone | with neighbours |',
+  '| Seed | Harmful days 1–5: without neighbours | with | Normal survivors: without | with | Long Dry survivors: without | with |',
 );
 out('|---|---|---|---|---|---|---|');
 for (const r of socialRuns) {
@@ -488,6 +490,8 @@ const summary = {
     drought: {
       hardyShareLow: round(hardyShareOf(droughtSocialRuns, 'low'), 3),
       hardyShareHigh: round(hardyShareOf(droughtSocialRuns, 'high'), 3),
+      hardyShareLowWithout: round(hardyShareOf(droughtAloneRuns, 'low'), 3),
+      hardyShareHighWithout: round(hardyShareOf(droughtAloneRuns, 'high'), 3),
       alive: round(mean(droughtSocialRuns.map((r) => r.alive)), 1),
       aliveAlone: round(mean(droughtAloneRuns.map((r) => r.alive)), 1),
     },

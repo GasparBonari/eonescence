@@ -36,7 +36,7 @@ export const HAIR_COLOURS = 5;
 export interface WorldOptions {
   /** 'random' makes every villager choose uniformly at random: the comparison baseline. */
   policy?: ChoicePolicy;
-  /** Villagers also learn from seeing neighbours fall ill (default off). */
+  /** Villagers also learn from seeing neighbours fall ill. Always on in the app; false only for headless comparisons. */
   socialLearning?: boolean;
   /** Start The Long Dry instead of the sandbox. */
   challenge?: boolean;
@@ -61,7 +61,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     terrain,
     roles,
     policy: options.policy ?? 'learning',
-    socialLearning: options.socialLearning ?? false,
+    socialLearning: options.socialLearning ?? true,
     weather: 'normal',
     droughtLevel: 0,
     patches,

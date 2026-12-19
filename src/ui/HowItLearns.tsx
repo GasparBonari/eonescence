@@ -56,8 +56,10 @@ export function HowItLearns() {
   const social = S.social;
   const firstWindow = social.windows[0];
   const lastWindow = social.windows[social.windows.length - 1];
+  const droughtWorse = dry.random - dry.learning >= dry.differenceSd;
   const socialWary =
-    social.drought.hardyShareHigh < S.drought.hardyShareHigh && social.drought.hardyShareLow < S.drought.hardyShareLow;
+    social.drought.hardyShareHigh < social.drought.hardyShareHighWithout &&
+    social.drought.hardyShareLow < social.drought.hardyShareLowWithout;
 
   return (
     <dialog
@@ -85,6 +87,11 @@ export function HowItLearns() {
             {HIGH_HUNGER}+), a value for seeking amber berries, violet berries, or exploring for something new. All
             values start at 0. One berry is nourishing; the other is hardy (it keeps growing in a drought) but makes
             villagers ill. Which is which changes from world to world, and nobody is told.
+          </p>
+          <p>
+            Villagers also learn from each other. When a villager falls ill from a meal, awake villagers within{' '}
+            {SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater&apos;s reward, at{' '}
+            {SOCIAL_LEARNING_RATE} instead of {LEARNING_RATE}. They notice illness only, never a good meal.
           </p>
           <p>
             Only the choice of <em>what</em> to seek is learned. <em>When</em> to eat, rest or wander comes from fixed
@@ -140,34 +147,30 @@ export function HowItLearns() {
         </section>
 
         <section data-testid="social-learning-result">
-          <h3>Learning from neighbours (sandbox option)</h3>
-          <p>
-            With this option on, when a villager falls ill from a meal, awake villagers within {SOCIAL_NOTICE_RADIUS}{' '}
-            cells move their own value for that berry towards the eater&apos;s reward, at {SOCIAL_LEARNING_RATE} instead
-            of {LEARNING_RATE}. They notice illness only, never a good meal. It is off by default and not part of The
-            Long Dry.
+          <h3>What learning from neighbours adds</h3>
+          <p className="muted">
+            Same {S.seeds} worlds, with learning from neighbours switched off for comparison only:
           </p>
-          <p className="muted">Same {S.seeds} worlds, learning alone against learning with neighbours:</p>
           <ul>
             {firstWindow && lastWindow && (
               <li>
                 <strong>Harmful choices</strong>: {pct(firstWindow.social)} on days {firstWindow.days} with neighbours (
-                {pct(firstWindow.alone)} alone), {pct(lastWindow.social)} on days {lastWindow.days} (
-                {pct(lastWindow.alone)} alone). Lower in the first days on {social.seedsFasterFirstWindow} of {S.seeds}{' '}
-                worlds.
+                {pct(firstWindow.alone)} without), {pct(lastWindow.social)} on days {lastWindow.days} (
+                {pct(lastWindow.alone)} without). Lower in the first days on {social.seedsFasterFirstWindow} of{' '}
+                {S.seeds} worlds.
               </li>
             )}
             {social.survival.map((s) => (
               <li key={s.weather}>
                 <strong>Survival, {s.weather === 'normal' ? 'normal weather' : 'The Long Dry’s weather'}</strong>:{' '}
-                {s.social} with neighbours, {s.alone} alone; {socialSurvivalPhrase(s, S.seeds)}.
+                {s.social} with neighbours, {s.alone} without; {socialSurvivalPhrase(s, S.seeds)}.
               </li>
             ))}
             <li>
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
               {share(social.drought.hardyShareLow)} of food choices when less hungry and{' '}
-              {share(social.drought.hardyShareHigh)} when very hungry ({share(S.drought.hardyShareLow)} and{' '}
-              {share(S.drought.hardyShareHigh)} alone).
+              {share(social.drought.hardyShareHigh)} when very hungry ({share(social.drought.hardyShareLowWithout)} and{' '}
+              {share(social.drought.hardyShareHighWithout)} without).
             </li>
           </ul>
           {socialWary && (
@@ -187,9 +190,15 @@ export function HowItLearns() {
                 berry means longer walks, and in this world time costs more lives than sickness does.
               </li>
             )}
+            {droughtWorse && (
+              <li>
+                In The Long Dry&apos;s weather, learning villagers survive worse than random choosers. They learn to
+                avoid the hardy berry, which in a drought is often the only food left.
+              </li>
+            )}
             <li>
-              By default villagers learn only from their own meals. With the sandbox option they also learn from
-              neighbours they see fall ill; they never tell each other anything.
+              Villagers learn from what they eat and from neighbours they see fall ill. They never tell each other
+              anything, and never notice a neighbour&apos;s good meal.
             </li>
             <li>Values are noisy, and the very-hungry row is rarely used until food runs short.</li>
             <li>

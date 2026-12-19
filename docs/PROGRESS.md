@@ -2,6 +2,30 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-19 · Session 9: Social learning always on ✅
+
+**Done**
+
+- Social learning is part of how villagers learn, in the sandbox and The Long Dry. The checkbox and its command are removed; the engine option remains only for headless comparisons. Engine version 7.
+- `npm run compare` now measures the game as played in sections 1–3, and switches social learning off only in section 4. How it learns explains social learning as part of the method and reports what it adds.
+- The sociability trait text no longer mentions an on/off state.
+
+**Measured** (details in DECISIONS.md)
+
+- Harmful choices fall faster: 22.7% → 4.1% (was 28.9% → 6.0%).
+- **Worse:** in The Long Dry's weather, learning villagers now survive worse than random choosers (29.0 vs 32.1, fewer on 17 of 20 seeds). The Long Dry: random play 8 of 20 (was 12), sensible plan 14 of 20 (was 16), nothing 0 of 20. Still the brief's ordering, but harder.
+- Cause: seeing only illness makes villagers avoid the hardy berry even when it is the only food (16% / 29% of choices vs 36% / 55% without).
+
+**Verified**
+
+- `npm run check`: 66 unit tests (the toggle test replaced by an always-on test).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 15 browser tests (toggle test removed; How it learns checks the social learning text).
+- `npm run compare` and `npm run balance` regenerated.
+
+**Next**
+
+- Proposed: let villagers also notice a neighbour's good meal, which should remove the over-avoidance. Measure with `compare` and `balance`.
+
 ## 2026-12-19 · Session 8: Expansion, create a villager ✅
 
 **Done**

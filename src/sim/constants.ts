@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 6;
+export const ENGINE_VERSION = 7;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */

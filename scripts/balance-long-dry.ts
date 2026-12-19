@@ -107,8 +107,7 @@ function describe(seed: string, log: LoggedCommand[]): string[] {
     }
     if (command.type === 'rainBurst') return `${when}: rain burst`;
     if (command.type === 'setWeather') return `${when}: weather ${command.weather}`;
-    if (command.type === 'addVillager') return `${when}: ${command.name} joined`;
-    return `${when}: learning from neighbours ${command.on ? 'on' : 'off'}`;
+    return `${when}: ${command.name} joined`;
   });
 }
 const examples = [0, 1].map((i) => SEEDS[i] as string);

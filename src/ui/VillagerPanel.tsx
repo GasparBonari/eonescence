@@ -42,7 +42,6 @@ export function VillagerPanel() {
   const following = useAppStore((s) => s.following);
   const select = useAppStore((s) => s.select);
   const setFollowing = useAppStore((s) => s.setFollowing);
-  const socialLearning = useAppStore((s) => s.stats?.socialLearning ?? false);
   if (!world || selectedId === null) return null;
   const info = world.villagers[selectedId];
   if (!info) return null;
@@ -117,7 +116,7 @@ export function VillagerPanel() {
               <ul className="fine-print">
                 {TRAIT_LABELS.map(([key, label]) => (
                   <li key={key}>
-                    {label}: {traitEffects(info.traits, socialLearning)[key]}
+                    {label}: {traitEffects(info.traits)[key]}
                   </li>
                 ))}
               </ul>

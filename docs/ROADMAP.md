@@ -17,15 +17,15 @@ All four milestones from the brief are done.
 
 ## Expansions (brief section 6)
 
-| Feature                | Status | Notes                                                                                                                                                          |
-| ---------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Social learning        | ✅     | Sandbox option, off by default. Villagers learn faster with it but survive The Long Dry's weather worse. See section 4 of the learning comparison report.      |
-| Create a villager      | ✅     | Sandbox: name a villager and set curiosity, stamina and sociability, each scaling one real rule. Up to 5 per world. How traits change outcomes isn't measured. |
-| Life stories           | ⬜     | Favourites, relationships and family trees built from recorded events.                                                                                         |
-| Evolution              | ⬜     | Births, inherited traits and mutation, kept separate from learned experience.                                                                                  |
-| Social experiments     | ⬜     | Compare sharing rules, cooperation and trade across repeated seeds.                                                                                            |
-| Time travel            | ⬜     | Restore a snapshot, replay commands to a chosen tick and branch into another future.                                                                           |
-| Sharing and challenges | ⬜     | Export worlds, more survival scenarios and local achievements. Seed links (`?seed=`) already work.                                                             |
+| Feature                | Status | Notes                                                                                                                                                                                                                                                                  |
+| ---------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Social learning        | ✅     | Part of how villagers learn, in the sandbox and The Long Dry (no setting). They learn faster but survive The Long Dry's weather worse, because they only notice illness. Noticing good meals too is the proposed fix. See section 4 of the learning comparison report. |
+| Create a villager      | ✅     | Sandbox: name a villager and set curiosity, stamina and sociability, each scaling one real rule. Up to 5 per world. How traits change outcomes isn't measured.                                                                                                         |
+| Life stories           | ⬜     | Favourites, relationships and family trees built from recorded events.                                                                                                                                                                                                 |
+| Evolution              | ⬜     | Births, inherited traits and mutation, kept separate from learned experience.                                                                                                                                                                                          |
+| Social experiments     | ⬜     | Compare sharing rules, cooperation and trade across repeated seeds.                                                                                                                                                                                                    |
+| Time travel            | ⬜     | Restore a snapshot, replay commands to a chosen tick and branch into another future.                                                                                                                                                                                   |
+| Sharing and challenges | ⬜     | Export worlds, more survival scenarios and local achievements. Seed links (`?seed=`) already work.                                                                                                                                                                     |
 
 ## Product direction
 
@@ -61,4 +61,4 @@ Goals for where the project goes next. Each one says what exists today and what 
 
 - The production bundle is over 500 kB, almost all Three.js. It loads quickly locally, so it isn't split.
 - Chart tick labels are small on phones (about 7.5 px).
-- With social learning on, villagers notice only illness, never a good meal, which makes them over-avoid the hardy berry. Noticing good meals too is a possible follow-up.
+- Villagers notice only neighbours' illness, never a good meal, so they over-avoid the hardy berry. Since this became part of the game, learning villagers survive The Long Dry's weather worse than random choosers (29.0 vs 32.1), and The Long Dry got harder (sensible plan 14 of 20, was 16). Noticing good meals too is the proposed fix.

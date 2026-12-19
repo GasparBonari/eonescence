@@ -2,6 +2,21 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-19 · Social learning is part of the game
+
+| Change                                                                                                                                                                                                                                                                              | Reason                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Social learning is **always on**, in the sandbox and The Long Dry. The checkbox and the `setSocialLearning` command are removed. `createWorld` keeps a `socialLearning` option only so `npm run compare` can measure the game with and without it. Reverses "off by default" below. | The user's direction: villagers should gain intelligence from experience as part of how they work, never through a setting. Every future learning feature follows the same rule. |
+| `npm run compare` sections 1–3 now measure the game as played (with social learning); section 4 switches it off for comparison only.                                                                                                                                                | The headline numbers in How it learns must describe the game people play.                                                                                                        |
+| Engine version 6 → **7**.                                                                                                                                                                                                                                                           | The default changed, so runs and saves from version 6 behave differently.                                                                                                        |
+
+Measured after the change (20 seeds each):
+
+- **Learning vs random, harmful choices:** 22.7% → 4.1% (days 1–10 → 21–30), was 28.9% → 6.0% without social learning. Random: 33.2% → 34.3%.
+- **Survival without help:** normal weather 45.8 vs random 44.8 (within the spread). **The Long Dry's weather: 29.0 vs random 32.1, fewer on 17 of 20 seeds.** Learning villagers now survive the drought worse than random choosers; before this change it was 32.8 vs 32.1.
+- **The Long Dry balance:** no interventions 0 of 20 (unchanged), random play **8 of 20** (was 12), sensible plan **14 of 20** (was 16). Still meets the brief's ordering (nothing loses on most seeds, the plan wins on most, random play in between), but harder. The plan now also loses `balance-4` (where random play won) and `balance-6`.
+- Cause, as measured in section 4: with only the hardy berry left, villagers eat it in 16% / 29% of food choices (less / very hungry) against 36% / 55% without social learning. Seeing only illness, never a good meal, makes them over-avoid the berry that survives a drought. Not retuned; the proposed fix is to let villagers notice good meals too.
+
 ## 2026-12-19 · Expansion: create a villager
 
 The brief's section 6: "Introduce a named character with adjustable curiosity, stamina and sociability. Make each trait affect an implemented rule."

@@ -22,7 +22,7 @@ const cells = (x: number) => `${Math.round(x)} ${Math.round(x) === 1 ? 'cell' : 
 const oneDecimal = (x: number) => (Math.round(x * 10) / 10).toString();
 
 /** What each trait does, in words, from the same constants the engine uses. */
-export function traitEffects(traits: Traits, socialLearning: boolean): Record<keyof Traits, string> {
+export function traitEffects(traits: Traits): Record<keyof Traits, string> {
   return {
     curiosity: `Searches for food up to ${cells(SEARCH_MAX_DISTANCE * traits.curiosity)} away. Others: ${Math.round(
       SEARCH_MAX_DISTANCE * GENERATED_CURIOSITY_MIN,
@@ -30,11 +30,7 @@ export function traitEffects(traits: Traits, socialLearning: boolean): Record<ke
     stamina: `Walking costs ${oneDecimal(ENERGY_WALK_COST_PER_DAY / traits.stamina)} energy a day, standing ${oneDecimal(
       ENERGY_IDLE_COST_PER_DAY / traits.stamina,
     )}. Others: ${ENERGY_WALK_COST_PER_DAY} and ${ENERGY_IDLE_COST_PER_DAY}.`,
-    sociability: `Notices a neighbour fall ill up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away. Others: ${SOCIAL_NOTICE_RADIUS}. ${
-      socialLearning
-        ? 'Learning from neighbours is on.'
-        : 'Only matters while villagers learn from neighbours, which is off.'
-    }`,
+    sociability: `Notices a neighbour fall ill up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away, and learns from it. Others: ${SOCIAL_NOTICE_RADIUS}.`,
   };
 }
 
@@ -50,7 +46,6 @@ export function CreateVillager() {
   const setOpen = useAppStore((s) => s.setCreateVillagerOpen);
   const addVillager = useAppStore((s) => s.addVillager);
   const world = useAppStore((s) => s.world);
-  const socialLearning = useAppStore((s) => s.stats?.socialLearning ?? false);
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
   const [traits, setTraits] = useState<Traits>(AVERAGE);
@@ -66,7 +61,7 @@ export function CreateVillager() {
 
   const villagers = world?.villagers ?? [];
   const added = villagers.filter((v) => v.created).length;
-  const effects = traitEffects(traits, socialLearning);
+  const effects = traitEffects(traits);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

@@ -82,7 +82,6 @@ interface AppState {
   setPlacementCell: (cell: number | null) => void;
   placeFood: (cell: number) => void;
   setWeather: (weather: Weather) => void;
-  setSocialLearning: (on: boolean) => void;
   rainBurst: () => void;
   showToast: (text: string) => void;
   dismissPrompt: () => void;
@@ -200,11 +199,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
   },
   setWeather: (weather) => {
     void sendWorldCommand({ type: 'setWeather', weather });
-  },
-  setSocialLearning: (on) => {
-    void sendWorldCommand({ type: 'setSocialLearning', on }).then((result) => {
-      if (!result.ok) get().showToast(COMMAND_MESSAGES[result.problem]);
-    });
   },
   rainBurst: () => {
     void sendWorldCommand({ type: 'rainBurst' }).then((result) => {

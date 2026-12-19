@@ -209,8 +209,6 @@ export function interventionText(entry: LoggedCommand, terrain: Terrain): string
       return `${when} · Rain burst`;
     case 'setWeather':
       return `${when} · ${entry.command.weather === 'drought' ? 'Drought' : 'Rain'}`;
-    case 'setSocialLearning':
-      return `${when} · Learning from neighbours ${entry.command.on ? 'on' : 'off'}`;
     case 'addVillager':
       return `${when} · ${entry.command.name.trim()} joined`;
   }

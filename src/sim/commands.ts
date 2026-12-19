@@ -122,7 +122,6 @@ function challengeProblem(world: World, command: WorldCommand): CommandProblem |
       return c.dropsLeft > 0 ? null : 'noDropsLeft';
     case 'setWeather':
       return 'notInChallenge';
-    case 'setSocialLearning':
     case 'addVillager':
       return 'sandboxOnly';
     case 'rainBurst':
@@ -169,9 +168,6 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
       break;
     case 'rainBurst':
       startRainBurst(world);
-      break;
-    case 'setSocialLearning':
-      world.socialLearning = command.on;
       break;
     case 'addVillager': {
       const problem = newVillagerProblem(

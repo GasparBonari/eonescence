@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { GRID_SIZE, LEARNING_RATE, SOCIAL_LEARNING_RATE, SOCIAL_NOTICE_RADIUS, TICKS_PER_DAY } from './constants';
-import { applyCommand } from './commands';
 import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { cellAt, cellI, cellIndex, cellJ, cellX, cellZ } from './grid';
 import { beginChoice, choiceReward, noteHealthLost, noteMeal, resolveChoice } from './learning';
@@ -14,7 +13,7 @@ function placeAt(v: Villager, cell: number): void {
 }
 
 /** Villager 3 eats; 4 stands close by, 5 just outside the notice radius. Everyone else is gone. */
-function scene(options: WorldOptions = { socialLearning: true }) {
+function scene(options: WorldOptions = {}) {
   const world = createWorld('riverbend', options);
   const [eater, near, far] = [3, 4, 5].map((id) => world.villagers[id]!) as [Villager, Villager, Villager];
   for (const v of world.villagers) if (![3, 4, 5].includes(v.id)) v.alive = false;
@@ -79,8 +78,10 @@ describe('social learning', () => {
     expect(far.learning.seen.low[hardy]).toBe(0);
   });
 
-  it('is off by default, and never applies to the random baseline', () => {
-    for (const options of [{}, { socialLearning: true, policy: 'random' as const }]) {
+  it('is on by default, and off only for the random baseline or a headless comparison', () => {
+    expect(createWorld('riverbend').socialLearning).toBe(true);
+    expect(createWorld('riverbend', { challenge: true }).socialLearning).toBe(true);
+    for (const options of [{ policy: 'random' as const }, { socialLearning: false }]) {
       const { world, eater, near, hardy } = scene(options);
       meal(world, eater, hardy);
       expect(near.learning.values.low[hardy]).toBe(0);
@@ -119,22 +120,9 @@ describe('social learning', () => {
     expect(near.learning.seen.low[hardy]).toBe(2);
   });
 
-  it('can only be switched in the sandbox, and the switch is logged for replay', () => {
-    const sandbox = createWorld('riverbend');
-    expect(applyCommand(sandbox, { type: 'setSocialLearning', on: true })).toEqual({ ok: true });
-    expect(sandbox.socialLearning).toBe(true);
-    expect(sandbox.commandLog.at(-1)?.command).toEqual({ type: 'setSocialLearning', on: true });
-    const challenge = createWorld('riverbend', { challenge: true });
-    expect(applyCommand(challenge, { type: 'setSocialLearning', on: true })).toEqual({
-      ok: false,
-      problem: 'sandboxOnly',
-    });
-    expect(challenge.socialLearning).toBe(false);
-  });
-
   it('happens in a running village, deterministically, and survives a save mid-run', () => {
     const run = () => {
-      const world = createWorld('social-1', { socialLearning: true });
+      const world = createWorld('social-1');
       setUpEqualAccess(world);
       runDays(world, 4);
       return world;

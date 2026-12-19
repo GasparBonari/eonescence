@@ -249,8 +249,6 @@ export type WorldCommand =
   | { type: 'setWeather'; weather: Weather }
   /** Challenge only: normal regrowth for two days. */
   | { type: 'rainBurst' }
-  /** Sandbox only: villagers also learn from seeing neighbours fall ill. */
-  | { type: 'setSocialLearning'; on: boolean }
   /** Sandbox only: a villager made by the player joins at the plaza. */
   | { type: 'addVillager'; name: string; traits: Traits };
 
@@ -280,7 +278,7 @@ export interface World {
   readonly roles: Record<BerryColour, BerryRole>;
   /** How villagers choose what to forage. The app always uses 'learning'; 'random' is the baseline. */
   readonly policy: ChoicePolicy;
-  /** Villagers also learn from seeing neighbours fall ill after eating (sandbox option, off by default). */
+  /** Villagers also learn from seeing neighbours fall ill after eating. Always on in the app; off only in headless comparisons. */
   socialLearning: boolean;
   weather: Weather;
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */

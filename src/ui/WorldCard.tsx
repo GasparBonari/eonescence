@@ -17,8 +17,6 @@ export function WorldCard() {
   const tick = useAppStore((s) => s.tick);
   const startWorld = useAppStore((s) => s.startWorld);
   const startExperiment = useAppStore((s) => s.startExperiment);
-  const social = useAppStore((s) => s.stats?.socialLearning ?? false);
-  const setSocialLearning = useAppStore((s) => s.setSocialLearning);
   const setCreateVillagerOpen = useAppStore((s) => s.setCreateVillagerOpen);
   if (!stats || !world) return null;
   const { food, regrowth } = stats;
@@ -64,16 +62,9 @@ export function WorldCard() {
             : 'Normal rainfall · full regrowth'}
       </p>
       <p className="notice">
-        Each villager learns which berry to seek from its own meals
-        {social ? ' and from neighbours it sees fall ill' : ''}. When to eat, rest or wander is rule-based.{' '}
-        <HowItLearnsButton className="link inline" />
+        Each villager learns which berry to seek from its own meals and from neighbours it sees fall ill. When to eat,
+        rest or wander is rule-based. <HowItLearnsButton className="link inline" />
       </p>
-      {!challenge && (
-        <label className="toggle">
-          <input type="checkbox" checked={social} onChange={(e) => setSocialLearning(e.target.checked)} />
-          Villagers learn from neighbours who fall ill
-        </label>
-      )}
       <div className="world-actions">
         {challenge ? (
           <>
