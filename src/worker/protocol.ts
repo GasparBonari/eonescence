@@ -3,6 +3,7 @@ import type {
   BerryColour,
   BranchSample,
   ChallengeState,
+  ExperimentScenario,
   LoggedCommand,
   CommandResult,
   ForageDecision,
@@ -33,10 +34,10 @@ export type Command =
   | { type: 'setPaused'; paused: boolean }
   | { type: 'setSpeed'; speed: Speed }
   | { type: 'select'; id: number | null }
-  /** Forks the current world into branch A (normal rainfall) and B (drought) and runs both. */
-  | { type: 'startExperiment' }
-  /** Runs both branches again from the same fork. */
-  | { type: 'restartExperiment' }
+  /** Forks the current world into branches A and B, which differ as the scenario says, and runs both. */
+  | { type: 'startExperiment'; scenario: ExperimentScenario }
+  /** Runs both branches again from the same fork, for the given scenario. */
+  | { type: 'restartExperiment'; scenario: ExperimentScenario }
   /** Back to the main world, which was left untouched. */
   | { type: 'stopExperiment' }
   /** Changes the world. The worker stamps it with the tick it executes at. */
@@ -133,6 +134,7 @@ export type WorkerMessage =
     }
   | {
       type: 'experimentSnapshot';
+      scenario: ExperimentScenario;
       /** Ticks run since the fork, out of `totalTicks`. */
       ticksRun: number;
       totalTicks: number;

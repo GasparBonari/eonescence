@@ -86,6 +86,7 @@ function handleMessage(message: WorkerMessage): void {
       receive(experimentFrames.b, message.b.positions, message.b.portions, message.b.droughtLevel);
       useAppStore.setState({
         experiment: {
+          scenario: message.scenario,
           ticksRun: message.ticksRun,
           totalTicks: message.totalTicks,
           forkDay: message.forkDay,

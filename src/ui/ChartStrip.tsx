@@ -17,7 +17,8 @@ const METRICS: Metric[] = [
   { key: 'hunger', title: 'Mean hunger', max: 100, format: (x) => String(Math.round(x)) },
 ];
 
-export const BRANCH_LABELS = { a: 'A · Normal rainfall', b: 'B · Drought' } as const;
+/** Branch names as shown, e.g. { a: 'A · Normal rainfall', b: 'B · Drought' }. */
+export type BranchLabels = { a: string; b: string };
 
 const W = 380;
 const H = 96;
@@ -28,7 +29,17 @@ function niceMax(value: number): number {
   return steps.find((s) => s >= value) ?? Math.ceil(value / 500) * 500;
 }
 
-function LineChart({ metric, history, days }: { metric: Metric; history: Sample[]; days: number }) {
+function LineChart({
+  metric,
+  history,
+  days,
+  labels,
+}: {
+  metric: Metric;
+  history: Sample[];
+  days: number;
+  labels: BranchLabels;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const values = history.flatMap((s) => [s.a[metric.key], s.b[metric.key]]);
   const max = metric.max ?? niceMax(Math.max(1, ...values));
@@ -62,7 +73,7 @@ function LineChart({ metric, history, days }: { metric: Metric; history: Sample[
         <svg
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`${metric.title} by day: ${BRANCH_LABELS.a} ${last >= 0 ? metric.format(history[last]?.a[metric.key] ?? 0) : ''}, ${BRANCH_LABELS.b} ${last >= 0 ? metric.format(history[last]?.b[metric.key] ?? 0) : ''} on day ${last}. Arrow keys step through days.`}
+          aria-label={`${metric.title} by day: ${labels.a} ${last >= 0 ? metric.format(history[last]?.a[metric.key] ?? 0) : ''}, ${labels.b} ${last >= 0 ? metric.format(history[last]?.b[metric.key] ?? 0) : ''} on day ${last}. Arrow keys step through days.`}
           tabIndex={0}
           onPointerMove={onPointerMove}
           onPointerLeave={() => setHover(null)}
@@ -125,7 +136,17 @@ function LineChart({ metric, history, days }: { metric: Metric; history: Sample[
  * Population, food and hunger over time for both branches, plus the same numbers
  * as a table. Compact (phones) shows one chart at a time with a switch.
  */
-export function ChartStrip({ history, days, compact = false }: { history: Sample[]; days: number; compact?: boolean }) {
+export function ChartStrip({
+  history,
+  days,
+  labels,
+  compact = false,
+}: {
+  history: Sample[];
+  days: number;
+  labels: BranchLabels;
+  compact?: boolean;
+}) {
   const [shown, setShown] = useState<keyof BranchSample>('alive');
   const charts = compact ? METRICS.filter((m) => m.key === shown) : METRICS;
   return (
@@ -133,7 +154,7 @@ export function ChartStrip({ history, days, compact = false }: { history: Sample
       <div className="chart-legend" aria-hidden="true">
         {(['a', 'b'] as const).map((side) => (
           <span key={side}>
-            <span className={`line-key ${side}`} /> {BRANCH_LABELS[side]}
+            <span className={`line-key ${side}`} /> {labels[side]}
           </span>
         ))}
       </div>
@@ -148,7 +169,7 @@ export function ChartStrip({ history, days, compact = false }: { history: Sample
       )}
       <div className="charts">
         {charts.map((m) => (
-          <LineChart key={m.key} metric={m} history={history} days={days} />
+          <LineChart key={m.key} metric={m} history={history} days={days} labels={labels} />
         ))}
       </div>
       <details className="chart-table">

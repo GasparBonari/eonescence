@@ -2,6 +2,19 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 16: Choose what to compare ✅
+
+**Done**
+
+- Compare worlds: choose what B changes: no rain, no learning (random food choices from the fork on), no neighbours (no social learning). Switching restarts both from the same fork.
+- A line says exactly what differs; a summary sentence gives the population gap, the day populations first differed, and food on the map, from the recorded samples.
+- Branch names in labels, the A/B switch, the chart legend and chart descriptions come from the scenario. Brief revision 7.
+
+**Verified**
+
+- `npm run check`: 69 unit tests (new: each scenario changes only one thing in B, and B's choices are all random under no learning). `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 16 browser tests (the compare test now checks the summary and switches to no learning).
+- Screenshots at 1440×900 and 390×844 during a no-rain run.
+
 ## 2026-12-20 · Session 15: Your own character ✅
 
 **Done**

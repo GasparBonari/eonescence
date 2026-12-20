@@ -8,7 +8,7 @@ import {
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   applyCommand,
-  forkBranch,
+  forkScenario,
   sampleBranch,
   createWorld,
   isOver,
@@ -19,6 +19,7 @@ import {
   type BranchSample,
   type Villager,
   type World,
+  type ExperimentScenario,
 } from '../sim';
 import {
   type BranchFrame,
@@ -51,6 +52,7 @@ let saveFailedNoticeSent = false;
 
 /** While an experiment runs, the main world waits untouched and these two branches advance instead. */
 let experiment: {
+  scenario: ExperimentScenario;
   source: World;
   a: World;
   b: World;
@@ -207,10 +209,17 @@ function branchFrame(w: World): BranchFrame {
   return { positions: packPositions(w), portions: packPortions(w), droughtLevel: w.droughtLevel, stats: worldStats(w) };
 }
 
-function startExperiment(source: World): void {
-  const a = forkBranch(source, 'normal');
-  const b = forkBranch(source, 'drought');
-  experiment = { source, a, b, ticksRun: 0, history: [{ a: sampleBranch(a), b: sampleBranch(b) }], lastSentTicks: -1 };
+function startExperiment(source: World, scenario: ExperimentScenario): void {
+  const { a, b } = forkScenario(source, scenario);
+  experiment = {
+    scenario,
+    source,
+    a,
+    b,
+    ticksRun: 0,
+    history: [{ a: sampleBranch(a), b: sampleBranch(b) }],
+    lastSentTicks: -1,
+  };
   pendingTicks = 0;
   sendExperimentSnapshot();
 }
@@ -222,6 +231,7 @@ function sendExperimentSnapshot(): void {
   post(
     {
       type: 'experimentSnapshot',
+      scenario: experiment.scenario,
       ticksRun: experiment.ticksRun,
       totalTicks: EXPERIMENT_TICKS,
       forkDay: Math.floor(experiment.source.tick / TICKS_PER_DAY) + 1,
@@ -282,10 +292,10 @@ function handle(command: Command): void {
       break;
     case 'startExperiment':
       // Fork a copy, so the main world stays exactly as it was.
-      if (world) startExperiment(structuredClone(world));
+      if (world) startExperiment(structuredClone(world), command.scenario);
       break;
     case 'restartExperiment':
-      if (experiment) startExperiment(experiment.source);
+      if (experiment) startExperiment(experiment.source, command.scenario);
       break;
     case 'stopExperiment':
       experiment = null;

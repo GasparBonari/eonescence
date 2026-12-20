@@ -29,6 +29,27 @@ export function forkBranch(world: World, weather: Weather): World {
   return branch;
 }
 
+/**
+ * What an experiment compares. Branch A is the world as it is; branch B
+ * differs in one thing:
+ * - drought: A has normal rainfall, B drought, for the whole run.
+ * - noLearning: B's villagers choose what food to seek at random from now on.
+ * - noNeighbours: B's villagers stop learning from the meals they see neighbours eat.
+ */
+export type ExperimentScenario = 'drought' | 'noLearning' | 'noNeighbours';
+export const EXPERIMENT_SCENARIOS: readonly ExperimentScenario[] = ['drought', 'noLearning', 'noNeighbours'];
+
+/** The two branches of a scenario: identical copies of the world except for B's one change. */
+export function forkScenario(world: World, scenario: ExperimentScenario): { a: World; b: World } {
+  if (scenario === 'drought') return { a: forkBranch(world, 'normal'), b: forkBranch(world, 'drought') };
+  const a = forkBranch(world, world.weather);
+  const b = forkBranch(world, world.weather);
+  return {
+    a,
+    b: scenario === 'noLearning' ? { ...b, policy: 'random' } : { ...b, socialLearning: false },
+  };
+}
+
 /** One point of an experiment's chart strip. */
 export interface BranchSample {
   alive: number;

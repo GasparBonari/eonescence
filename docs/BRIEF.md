@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 6 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 7 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -35,7 +35,7 @@ Keep the response honest. If nobody changes course, show why using the simulatio
 
 - **Sandbox** is the default. Select, add food, start drought, restore rain, pause, change speed, reset the seed or generate another world. Show the effect radius before placement. Give instant feedback on invalid terrain.
 - **Challenge · The Long Dry** starts with 50 villagers. Keep at least 40 alive through day 30. Drought runs from the start of day 6 through day 24. Give the player three food drops of 12 portions each and two rain bursts that restore normal regrowth for two days each. Disable free sandbox tools. At 1× a day lasts six seconds. End early if fewer than 40 remain, since there are no births yet. Show survivors, supplies spent, cause of losses and Retry. Tune with the headless balance runner (milestone 3) so timing and placement matter.
-- **Experiment · What if it never rained?** Fork one saved state into two independent copies. Apply normal rainfall to A and drought to B. Run the same number of ticks (60 days by default) and show both worlds side by side with synchronised cameras, each labelled with its people and food counts, plus a compact chart strip of population, available food and hunger over time. Render both halves with one WebGL renderer and scissored viewports, not two canvases. Show a progress bar of days run, with no drag handle until time travel exists. Fall back to a single view with an A/B switch on phones, or when the measured frame rate stays below 30 FPS. Restart both together. Label this as one simulated scenario. Results describe these rules, not real societies.
+- **Experiment · What if it never rained?** Fork one saved state into two independent copies. Apply normal rainfall to A and drought to B. Run the same number of ticks (60 days by default) and show both worlds side by side with synchronised cameras, each labelled with its people and food counts, plus a compact chart strip of population, available food and hunger over time. Render both halves with one WebGL renderer and scissored viewports, not two canvases. Show a progress bar of days run, with no drag handle until time travel exists. Fall back to a single view with an A/B switch on phones, or when the measured frame rate stays below 30 FPS. Restart both together. Label this as one simulated scenario. Results describe these rules, not real societies. The visitor can also choose what B changes instead of the weather: villagers choosing food at random from the fork on, or not learning from neighbours. Say exactly what differs, and summarise the result in plain words from the recorded samples.
 
 ## 2 · Art direction and controls
 

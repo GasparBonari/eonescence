@@ -890,13 +890,6 @@ button.link.small {
 }
 
 /* ── Experiment ──────────────────────────────────────────────────────────── */
-.experiment-loading {
-  position: absolute;
-  top: calc(var(--bar-height) + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 8px 14px;
-}
 .branch-labels {
   position: absolute;
   top: calc(var(--bar-height) + 10px);
@@ -978,6 +971,18 @@ button.link.small {
 }
 .progress .bar {
   flex: 1;
+}
+.experiment-differs,
+.experiment-summary {
+  margin: 0;
+}
+.experiment-differs {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.experiment-summary {
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 .experiment-actions {
   display: flex;

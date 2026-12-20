@@ -10,6 +10,7 @@ import {
   type PlacementProblem,
   TICKS_PER_DAY,
   type BranchSample,
+  type ExperimentScenario,
   type ChallengeState,
   type CommandProblem,
   type LoggedCommand,
@@ -33,6 +34,7 @@ export type View = 'world' | 'experiment';
 
 /** The running experiment, as last reported by the worker. */
 export interface ExperimentState {
+  scenario: ExperimentScenario;
   ticksRun: number;
   totalTicks: number;
   forkDay: number;
@@ -65,6 +67,8 @@ interface AppState {
   experiment: ExperimentState | null;
   /** Which branch the single view shows (phones, or when the split view is too slow). */
   experimentSide: 'a' | 'b';
+  /** What Compare worlds compares; kept when leaving, so the next comparison starts with it. */
+  experimentScenario: ExperimentScenario;
   /** True when the split view measured too slow and fell back to one view. */
   experimentSlow: boolean;
   /** Set when the simulation or the page failed; the app shows a restart screen. */
@@ -80,6 +84,8 @@ interface AppState {
 
   startExperiment: () => void;
   restartExperiment: () => void;
+  /** Switches what is compared, restarting both branches from the same fork. */
+  chooseScenario: (scenario: ExperimentScenario) => void;
   leaveExperiment: () => void;
   setExperimentSide: (side: 'a' | 'b') => void;
   /** Replaces the world: a seed and a mode. Also used for Retry (same seed). */
@@ -125,6 +131,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   view: 'world',
   experiment: null,
   experimentSide: 'b',
+  experimentScenario: 'drought',
   experimentSlow: false,
   fatal: null,
   howItLearnsOpen: false,
@@ -147,12 +154,17 @@ export const useAppStore = create<AppState>()((set, get) => ({
   startExperiment: () => {
     get().select(null);
     set({ view: 'experiment', experiment: null, tool: 'select', following: false, promptDismissed: true });
-    sendCommand({ type: 'startExperiment' });
+    sendCommand({ type: 'startExperiment', scenario: get().experimentScenario });
     if (get().paused) get().setPaused(false);
   },
   restartExperiment: () => {
-    sendCommand({ type: 'restartExperiment' });
+    sendCommand({ type: 'restartExperiment', scenario: get().experimentScenario });
     if (get().paused) get().setPaused(false);
+  },
+  chooseScenario: (experimentScenario) => {
+    if (experimentScenario === get().experimentScenario) return;
+    set({ experimentScenario, experiment: null });
+    get().restartExperiment();
   },
   leaveExperiment: () => {
     set({ view: 'world', experiment: null });

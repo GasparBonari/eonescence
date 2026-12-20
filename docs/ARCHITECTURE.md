@@ -34,7 +34,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | `commands.ts`    | Tick-stamped world commands (food drops, weather, rain bursts, social learning, added villagers), placement, name and challenge rules, replay |
 | `challenge.ts`   | The Long Dry: drought schedule, charges, rain bursts, win and loss checks                                                                     |
 | `strategies.ts`  | Headless only: scripted challenge strategies (none, random, sensible plan) and `playChallenge`                                                |
-| `branches.ts`    | Experiment branches: `clonePlain`, `forkBranch` (a sandbox copy with its own weather), daily samples                                          |
+| `branches.ts`    | Experiment branches: `clonePlain`, `forkBranch` (a sandbox copy with its own weather), `forkScenario` (A and B for a scenario), daily samples |
 | `step.ts`        | One fixed tick: challenge weather → weather → regrowth → needs → decisions → movement → claims → timers → challenge end check                 |
 | `stats.ts`       | HUD numbers, read straight from the world                                                                                                     |
 
@@ -55,7 +55,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 - **The selected villager** gets a full detail record in every snapshot (needs, task, remaining route, scores, memory, events, learned values, last decision and recent updates). Everyone else is just `x, z, activity`.
 - **Saves**: the worker writes the whole world to IndexedDB (`src/storage/saves.ts`) every 10 s, on pause and when a challenge ends. On start it resumes the save if the seed and mode match the URL. Problems come back as a `notice` message, shown on the world card.
 - **Your villagers**: the main thread keeps the name, traits and looks of every created villager (up to 10) under a second key in the same IndexedDB store (`src/storage/characters.ts`), so Create a villager can bring them into another world. Never their learning: berry roles differ between worlds. `addVillager` takes optional `looks`; without them, colours follow the id, so older saves replay unchanged.
-- **Experiments**: the worker clones the world into branches A and B (`forkBranch`) and steps both instead of the main world, which waits unchanged. It sends `experimentSnapshot` messages with both branches' positions and one sample per simulated day for the chart strip. Experiments aren't saved.
+- **Experiments**: the worker clones the world into branches A and B for the chosen scenario (`forkScenario`: no rain, random choices or no social learning in B) and steps both instead of the main world, which waits unchanged. It sends `experimentSnapshot` messages with both branches' positions and one sample per simulated day for the chart strip. Experiments aren't saved.
 - **World commands** go through `sendWorldCommand`, which resolves with the worker's result, so rejected placements can show their reason.
 
 ## Scene notes

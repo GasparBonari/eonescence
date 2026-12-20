@@ -21,7 +21,16 @@ export {
   type CommandResult,
 } from './commands';
 export { worldStats, type WorldStats } from './stats';
-export { forkBranch, sampleBranch, EXPERIMENT_DAYS, EXPERIMENT_TICKS, type BranchSample } from './branches';
+export {
+  forkBranch,
+  forkScenario,
+  sampleBranch,
+  EXPERIMENT_DAYS,
+  EXPERIMENT_SCENARIOS,
+  EXPERIMENT_TICKS,
+  type BranchSample,
+  type ExperimentScenario,
+} from './branches';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, scoreGoals, knownColours, validActions } from './villager';
 export { choiceReward, hungerBand, hungerCost } from './learning';

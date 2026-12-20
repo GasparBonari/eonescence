@@ -236,7 +236,18 @@ test('comparing worlds runs both branches while the village waits', async ({ pag
   await expect
     .poll(async () => Number(await progress.getAttribute('aria-valuenow')), { timeout: 20_000 })
     .toBeGreaterThanOrEqual(3);
-  await expect(page.getByRole('region', { name: 'Experiment' }).locator('svg')).toHaveCount(3);
+  const panel = page.getByRole('region', { name: 'Experiment' });
+  await expect(panel.locator('svg')).toHaveCount(3);
+  await expect(panel).toContainText('Only the weather differs');
+  await expect(page.getByTestId('experiment-summary')).toHaveText(/^By day \d+, (both worlds have|B has)/);
+
+  // Choose what to compare: B stops learning; both restart from the same fork.
+  const picker = page.getByRole('group', { name: 'What to compare' });
+  await picker.getByRole('button', { name: 'No learning' }).click();
+  await expect(picker.getByRole('button', { name: 'No learning' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'What if villagers stopped learning?' })).toBeVisible();
+  await expect(page.getByTestId('branch-b')).toContainText('Random choices');
+  await expect(panel).toContainText('in B they pick at random from now on');
 
   await page.getByRole('button', { name: 'Back to the world' }).click();
   await expect(page.getByTestId('day')).toBeVisible();
