@@ -164,7 +164,7 @@ function goalOf(v: Villager): Goal {
 export function scoreGoals(v: Villager): Scores {
   const scores: Scores = {
     food: v.hunger * FOOD_UTILITY_PER_HUNGER,
-    rest: (100 - v.energy) * REST_UTILITY_PER_FATIGUE,
+    rest: (100 - v.energy) * REST_UTILITY_PER_FATIGUE * v.traits.restfulness,
     wander: WANDER_UTILITY,
   };
   scores[goalOf(v)] += TASK_PERSISTENCE_BONUS;

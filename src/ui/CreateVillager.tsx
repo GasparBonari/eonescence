@@ -3,34 +3,58 @@ import {
   COMMAND_MESSAGES,
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
-  GENERATED_CURIOSITY_MAX,
-  GENERATED_CURIOSITY_MIN,
+  GENERATED_TRAIT_MAX,
+  GENERATED_TRAIT_MIN,
   MAX_CREATED_VILLAGERS,
+  REST_UTILITY_PER_FATIGUE,
   SEARCH_MAX_DISTANCE,
   SOCIAL_NOTICE_RADIUS,
+  TASK_PERSISTENCE_BONUS,
   TRAIT_MAX,
   TRAIT_MIN,
   VILLAGER_NAME_MAX_LENGTH,
+  WANDER_UTILITY,
   newVillagerProblem,
   type CommandProblem,
   type Traits,
 } from '../sim';
 import { useAppStore } from '../state/store';
 
-const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1 };
+const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1 };
 const cells = (x: number) => `${Math.round(x)} ${Math.round(x) === 1 ? 'cell' : 'cells'}`;
 const oneDecimal = (x: number) => (Math.round(x * 10) / 10).toString();
 
+/**
+ * The energy below which a wandering villager stops to rest: where the rest
+ * score, (100 − energy) × REST_UTILITY_PER_FATIGUE × restfulness, beats
+ * wandering's score plus the bonus for carrying on. 0 or less: never.
+ */
+export function restStopEnergy(restfulness: number): number {
+  return 100 - (WANDER_UTILITY + TASK_PERSISTENCE_BONUS) / (REST_UTILITY_PER_FATIGUE * restfulness);
+}
+
+const restText = (restfulness: number) => {
+  const energy = restStopEnergy(restfulness);
+  return energy <= 0 ? 'never' : `when energy falls below ${Math.round(energy)}`;
+};
+
 /** What each trait does, in words, from the same constants the engine uses. */
 export function traitEffects(traits: Traits): Record<keyof Traits, string> {
+  const range = (f: (x: number) => number) =>
+    `${oneDecimal(f(GENERATED_TRAIT_MIN))}–${oneDecimal(f(GENERATED_TRAIT_MAX))}`;
   return {
     curiosity: `Searches for food up to ${cells(SEARCH_MAX_DISTANCE * traits.curiosity)} away. Others: ${Math.round(
-      SEARCH_MAX_DISTANCE * GENERATED_CURIOSITY_MIN,
-    )}–${cells(SEARCH_MAX_DISTANCE * GENERATED_CURIOSITY_MAX)}.`,
+      SEARCH_MAX_DISTANCE * GENERATED_TRAIT_MIN,
+    )}–${cells(SEARCH_MAX_DISTANCE * GENERATED_TRAIT_MAX)}.`,
     stamina: `Walking costs ${oneDecimal(ENERGY_WALK_COST_PER_DAY / traits.stamina)} energy a day, standing ${oneDecimal(
       ENERGY_IDLE_COST_PER_DAY / traits.stamina,
-    )}. Others: ${ENERGY_WALK_COST_PER_DAY} and ${ENERGY_IDLE_COST_PER_DAY}.`,
-    sociability: `Learns from neighbours' meals up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away. Others: ${SOCIAL_NOTICE_RADIUS}.`,
+    )}. Others: walking ${oneDecimal(ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MAX)}–${oneDecimal(
+      ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MIN,
+    )}.`,
+    sociability: `Learns from neighbours' meals up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)}.`,
+    restfulness: `Stops wandering to rest ${restText(traits.restfulness)}. Others: below ${Math.round(
+      restStopEnergy(GENERATED_TRAIT_MIN),
+    )}–${Math.round(restStopEnergy(GENERATED_TRAIT_MAX))}.`,
   };
 }
 
@@ -38,9 +62,10 @@ const TRAITS: { key: keyof Traits; label: string }[] = [
   { key: 'curiosity', label: 'Curiosity' },
   { key: 'stamina', label: 'Stamina' },
   { key: 'sociability', label: 'Sociability' },
+  { key: 'restfulness', label: 'Restfulness' },
 ];
 
-/** Sandbox dialog: name a villager, set three traits, and add it to the running world. */
+/** Sandbox dialog: name a villager, set four traits, and add it to the running world. */
 export function CreateVillager() {
   const open = useAppStore((s) => s.createVillagerOpen);
   const setOpen = useAppStore((s) => s.setCreateVillagerOpen);

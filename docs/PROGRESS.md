@@ -2,6 +2,26 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 14: Different personalities ✅
+
+**Done**
+
+- Every generated villager has its own stamina and sociability (0.6–1.4), like curiosity, from a new seeded `traits` stream.
+- New trait, restfulness: how tired a villager gets before it stops wandering to rest. Create a villager has a fourth slider with its effect in words.
+- The panel shows a personality sentence under the name, built from the traits that stand out.
+- `npm run compare` section 5 measures survival by trait. Engine version 11, brief revision 6.
+
+**Measured** (details in DECISIONS.md)
+
+- Traits barely change who survives. Only stamina leans one way (+3.7 points normal weather, +6.2 The Long Dry's weather, high third against low), and only on about half the seeds.
+- Survivors: normal weather 46.0 (random 44.6); The Long Dry's weather 31.6 (random 32.0). Harmful choices 21.7% → 4.0%.
+- The Long Dry: 0 / 11 / 18 of 20 for nothing / random play / sensible plan.
+
+**Verified**
+
+- `npm run check`: 67 unit tests (new: restfulness decides when to rest, generated traits vary). `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 15 browser tests (Restfulness slider and its effect text, personality sentence).
+- `npm run compare` and `npm run balance` regenerated.
+
 ## 2026-12-19 · Session 13: Learning no longer hurts drought survival ✅
 
 **Done**

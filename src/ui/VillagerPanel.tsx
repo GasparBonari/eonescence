@@ -1,6 +1,6 @@
 import type { Scores } from '../sim';
 import { useAppStore } from '../state/store';
-import { dayOf, eventText, taskText } from './describe';
+import { dayOf, eventText, personalityText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
@@ -11,6 +11,7 @@ const TRAIT_LABELS = [
   ['curiosity', 'Curiosity'],
   ['stamina', 'Stamina'],
   ['sociability', 'Sociability'],
+  ['restfulness', 'Restfulness'],
 ] as const;
 
 function Need({ label, value, invert }: { label: string; value: number; invert?: boolean }) {
@@ -76,6 +77,9 @@ export function VillagerPanel() {
           </button>
         </div>
       </div>
+      <p className="personality" data-testid="personality">
+        {personalityText(info.traits)}
+      </p>
       {/* Keyboard and screen reader route to every villager, not just the one under the pointer. */}
       <label className="villager-picker">
         <span>Show</span>

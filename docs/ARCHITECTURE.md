@@ -106,7 +106,7 @@ A choice opens a `PendingChoice` on the villager (saved with the world). It reso
 
 ## Traits and created villagers
 
-Every villager has `traits` (curiosity, stamina, sociability; 1 is the norm), each scaling one rule: the search distance (`startExplore`), the energy cost of walking and standing (`updateNeeds`), and the social-learning notice distance (`witnessIllness`). Generated villagers have stamina and sociability 1. The `addVillager` command appends a villager with `created: true` and a new id; the worker then sends `villagerAdded` before the command's result, so the store can select it. The scene keeps `MAX_CREATED_VILLAGERS` label slots mounted, and grows its animation state without resetting anyone's pose.
+Every villager has `traits` (curiosity, stamina, sociability, restfulness; 1 is the norm), each scaling one rule: the search distance (`startExplore`), the energy cost of walking and standing (`updateNeeds`), the social-learning notice distance (`witnessMeal`), and the rest score (`scoreGoals`). Generated villagers draw each trait between 0.6 and 1.4: curiosity from `world-gen`, the others from their own `traits` stream. The `addVillager` command appends a villager with `created: true` and a new id; the worker then sends `villagerAdded` before the command's result, so the store can select it. The scene keeps `MAX_CREATED_VILLAGERS` label slots mounted, and grows its animation state without resetting anyone's pose.
 
 ## The Long Dry
 

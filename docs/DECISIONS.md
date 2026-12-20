@@ -2,6 +2,22 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-20 · Different personalities (brief revision 6)
+
+| Change                                                                                                                                                                                                          | Reason                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generated villagers draw stamina and sociability between 0.6 and 1.4, like curiosity (they were all 1). The new draws come from a new `traits` stream, so the world's layout and curiosity draws are unchanged. | The user wants villagers who don't all act the same.                                                                                         |
+| New trait **restfulness** (created: 0.5–1.5, generated: 0.6–1.4) multiplies the rest score. A wandering villager stops to rest below energy 44 at 1, 63 at 1.5, 60 at 1.4 and 6 at 0.6.                         | "People who rest a lot" needed a real rule. Stamina sets how fast energy drains; restfulness sets how tired a villager gets before it stops. |
+| The panel shows a one-sentence personality under the name, from traits at least 0.2 from the norm (for example "Tires quickly and rests often.").                                                               | Traits were only visible as numbers in a collapsed section. The sentence comes from the trait values.                                        |
+| `npm run compare` gains section 5: survival by trait third.                                                                                                                                                     | "How traits change outcomes isn't measured" was a known gap.                                                                                 |
+| Engine version 10 → **11**.                                                                                                                                                                                     | Traits changed shape.                                                                                                                        |
+
+**Measured** (20 seeds):
+
+- Traits change behaviour but barely survival. High minus low third, normal / The Long Dry's weather: curiosity +0.5 / −1.3 points, stamina +3.7 / +6.2, sociability +0.6 / −0.7, restfulness −0.1 / −3.9. Only stamina leans the same way on most seeds (10 and 11 of 20), and even that is weak.
+- Village totals moved a little for learning and random villagers alike (both get the same traits): normal weather 46.0 learning, 44.6 random (was 46.9 and 45.3); The Long Dry's weather 31.6 and 32.0 (was 32.7 and 33.0). Harmful choices 21.7% → 4.0%.
+- The Long Dry: nothing 0, random play 11, sensible plan 18 of 20 (was 0 / 10 / 18). No retuning needed.
+
 ## 2026-12-19 · Hunger costs more near starvation (brief revision 5)
 
 | Change                                                                                                                                                                                                                                                           | Reason                                                                                                                                                                                                                                                                                                  |

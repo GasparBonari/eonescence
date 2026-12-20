@@ -21,8 +21,12 @@ import {
   SOCIAL_LEARNING_RATE,
   SOCIAL_NOTICE_RADIUS,
   TICKS_PER_DAY,
+  GENERATED_TRAIT_MAX,
+  GENERATED_TRAIT_MIN,
+  TRAIT_KEYS,
   createWorld,
   type ChoicePolicy,
+  type Traits,
   type World,
 } from '../src/sim';
 import {
@@ -92,9 +96,17 @@ function controlled(seed: string, policy: ChoicePolicy): ControlledRun {
 
 // ── 2. Village survival, default world, no interventions ───────────────────
 
+/** Learning runs as played, per weather and seed: each villager's traits and whether it survived (section 5). */
+type TraitOutcome = { traits: Traits; alive: boolean };
+const traitOutcomes: Record<'normal' | 'longDry', TraitOutcome[][]> = { normal: [], longDry: [] };
+
 function survival(seed: string, policy: ChoicePolicy, longDry: boolean, socialLearning = true): number {
   const world = createWorld(seed, { policy, socialLearning });
   runDays(world, 30, undefined, longDry ? LONG_DRY_WEATHER : {});
+  if (policy === 'learning' && socialLearning)
+    traitOutcomes[longDry ? 'longDry' : 'normal'].push(
+      world.villagers.map((v) => ({ traits: v.traits, alive: v.alive })),
+    );
   return alive(world);
 }
 
@@ -421,6 +433,60 @@ for (const r of socialRuns) {
 out();
 out('</details>');
 out();
+// ── 5. Traits ───────────────────────────────────────────────────────────────
+
+const third = (GENERATED_TRAIT_MAX - GENERATED_TRAIT_MIN) / 3;
+const lowTop = GENERATED_TRAIT_MIN + third;
+const highFrom = GENERATED_TRAIT_MAX - third;
+const f2 = (x: number) => x.toFixed(2);
+const share = (xs: TraitOutcome[]) => xs.filter((x) => x.alive).length / Math.max(1, xs.length);
+const traitRows = (key: 'normal' | 'longDry') =>
+  TRAIT_KEYS.map((trait) => {
+    const low = (xs: TraitOutcome[]) => xs.filter((x) => x.traits[trait] < lowTop);
+    const high = (xs: TraitOutcome[]) => xs.filter((x) => x.traits[trait] >= highFrom);
+    const mid = (xs: TraitOutcome[]) => xs.filter((x) => x.traits[trait] >= lowTop && x.traits[trait] < highFrom);
+    const all = traitOutcomes[key].flat();
+    const perSeed = traitOutcomes[key].map((xs) => share(high(xs)) - share(low(xs)));
+    return {
+      trait,
+      low: { share: share(low(all)), n: low(all).length },
+      mid: { share: share(mid(all)), n: mid(all).length },
+      high: { share: share(high(all)), n: high(all).length },
+      better: perSeed.filter((x) => x > 0).length,
+      same: perSeed.filter((x) => x === 0).length,
+      worse: perSeed.filter((x) => x < 0).length,
+    };
+  });
+const traitTable = { normal: traitRows('normal'), longDry: traitRows('longDry') };
+
+out('## 5. How traits change survival');
+out();
+out(
+  `Every generated villager has each trait drawn evenly between ${GENERATED_TRAIT_MIN} and ${GENERATED_TRAIT_MAX} (1 is the norm). Curiosity scales how far a search goes, stamina divides the energy cost of walking and standing, sociability scales how far away a neighbour's meal is noticed, and restfulness scales how strongly tiredness pulls a villager to rest. Villagers from the learning runs of section 2 (the game as played), pooled across seeds and split into thirds of each trait: low below ${f2(lowTop)}, high from ${f2(highFrom)}. Traits are drawn independently, so each comparison mixes the others evenly.`,
+);
+for (const [key, title] of [
+  ['normal', 'Normal weather'],
+  ['longDry', "The Long Dry's weather"],
+] as const) {
+  out();
+  out(`### ${title}`);
+  out();
+  out(
+    '| Trait | Survived: low third | middle | high third | High minus low | Seeds where high did better / same / worse |',
+  );
+  out('|---|---|---|---|---|---|');
+  for (const r of traitTable[key]) {
+    const cell = (x: { share: number; n: number }) => `${pct(x.share)} (n = ${x.n})`;
+    out(
+      `| ${r.trait} | ${cell(r.low)} | ${cell(r.mid)} | ${cell(r.high)} | ${num((r.high.share - r.low.share) * 100, 1)} points | ${r.better} / ${r.same} / ${r.worse} |`,
+    );
+  }
+}
+out();
+out(
+  'A third holds about 17 villagers per seed, so a few points either way is within chance; the per-seed count shows how consistent a difference is.',
+);
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -469,6 +535,16 @@ const summary = {
   },
   survival: { normal: survivalSummary('normal'), longDry: survivalSummary('longDry') },
   drought: { hardyShareLow: hardyShare('low'), hardyShareHigh: hardyShare('high'), highHunger: HIGH_HUNGER },
+  traits: (['normal', 'longDry'] as const).map((weather) => ({
+    weather,
+    rows: traitTable[weather].map((r) => ({
+      trait: r.trait,
+      low: round(r.low.share, 3),
+      high: round(r.high.share, 3),
+      better: r.better,
+      worse: r.worse,
+    })),
+  })),
   social: {
     windows: SPEED_WINDOWS.map(([a, b], k) => ({
       days: `${a}–${b}`,

@@ -2,8 +2,8 @@ import {
   BERRY_PATCH_COUNT,
   DECISION_INTERVAL_TICKS,
   ENGINE_VERSION,
-  GENERATED_CURIOSITY_MAX,
-  GENERATED_CURIOSITY_MIN,
+  GENERATED_TRAIT_MAX,
+  GENERATED_TRAIT_MIN,
   HOME_KNOWLEDGE_RADIUS,
   MEMORY_SIZE,
   PATCH_CAPACITY,
@@ -128,6 +128,8 @@ function randomWalkableNear(terrain: Terrain, centre: number, radius: number, rn
 
 function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], gen: RngState): Villager[] {
   const villagers: Villager[] = [];
+  // Stamina, sociability and restfulness have their own stream, so adding them left the world's layout as it was.
+  const traits = deriveRng(seed, 'traits');
   for (let id = 0; id < VILLAGER_COUNT; id++) {
     const home = id % terrain.cottages.length;
     const door = terrain.cottages[home]?.door ?? terrain.plaza;
@@ -147,9 +149,10 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       clothing: nextInt(gen, CLOTHING_COLOURS),
       hair: nextInt(gen, HAIR_COLOURS),
       traits: {
-        curiosity: nextRange(gen, GENERATED_CURIOSITY_MIN, GENERATED_CURIOSITY_MAX),
-        stamina: 1,
-        sociability: 1,
+        curiosity: nextRange(gen, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+        stamina: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+        sociability: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+        restfulness: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
       },
       created: false,
       home,

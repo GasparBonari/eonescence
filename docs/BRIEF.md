@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 5 · 2026-12-19. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 6 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -54,7 +54,7 @@ Use cool charcoal surfaces, warm white text and mint highlights (colour tokens i
 
 ## 3 · How the villagers work
 
-Each browser owns an independent world. Start with 50 named villagers. Store a stable ID, appearance, position, path, hunger, energy, health, current task, remembered resource sites, recent events, individual learning table and random generator state for each. Seeded variation in initial position, needs and curiosity gives people different experiences.
+Each browser owns an independent world. Start with 50 named villagers. Store a stable ID, appearance, position, path, hunger, energy, health, current task, remembered resource sites, recent events, individual learning table and random generator state for each. Seeded variation in initial position, needs and traits (curiosity, stamina, sociability and restfulness) gives people different experiences.
 
 **Start with food as the scarce resource.** At each fixed step, advance weather, regrow food, update needs, process decisions, move, resolve interactions and record outcomes. Hunger rises over time, walking costs energy, resting restores it, eating reduces hunger and prolonged starvation reduces health. Clamp needs to 0–100. Dead agents stop acting. Buildings are scenery until their mechanics exist. Introduce thirst and drinking only after the food loop works.
 
@@ -151,7 +151,7 @@ Polish animation, lighting, accessibility, mobile controls, error handling and l
 
 | Next feature | What it adds |
 |---|---|
-| Create a villager | Introduce a named character with adjustable curiosity, stamina and sociability. Make each trait affect an implemented rule. |
+| Create a villager | Introduce a named character with adjustable curiosity, stamina, sociability and restfulness. Make each trait affect an implemented rule. |
 | Life stories | Follow favourites, relationships and family trees built from recorded events. |
 | Evolution | Introduce births, inherited traits and mutation. Track inherited traits separately from learned experience. |
 | Social learning | Let villagers notice when a neighbour falls ill after eating, and compare learning speed with and without it. |

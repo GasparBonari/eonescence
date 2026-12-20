@@ -184,6 +184,11 @@ button.link.small {
   }
 }
 
+.personality {
+  margin: -4px 0 8px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
 .villager-picker {
   display: flex;
   align-items: center;

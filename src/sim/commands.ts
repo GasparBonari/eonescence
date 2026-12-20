@@ -9,6 +9,7 @@ import {
 import { startRainBurst } from './challenge';
 import { Cell, cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
+import { TRAIT_KEYS } from './types';
 import type { LoggedCommand, Traits, World, WorldCommand } from './types';
 import { addCreatedVillager } from './world';
 import { currentCell, record, regionAt, remember } from './villager';
@@ -68,7 +69,7 @@ export function newVillagerProblem(
   if (trimmed.length > VILLAGER_NAME_MAX_LENGTH) return 'nameTooLong';
   const lower = trimmed.toLowerCase();
   if (existingNames.some((n) => n.toLowerCase() === lower)) return 'nameTaken';
-  for (const value of [traits.curiosity, traits.stamina, traits.sociability]) {
+  for (const value of TRAIT_KEYS.map((key) => traits[key])) {
     if (!(value >= TRAIT_MIN && value <= TRAIT_MAX)) return 'traitOutOfRange';
   }
   if (createdCount >= MAX_CREATED_VILLAGERS) return 'villagerLimit';

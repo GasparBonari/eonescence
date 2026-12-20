@@ -119,14 +119,17 @@ export interface Scores {
 /**
  * Each trait scales one rule; 1 is the village norm.
  * curiosity: how far a search for food goes. stamina: divides the energy cost of
- * walking and standing. sociability: how far away it notices a neighbour fall ill
- * (social learning only).
+ * walking and standing. sociability: how far away it notices a neighbour's meal.
+ * restfulness: how strongly tiredness pulls it to rest, so how early it stops to rest.
  */
 export interface Traits {
   curiosity: number;
   stamina: number;
   sociability: number;
+  restfulness: number;
 }
+
+export const TRAIT_KEYS: readonly (keyof Traits)[] = ['curiosity', 'stamina', 'sociability', 'restfulness'];
 
 export interface Villager {
   /** Stable for the life of the world; also the index into snapshot buffers. */

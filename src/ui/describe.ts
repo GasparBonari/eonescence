@@ -20,6 +20,7 @@ import {
   type LoggedCommand,
   type RegionId,
   type Terrain,
+  type Traits,
   type ValueTable,
   type VillagerEvent,
 } from '../sim';
@@ -93,6 +94,28 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
 }
 
 // ── Learning ────────────────────────────────────────────────────────────────
+
+/** How far from the village norm (1) a trait must be to describe it. */
+const NOTABLE_TRAIT = 0.2;
+const TRAIT_WORDS: Record<keyof Traits, [high: string, low: string]> = {
+  curiosity: ['searches far for food', 'keeps food searches short'],
+  stamina: ['tires slowly', 'tires quickly'],
+  sociability: ['notices neighbours from far away', 'only notices close neighbours'],
+  restfulness: ['rests often', 'rarely stops to rest'],
+};
+
+/** The traits that stand out, as one sentence, e.g. "Searches far for food and rests often." */
+export function personalityText(traits: Traits): string {
+  const parts = (Object.keys(TRAIT_WORDS) as (keyof Traits)[]).flatMap((key) => {
+    const [high, low] = TRAIT_WORDS[key];
+    if (traits[key] >= 1 + NOTABLE_TRAIT - 1e-9) return [high];
+    if (traits[key] <= 1 - NOTABLE_TRAIT + 1e-9) return [low];
+    return [];
+  });
+  if (parts.length === 0) return 'Close to the village norm in every trait.';
+  const list = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}.`;
+}
 
 export const ACTION_LABELS: Record<ForageAction, string> = { amber: 'Amber', violet: 'Violet', explore: 'Explore' };
 /** The two hunger levels the learning tells apart. */

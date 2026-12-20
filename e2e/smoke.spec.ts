@@ -75,6 +75,7 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await expect(panel).toBeVisible();
   const name = (await panel.getByRole('heading', { level: 2 }).textContent()) ?? '';
   await expect(panel.getByTestId('task')).not.toBeEmpty();
+  await expect(panel.getByTestId('personality')).toHaveText(/\.$/);
   await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeVisible();
   await expect(panel.getByRole('button', { name: `Following ${name}` })).toHaveAttribute('aria-pressed', 'true');
   // The selected villager is labelled (a label whose root remounted used to render empty).
@@ -118,11 +119,14 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Ottilie');
   await dialog.getByRole('slider', { name: 'Stamina' }).fill('1.5');
   await expect(dialog.getByText('Walking costs 6.7 energy a day, standing 1.3.', { exact: false })).toBeVisible();
+  await dialog.getByRole('slider', { name: 'Restfulness' }).fill('1.5');
+  await expect(dialog.getByText('Stops wandering to rest when energy falls below 63.', { exact: false })).toBeVisible();
   await add.click();
 
   await expect(dialog).toBeHidden();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
   await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
   await panel.getByText('How Ottilie decides what to do').click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');

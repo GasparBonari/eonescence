@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ENERGY_IDLE_COST_PER_DAY,
+  GENERATED_TRAIT_MAX,
+  GENERATED_TRAIT_MIN,
   GRID_SIZE,
   MAX_CREATED_VILLAGERS,
   SEARCH_MAX_DISTANCE,
@@ -14,11 +16,11 @@ import { hardyColour } from './experiments';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ } from './grid';
 import { beginChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
 import { step } from './step';
-import type { Traits, Villager, World } from './types';
-import { startExplore, updateNeeds } from './villager';
+import { TRAIT_KEYS, type Traits, type Villager, type World } from './types';
+import { decide, startExplore, updateNeeds } from './villager';
 import { createWorld } from './world';
 
-const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1 };
+const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1 };
 
 function add(world: World, name: string, traits: Partial<Traits> = {}): Villager {
   const result = applyCommand(world, { type: 'addVillager', name, traits: { ...AVERAGE, ...traits } });
@@ -31,12 +33,12 @@ describe('creating a villager', () => {
     const world = createWorld('riverbend');
     for (let t = 0; t < 30; t++) step(world);
     const before = JSON.stringify(world.villagers);
-    const v = add(world, '  Ottilie ', { curiosity: 1.5, stamina: 0.5, sociability: 1.2 });
+    const v = add(world, '  Ottilie ', { curiosity: 1.5, stamina: 0.5, sociability: 1.2, restfulness: 0.7 });
 
     expect(v.id).toBe(VILLAGER_COUNT);
     expect(v.name).toBe('Ottilie');
     expect(v.created).toBe(true);
-    expect(v.traits).toEqual({ curiosity: 1.5, stamina: 0.5, sociability: 1.2 });
+    expect(v.traits).toEqual({ curiosity: 1.5, stamina: 0.5, sociability: 1.2, restfulness: 0.7 });
     expect(cellAt(v.x, v.z)).toBe(world.terrain.plaza);
     expect(v.events).toEqual([{ tick: 30, kind: 'joined', region: world.terrain.regions[world.terrain.plaza] }]);
     expect(v.memory.length).toBeGreaterThan(0);
@@ -55,6 +57,7 @@ describe('creating a villager', () => {
     expect(tryAdd('mira')).toEqual({ ok: false, problem: 'nameTaken' });
     expect(tryAdd('Ottilie', { stamina: 0.4 })).toEqual({ ok: false, problem: 'traitOutOfRange' });
     expect(tryAdd('Ottilie', { curiosity: Number.NaN })).toEqual({ ok: false, problem: 'traitOutOfRange' });
+    expect(tryAdd('Ottilie', { restfulness: 1.6 })).toEqual({ ok: false, problem: 'traitOutOfRange' });
     expect(world.commandLog).toEqual([]);
 
     for (let k = 0; k < MAX_CREATED_VILLAGERS; k++) add(world, `Newcomer ${k}`);
@@ -69,13 +72,14 @@ describe('creating a villager', () => {
     expect(challenge.villagers).toHaveLength(VILLAGER_COUNT);
   });
 
-  it('gives generated villagers the village norm for stamina and sociability', () => {
+  it('gives generated villagers varied traits, every one within the generated range', () => {
     const world = createWorld('riverbend');
-    for (const v of world.villagers) {
-      expect(v.created).toBe(false);
-      expect(v.traits.stamina).toBe(1);
-      expect(v.traits.sociability).toBe(1);
+    for (const key of TRAIT_KEYS) {
+      const values = world.villagers.map((v) => v.traits[key]);
+      for (const x of values) expect(x >= GENERATED_TRAIT_MIN && x <= GENERATED_TRAIT_MAX).toBe(true);
+      expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.5);
     }
+    expect(world.villagers.every((v) => !v.created)).toBe(true);
   });
 });
 
@@ -94,6 +98,21 @@ describe('traits change real rules', () => {
     }
     expect(80 - weak.energy).toBeCloseTo(ENERGY_IDLE_COST_PER_DAY / 0.5, 6);
     expect(80 - strong.energy).toBeCloseTo(ENERGY_IDLE_COST_PER_DAY / 1.5, 6);
+  });
+
+  it('restfulness sets how tired a wandering villager gets before it stops to rest', () => {
+    const world = createWorld('riverbend');
+    const restful = add(world, 'Restful', { restfulness: 1.5 });
+    const tireless = add(world, 'Tireless', { restfulness: 0.5 });
+    for (const v of [restful, tireless]) {
+      v.energy = 50;
+      v.hunger = 10;
+      v.task = { kind: 'idle', untilTick: 0 };
+      decide(world, v);
+    }
+    // Rest scores (100 − 50) × 0.8 × restfulness: 60 for the restful one, 20 for the other; wandering 35 + 10.
+    expect(restful.task.kind).toBe('rest');
+    expect(tireless.task.kind).not.toBe('rest');
   });
 
   it('curiosity sets how far a search for food goes', () => {

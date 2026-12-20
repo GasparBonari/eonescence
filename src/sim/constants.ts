@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 10;
+export const ENGINE_VERSION = 11;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -103,14 +103,12 @@ export const SOCIAL_LEARNING_RATE = 0.1;
 /** How many villagers the player can add to one world. */
 export const MAX_CREATED_VILLAGERS = 5;
 export const VILLAGER_NAME_MAX_LENGTH = 16;
-/**
- * Trait range for created villagers. 1 is the village norm: generated villagers
- * have stamina and sociability 1, and curiosity between 0.6 and 1.4.
- */
+/** Trait range for created villagers. 1 is the village norm. */
 export const TRAIT_MIN = 0.5;
 export const TRAIT_MAX = 1.5;
-export const GENERATED_CURIOSITY_MIN = 0.6;
-export const GENERATED_CURIOSITY_MAX = 1.4;
+/** Generated villagers get every trait between these, uniformly. */
+export const GENERATED_TRAIT_MIN = 0.6;
+export const GENERATED_TRAIT_MAX = 1.4;
 
 // ── The Long Dry (challenge) ────────────────────────────────────────────────
 export const CHALLENGE_DAYS = 30;
