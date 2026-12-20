@@ -328,6 +328,12 @@ button.link.small {
   gap: 6px 14px;
   font-size: 0.9rem;
 }
+.fields-ripe {
+  /* Always its own line, aligned with the text after the granary's dot. */
+  flex-basis: 100%;
+  margin-top: -4px;
+  padding-left: 16px;
+}
 .stat {
   display: inline-flex;
   align-items: center;
@@ -347,6 +353,11 @@ button.link.small {
 }
 .dot.drop {
   background: #e9c27f;
+}
+.dot.grain,
+.dot.granary {
+  background: #e8b23a;
+  border-radius: 2px;
 }
 .weather {
   font-size: 0.85rem;

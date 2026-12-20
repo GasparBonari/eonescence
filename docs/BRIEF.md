@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 10 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 11 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -55,7 +55,7 @@ Use cool charcoal surfaces, warm white text and mint highlights (colour tokens i
 
 Each browser owns an independent world. Start with 50 named villagers. Store a stable ID, appearance, position, path, hunger, energy, health, current task, remembered resource sites, recent events, individual learning table and random generator state for each. Seeded variation in initial position, needs and traits (curiosity, stamina, sociability and restfulness) gives people different experiences.
 
-**Start with food as the scarce resource.** At each fixed step, advance weather, regrow food, update needs, process decisions, move, resolve interactions and record outcomes. Hunger rises over time, walking costs energy, resting restores it, eating reduces hunger and prolonged starvation reduces health. Clamp needs to 0–100. Dead agents stop acting. Buildings are scenery until their mechanics exist. Introduce thirst and drinking only after the food loop works.
+**Start with food as the scarce resource.** At each fixed step, advance weather, regrow food, update needs, process decisions, move, resolve interactions and record outcomes. Hunger rises over time, walking costs energy, resting restores it, eating reduces hunger and prolonged starvation reduces health. Clamp needs to 0–100. Dead agents stop acting. Buildings are scenery until their mechanics exist (the granary is the first that works; see below). Introduce thirst and drinking only after the food loop works.
 
 Use a small walkable grid with water blocked except at bridges. Find paths with A*. Cache routes and replan when the destination becomes invalid. Search nearby cells and remembered sites instead of giving every agent complete knowledge. Set finite resource capacities and regrowth rates. Resolve competing claims in a seeded order. A portion can be eaten only once.
 
@@ -71,12 +71,28 @@ Start with two visually distinct berry types, **amber** and **violet**. One is n
 
 The hardy berry sickens most of the time, not every time, so preferences form over several meals rather than one bite. During a drought nourishing food becomes scarce while the hardy berry stays plentiful. A villager who learned to avoid it must then weigh sickness against hunger. This is what connects the drought, the visitor's food drops and the learning: well-placed drops decide whether villagers must eat what they learned to avoid.
 
+### Wood, grain and the granary
+
+The first material, the first crop and the first working building. The player never orders work; villagers decide for themselves.
+
+| Part | Rule |
+|---|---|
+| Granary site | Each world has one plot near the plaza, marked from the start. The granary needs 20 logs. |
+| Work | A fourth goal next to food, rest and wander, scored by a fixed utility (40, above wandering's 35) whenever there is work a villager can do. Fed, rested villagers work instead of strolling, and keep at it like any other goal. |
+| Which work | Fixed order: deliver what it carries; cut wood while the granary is unbuilt; once built, harvest ripe grain while the granary has room (40 grain). |
+| Cutting wood | Walk to a free spot next to a tree, cut for half a day, carry one log to the plot. Trees are not used up. |
+| Grain | The wheat fields start ripe (12 grain each) and ripen 2 more a day each, up to 12; nothing ripens in a drought. Grain is not eaten in the field: a villager harvests up to 4 at a time and carries them to the granary. |
+| Eating from the granary | A new learned option next to amber, violet and explore. It is valid when a villager is hungry (60+) and last saw grain in the granary, so the store is kept for need. Grain is nourishing and relieves 30 hunger, between the hardy berry (25) and the nourishing one (35). An empty granary is not rechecked until the villager sees grain in it again. Two new senses: how near the granary is and whether it had grain when last seen. |
+| Learning | Unchanged: the granary option is learned like the berries, from the reward of each meal. Neighbours do not watch grain being eaten. When to work and what work comes from rules, not learning: a contextual bandit can't credit work whose payoff comes days later. Say so in the interface. |
+
+The question to measure: does a village that stores grain before a drought keep more people alive through it, and does it cost lives in normal weather? Report survival with and without building in the headless comparison, the day the granary was finished, and grain stored and eaten. Rebalance The Long Dry if the granary changes it, and record the change.
+
 ### Free, local machine learning
 
 Separate three responsibilities so the visitor can tell what is learned.
 
-1. **Rules** define abilities and consequences. A villager can walk, rest, explore and eat. The simulator resolves the food's effects.
-2. **Utility scores** determine when to rest or seek food from current hunger and energy. A* handles the route.
+1. **Rules** define abilities and consequences. A villager can walk, rest, explore, eat, cut wood, build the granary and harvest grain into it. The simulator resolves the food's effects.
+2. **Utility scores** determine when to rest, seek food or work from current hunger and energy. A* handles the route.
 3. **Individual preference learning** determines what to pursue when foraging. Each person changes their own preferences from experience. No LLM calls, downloaded model or training server.
 
 The learner is a **contextual bandit** whose values come from a **small neural network per villager**, with a discount of zero. The next foraging decision does not depend on which berry was just eaten, so bootstrapping from it would only inflate the values without adding meaning. Call it “learned preferences” in the interface, and describe the network plainly in the How it learns panel. (Until revision 10 the values came from a table keyed by hunger band; the table is kept only as a headless comparison.)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, checkFoodPlacement, replayTo } from './commands';
-import { FOOD_DROP_PORTIONS, TICKS_PER_DAY } from './constants';
-import { Cell, cellDistance, cellX, cellZ } from './grid';
+import { FOOD_DROP_NOTICE_RADIUS, FOOD_DROP_PORTIONS, TICKS_PER_DAY } from './constants';
+import { Cell, cellAt, cellDistance, cellX, cellZ } from './grid';
 import { step } from './step';
 import { createWorld } from './world';
 
@@ -30,9 +30,14 @@ describe('commands', () => {
     expect(applyCommand(world, { type: 'placeFood', cell })).toEqual({ ok: true });
     const drop = world.patches.at(-1)!;
     expect(drop).toMatchObject({ kind: 'drop', portions: FOOD_DROP_PORTIONS, cell });
-    const mira = world.villagers[0]!;
-    expect(mira.memory.some((m) => m.patchId === drop.id)).toBe(true);
-    expect(mira.events.at(-1)?.kind).toBe('noticedDrop');
+    const near = world.villagers.filter(
+      (v) => v.alive && cellDistance(cellAt(v.x, v.z), cell) <= FOOD_DROP_NOTICE_RADIUS,
+    );
+    expect(near.length).toBeGreaterThan(0);
+    for (const v of near) {
+      expect(v.memory.some((m) => m.patchId === drop.id)).toBe(true);
+      expect(v.events.at(-1)?.kind).toBe('noticedDrop');
+    }
     expect(world.commandLog).toEqual([{ tick: 30, command: { type: 'placeFood', cell } }]);
   });
 

@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
   FAILED_TRIP_PENALTY,
+  GRANARY_OPEN_HUNGER,
+  GRANARY_WOOD,
   HIDDEN_UNITS,
   NETWORK_LEARNING_RATE,
   NETWORK_SOCIAL_LEARNING_RATE,
@@ -44,6 +46,16 @@ function socialSurvivalPhrase(s: { better: number; same: number; worse: number }
   return parts.join(', ');
 }
 
+/** With the granary vs without, counted per world: "more on 17 of 20 worlds, fewer on 2". */
+function granaryPhrase(s: { better: number; same: number; worse: number }, seeds: number): string {
+  const parts = [
+    s.better && `more on ${s.better} of ${seeds} worlds`,
+    s.worse && `fewer on ${s.worse}`,
+    s.same && `the same on ${s.same}`,
+  ].filter(Boolean);
+  return parts.join(', ');
+}
+
 /**
  * What villagers learn, how, and what that was measured to change. Numbers come
  * from src/generated/learningSummary.ts, written by `npm run compare`.
@@ -69,6 +81,7 @@ export function HowItLearns() {
   const lastWindow = social.windows[social.windows.length - 1];
   const droughtWorse = dry.random - dry.learning >= dry.differenceSd;
   const tableSimilar = S.table.survival.every((t) => Math.abs(t.network - t.table) < t.differenceSd);
+  const builtDay = S.granary.find((g) => g.weather === 'normal')?.builtDay ?? null;
   const socialWary =
     social.drought.hardyShareHigh < social.drought.hardyShareHighWithout &&
     social.drought.hardyShareLow < social.drought.hardyShareLowWithout;
@@ -95,11 +108,12 @@ export function HowItLearns() {
         <section>
           <h3>What each villager learns</h3>
           <p>
-            Every villager has its own small neural network. When it goes for food, the network takes{' '}
-            {SENSES.length} things it senses: its hunger (and how far above 50), health and energy; how near the
-            closest amber and violet sites it knows are, and whether they had food when it last saw them; how many food
-            sites it knows; and whether the land is dry. It passes them through {HIDDEN_UNITS} hidden units and gives a
-            value for seeking amber berries, violet berries, or exploring for something new. Every value starts at 0.
+            Every villager has its own small neural network. When it goes for food, the network takes {SENSES.length}{' '}
+            things it senses: its hunger (and how far above 50), health and energy; how near the closest amber and
+            violet sites and the granary are, and whether they had food when it last saw them; how many food sites it
+            knows; and whether the land is dry. It passes them through {HIDDEN_UNITS} hidden units and gives a value for
+            seeking amber berries, violet berries, grain from the granary, or exploring for something new. Every value
+            starts at 0.
           </p>
           <p>
             One berry is nourishing; the other is hardy (it keeps growing in a drought) but makes villagers ill. Which
@@ -111,8 +125,10 @@ export function HowItLearns() {
             {NETWORK_SOCIAL_LEARNING_RATE} instead of {NETWORK_LEARNING_RATE}. They notice good meals and illness alike.
           </p>
           <p>
-            Only the choice of <em>what</em> to seek is learned. <em>When</em> to eat, rest or wander comes from fixed
-            utility scores, and a food drop a villager knows about is always taken.
+            Only the choice of <em>what</em> to seek is learned. <em>When</em> to eat, rest, work or wander comes from
+            fixed utility scores, and a food drop a villager knows about is always taken. The granary is an option only
+            once a villager is hungry ({GRANARY_OPEN_HUNGER}+) and last saw grain in it; grain is learned from like any
+            meal, but neighbours do not watch it being eaten.
           </p>
         </section>
 
@@ -133,18 +149,18 @@ export function HowItLearns() {
           </p>
           <p>
             Then one small step of training moves the network&apos;s value for the choice it made, in that situation,
-            towards the reward (rate {NETWORK_LEARNING_RATE}). The other values can shift a little too, because all
-            three share the hidden units.
+            towards the reward (rate {NETWORK_LEARNING_RATE}). The other values can shift a little too, because all four
+            share the hidden units.
           </p>
           <p className="muted">
             Hunger costs more above {URGENT_HUNGER} because health stops recovering there: a meal matters more the
             closer a villager is to starving, even if it makes them ill.
           </p>
           <p className="muted">
-            Technically: a contextual bandit whose values come from a one-hidden-layer ReLU network, trained online
-            by stochastic gradient descent on squared error, with ε-greedy exploration. With the hidden units that
-            are active, a value is exactly a sum of one part per sense plus a baseline: the villager panel shows those
-            parts for each decision and the value it changed.
+            Technically: a contextual bandit whose values come from a one-hidden-layer ReLU network, trained online by
+            stochastic gradient descent on squared error, with ε-greedy exploration. With the hidden units that are
+            active, a value is exactly a sum of one part per sense plus a baseline: the villager panel shows those parts
+            for each decision and the value it changed.
           </p>
         </section>
 
@@ -163,9 +179,9 @@ export function HowItLearns() {
               choices counted).
             </li>
             <li>
-              <strong>Survival</strong> after {S.days} days without help: {one(normal.learning)} of 50 in normal weather,{' '}
-              {survivalPhrase(normal)} ({one(normal.random)}); {one(dry.learning)} in The Long Dry&apos;s weather,{' '}
-              {survivalPhrase(dry)} ({one(dry.random)}).
+              <strong>Survival</strong> after {S.days} days without help: {one(normal.learning)} of 50 in normal
+              weather, {survivalPhrase(normal)} ({one(normal.random)}); {one(dry.learning)} in The Long Dry&apos;s
+              weather, {survivalPhrase(dry)} ({one(dry.random)}).
             </li>
             <li>
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
@@ -183,14 +199,14 @@ export function HowItLearns() {
           </p>
           <ul>
             <li>
-              <strong>Harmful choices</strong> on days {c.lateDays}, with both foods available:{' '}
-              {pct(c.learning.late)} with the network, {pct(S.table.controlledLate)} with the table.
+              <strong>Harmful choices</strong> on days {c.lateDays}, with both foods available: {pct(c.learning.late)}{' '}
+              with the network, {pct(S.table.controlledLate)} with the table.
             </li>
             {S.table.survival.map((t) => (
               <li key={t.weather}>
                 <strong>Survival, {t.weather === 'normal' ? 'normal weather' : 'The Long Dry’s weather'}</strong>:{' '}
-                {one(t.network)} with the network, {one(t.table)} with the table: {tablePhrase(t)} (better on {t.better} of{' '}
-                {S.seeds} worlds, worse on {t.worse}).
+                {one(t.network)} with the network, {one(t.table)} with the table: {tablePhrase(t)} (better on {t.better}{' '}
+                of {S.seeds} worlds, worse on {t.worse}).
               </li>
             ))}
           </ul>
@@ -235,6 +251,31 @@ export function HowItLearns() {
               left.
             </p>
           )}
+        </section>
+
+        <section data-testid="granary-result">
+          <h3>What the granary adds</h3>
+          <p className="muted">
+            Villagers cut {GRANARY_WOOD} logs to build it, then carry ripe grain from the fields into it. The fields
+            stop ripening in a drought.
+            {builtDay !== null && ` In normal weather it was finished on day ${one(builtDay)} on average.`} Same{' '}
+            {S.seeds} worlds, with building switched off for comparison only:
+          </p>
+          <ul>
+            {S.granary.map((g) => (
+              <li key={g.weather}>
+                <strong>
+                  Survival,{' '}
+                  {g.weather === 'normal'
+                    ? 'normal weather'
+                    : g.weather === 'longDry'
+                      ? 'The Long Dry’s weather'
+                      : 'a drought from day 16'}
+                </strong>
+                : {one(g.with)} with the granary, {one(g.without)} without; {granaryPhrase(g, S.seeds)}.
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section>

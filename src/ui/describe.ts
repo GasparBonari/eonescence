@@ -13,6 +13,7 @@ import {
   type ChallengeState,
   type DeathCause,
   type FoodKind,
+  type PatchKind,
   type ForageAction,
   type ForageDecision,
   type LearningUpdate,
@@ -28,8 +29,11 @@ import {
 } from '../sim';
 import type { PatchInfo, VillagerDetail } from '../worker/protocol';
 
-export function foodName(kind: FoodKind): string {
-  return kind === 'drop' ? 'the food drop' : `${kind} berries`;
+export function foodName(kind: FoodKind | PatchKind): string {
+  if (kind === 'drop') return 'the food drop';
+  if (kind === 'granary') return 'the granary';
+  if (kind === 'grain') return 'grain';
+  return `${kind} berries`;
 }
 
 export function placePhrase(terrain: Terrain, cell: number): string {
@@ -61,6 +65,16 @@ export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terra
       return task.resting ? 'Resting' : 'Walking home to rest';
     case 'wander':
       return `Strolling ${placePhrase(terrain, task.destination)}`;
+    case 'chop':
+      return task.untilTick === null
+        ? `Walking to cut wood ${placePhrase(terrain, task.destination)}`
+        : `Cutting wood ${placePhrase(terrain, task.destination)}`;
+    case 'harvest':
+      return task.untilTick === null ? 'Walking to the fields to harvest grain' : 'Harvesting grain';
+    case 'deliver':
+      return v.carrying === 'wood'
+        ? 'Carrying a log to the granary'
+        : `Carrying ${plural(v.carryCount, 'portion', 'portions')} of grain to the granary`;
     case 'idle':
       return 'Standing about';
   }
@@ -72,7 +86,8 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
   switch (e.kind) {
     case 'ate': {
       const ill = e.healthLost > 0 ? `, then felt ill (health −${Math.round(e.healthLost)})` : '';
-      return `Ate ${foodName(e.food)} ${where} (hunger −${Math.round(e.hungerRelief)})${ill}`;
+      const from = e.stored ? 'from the granary' : where;
+      return `Ate ${foodName(e.food)} ${from} (hunger −${Math.round(e.hungerRelief)})${ill}`;
     }
     case 'emptyPatch':
       return `Found ${foodName(e.food)} ${where} already eaten`;
@@ -92,6 +107,12 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
       return `Died of ${e.cause}`;
     case 'sawIll':
       return `Saw ${nameOf(e.neighbourId)} fall ill after eating ${foodName(e.food)} ${where}`;
+    case 'delivered':
+      return e.item === 'wood'
+        ? `Brought ${plural(e.count, 'log', 'logs')} to the granary`
+        : `Brought ${plural(e.count, 'portion', 'portions')} of grain to the granary`;
+    case 'builtGranary':
+      return 'Brought the last log: the granary is finished';
   }
 }
 
@@ -119,7 +140,12 @@ export function personalityText(traits: Traits): string {
   return `${list.charAt(0).toUpperCase()}${list.slice(1)}.`;
 }
 
-export const ACTION_LABELS: Record<ForageAction, string> = { amber: 'Amber', violet: 'Violet', explore: 'Explore' };
+export const ACTION_LABELS: Record<ForageAction, string> = {
+  amber: 'Amber',
+  violet: 'Violet',
+  explore: 'Explore',
+  granary: 'Granary',
+};
 /** What each of the network's inputs is, in words. */
 export const SENSE_LABELS: Record<Sense, string> = {
   hunger: 'hunger',
@@ -132,6 +158,8 @@ export const SENSE_LABELS: Record<Sense, string> = {
   violetHadFood: 'violet site had food',
   dryLand: 'dry land',
   sitesKnown: 'food sites known',
+  granaryNear: 'how near the granary is',
+  granaryHadFood: 'granary had grain',
 };
 /** Parts smaller than this are not named. */
 const NOTABLE_PART = 0.05;
@@ -139,11 +167,13 @@ const OPTION_NAMES: Record<ForageAction, string> = {
   amber: 'amber berries',
   violet: 'violet berries',
   explore: 'searching for new food',
+  granary: 'grain from the granary',
 };
 const CHOICE_NAMES: Record<ForageAction, string> = {
   amber: 'amber berries',
   violet: 'violet berries',
   explore: 'to search for new food',
+  granary: 'grain from the granary',
 };
 
 /** A value in reward points with an explicit sign, e.g. +0.8 or −2.1. */
@@ -162,10 +192,11 @@ function plural(n: number, one: string, many: string): string {
 }
 
 function knownText(valid: readonly ForageAction[]): string {
-  const colours = valid.filter((a) => a !== 'explore');
-  if (colours.length === 0) return 'knew of no berries';
-  if (colours.length === 1) return `knew of ${colours[0]} berries only`;
-  return 'knew of amber and violet berries';
+  const colours = valid.filter((a) => a === 'amber' || a === 'violet');
+  const granary = valid.includes('granary') ? '; the granary had grain' : '';
+  if (colours.length === 0) return `knew of no berries${granary}`;
+  if (colours.length === 1) return `knew of ${colours[0]} berries only${granary}`;
+  return `knew of amber and violet berries${granary}`;
 }
 
 /** Own trips plus neighbours' meals seen that taught the network about an option. */

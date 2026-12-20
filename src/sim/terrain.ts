@@ -1,6 +1,6 @@
 import { GRID_SIZE } from './constants';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, inBounds } from './grid';
-import { findPath } from './pathfinding';
+import { findPath, reachableFrom } from './pathfinding';
 import { nextFloat, nextInt, type RngState } from './rng';
 import { Region, type Building, type Terrain } from './types';
 
@@ -23,11 +23,82 @@ export function generateTerrain(rng: RngState): Terrain {
   const fields = placeFields(cells, rng);
   const mill = placeMill(cells, rng);
   const cottages = placeCottages(cells, plaza, rng);
-  layPaths(cells, plaza, mill, cottages, bridge);
+  const granary = placeGranary(cells, plaza);
+  layPaths(cells, plaza, mill, [...cottages, granary], bridge);
   const clusters = plantTrees(cells, plaza, bridge, rng);
   placeRocks(cells, rng);
   const regions = assignRegions(cells, riverCentre, plaza, mill, bridge, clusters);
-  return { cells, regions, plaza, cottages, mill, bridge, fields };
+  const reachable = reachableFrom(cells, plaza);
+  return {
+    cells,
+    regions,
+    plaza,
+    cottages,
+    mill,
+    bridge,
+    fields: fields.map((f) => ({ ...f, edges: fieldEdges(cells, reachable, f) })),
+    granary,
+    woodcuts: woodcutCells(cells, reachable),
+  };
+}
+
+/**
+ * The granary's plot: the clear 2×2 footprint nearest the plaza, with its door
+ * row and a one-cell gap all round. No random draws, so the rest of the layout
+ * keeps its streams.
+ */
+function placeGranary(cells: Uint8Array, plaza: number): Building {
+  let best: Building | null = null;
+  let bestDistance = Infinity;
+  const pi = cellI(plaza);
+  const pj = cellJ(plaza);
+  for (let j = pj - 8; j <= pj + 8; j++) {
+    for (let i = pi - 8; i <= pi + 8; i++) {
+      if (!inBounds(i, j) || !rectIsClear(cells, i, j, 2, 3, 1)) continue;
+      const distance = cellDistance(cellIndex(i + 1, j + 1), plaza);
+      if (distance < 3 || distance >= bestDistance) continue;
+      best = { cell: cellIndex(i, j), door: cellIndex(i, j + 2) };
+      bestDistance = distance;
+    }
+  }
+  if (!best) throw new Error('No room for the granary');
+  fillRect(cells, cellI(best.cell), cellJ(best.cell), 2, 2, Cell.Building);
+  return best;
+}
+
+const SIDES: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
+/** Reachable cells sharing an edge with a cell that passes `test`, in index order. */
+function besideCells(cells: Uint8Array, reachable: Uint8Array, test: (i: number, j: number) => boolean): number[] {
+  const result: number[] = [];
+  for (let c = 0; c < cells.length; c++) {
+    if (!reachable[c]) continue;
+    const i = cellI(c);
+    const j = cellJ(c);
+    if (SIDES.some(([di, dj]) => inBounds(i + di, j + dj) && test(i + di, j + dj))) result.push(c);
+  }
+  return result;
+}
+
+/** Where wood can be cut: walkable cells beside a tree. */
+function woodcutCells(cells: Uint8Array, reachable: Uint8Array): number[] {
+  return besideCells(cells, reachable, (i, j) => cells[cellIndex(i, j)] === Cell.Tree);
+}
+
+/** Where a field is harvested: walkable cells beside it. */
+function fieldEdges(
+  cells: Uint8Array,
+  reachable: Uint8Array,
+  f: { cell: number; width: number; depth: number },
+): number[] {
+  const i0 = cellI(f.cell);
+  const j0 = cellJ(f.cell);
+  return besideCells(cells, reachable, (i, j) => i >= i0 && i < i0 + f.width && j >= j0 && j < j0 + f.depth);
 }
 
 /** A 3-cell-wide river meandering down the east half. Returns its centre column per row. */
@@ -60,7 +131,7 @@ function fillRect(cells: Uint8Array, i0: number, j0: number, w: number, d: numbe
   for (let j = j0; j < j0 + d; j++) for (let i = i0; i < i0 + w; i++) cells[cellIndex(i, j)] = type;
 }
 
-function placeFields(cells: Uint8Array, rng: RngState): Terrain['fields'] {
+function placeFields(cells: Uint8Array, rng: RngState): { cell: number; width: number; depth: number }[] {
   const i0 = 4 + nextInt(rng, 3);
   const j0 = 32 + nextInt(rng, 3);
   const fields = [

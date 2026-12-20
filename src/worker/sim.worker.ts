@@ -4,7 +4,10 @@
  */
 import {
   ACTIVITY_CODES,
+  CARRY_CODES,
+  CARRY_CODE_STEP,
   EXPERIMENT_TICKS,
+  FORAGE_ACTIONS,
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   applyCommand,
@@ -20,6 +23,8 @@ import {
   step,
   worldStats,
   type Activity,
+  type ForageAction,
+  type ValueParts,
   type BranchSample,
   type Villager,
   type World,
@@ -80,6 +85,7 @@ function activityOf(v: Villager): Activity {
   if (v.pathIndex < v.path.length) return 'walking';
   if (v.task.kind === 'eat') return 'eating';
   if (v.task.kind === 'rest' && v.task.resting) return 'resting';
+  if ((v.task.kind === 'chop' || v.task.kind === 'harvest') && v.task.untilTick !== null) return 'working';
   return 'standing';
 }
 
@@ -97,11 +103,10 @@ function detailOf(w: World, v: Villager): VillagerDetail {
   const { tries, seen, lastDecision, pending, updates, lastSeen, eaten } = v.learning;
   const senses = sense(w, v);
   const values = networkValues(v.learning, senses);
-  const parts = {
-    amber: valueParts(v.learning, senses, 'amber'),
-    violet: valueParts(v.learning, senses, 'violet'),
-    explore: valueParts(v.learning, senses, 'explore'),
-  };
+  const parts = Object.fromEntries(FORAGE_ACTIONS.map((a) => [a, valueParts(v.learning, senses, a)])) as Record<
+    ForageAction,
+    ValueParts
+  >;
   return structuredClone({
     id: v.id,
     alive: v.alive,
@@ -115,6 +120,8 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     scores: v.scores,
     memory: v.memory,
     events: v.events,
+    carrying: v.carrying,
+    carryCount: v.carryCount,
     known: knownColours(w, v),
     learning: {
       now: { senses, values, parts },
@@ -135,7 +142,7 @@ function packPositions(w: World): Float32Array {
     const o = v.id * SNAPSHOT_STRIDE;
     positions[o] = v.x;
     positions[o + 1] = v.z;
-    positions[o + 2] = ACTIVITY_CODES[activityOf(v)];
+    positions[o + 2] = ACTIVITY_CODES[activityOf(v)] + (v.carrying ? CARRY_CODE_STEP * CARRY_CODES[v.carrying] : 0);
   }
   return positions;
 }

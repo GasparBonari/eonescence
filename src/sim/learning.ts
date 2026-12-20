@@ -47,8 +47,8 @@ import type {
 
 function zeroTable(): ValueTable {
   return {
-    low: { amber: 0, violet: 0, explore: 0 },
-    high: { amber: 0, violet: 0, explore: 0 },
+    low: { amber: 0, violet: 0, explore: 0, granary: 0 },
+    high: { amber: 0, violet: 0, explore: 0, granary: 0 },
   };
 }
 
@@ -99,12 +99,11 @@ export function choiceReward(startHunger: number, endHunger: number, healthLost:
 /** The network's value of each action, in reward points, for what the villager senses. */
 export function networkValues(learning: Learning, senses: readonly number[]): Record<ForageAction, number> {
   const out = forward(learning.network, senses).out;
-  return {
-    amber: (out[0] ?? 0) * NETWORK_VALUE_SCALE,
-    violet: (out[1] ?? 0) * NETWORK_VALUE_SCALE,
-    explore: (out[2] ?? 0) * NETWORK_VALUE_SCALE,
-  };
+  const values = { amber: 0, violet: 0, explore: 0, granary: 0 };
+  FORAGE_ACTIONS.forEach((a, i) => (values[a] = (out[i] ?? 0) * NETWORK_VALUE_SCALE));
+  return values;
 }
+
 
 /** What the network's value of `action` is made of, in reward points: a part per sense plus a baseline. */
 export function valueParts(learning: Learning, senses: readonly number[], action: ForageAction): ValueParts {
@@ -172,7 +171,7 @@ export function noteMeal(v: Villager, food: FoodKind, healthLost: number): void 
     v.learning.pending.food = food;
     v.learning.pending.sickness += healthLost;
   }
-  if (food === 'drop') return;
+  if (food === 'drop' || food === 'grain') return;
   v.learning.eaten[food].portions += 1;
   if (healthLost > 0) v.learning.eaten[food].ill += 1;
 }
@@ -204,7 +203,7 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
 
   // A berry meal, and whether it made the villager ill, is visible to neighbours.
   const food = pending.food;
-  if (outcome !== 'failed' && food !== null && food !== 'drop')
+  if (outcome !== 'failed' && food !== null && food !== 'drop' && food !== 'grain')
     witnessMeal(world, v, food, seen, pending.decision.senses);
 
   // With nothing else known, searching was the only option: there was no choice to learn from.

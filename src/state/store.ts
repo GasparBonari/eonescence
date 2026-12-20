@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   ACTIVITY_CODES,
+  CARRY_CODE_STEP,
   COMMAND_MESSAGES,
   cellI,
   cellIndex,
@@ -245,7 +246,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     // Alive or not comes from the latest snapshot (read once, at click time).
     const curr = frames.curr;
     const living = world.villagers.filter(
-      (v) => v.id !== selectedId && curr?.[v.id * SNAPSHOT_STRIDE + 2] !== ACTIVITY_CODES.dead,
+      (v) => v.id !== selectedId && (curr?.[v.id * SNAPSHOT_STRIDE + 2] ?? 0) % CARRY_CODE_STEP !== ACTIVITY_CODES.dead,
     );
     const pick = living[Math.floor(Math.random() * living.length)];
     if (!pick) return;

@@ -75,6 +75,15 @@ export function WorldCard() {
           </span>
         )}
       </p>
+      <p className="stat-row" data-testid="granary">
+        <span className="stat">
+          <span className="dot grain" aria-hidden="true" />{' '}
+          {stats.granary.built
+            ? `Granary: ${stats.granary.grain} of ${stats.granary.capacity} grain`
+            : `Granary: ${stats.granary.wood} of ${stats.granary.woodNeeded} logs`}
+        </span>
+        <span className="muted fields-ripe">{stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields</span>
+      </p>
       <p className={drought ? 'weather drought' : 'weather'} data-testid="weather">
         {challenge
           ? `${challengeWeatherText(tick, challenge)}${drought ? ` · ${regrowthText}` : ''}`

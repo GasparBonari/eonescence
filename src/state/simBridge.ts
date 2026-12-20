@@ -5,6 +5,7 @@ import {
   type CommandResult,
   type LoggedCommand,
   type WorldCommand,
+  type WorldStats,
 } from '../sim';
 import { loadBests, recordResult } from '../storage/results';
 import { dayOf } from '../ui/describe';
@@ -43,10 +44,12 @@ export interface FrameData {
   receivedAt: number;
   portions: Float32Array | null;
   droughtLevel: number;
+  /** The granary's logs and whether it stands, and ripe grain per field; changes a few times a day. */
+  works: { wood: number; built: boolean; fields: number[] } | null;
 }
 
 function emptyFrames(): FrameData {
-  return { prev: null, curr: null, receivedAt: 0, portions: null, droughtLevel: 0 };
+  return { prev: null, curr: null, receivedAt: 0, portions: null, droughtLevel: 0, works: null };
 }
 
 /**
@@ -61,12 +64,19 @@ export const frames: FrameData & {
 /** The two experiment branches' latest data. */
 export const experimentFrames: { a: FrameData; b: FrameData } = { a: emptyFrames(), b: emptyFrames() };
 
-function receive(target: FrameData, positions: Float32Array, portions: Float32Array, droughtLevel: number): void {
+function receive(
+  target: FrameData,
+  positions: Float32Array,
+  portions: Float32Array,
+  droughtLevel: number,
+  stats: WorldStats,
+): void {
   target.prev = target.curr;
   target.curr = positions;
   target.receivedAt = performance.now();
   target.portions = portions;
   target.droughtLevel = droughtLevel;
+  target.works = { wood: stats.granary.wood, built: stats.granary.built, fields: stats.fields };
 }
 
 let worker: Worker | null = null;
@@ -100,7 +110,7 @@ function handleMessage(message: WorkerMessage): void {
       });
       break;
     case 'snapshot':
-      receive(frames, message.positions, message.portions, message.droughtLevel);
+      receive(frames, message.positions, message.portions, message.droughtLevel, message.stats);
       noteChallengeEnd(useAppStore.getState().challenge, message);
       // A challenge that has just ended stops the clock: pause so animations stop too.
       if (message.challenge && message.challenge.status !== 'playing' && !useAppStore.getState().paused) {
@@ -117,8 +127,8 @@ function handleMessage(message: WorkerMessage): void {
       }));
       break;
     case 'experimentSnapshot':
-      receive(experimentFrames.a, message.a.positions, message.a.portions, message.a.droughtLevel);
-      receive(experimentFrames.b, message.b.positions, message.b.portions, message.b.droughtLevel);
+      receive(experimentFrames.a, message.a.positions, message.a.portions, message.a.droughtLevel, message.a.stats);
+      receive(experimentFrames.b, message.b.positions, message.b.portions, message.b.droughtLevel, message.b.stats);
       useAppStore.setState({
         experiment: {
           scenario: message.scenario,

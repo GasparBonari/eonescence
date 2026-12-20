@@ -1,5 +1,10 @@
 import {
+  CUT_WOOD_TICKS,
   DECISION_INTERVAL_TICKS,
+  GRANARY_OPEN_HUNGER,
+  HARVEST_BASKET,
+  HARVEST_TICKS,
+  GRANARY_WOOD,
   EAT_TICKS,
   SEARCH_MAX_DISTANCE,
   SEARCH_MIN_DISTANCE,
@@ -27,6 +32,7 @@ import {
   TICKS_PER_SECOND,
   WALK_SPEED_PER_SECOND,
   WANDER_UTILITY,
+  WORK_UTILITY,
 } from './constants';
 import { eat } from './food';
 import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
@@ -36,6 +42,7 @@ import { nextInt } from './rng';
 import {
   Region,
   type BerryColour,
+  type Carried,
   type ForageAction,
   type FoodPatch,
   type Memory,
@@ -99,6 +106,8 @@ export function die(world: World, v: Villager): void {
   resolveChoice(world, v, 'died');
   v.alive = false;
   v.health = 0;
+  v.carrying = null;
+  v.carryCount = 0;
   v.task = { kind: 'dead' };
   v.path = [];
   v.pathIndex = 0;
@@ -156,26 +165,36 @@ function goalOf(v: Villager): Goal {
       return 'food';
     case 'rest':
       return 'rest';
+    case 'chop':
+    case 'harvest':
+    case 'deliver':
+      return 'work';
     default:
       return 'wander';
   }
 }
 
-/** Utility scores: urgency of each goal from current needs, plus a bonus for the current goal. */
-export function scoreGoals(v: Villager): Scores {
+/**
+ * Utility scores: urgency of each goal from current needs, plus a bonus for the
+ * current goal. Work scores WORK_UTILITY only when there is work this villager can do.
+ */
+export function scoreGoals(world: World, v: Villager): Scores {
   const scores: Scores = {
     food: v.hunger * FOOD_UTILITY_PER_HUNGER,
     rest: (100 - v.energy) * REST_UTILITY_PER_FATIGUE * v.traits.restfulness,
     wander: WANDER_UTILITY,
+    work: nextJob(world, v) ? WORK_UTILITY : 0,
   };
-  scores[goalOf(v)] += TASK_PERSISTENCE_BONUS;
+  // Standing idle is not a goal worth keeping.
+  if (v.task.kind !== 'idle') scores[goalOf(v)] += TASK_PERSISTENCE_BONUS;
   return scores;
 }
 
 function bestGoal(scores: Scores): Goal {
-  // Ties favour food, then rest.
-  if (scores.food >= scores.rest && scores.food >= scores.wander) return 'food';
-  if (scores.rest >= scores.wander) return 'rest';
+  // Ties favour food, then rest, then work.
+  if (scores.food >= scores.rest && scores.food >= scores.work && scores.food >= scores.wander) return 'food';
+  if (scores.rest >= scores.work && scores.rest >= scores.wander) return 'rest';
+  if (scores.work >= scores.wander) return 'work';
   return 'wander';
 }
 
@@ -183,7 +202,7 @@ function bestGoal(scores: Scores): Goal {
 export function decide(world: World, v: Villager): void {
   v.nextDecisionTick = world.tick + DECISION_INTERVAL_TICKS;
   perceive(world, v);
-  v.scores = scoreGoals(v);
+  v.scores = scoreGoals(world, v);
   if (v.task.kind === 'eat') return;
 
   const goal = bestGoal(v.scores);
@@ -220,15 +239,29 @@ export function decide(world: World, v: Villager): void {
     return;
   }
 
+  if (goal === 'work') {
+    if (current === 'work') return;
+    if (v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
+    endChoice(world, v);
+    startWork(world, v);
+    return;
+  }
+
   if (v.task.kind === 'wander') return;
   if (v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
   startWander(world, v);
 }
 
-/** Worth walking to: seen with food, or seen empty long enough ago that it may have regrown. */
+/**
+ * Worth walking to: seen with food, or a bush seen empty long enough ago that
+ * it may have regrown. An empty granary only fills when someone stocks it, so
+ * it is not rechecked.
+ */
 function worthVisiting(world: World, m: Memory): boolean {
-  if (!world.patches[m.patchId]?.active) return false;
-  return m.portionsSeen > 0 || world.tick - m.tickSeen >= RECHECK_AFTER_TICKS;
+  const patch = world.patches[m.patchId];
+  if (!patch?.active) return false;
+  if (m.portionsSeen > 0) return true;
+  return patch.kind !== 'granary' && world.tick - m.tickSeen >= RECHECK_AFTER_TICKS;
 }
 
 function forageTargetStillValid(world: World, v: Villager, patchId: number): boolean {
@@ -267,6 +300,8 @@ export function sense(world: World, v: Villager): number[] {
   };
   const amber = site('amber');
   const violet = site('violet');
+  const granary = world.patches[world.granary.patchId];
+  const granaryKnown = granaryMemory(world, v);
   return [
     v.hunger / 100,
     Math.max(0, v.hunger - RECOVERY_MAX_HUNGER) / (100 - RECOVERY_MAX_HUNGER),
@@ -278,17 +313,36 @@ export function sense(world: World, v: Villager): number[] {
     violet.hadFood,
     world.droughtLevel,
     v.memory.length / MEMORY_SIZE,
+    granaryKnown && granary ? 1 - Math.min(cellDistance(granary.cell, here), GRID_SIZE) / GRID_SIZE : 0,
+    granaryKnown && granaryKnown.portionsSeen > 0 ? 1 : 0,
   ];
 }
 
+/** Its memory of the granary, if it has seen it built. */
+function granaryMemory(world: World, v: Villager): Memory | undefined {
+  return v.memory.find((m) => m.patchId === world.granary.patchId);
+}
+
+/**
+ * It last saw the granary with food. Unlike a bush, an empty granary is not
+ * worth checking again after a while: it fills only when someone stocks it.
+ */
+export function knowsGranaryFood(world: World, v: Villager): boolean {
+  const m = granaryMemory(world, v);
+  return Boolean(m && worthVisiting(world, m));
+}
+
 export function validActions(world: World, v: Villager): ForageAction[] {
-  return [...knownColours(world, v), 'explore'];
+  const granary = v.hunger >= GRANARY_OPEN_HUNGER && knowsGranaryFood(world, v);
+  return [...knownColours(world, v), 'explore', ...(granary ? (['granary'] as const) : [])];
 }
 
 /** Food a search was looking for: a drop, or a berry colour the villager had no site for when it chose. */
 function isNewFind(v: Villager, patch: FoodPatch): boolean {
   if (patch.kind === 'drop') return true;
-  const chosenFrom = v.learning.pending?.decision.valid ?? ['explore'];
+  // The granary is not something a search turns up: it is chosen, by the hungry, or not at all.
+  if (patch.kind === 'granary') return false;
+  const chosenFrom: readonly ForageAction[] = v.learning.pending?.decision.valid ?? ['explore'];
   return !chosenFrom.includes(patch.kind);
 }
 
@@ -337,9 +391,9 @@ export function startForaging(world: World, v: Villager): void {
     startExplore(world, v, world.tick + SEARCH_TICKS);
     return;
   }
-  const colour = decision.action;
-  if (goToNearestSite(world, v, (p) => p.kind === colour)) return;
-  // Every known site of that colour turned out to be unreachable.
+  const target = decision.action;
+  if (goToNearestSite(world, v, (p) => p.kind === target)) return;
+  // Every known site of that kind turned out to be unreachable.
   resolveChoice(world, v, 'failed');
   v.task = { kind: 'idle', untilTick: world.tick + 1 };
   setRoute(v, []);
@@ -407,6 +461,124 @@ export function startWander(world: World, v: Villager): void {
   setRoute(v, path);
 }
 
+// ── Work: wood and the granary ──────────────────────────────────────────────
+
+type Job = 'deliver' | 'chop' | 'harvest';
+
+/** The work this villager would do now, in a fixed order, or null if there is none. */
+function nextJob(world: World, v: Villager): Job | null {
+  if (!world.building) return null;
+  const g = world.granary;
+  const room = (world.patches[g.patchId]?.capacity ?? 0) - (world.patches[g.patchId]?.portions ?? 0);
+  if (v.carrying === 'wood' && !g.built) return 'deliver';
+  if (v.carrying === 'grain' && g.built && room > 0) return 'deliver';
+  if (!g.built) return world.terrain.woodcuts.length > 0 ? 'chop' : null;
+  if (room > 0 && world.fields.some((f) => f.grain >= 1)) return 'harvest';
+  return null;
+}
+
+/** One of the `count` spots nearest `here`, chosen with the villager's stream so workers spread out, and a route to it. */
+function routeToNearby(world: World, v: Villager, spots: readonly number[], count: number) {
+  const here = currentCell(v);
+  const nearest = [...spots].sort((a, b) => cellDistance(a, here) - cellDistance(b, here) || a - b).slice(0, count);
+  const first = nextInt(v.rng, nearest.length);
+  for (let k = 0; k < nearest.length; k++) {
+    const spot = nearest[(first + k) % nearest.length] as number;
+    const path = findPath(world.terrain.cells, here, spot);
+    if (path) return { spot, path };
+  }
+  return null;
+}
+
+export function startWork(world: World, v: Villager): void {
+  const job = nextJob(world, v);
+  // Something it can no longer use (wood once the granary stands, grain once it is full) is left behind.
+  if (v.carrying && job !== 'deliver') {
+    v.carrying = null;
+    v.carryCount = 0;
+  }
+  const here = currentCell(v);
+  if (job === 'deliver') {
+    const door = world.terrain.granary.door;
+    const path = findPath(world.terrain.cells, here, door);
+    if (path) {
+      v.task = { kind: 'deliver', destination: door };
+      setRoute(v, path);
+      if (path.length === 0) deliver(world, v);
+      return;
+    }
+  } else if (job === 'chop') {
+    const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
+    if (route) {
+      const untilTick = route.path.length === 0 ? world.tick + CUT_WOOD_TICKS : null;
+      v.task = { kind: 'chop', destination: route.spot, untilTick };
+      setRoute(v, route.path);
+      return;
+    }
+  } else if (job === 'harvest') {
+    // The nearest field with ripe grain.
+    const fields = world.terrain.fields
+      .map((f, index) => ({ index, f, distance: cellDistance(f.cell, here) }))
+      .filter(({ index }) => (world.fields[index]?.grain ?? 0) >= 1)
+      .sort((a, b) => a.distance - b.distance || a.index - b.index);
+    for (const { index, f } of fields) {
+      const route = routeToNearby(world, v, f.edges, 4);
+      if (!route) continue;
+      const untilTick = route.path.length === 0 ? world.tick + HARVEST_TICKS : null;
+      v.task = { kind: 'harvest', field: index, destination: route.spot, untilTick };
+      setRoute(v, route.path);
+      return;
+    }
+  }
+  v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
+  setRoute(v, []);
+}
+
+/** Hands over what it carries at the granary. GRANARY_WOOD logs finish the building. */
+function deliver(world: World, v: Villager): void {
+  const g = world.granary;
+  const site = world.patches[g.patchId] as FoodPatch;
+  const item = v.carrying;
+  const count = v.carryCount;
+  v.carrying = null;
+  v.carryCount = 0;
+  takeBreak(world, v);
+  if (item === 'wood' && !g.built) {
+    g.wood += 1;
+    recordDelivery(world, v, item, 1);
+    if (g.wood >= GRANARY_WOOD) {
+      g.built = true;
+      g.builtTick = world.tick;
+      site.active = true;
+      record(v, { tick: world.tick, kind: 'builtGranary' });
+    }
+  } else if (item === 'grain' && g.built && site.portions < site.capacity) {
+    // What doesn't fit is left behind.
+    const added = Math.min(count, site.capacity - site.portions);
+    g.stored += added;
+    site.portions += added;
+    recordDelivery(world, v, item, added);
+  }
+  if (g.built) remember(world, v, site);
+}
+
+/** Done with a job: decide again on the next tick. */
+function takeBreak(world: World, v: Villager): void {
+  v.task = { kind: 'idle', untilTick: world.tick };
+  v.nextDecisionTick = Math.min(v.nextDecisionTick, world.tick + 1);
+  setRoute(v, []);
+}
+
+function recordDelivery(world: World, v: Villager, item: Carried, count: number): void {
+  const last = v.events[v.events.length - 1];
+  if (last?.kind === 'delivered' && last.item === item) {
+    last.count += count;
+    last.tick = world.tick;
+    return;
+  }
+  record(v, { tick: world.tick, kind: 'delivered', item, count });
+}
+
 // ── Movement and arrival ────────────────────────────────────────────────────
 
 export function move(world: World, v: Villager): void {
@@ -432,6 +604,15 @@ function arrive(world: World, v: Villager): void {
   switch (v.task.kind) {
     case 'rest':
       v.task.resting = true;
+      break;
+    case 'chop':
+      v.task.untilTick = world.tick + CUT_WOOD_TICKS;
+      break;
+    case 'harvest':
+      v.task.untilTick = world.tick + HARVEST_TICKS;
+      break;
+    case 'deliver':
+      deliver(world, v);
       break;
     case 'explore':
       // Nothing new found here yet: search on somewhere else until the time runs out.
@@ -477,9 +658,18 @@ export function resolveClaims(world: World): void {
     if (patch.active && patch.portions >= 1) {
       patch.portions -= 1;
       if (patch.kind === 'drop' && patch.portions === 0) patch.active = false;
-      const effect = eat(world, v, patch.kind);
-      noteMeal(v, patch.kind, effect.healthLost);
-      record(v, { tick: world.tick, kind: 'ate', food: patch.kind, region, ...effect });
+      if (patch.kind === 'granary') world.granary.eaten += 1;
+      const food = patch.kind === 'granary' ? 'grain' : patch.kind;
+      const effect = eat(world, v, food);
+      noteMeal(v, food, effect.healthLost);
+      record(v, {
+        tick: world.tick,
+        kind: 'ate',
+        food,
+        region,
+        ...effect,
+        ...(patch.kind === 'granary' ? { stored: true } : {}),
+      });
       remember(world, v, patch);
       v.task = { kind: 'eat', patchId: patch.id, untilTick: world.tick + EAT_TICKS };
       if (v.health <= 0) die(world, v);
@@ -503,6 +693,26 @@ export function resolveClaims(world: World): void {
  * claims another portion from the same food (through resolveClaims next tick).
  */
 export function finishTimedTasks(world: World, v: Villager): void {
+  if (v.task.kind === 'chop') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    v.carrying = 'wood';
+    v.carryCount = 1;
+    takeBreak(world, v);
+    return;
+  }
+  if (v.task.kind === 'harvest') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    // Villagers finish in id order; whoever comes after the grain runs out gets nothing.
+    const field = world.fields[v.task.field];
+    const taken = field ? Math.min(HARVEST_BASKET, field.grain) : 0;
+    if (field && taken > 0) {
+      field.grain -= taken;
+      v.carrying = 'grain';
+      v.carryCount = taken;
+    }
+    takeBreak(world, v);
+    return;
+  }
   if ((v.task.kind !== 'eat' && v.task.kind !== 'idle') || world.tick < v.task.untilTick) return;
   if (v.task.kind === 'eat') {
     const patch = world.patches[v.task.patchId];

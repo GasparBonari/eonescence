@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FIELD_CAPACITY,
+  GRAIN_HUNGER_RELIEF,
+  GRANARY_CAPACITY,
+  GRANARY_OPEN_HUNGER,
+  GRANARY_WOOD,
+  HARVEST_BASKET,
+  TICKS_PER_DAY,
+} from './constants';
+import { applyCommand } from './commands';
+import { Cell, cellI, cellIndex, cellJ, cellX, cellZ, isWalkableType } from './grid';
+import { step } from './step';
+import type { Villager, World } from './types';
+import { validActions } from './villager';
+import { createWorld } from './world';
+
+function stepDays(world: World, days: number): void {
+  for (let t = 0; t < days * TICKS_PER_DAY; t++) step(world);
+}
+
+function granarySite(world: World) {
+  return world.patches[world.granary.patchId]!;
+}
+
+/** Stocks the granary directly, as if villagers had built it and filled it. */
+function builtAndStocked(world: World, grain: number): void {
+  world.granary.wood = GRANARY_WOOD;
+  world.granary.built = true;
+  world.granary.builtTick = world.tick;
+  const site = granarySite(world);
+  site.active = true;
+  site.portions = grain;
+}
+
+function seesGranary(world: World, v: Villager): void {
+  const site = granarySite(world);
+  v.memory = [{ patchId: site.id, portionsSeen: site.portions, tickSeen: world.tick }];
+}
+
+describe('wood and the granary', () => {
+  it('marks a walkable plot by the plaza, with wood-cutting spots beside trees and field edges', () => {
+    for (const seed of ['riverbend', 'alpha', 'balance-3']) {
+      const { terrain } = createWorld(seed);
+      const g = terrain.granary;
+      for (const [di, dj] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ] as const)
+        expect(terrain.cells[cellIndex(cellI(g.cell) + di, cellJ(g.cell) + dj)]).toBe(Cell.Building);
+      expect(isWalkableType(terrain.cells[g.door]!)).toBe(true);
+      expect(terrain.woodcuts.length).toBeGreaterThan(20);
+      for (const c of terrain.woodcuts) expect(isWalkableType(terrain.cells[c]!)).toBe(true);
+      for (const f of terrain.fields) expect(f.edges.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('is built by villagers, of their own accord, then filled with grain from the fields', () => {
+    const world = createWorld('riverbend');
+    expect(world.granary.built).toBe(false);
+    expect(granarySite(world).active).toBe(false);
+    stepDays(world, 8);
+    expect(world.granary.built).toBe(true);
+    expect(world.granary.wood).toBe(GRANARY_WOOD);
+    expect(world.granary.stored).toBeGreaterThan(0);
+    // Every portion stored came out of a field, and each was eaten from the granary at most once.
+    expect(world.granary.stored).toBe(granarySite(world).portions + world.granary.eaten);
+    const builder = world.villagers.find((v) => v.events.some((e) => e.kind === 'builtGranary'));
+    expect(builder).toBeDefined();
+  });
+
+  it('never builds when building is off (headless comparison only)', () => {
+    const world = createWorld('riverbend', { building: false });
+    stepDays(world, 4);
+    expect(world.granary.wood).toBe(0);
+    expect(world.villagers.every((v) => v.carrying === null && v.scores.work === 0)).toBe(true);
+  });
+
+  it('grows grain in normal weather and not in a drought', () => {
+    const world = createWorld('riverbend', { building: false });
+    for (const f of world.fields) f.grain = 0;
+    stepDays(world, 2);
+    expect(world.fields.every((f) => f.grain >= 3 && f.grain <= FIELD_CAPACITY)).toBe(true);
+    applyCommand(world, { type: 'setWeather', weather: 'drought' });
+    const before = world.fields.map((f) => f.grain);
+    stepDays(world, 3);
+    expect(world.fields.map((f) => f.grain)).toEqual(before);
+  });
+
+  it('harvests a basket at a time and carries it to the granary', () => {
+    const world = createWorld('riverbend');
+    builtAndStocked(world, 0);
+    // A drought stops the fields growing, so every portion taken can be counted.
+    applyCommand(world, { type: 'setWeather', weather: 'drought' });
+    stepDays(world, 1);
+    const carriers = world.villagers.filter((v) => v.carrying === 'grain');
+    for (const v of carriers) {
+      expect(v.carryCount).toBeGreaterThanOrEqual(1);
+      expect(v.carryCount).toBeLessThanOrEqual(HARVEST_BASKET);
+    }
+    const harvested = world.fields.length * FIELD_CAPACITY - world.fields.reduce((s, f) => s + f.grain, 0);
+    expect(harvested).toBeGreaterThan(0);
+    const carried = carriers.reduce((s, v) => s + v.carryCount, 0);
+    expect(world.granary.stored + carried).toBe(harvested);
+  });
+
+  it('is a choice only for very hungry villagers who saw it with grain, and is not rechecked when empty', () => {
+    const world = createWorld('riverbend');
+    builtAndStocked(world, 10);
+    const v = world.villagers[3]!;
+    seesGranary(world, v);
+    v.hunger = GRANARY_OPEN_HUNGER - 1;
+    expect(validActions(world, v)).not.toContain('granary');
+    v.hunger = GRANARY_OPEN_HUNGER;
+    expect(validActions(world, v)).toContain('granary');
+    granarySite(world).portions = 0;
+    seesGranary(world, v);
+    world.tick += 3 * TICKS_PER_DAY;
+    expect(validActions(world, v)).not.toContain('granary');
+  });
+
+  it('feeds a hungry villager grain, counted against the stock', () => {
+    const world = createWorld('riverbend');
+    builtAndStocked(world, 5);
+    const site = granarySite(world);
+    for (const other of world.villagers) if (other.id !== 3) other.alive = false;
+    const v = world.villagers[3]!;
+    v.x = cellX(site.cell);
+    v.z = cellZ(site.cell);
+    v.hunger = 80;
+    v.task = { kind: 'forage', patchId: site.id, destination: site.cell, secondHelping: false };
+    v.path = [];
+    v.pathIndex = 0;
+    step(world);
+    expect(site.portions).toBe(4);
+    expect(world.granary.eaten).toBe(1);
+    expect(v.hunger).toBeLessThanOrEqual(80 - GRAIN_HUNGER_RELIEF + 1);
+    expect(v.events.at(-1)).toMatchObject({ kind: 'ate', food: 'grain', stored: true });
+    expect(site.capacity).toBe(GRANARY_CAPACITY);
+  });
+
+  it('runs identically after a save and load mid-build', () => {
+    const world = createWorld('alpha');
+    stepDays(world, 2);
+    const saved = structuredClone(world);
+    stepDays(world, 3);
+    stepDays(saved, 3);
+    expect(saved).toEqual(world);
+  });
+});

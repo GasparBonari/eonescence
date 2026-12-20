@@ -9,7 +9,8 @@ import type {
   ForageAction,
   ForageDecision,
   LearningUpdate,
-  FoodKind,
+  Carried,
+  PatchKind,
   Memory,
   Scores,
   Task,
@@ -64,7 +65,7 @@ export interface VillagerInfo {
 
 export interface PatchInfo {
   id: number;
-  kind: FoodKind;
+  kind: PatchKind;
   cell: number;
   capacity: number;
 }
@@ -93,6 +94,8 @@ export interface VillagerDetail {
   scores: Scores;
   memory: Memory[];
   events: VillagerEvent[];
+  carrying: Carried | null;
+  carryCount: number;
   /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
   known: BerryColour[];
   learning: {

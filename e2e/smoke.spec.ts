@@ -21,6 +21,8 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   // The first load builds the world and compiles shaders in software rendering: allow for a busy machine.
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
+  // The granary starts unbuilt: villagers cut the wood for it.
+  await expect(page.getByTestId('granary')).toContainText(/Granary: \d+ of 20 logs|Granary: \d+ of 40 grain/);
   // There is one way into each view: the tabs, named as the views are.
   await expect(page.getByRole('navigation', { name: 'Views' })).toHaveText('WorldVillagersCompare worlds');
   await expect(page.getByRole('button', { name: 'Compare worlds' })).toHaveCount(1);
@@ -138,7 +140,7 @@ test("a villager's learned preferences show a real decision and the value it cha
   await page.getByRole('combobox', { name: 'Villager to show' }).selectOption({ label: 'Mira' });
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   const learned = page.getByRole('region', { name: 'What Mira has learned' });
-  await expect(learned.getByRole('listitem')).toHaveCount(3);
+  await expect(learned.getByRole('listitem')).toHaveCount(4);
   await expect(learned).toContainText(/Right now |hasn't learned anything yet/);
   // Mira decides what to seek once she is hungry, and the value moves once the trip is over.
   await expect(learned.getByTestId('decision')).toContainText(/Chose|random try|Searched for new food/, {
@@ -206,7 +208,7 @@ test('food can be dropped on land but not in the river', async ({ page }) => {
 test('The Long Dry shows its goal and counts down the food drops', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Play The Long Dry' }).click();
-  await expect(page.getByTestId('goal')).toContainText('Keep 43 of 50 alive through day 30');
+  await expect(page.getByTestId('goal')).toContainText('Keep 45 of 50 alive through day 30');
   await expect(page).toHaveURL(/mode=challenge/);
   const tools = page.getByRole('navigation', { name: 'Tools' });
   await expect(tools.getByRole('button', { name: 'Drought', exact: true })).toHaveCount(0);
@@ -303,6 +305,8 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog).toContainText('one-hidden-layer ReLU network');
   // The network is measured against the value table it replaced.
   await expect(dialog.getByTestId('network-result')).toContainText(/\d+\.\d with the network, \d+\.\d with the table/);
+  // What the granary adds, measured with building switched off for comparison.
+  await expect(dialog.getByTestId('granary-result')).toContainText(/\d+\.\d with the granary, \d+\.\d without/);
   // Learning from neighbours is part of how villagers learn, with what it adds measured.
   await expect(dialog).toContainText('They notice good meals and illness alike.');
   await expect(dialog.getByTestId('social-learning-result')).toContainText(

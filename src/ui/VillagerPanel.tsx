@@ -1,11 +1,11 @@
-import type { Scores } from '../sim';
+import { TASK_PERSISTENCE_BONUS, WORK_UTILITY, type Scores } from '../sim';
 import { useAppStore } from '../state/store';
 import { dayOf, eventText, personalityText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
 
-const SCORE_LABELS: Record<keyof Scores, string> = { food: 'Seek food', rest: 'Rest', wander: 'Wander' };
+const SCORE_LABELS: Record<keyof Scores, string> = { food: 'Seek food', rest: 'Rest', work: 'Work', wander: 'Wander' };
 const SCORE_MAX = 110;
 const TRAIT_LABELS = [
   ['curiosity', 'Curiosity'],
@@ -141,9 +141,10 @@ export function VillagerPanel() {
                   </div>
                 ))}
                 <p className="fine-print">
-                  Fixed rules score each goal from {info.name}&apos;s needs; the highest wins, and the current goal gets
-                  +10 so villagers don&apos;t flip-flop. Only what food to seek is learned. Remembers {knownFood}{' '}
-                  {knownFood === 1 ? 'site' : 'sites'} with food.
+                  Fixed rules score each goal from {info.name}&apos;s needs; work scores {WORK_UTILITY} while there is
+                  work to do (building the granary, then filling it with grain). The highest wins, and the current goal
+                  gets +{TASK_PERSISTENCE_BONUS} so villagers don&apos;t flip-flop. Only what food to seek is learned,
+                  grain from the granary included. Remembers {knownFood} {knownFood === 1 ? 'site' : 'sites'} with food.
                 </p>
               </section>
             )}

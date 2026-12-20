@@ -2,6 +2,31 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 20: Wood, grain and the granary ✅
+
+**Done** (details in DECISIONS.md)
+
+- Villagers work when fed and rested: a work goal (utility 40) with fixed jobs: cut wood (20 logs build the granary by the plaza), then harvest ripe grain from the wheat fields into it (holds 40). The fields ripen 2 grain a day each, none in a drought. Engine version 13, brief revision 11.
+- The granary is a fourth learned option, valid from hunger 60 when the villager last saw grain there; two new senses (12 in all). Grain meals are learned from, not witnessed.
+- First tried a berry granary; it barely changed survival on development seeds, so the user chose grain.
+- The Long Dry's goal raised from 43 to 45 survivors, swept on development seeds.
+- Scene: a granary that goes up in stages (stilts, floor, frame, then walls and roof) with a woodpile and sacks for the grain held; fields show ripe wheat in proportion to their grain, stubble for the rest; villagers carry logs or sacks and swing while cutting. All procedural stand-ins until the 3D model work.
+- Interface: world card row (logs or grain held, grain ripe in the fields); work tasks and events in the villager panel; Work in the utility scores; the granary in learned preferences; How it learns describes the granary option and shows what it adds.
+- `npm run compare`: sections 1, 3 and 4 with building off; new section 7, with and without building, in normal weather, The Long Dry's weather and a drought from day 16.
+
+**Verified**
+
+- `npm run check`: 90 unit tests (new granary tests: plot, woodcut spots and field edges on 3 seeds; built by villagers within 8 days, grain stored = held + eaten; building off; fields stop in a drought; harvest conserves grain; when the granary is a valid option; a grain meal; save and load mid-run).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 19 browser tests (updated: 4 learned options, the granary row on the world card, How it learns' granary section, the goal of 45).
+- `npm run compare` (20 seeds): with the granary against without: normal 49.4 / 47.2, The Long Dry's weather 35.4 / 34.2 (within noise), drought from day 16 47.4 / 41.6. Built on day 2.6. Learning vs random: normal 49.4 / 48.1, Long Dry weather 35.4 / 34.9. Network vs table: late harmful 4.2% / 4.2%.
+- `npm run balance` at 45: 0 / 14 / 19 wins of 20 (no interventions / random / sensible plan). At 43 it had been 1 / 18 / 20.
+- Screenshots at 1440×900 (headless Chrome with GPU): the granary being built and built, carrying, the thinning fields, the villager panel cutting wood, How it learns' granary section. Fixed from them: the grain-ripe line now always sits on its own line, and the granary option has its marker in the learned list.
+
+**Known issues / notes**
+
+- The granary helps little in The Long Dry itself: on day 6 it holds about 6 grain. It helps most when a drought comes later.
+- `npm run bench` was not rerun; the granary adds a handful of instanced meshes.
+
 ## 2026-12-20 · Session 19: A neural network per villager ✅
 
 **Done** (details in DECISIONS.md)

@@ -4,6 +4,7 @@ import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore } from '../state/store';
 import type { StaticWorld } from '../worker/protocol';
 import { Bridge, Cottages, Mill } from './Buildings';
+import { Granary } from './Granary';
 import { CameraRig } from './CameraRig';
 import { ExperimentBranch } from './ExperimentBranch';
 import { Fields } from './Fields';
@@ -51,6 +52,7 @@ export function WorldContent({ world }: { world: StaticWorld }) {
       <Cottages terrain={world.terrain} />
       <Mill terrain={world.terrain} />
       <Fields terrain={world.terrain} seed={world.seed} />
+      <Granary terrain={world.terrain} />
       <Vegetation terrain={world.terrain} seed={world.seed} />
       <Food />
       <Villagers />

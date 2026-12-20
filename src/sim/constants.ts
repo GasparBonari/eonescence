@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 12;
+export const ENGINE_VERSION = 13;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -99,6 +99,22 @@ export const RECENT_UPDATES = 6;
 export const SOCIAL_NOTICE_RADIUS = PERCEPTION_RADIUS;
 export const SOCIAL_LEARNING_RATE = 0.1;
 
+// ── Wood and the granary (docs/BRIEF.md §3) ──────────────────────────────────
+export const GRANARY_WOOD = 20;
+export const GRANARY_CAPACITY = 40;
+/** Grain in each field: ripe at the start, it grows back in normal weather and not at all in a drought. */
+export const FIELD_CAPACITY = 12;
+export const FIELD_GRAIN_PER_DAY = 2;
+export const GRAIN_HUNGER_RELIEF = 30;
+/** Reaping one basket of grain. */
+export const HARVEST_TICKS = 10;
+export const HARVEST_BASKET = 4;
+/** The granary is a reserve: villagers take from it only at this hunger or above. */
+export const GRANARY_OPEN_HUNGER = 60;
+/** Score of the work goal when there is work to do; wandering scores WANDER_UTILITY. */
+export const WORK_UTILITY = 40;
+export const CUT_WOOD_TICKS = TICKS_PER_DAY / 2;
+
 // ── Neural network learner ──────────────────────────────────────────────────
 export const HIDDEN_UNITS = 8;
 /** Network outputs are values in units of this many reward points. */
@@ -119,8 +135,8 @@ export const GENERATED_TRAIT_MAX = 1.4;
 
 // ── The Long Dry (challenge) ────────────────────────────────────────────────
 export const CHALLENGE_DAYS = 30;
-/** Brief: 40. Raised to 43 when learning got better at droughts, to keep the balance (docs/DECISIONS.md). */
-export const CHALLENGE_SURVIVORS_NEEDED = 43;
+/** Brief: 40. Raised to 43 when learning got better at droughts, then to 45 when the granary made droughts easier, to keep the balance (docs/DECISIONS.md). */
+export const CHALLENGE_SURVIVORS_NEEDED = 45;
 export const CHALLENGE_DROUGHT_FIRST_DAY = 6;
 export const CHALLENGE_DROUGHT_LAST_DAY = 24;
 export const CHALLENGE_DROPS = 3;

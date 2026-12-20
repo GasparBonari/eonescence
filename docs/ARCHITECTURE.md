@@ -52,7 +52,8 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 - **Commands** (`src/worker/protocol.ts`) are a discriminated union. Add a variant there first, and the compiler shows everything that must handle it. From milestone 1, commands that change the world carry the tick at which they execute, so runs can be replayed.
 - **Snapshots** pack each villager's `x, z, moving` into a `Float32Array` indexed by villager id and transfer it without copying. The renderer interpolates between the last two snapshots.
 - **React state** holds only slow-changing UI data (static world, patches, stats, selected villager's detail, pause, speed, tool). Per-frame positions, portions and drought level never go through React.
-- **The selected villager** gets a full detail record in every snapshot (needs, task, remaining route, scores, memory, events, learned values, last decision and recent updates). Everyone else is just `x, z, activity`.
+- **The selected villager** gets a full detail record in every snapshot (needs, task, remaining route, scores, memory, events, learned values, last decision and recent updates). Everyone else is just `x, z, activity`; the activity code also carries what a villager holds (`activity + CARRY_CODE_STEP × carry code`: wood 1, grain 2), so the scene can show logs and sacks.
+- **`frames.works`** holds the granary's wood, whether it is built, and the ripe grain per field, from each snapshot's stats. The granary's grain is its food site's portions (`frames.portions[granary.patchId]`).
 - **Saves**: the worker writes the whole world to IndexedDB (`src/storage/saves.ts`) every 10 s, on pause and when a challenge ends. On start it resumes the save if the seed and mode match the URL. Problems come back as a `notice` message, shown on the world card.
 - **Shared runs**: `src/ui/runs.ts` encodes a Long Dry's intervention log into a share link (`?seed=…&mode=challenge&run=…&v=<engine version>`; a drop is `f<tick>.<cell>`, a rain burst `r<tick>`, base 36). Opening one sends `init` with `replay`: the worker starts the challenge fresh, applies the logged commands at their ticks with `applyScheduled` (the same rule as `replayTo`), refuses the player's commands (`watchingRun`) and never autosaves. The engine is deterministic, so the replay ends exactly as the original did, if the engine version matches.
 - **World of the day and personal bests**: the daily seed is `day-YYYY-MM-DD` from the browser's local date. When a challenge played here ends (not watched, not a save that was already over), `simBridge` records the result; `src/storage/results.ts` keeps the best per world (a win beats a loss, then survivors, then the day it lasted to) under a third key in the same IndexedDB store.
@@ -98,8 +99,8 @@ The renderer may use any maths it likes. Decorative motion (bobbing, the river, 
 Three layers, so the inspector can say which part is learned:
 
 1. **Rules** (`villager.ts`, `food.ts`): what villagers can do and what food does. A known food drop is always taken.
-2. **Utility scores** (`scoreGoals`): _when_ to seek food, rest or wander.
-3. **Learned values** (`learning.ts`, `network.ts`): _what_ to seek: amber, violet or explore. Then the nearest known site of that colour is the destination.
+2. **Utility scores** (`scoreGoals`): _when_ to seek food, rest, work or wander. Work scores `WORK_UTILITY` whenever `nextJob` finds a job; which job comes from fixed rules, not learning.
+3. **Learned values** (`learning.ts`, `network.ts`): _what_ to seek: amber, violet, the granary or explore. Then the nearest known site of that kind is the destination.
 
 A choice opens a `PendingChoice` on the villager (saved with the world). It resolves once: when the meal ends (all portions eaten to satiety count as one), when the food turns out to be gone (failed), when a search gives up (failed), or on death. The reward is measured from needs since the choice: hunger cost removed − health lost, −1 if failed (`choiceReward`). The colours a villager knows a site for form the action mask.
 
@@ -107,7 +108,14 @@ A choice opens a `PendingChoice` on the villager (saved with the world). It reso
 
 **Social learning** (always on; `world.socialLearning` is false only in headless comparisons): when a choice resolves with a berry meal (`outcome` 'ate' or 'died'), `witnessMeal` trains every awake villager within `SOCIAL_NOTICE_RADIUS × sociability` on the eater's senses, for that berry, towards the eater's reward, at `NETWORK_SOCIAL_LEARNING_RATE`. Good meals and illness alike. Each witness's `learning.seen` count goes up and `learning.lastSeen` holds the latest such update, kept apart from `learning.updates` (own meals) because they are frequent. Only illness (`sickness` > 0, not starvation) adds a `sawIll` event. No randomness is drawn. It never applies to random choosers.
 
-`npm run compare` runs learning against random-choice villagers, learning alone against learning with neighbours, and the network against the old table, over 20 seeds and writes `docs/reports/learning-comparison.md`.
+`npm run compare` runs learning against random-choice villagers, learning alone against learning with neighbours, the network against the old table, and the game with and without building, over 20 seeds and writes `docs/reports/learning-comparison.md`.
+
+## Wood, grain and the granary
+
+- **Terrain** (`terrain.ts`): `terrain.granary` is a 2×2 plot placed by a deterministic scan, no randomness: the nearest clear spot to the plaza at distance 3 or more, with its door on the path network. `terrain.woodcuts` are reachable walkable cells beside trees; each field has `edges`, walkable cells beside it.
+- **State**: `world.granary` (`wood`, `built`, `builtTick`, `stored`, `eaten`, `patchId`). Its food site is a `FoodPatch` of kind `'granary'`, appended after the berry patches, inactive until built; its `portions` are the grain held. `world.fields[i]` holds `grain` and `growth`; `growFields` (`food.ts`) ripens them after `regrowPatches` and does nothing in a drought. `world.building` is false only in headless comparisons.
+- **Work** (`villager.ts`): `nextJob` checks in fixed order: deliver what it carries, cut wood while unbuilt, harvest a field with ripe grain while the granary has room. Jobs are `chop`, `harvest` and `deliver` tasks; a spot is one of the four nearest, picked with the villager's own stream. `finishTimedTasks` ends cutting and harvesting; `deliver` adds wood (and builds at `GRANARY_WOOD`) or grain up to capacity. Work keeps the persistence bonus like any goal; an idle villager gets none, or idling would always beat work.
+- **Eating grain**: the `'granary'` action is valid only from hunger `GRANARY_OPEN_HUNGER` and when the villager last saw grain there. An empty granary is not rechecked, and a search never counts it as a new find. A grain meal is learned from like a berry meal, but is not witnessed and does not count in `learning.seen`.
 
 ## Traits and created villagers
 
@@ -115,7 +123,7 @@ Every villager has `traits` (curiosity, stamina, sociability, restfulness; 1 is 
 
 ## The Long Dry
 
-`world.challenge` holds the charges left, any rain burst in progress, and the status. `updateChallengeWeather` applies the fixed drought schedule (days 6–24) at the start of each tick; `checkChallengeEnd` runs after it and ends the run below 40 alive or at the end of day 30. Once over, `step` does nothing. Commands check `challengeProblem` first, so refused drops and bursts return a reason. `npm run balance` plays the three strategies on 20 seeds and writes `docs/reports/long-dry-balance.md`.
+`world.challenge` holds the charges left, any rain burst in progress, and the status. `updateChallengeWeather` applies the fixed drought schedule (days 6–24) at the start of each tick; `checkChallengeEnd` runs after it and ends the run below `CHALLENGE_SURVIVORS_NEEDED` (45) alive or at the end of day 30. Once over, `step` does nothing. Commands check `challengeProblem` first, so refused drops and bursts return a reason. `npm run balance` plays the three strategies on 20 seeds and writes `docs/reports/long-dry-balance.md`.
 
 ## Failures
 

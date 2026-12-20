@@ -49,21 +49,28 @@ export interface Terrain {
   mill: Building;
   /** Bridge cells, west to east. */
   bridge: number[];
-  /** Fenced field rectangles: top-left cell, width and depth in cells. */
-  fields: { cell: number; width: number; depth: number }[];
+  /** Fenced field rectangles: top-left cell, width and depth in cells; `edges`: walkable cells beside it, where it is harvested. */
+  fields: { cell: number; width: number; depth: number; edges: number[] }[];
+  /** The granary's plot near the plaza: marked from the start, built by villagers. */
+  granary: Building;
+  /** Walkable cells next to a tree, reachable from the plaza: where wood can be cut. */
+  woodcuts: number[];
 }
 
 // ── Food ────────────────────────────────────────────────────────────────────
 
 export type BerryColour = 'amber' | 'violet';
-export type FoodKind = BerryColour | 'drop';
+/** Grain is only eaten from the granary. */
+export type FoodKind = BerryColour | 'drop' | 'grain';
+/** What a food site is: a berry bush, a food drop, or the granary (which holds berries of both colours). */
+export type PatchKind = BerryColour | 'drop' | 'granary';
 /** Hidden from villagers: which colour nourishes and which is hardy but harmful. */
 export type BerryRole = 'nourishing' | 'hardy';
 
 export interface FoodPatch {
   /** Stable index into World.patches. */
   readonly id: number;
-  readonly kind: FoodKind;
+  readonly kind: PatchKind;
   readonly cell: number;
   portions: number;
   readonly capacity: number;
@@ -75,8 +82,20 @@ export interface FoodPatch {
 
 // ── Villagers ───────────────────────────────────────────────────────────────
 
-export type Activity = 'standing' | 'walking' | 'eating' | 'resting' | 'dead';
-export const ACTIVITY_CODES: Record<Activity, number> = { standing: 0, walking: 1, eating: 2, resting: 3, dead: 4 };
+export type Activity = 'standing' | 'walking' | 'eating' | 'resting' | 'dead' | 'working';
+export const ACTIVITY_CODES: Record<Activity, number> = {
+  standing: 0,
+  walking: 1,
+  eating: 2,
+  resting: 3,
+  dead: 4,
+  working: 5,
+};
+/** What a villager carries. */
+export type Carried = 'wood' | 'grain';
+/** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. */
+export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2 };
+export const CARRY_CODE_STEP = 8;
 
 export type Task =
   | { kind: 'idle'; untilTick: number }
@@ -87,6 +106,12 @@ export type Task =
   | { kind: 'explore'; destination: number; giveUpTick: number }
   | { kind: 'eat'; patchId: number; untilTick: number }
   | { kind: 'rest'; destination: number; resting: boolean }
+  /** Cutting wood: walking to a spot by a tree, then cutting until `untilTick` (null while walking). */
+  | { kind: 'chop'; destination: number; untilTick: number | null }
+  /** Harvesting grain: walking to the edge of field `field` (index into World.fields), then reaping until `untilTick`. */
+  | { kind: 'harvest'; field: number; destination: number; untilTick: number | null }
+  /** Carrying wood or grain to the granary. */
+  | { kind: 'deliver'; destination: number }
   | { kind: 'dead' };
 
 /** What the villager believes about a food site; may be out of date. */
@@ -97,16 +122,28 @@ export interface Memory {
 }
 
 export type VillagerEvent =
-  | { tick: number; kind: 'ate'; food: FoodKind; region: RegionId; hungerRelief: number; healthLost: number }
-  | { tick: number; kind: 'emptyPatch'; food: FoodKind; region: RegionId }
-  | { tick: number; kind: 'found'; food: FoodKind; region: RegionId }
+  | {
+      tick: number;
+      kind: 'ate';
+      food: FoodKind;
+      region: RegionId;
+      hungerRelief: number;
+      healthLost: number;
+      /** Taken from the granary rather than a bush. */
+      stored?: boolean;
+    }
+  | { tick: number; kind: 'emptyPatch'; food: PatchKind; region: RegionId }
+  | { tick: number; kind: 'found'; food: PatchKind; region: RegionId }
   | { tick: number; kind: 'noticedDrop'; region: RegionId }
-  | { tick: number; kind: 'unreachable'; food: FoodKind; region: RegionId }
+  | { tick: number; kind: 'unreachable'; food: PatchKind; region: RegionId }
   | { tick: number; kind: 'exploring'; region: RegionId; knewFood: boolean }
   | { tick: number; kind: 'starving' }
   | { tick: number; kind: 'joined'; region: RegionId }
   | { tick: number; kind: 'sawIll'; neighbourId: number; food: BerryColour; region: RegionId }
-  | { tick: number; kind: 'died'; cause: DeathCause };
+  | { tick: number; kind: 'died'; cause: DeathCause }
+  /** Consecutive deliveries of the same thing are counted in one event. */
+  | { tick: number; kind: 'delivered'; item: Carried; count: number }
+  | { tick: number; kind: 'builtGranary' };
 
 export type DeathCause = 'starvation' | 'sickness';
 
@@ -115,6 +152,8 @@ export interface Scores {
   food: number;
   rest: number;
   wander: number;
+  /** 0 when there is no work this villager can do. */
+  work: number;
 }
 
 /**
@@ -163,6 +202,9 @@ export interface Villager {
   scores: Scores;
   memory: Memory[];
   events: VillagerEvent[];
+  carrying: Carried | null;
+  /** How many: one log, or up to HARVEST_BASKET portions of grain. */
+  carryCount: number;
   /** What last cost health, used to name the cause of death. */
   lastHarm: DeathCause | null;
   /** Health lost from sickness and starvation over the villager's life. */
@@ -175,8 +217,8 @@ export interface Villager {
 // ── Learning (contextual bandit: tabular Q-learning with discount 0) ─────────
 
 /** What a villager can choose to do when it looks for food. */
-export type ForageAction = BerryColour | 'explore';
-export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore'];
+export type ForageAction = BerryColour | 'explore' | 'granary';
+export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore', 'granary'];
 /** The learning state: below or at/above HIGH_HUNGER. */
 export type HungerBand = 'low' | 'high';
 export const HUNGER_BANDS: readonly HungerBand[] = ['low', 'high'];
@@ -201,6 +243,8 @@ export const SENSES = [
   'violetHadFood',
   'dryLand',
   'sitesKnown',
+  'granaryNear',
+  'granaryHadFood',
 ] as const;
 export type Sense = (typeof SENSES)[number];
 /** A network value split exactly into a part per sense (SENSES order) plus a baseline, in reward points. */
@@ -309,6 +353,24 @@ export interface ChallengeState {
   endTick: number | null;
 }
 
+export interface GranaryState {
+  /** Index into World.patches of the granary's food site (inactive until built). Its `portions` is the grain held. */
+  patchId: number;
+  wood: number;
+  built: boolean;
+  builtTick: number | null;
+  /** Portions of grain stored and eaten over the world's life. */
+  stored: number;
+  eaten: number;
+}
+
+/** Grain ripening in one field (same order as Terrain.fields). */
+export interface FieldState {
+  grain: number;
+  /** Fractional growth carried between ticks. */
+  growth: number;
+}
+
 /** A command and the tick it executed at, for replays and intervention history. */
 export interface LoggedCommand {
   tick: number;
@@ -336,6 +398,10 @@ export interface World {
   commandLog: LoggedCommand[];
   /** The Long Dry's progress, or null in the sandbox. */
   challenge: ChallengeState | null;
+  granary: GranaryState;
+  fields: FieldState[];
+  /** Villagers cut wood, build and stock the granary. Always on in the app; off only in headless comparisons. */
+  readonly building: boolean;
   streams: {
     /** Seeded order for resolving competing claims on food. */
     claims: RngState;

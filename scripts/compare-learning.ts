@@ -14,6 +14,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
   ENGINE_VERSION,
+  FIELD_CAPACITY,
+  FIELD_GRAIN_PER_DAY,
+  GRANARY_CAPACITY,
+  GRANARY_OPEN_HUNGER,
+  GRANARY_WOOD,
   HIDDEN_UNITS,
   HIGH_HUNGER,
   LEARNING_RATE,
@@ -28,6 +33,7 @@ import {
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   TRAIT_KEYS,
+  applyCommand,
   createWorld,
   type ChoicePolicy,
   type Learner,
@@ -44,8 +50,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3. */
-const RUNS_PER_SEED = 15;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6. */
+const RUNS_PER_SEED = 21;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -84,7 +90,7 @@ interface ControlledRun {
 }
 
 function controlled(seed: string, policy: ChoicePolicy, learner: Learner = 'network'): ControlledRun {
-  const world = createWorld(seed, { policy, learner });
+  const world = createWorld(seed, { policy, learner, building: false });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   const run: ControlledRun = { early: { harmful: 0, total: 0 }, late: { harmful: 0, total: 0 } };
@@ -132,7 +138,7 @@ interface DroughtRun {
 }
 
 function droughtTest(seed: string, socialLearning = true): DroughtRun {
-  const world = createWorld(seed, { policy: 'learning', socialLearning });
+  const world = createWorld(seed, { policy: 'learning', socialLearning, building: false });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   runDays(world, DROUGHT_LEARN_DAYS);
@@ -161,7 +167,7 @@ const SPEED_WINDOWS = [
 
 /** Harmful-choice counts per window in the controlled test, with or without social learning. */
 function learningSpeed(seed: string, socialLearning: boolean): Window[] {
-  const world = createWorld(seed, { policy: 'learning', socialLearning });
+  const world = createWorld(seed, { policy: 'learning', socialLearning, building: false });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   const windows = SPEED_WINDOWS.map(() => ({ harmful: 0, total: 0 }));
@@ -213,6 +219,57 @@ const socialRuns = SEEDS.map((seed) => ({
   },
   drought: { alone: droughtTest(seed, false), social: droughtRuns.find((r) => r.seed === seed)! },
 }));
+// ── 7. What the granary adds ───────────────────────────────────────────────
+
+/** A drought the player starts later in the sandbox: normal weather for 15 days, then drought to the end. */
+const LATE_DROUGHT_DAY = 16;
+const GRANARY_WEATHERS = {
+  normal: { label: 'Normal weather', schedule: {}, droughtDay: null },
+  longDry: { label: "The Long Dry's weather (drought days 6–24)", schedule: LONG_DRY_WEATHER, droughtDay: 6 },
+  lateDrought: {
+    label: `Drought from day ${LATE_DROUGHT_DAY}`,
+    schedule: {
+      [LATE_DROUGHT_DAY]: (w: World) => applyCommand(w, { type: 'setWeather', weather: 'drought' }),
+    } as Record<number, (w: World) => void>,
+    droughtDay: LATE_DROUGHT_DAY,
+  },
+} as const;
+type GranaryWeather = keyof typeof GRANARY_WEATHERS;
+interface GranaryRun {
+  alive: number;
+  builtDay: number | null;
+  stored: number;
+  eaten: number;
+  /** Grain in the granary when the drought began. */
+  atDrought: number | null;
+}
+
+function granaryRun(seed: string, key: GranaryWeather, building: boolean): GranaryRun {
+  const { schedule, droughtDay } = GRANARY_WEATHERS[key];
+  const world = createWorld(seed, { building });
+  let atDrought: number | null = null;
+  const withNote: Record<number, (w: World) => void> = { ...schedule };
+  if (droughtDay !== null) {
+    const start = withNote[droughtDay];
+    withNote[droughtDay] = (w) => {
+      atDrought = w.patches[w.granary.patchId]?.portions ?? 0;
+      start?.(w);
+    };
+  }
+  runDays(world, 30, undefined, withNote);
+  return {
+    alive: alive(world),
+    builtDay: world.granary.builtTick === null ? null : world.granary.builtTick / TICKS_PER_DAY,
+    stored: world.granary.stored,
+    eaten: world.granary.eaten,
+    atDrought,
+  };
+}
+
+const granaryRuns = SEEDS.map((seed) => {
+  const both = (key: GranaryWeather) => ({ without: granaryRun(seed, key, false), with: granaryRun(seed, key, true) });
+  return { seed, normal: both('normal'), longDry: both('longDry'), lateDrought: both('lateDrought') };
+});
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
 // ── Report ──────────────────────────────────────────────────────────────────
@@ -228,7 +285,7 @@ out(
 );
 out();
 out(
-  `Settings: each villager learns with its own neural network (${SENSES.length} senses, ${HIDDEN_UNITS} hidden ReLU units, one value per option), one gradient step per lesson at rate ${NETWORK_LEARNING_RATE} for its own meals and ${NETWORK_SOCIAL_LEARNING_RATE} for neighbours' meals; random tries ${pct(RANDOM_TRY_CHANCE)}; a search gives up after ${SEARCH_TICKS / TICKS_PER_DAY} day. "Less hungry" and "very hungry" split choices at hunger ${HIGH_HUNGER} for reporting. Learning and random villagers follow identical needs rules; only the choice of what to forage for differs. "±" is the standard deviation across seeds. Section 6 compares the network with the value table it replaced.`,
+  `Settings: each villager learns with its own neural network (${SENSES.length} senses, ${HIDDEN_UNITS} hidden ReLU units, one value per option), one gradient step per lesson at rate ${NETWORK_LEARNING_RATE} for its own meals and ${NETWORK_SOCIAL_LEARNING_RATE} for neighbours' meals; random tries ${pct(RANDOM_TRY_CHANCE)}; a search gives up after ${SEARCH_TICKS / TICKS_PER_DAY} day. "Less hungry" and "very hungry" split choices at hunger ${HIGH_HUNGER} for reporting. Learning and random villagers follow identical needs rules; only the choice of what to forage for differs. "±" is the standard deviation across seeds. Sections 1, 3 and 4 run with building off, so only berries are on offer. Section 6 compares the network with the value table it replaced; section 7 measures what the granary adds.`,
 );
 
 // 1
@@ -513,7 +570,9 @@ out(
   `Until engine version 11 each villager learned a table of six values: one per option for hunger below ${HIGH_HUNGER} and ${HIGH_HUNGER}+, updated by value ← value + ${LEARNING_RATE} × (reward − value), ${SOCIAL_LEARNING_RATE} for neighbours' meals. Same seeds, rules, rewards and random tries; only the learner differs. "Network" is the game as played (sections 1–2).`,
 );
 out();
-out('| Measure | Value table | Network (as played) | Network minus table | Seeds better / same / worse with the network |');
+out(
+  '| Measure | Value table | Network (as played) | Network minus table | Seeds better / same / worse with the network |',
+);
 out('|---|---|---|---|---|');
 {
   const netLate = learnLate;
@@ -545,6 +604,44 @@ tableRuns.forEach((r, i) => {
     `| ${r.seed} | ${pct(rate(r.controlled.late))} | ${pct(learnLate[i] ?? NaN)} | ${r.normal} | ${s.normal.learning} | ${r.longDry} | ${s.longDry.learning} |`,
   );
 });
+out();
+out('</details>');
+out();
+// 7
+const granaryCompare = (key: GranaryWeather) => {
+  const without = granaryRuns.map((r) => r[key].without.alive);
+  const withIt = granaryRuns.map((r) => r[key].with.alive);
+  const d = withIt.map((x, i) => x - (without[i] ?? 0));
+  const runs = granaryRuns.map((r) => r[key].with);
+  const built = runs.flatMap((r) => (r.builtDay === null ? [] : [r.builtDay]));
+  const atDrought = runs.flatMap((r) => (r.atDrought === null ? [] : [r.atDrought]));
+  return { without, withIt, d, runs, built, atDrought };
+};
+out('## 7. What the granary adds');
+out();
+out(
+  `The same game with villagers building nothing (no wood cut, no granary, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; villagers eat there from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
+);
+out();
+out(
+  '| Weather | Survivors without building | Survivors with the granary | Difference | Seeds better / same / worse | Built on day | Grain held when the drought began | Grain stored / eaten (per run) |',
+);
+out('|---|---|---|---|---|---|---|---|');
+for (const key of Object.keys(GRANARY_WEATHERS) as GranaryWeather[]) {
+  const g = granaryCompare(key);
+  out(
+    `| ${GRANARY_WEATHERS[key].label} | ${meanSd(g.without, (x) => x.toFixed(1))} | ${meanSd(g.withIt, (x) => x.toFixed(1))} | ${meanSd(g.d, (x) => num(x, 1))} | ${g.d.filter((x) => x > 0).length} / ${g.d.filter((x) => x === 0).length} / ${g.d.filter((x) => x < 0).length} | ${g.built.length ? `${mean(g.built).toFixed(1)} (${g.built.length} of ${SEEDS.length} built)` : 'never'} | ${g.atDrought.length ? mean(g.atDrought).toFixed(1) : '–'} | ${mean(g.runs.map((r) => r.stored)).toFixed(0)} / ${mean(g.runs.map((r) => r.eaten)).toFixed(0)} |`,
+  );
+}
+out();
+out('<details><summary>Every seed</summary>');
+out();
+out('| Seed | Normal: without | with | Long Dry: without | with | Late drought: without | with |');
+out('|---|---|---|---|---|---|---|');
+for (const r of granaryRuns)
+  out(
+    `| ${r.seed} | ${r.normal.without.alive} | ${r.normal.with.alive} | ${r.longDry.without.alive} | ${r.longDry.with.alive} | ${r.lateDrought.without.alive} | ${r.lateDrought.with.alive} |`,
+  );
 out();
 out('</details>');
 out();
@@ -595,9 +692,24 @@ const summary = {
     seedsLearningLower: SEEDS.length - againstBaseline.length,
   },
   survival: { normal: survivalSummary('normal'), longDry: survivalSummary('longDry') },
+  granary: (Object.keys(GRANARY_WEATHERS) as GranaryWeather[]).map((weather) => {
+    const g = granaryCompare(weather);
+    return {
+      weather,
+      without: round(mean(g.without), 1),
+      with: round(mean(g.withIt), 1),
+      better: g.d.filter((x) => x > 0).length,
+      same: g.d.filter((x) => x === 0).length,
+      worse: g.d.filter((x) => x < 0).length,
+      builtDay: g.built.length ? round(mean(g.built), 1) : null,
+    };
+  }),
   drought: { hardyShareLow: hardyShare('low'), hardyShareHigh: hardyShare('high'), highHunger: HIGH_HUNGER },
   table: {
-    controlledLate: round(tablePooled((r) => r.controlled.late), 3),
+    controlledLate: round(
+      tablePooled((r) => r.controlled.late),
+      3,
+    ),
     survival: (['normal', 'longDry'] as const).map((key) => {
       const { net, table, d } = versusTable(key);
       return {

@@ -168,7 +168,7 @@ describe('traits change real rules', () => {
       band: 'low',
       hunger: 50,
       valid: ['amber', 'violet', 'explore'],
-      values: { amber: 0, violet: 0, explore: 0 },
+      values: { amber: 0, violet: 0, explore: 0, granary: 0 },
       senses: [],
       parts: null,
       action: hardy,

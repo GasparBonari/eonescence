@@ -1,5 +1,7 @@
 import {
   BERRY_PATCH_COUNT,
+  FIELD_CAPACITY,
+  GRANARY_CAPACITY,
   DECISION_INTERVAL_TICKS,
   ENGINE_VERSION,
   GENERATED_TRAIT_MAX,
@@ -42,6 +44,8 @@ export interface WorldOptions {
   socialLearning?: boolean;
   /** The network is the game's learner; 'table' is the old value table, kept for headless comparison only. */
   learner?: Learner;
+  /** Villagers cut wood, build and stock the granary. Always on in the app; false only for headless comparisons. */
+  building?: boolean;
   /** Start The Long Dry instead of the sandbox. */
   challenge?: boolean;
 }
@@ -57,6 +61,17 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   } as const;
   const patches = placePatches(terrain, gen);
   const villagers = createVillagers(seed, terrain, patches, gen);
+  // The granary's food site comes after the berry bushes; inactive until built.
+  const granaryPatch = patches.length;
+  patches.push({
+    id: granaryPatch,
+    kind: 'granary',
+    cell: terrain.granary.door,
+    portions: 0,
+    capacity: GRANARY_CAPACITY,
+    regrowth: 0,
+    active: false,
+  });
 
   return {
     engineVersion: ENGINE_VERSION,
@@ -74,6 +89,16 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     deaths: [],
     commandLog: [],
     challenge: options.challenge ? createChallenge() : null,
+    granary: {
+      patchId: granaryPatch,
+      wood: 0,
+      built: false,
+      builtTick: null,
+      stored: 0,
+      eaten: 0,
+    },
+    fields: terrain.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
+    building: options.building ?? true,
     streams: { claims: deriveRng(seed, 'claims') },
   };
 }
@@ -95,7 +120,7 @@ function placePatches(terrain: Terrain, rng: RngState): FoodPatch[] {
     { onWest: true, count: BERRY_PATCH_COUNT - eastCount },
   ];
   const cells: { cell: number; colour: BerryColour }[] = [];
-  const doors = new Set([terrain.mill.door, ...terrain.cottages.map((c) => c.door)]);
+  const doors = new Set([terrain.mill.door, terrain.granary.door, ...terrain.cottages.map((c) => c.door)]);
 
   for (const { onWest, count } of targets) {
     let colour: BerryColour = nextFloat(rng) < 0.5 ? 'amber' : 'violet';
@@ -171,9 +196,11 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       path: [],
       pathIndex: 0,
       nextDecisionTick: id % DECISION_INTERVAL_TICKS,
-      scores: { food: 0, rest: 0, wander: 0 },
+      scores: { food: 0, rest: 0, wander: 0, work: 0 },
       memory,
       events: [],
+      carrying: null,
+      carryCount: 0,
       lastHarm: null,
       healthLost: 0,
       learning: createLearning(seed, id),
@@ -187,7 +214,7 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
 function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatch[] {
   return patches.filter(
     (p) =>
-      p.kind !== 'drop' &&
+      (p.kind === 'amber' || p.kind === 'violet') &&
       (cellDistance(p.cell, door) <= HOME_KNOWLEDGE_RADIUS || cellDistance(p.cell, start) <= PERCEPTION_RADIUS),
   );
 }
@@ -228,9 +255,11 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     path: [],
     pathIndex: 0,
     nextDecisionTick: world.tick,
-    scores: { food: 0, rest: 0, wander: 0 },
+    scores: { food: 0, rest: 0, wander: 0, work: 0 },
     memory,
     events: [{ tick: world.tick, kind: 'joined', region: (terrain.regions[start] ?? Region.None) as RegionId }],
+    carrying: null,
+    carryCount: 0,
     lastHarm: null,
     healthLost: 0,
     learning: createLearning(world.seed, id),

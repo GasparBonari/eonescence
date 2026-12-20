@@ -1,12 +1,12 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
-import { ACTIVITY_CODES } from '../sim';
+import { ACTIVITY_CODES, CARRY_CODES, CARRY_CODE_STEP } from '../sim';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
-import { CLOTHING, HAIR, SKIN, TROUSERS } from './palette';
+import { CLOTHING, HAIR, SKIN, TROUSERS, WHEAT, WOOD } from './palette';
 import { interpolatedPosition } from './positions';
 
 /** Pointer travel in pixels above which a release counts as a drag, not a click. */
@@ -18,6 +18,14 @@ const legGeometry = new BoxGeometry(0.1, 0.34, 0.1).translate(0, -0.17, 0);
 const BODY = new Matrix4().compose(new Vector3(0, 0.56, 0), new Quaternion(), new Vector3(1, 1, 1));
 const HEAD = new Matrix4().makeTranslation(0, 0.96, 0);
 const HAIR_OFFSET = new Matrix4().compose(new Vector3(0, 1.02, -0.03), new Quaternion(), new Vector3(1.08, 0.7, 1.08));
+/** A log across the shoulder, and a sack of grain on the back. */
+const LOG = new Matrix4().compose(
+  new Vector3(0.12, 0.86, 0),
+  new Quaternion().setFromEuler(new Euler(0, 0, Math.PI / 2 - 0.25)),
+  new Vector3(1, 1, 1),
+);
+const SACK = new Matrix4().compose(new Vector3(0, 0.7, -0.2), new Quaternion(), new Vector3(1, 1.15, 0.8));
+const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 const figure = new Matrix4();
 const part = new Matrix4();
@@ -50,6 +58,7 @@ interface Motion {
   walk: Float32Array;
   rest: Float32Array;
   eat: Float32Array;
+  work: Float32Array;
   dead: Float32Array;
   /** 1 until the first frame, which takes the current pose without easing. */
   fresh: Uint8Array;
@@ -66,6 +75,7 @@ function createMotion(count: number): Motion {
     walk: f(),
     rest: f(),
     eat: f(),
+    work: f(),
     dead: f(),
     fresh: new Uint8Array(count).fill(1),
   };
@@ -101,6 +111,8 @@ export function Villagers() {
   const hair = useRef<InstancedMesh>(null);
   const legsLeft = useRef<InstancedMesh>(null);
   const legsRight = useRef<InstancedMesh>(null);
+  const logs = useRef<InstancedMesh>(null);
+  const sacks = useRef<InstancedMesh>(null);
   // Per-frame scratch state lives in refs: the frame loop mutates it.
   const motion = useRef<Motion | null>(null);
   const point = useRef({ x: 0, z: 0 });
@@ -132,7 +144,9 @@ export function Villagers() {
 
     for (let id = 0; id < villagers.length; id++) {
       const { x, z } = interpolatedPosition(id, point.current, frames);
-      const activity = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
+      const code = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
+      const activity = code % CARRY_CODE_STEP;
+      const carry = Math.floor(code / CARRY_CODE_STEP);
       let target = m.targetHeading[id] ?? 0;
       if (prev) {
         const dx = (curr[id * SNAPSHOT_STRIDE] ?? 0) - (prev[id * SNAPSHOT_STRIDE] ?? 0);
@@ -144,6 +158,7 @@ export function Villagers() {
       const resting = activity === ACTIVITY_CODES.resting;
       const eating = activity === ACTIVITY_CODES.eating;
       const dead = activity === ACTIVITY_CODES.dead;
+      const working = activity === ACTIVITY_CODES.working;
       const fresh = m.fresh[id] === 1;
       m.fresh[id] = 0;
 
@@ -162,6 +177,7 @@ export function Villagers() {
       m.walk[id] = ease(m.walk[id], walking ? 1 : 0, fresh ? 1 : blend);
       m.rest[id] = ease(m.rest[id], resting ? 1 : 0, fresh ? 1 : blend);
       m.eat[id] = ease(m.eat[id], eating ? 1 : 0, fresh ? 1 : blend);
+      m.work[id] = ease(m.work[id], working ? 1 : 0, fresh ? 1 : blend);
       m.dead[id] = ease(m.dead[id], dead ? 1 : 0, fresh ? 1 : fall);
       const walk = reducedMotion ? 0 : (m.walk[id] ?? 0);
       const rest = m.rest[id] ?? 0;
@@ -174,7 +190,9 @@ export function Villagers() {
       const bob = Math.abs(Math.sin(phase)) * 0.05 * walk;
       const y = bob * (1 - rest) + rest * -0.3 + down * 0.12;
       const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
-      const tilt = eat * nod;
+      // Cutting and reaping: a steady swing from the waist.
+      const chop = animate ? 0.35 + Math.sin(time * 5 + id) * 0.3 : 0.4;
+      const tilt = eat * nod + (m.work[id] ?? 0) * chop;
       const roll = down * (Math.PI / 2);
 
       position.set(x, y, z);
@@ -184,6 +202,8 @@ export function Villagers() {
       bodies.current.setMatrixAt(id, part.multiplyMatrices(figure, BODY));
       heads.current?.setMatrixAt(id, part.multiplyMatrices(figure, HEAD));
       hair.current?.setMatrixAt(id, part.multiplyMatrices(figure, HAIR_OFFSET));
+      logs.current?.setMatrixAt(id, carry === CARRY_CODES.wood ? part.multiplyMatrices(figure, LOG) : HIDDEN);
+      sacks.current?.setMatrixAt(id, carry === CARRY_CODES.grain ? part.multiplyMatrices(figure, SACK) : HIDDEN);
       for (const [mesh, side, swing] of [
         [legsLeft.current, -0.08, legSwing],
         [legsRight.current, 0.08, stride * -(1 - rest) + rest * (-Math.PI / 2)],
@@ -192,7 +212,15 @@ export function Villagers() {
         mesh?.setMatrixAt(id, part.multiplyMatrices(figure, legMatrix));
       }
     }
-    for (const mesh of [bodies.current, heads.current, hair.current, legsLeft.current, legsRight.current]) {
+    for (const mesh of [
+      bodies.current,
+      heads.current,
+      hair.current,
+      legsLeft.current,
+      legsRight.current,
+      logs.current,
+      sacks.current,
+    ]) {
       if (mesh) mesh.instanceMatrix.needsUpdate = true;
     }
   });
@@ -254,6 +282,14 @@ export function Villagers() {
       </instancedMesh>
       <instancedMesh ref={legsRight} args={[legGeometry, undefined, count]} castShadow frustumCulled={false}>
         <meshStandardMaterial color={TROUSERS} flatShading />
+      </instancedMesh>
+      <instancedMesh ref={logs} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.06, 0.06, 0.6, 6]} />
+        <meshStandardMaterial color={WOOD} flatShading />
+      </instancedMesh>
+      <instancedMesh ref={sacks} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
+        <icosahedronGeometry args={[0.13, 0]} />
+        <meshStandardMaterial color={WHEAT} flatShading roughness={1} />
       </instancedMesh>
     </group>
   );

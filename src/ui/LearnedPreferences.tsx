@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { FORAGE_ACTIONS, type ForageAction } from '../sim';
+import { FORAGE_ACTIONS, GRANARY_OPEN_HUNGER, type ForageAction } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import {
   ACTION_LABELS,
@@ -74,14 +74,16 @@ export function LearnedPreferences({
               ? own > 0
                 ? `Tried ${own} ${own === 1 ? 'time' : 'times'}`
                 : 'Not tried yet'
-              : `${berryRecord(eaten[a], watched)}${available ? '' : ' · no site known now'}`;
+              : a === 'granary'
+                ? `${own > 0 ? `Ate there ${own} ${own === 1 ? 'time' : 'times'}` : 'Not tried yet'}${available ? '' : ` · open at hunger ${GRANARY_OPEN_HUNGER}+ when it has grain`}`
+                : `${berryRecord(eaten[a], watched)}${available ? '' : ' · no site known now'}`;
           return (
             <li
               key={a}
               className={available ? 'pref' : 'pref unavailable'}
               title={
                 taught
-                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'explore' ? '' : ` and ${watched} neighbours' meals seen`}`
+                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'explore' || a === 'granary' ? '' : ` and ${watched} neighbours' meals seen`}`
                   : 'Not tried yet: counts as 0'
               }
             >
@@ -110,7 +112,7 @@ export function LearnedPreferences({
       )}
       <p className="fine-print">
         Bars show what {name}&apos;s network expects each choice to bring right now, from what it senses: hunger,
-        health, energy, the food sites it knows and whether the land is dry. Right is better, left is worse. Learned
+        health, energy, the food sites and granary it knows and whether the land is dry. Right is better, left is worse. Learned
         from {ownTrips} of its own {ownTrips === 1 ? 'trip' : 'trips'} and {mealsSeen} neighbours&apos;{' '}
         {mealsSeen === 1 ? 'meal' : 'meals'} seen.
       </p>

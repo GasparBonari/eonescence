@@ -1,6 +1,6 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
 import { DROUGHT_TRANSITION_TICKS } from './constants';
-import { regrowPatches } from './food';
+import { growFields, regrowPatches } from './food';
 import type { World } from './types';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 
@@ -14,6 +14,7 @@ export function step(world: World): void {
   updateChallengeWeather(world);
   advanceWeather(world);
   regrowPatches(world);
+  growFields(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   for (const v of world.villagers) if (v.alive && world.tick >= v.nextDecisionTick) decide(world, v);
   for (const v of world.villagers) if (v.alive) move(world, v);

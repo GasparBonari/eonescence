@@ -24,6 +24,8 @@ interface Slot {
 function slotsFor(patches: PatchInfo[]): Slot[] {
   const slots: Slot[] = [];
   for (const p of patches) {
+    // The granary's grain is drawn with the granary (Granary.tsx).
+    if (p.kind === 'granary') continue;
     const x = cellX(p.cell);
     const z = cellZ(p.cell);
     for (let k = 0; k < p.capacity; k++) {
@@ -72,7 +74,7 @@ export function Food() {
   const bushes = useMemo(
     () =>
       patches
-        .filter((p) => p.kind !== 'drop')
+        .filter((p) => p.kind === 'amber' || p.kind === 'violet')
         .map((p) => placement(cellX(p.cell), 0.36, cellZ(p.cell), p.id, 0.5, 0.42, 0.5)),
     [patches],
   );
