@@ -1,11 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import type { Group, Matrix4 } from 'three';
+import { Vector3, type Group, type Matrix4 } from 'three';
 import { cellX, cellZ, type Building, type Terrain } from '../sim';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { Instanced } from './Instanced';
-import { PLASTER, STONE, THATCH, TIMBER } from './palette';
+import { bake, useModel, type KitPart } from './kit';
+import { KitInstances } from './KitInstances';
+import { PLASTER, THATCH, TIMBER } from './palette';
 import { placement } from './util';
 
 /** Centre of a 2×2 footprint whose top-left cell is `cell`. */
@@ -13,83 +15,71 @@ function footprintCentre(b: Building): [number, number] {
   return [cellX(b.cell) + 0.5, cellZ(b.cell) + 0.5];
 }
 
-interface Part {
-  x: number;
-  y: number;
-  z: number;
-  ry?: number;
-  sx: number;
-  sy: number;
-  sz: number;
-}
-
-/** Cottage parts relative to the footprint centre; doors face +z (south). */
-const WALLS: Part = { x: 0, y: 0.55, z: 0, sx: 1.7, sy: 1.1, sz: 1.5 };
-const ROOF: Part = { x: 0, y: 1.6, z: 0, ry: Math.PI / 4, sx: 1, sy: 1, sz: 1 };
-const DOOR: Part = { x: 0, y: 0.32, z: 0.76, sx: 0.36, sy: 0.64, sz: 0.06 };
-const WINDOWS: Part[] = [
-  { x: -0.52, y: 0.62, z: 0.76, sx: 0.3, sy: 0.28, sz: 0.06 },
-  { x: 0.52, y: 0.62, z: 0.76, sx: 0.3, sy: 0.28, sz: 0.06 },
-];
-const BEAMS: Part[] = [
-  { x: -0.83, y: 0.55, z: 0.73, sx: 0.09, sy: 1.1, sz: 0.09 },
-  { x: 0.83, y: 0.55, z: 0.73, sx: 0.09, sy: 1.1, sz: 0.09 },
-  { x: -0.83, y: 0.55, z: -0.73, sx: 0.09, sy: 1.1, sz: 0.09 },
-  { x: 0.83, y: 0.55, z: -0.73, sx: 0.09, sy: 1.1, sz: 0.09 },
-  { x: 0, y: 1.08, z: 0.76, sx: 1.72, sy: 0.08, sz: 0.06 },
-];
-const CHIMNEY: Part = { x: 0.45, y: 1.85, z: -0.3, sx: 0.24, sy: 0.7, sz: 0.24 };
-
-function partsFor(cottages: Building[], parts: Part[]): Matrix4[] {
-  return cottages.flatMap((b) => {
-    const [cx, cz] = footprintCentre(b);
-    return parts.map((p) => placement(cx + p.x, p.y, cz + p.z, p.ry ?? 0, p.sx, p.sy, p.sz));
-  });
-}
+/** Cottage models, all from one pack and drawn at one scale. Doors face +z (south). */
+const COTTAGE_MODELS = ['cottage-a', 'cottage-b', 'cottage-c', 'cottage-d'] as const;
+/** Model units to cells: the smallest cottage comes out about 1.7 cells wide. */
+const COTTAGE_SCALE = 1.9;
+/** Thatched roofs and plaster walls, as in the art references. */
+const COTTAGE_COLOURS = { Main: THATCH, Walls: PLASTER };
 
 export function Cottages({ terrain }: { terrain: Terrain }) {
-  const matrices = useMemo(() => {
-    const c = terrain.cottages;
-    return {
-      walls: partsFor(c, [WALLS]),
-      roofs: partsFor(c, [ROOF]),
-      dark: partsFor(c, [DOOR, ...BEAMS]),
-      windows: partsFor(c, WINDOWS),
-      chimneys: partsFor(c, [CHIMNEY]),
-    };
+  const byModel = useMemo(() => {
+    const groups: Record<string, Matrix4[]> = {};
+    terrain.cottages.forEach((b, i) => {
+      const model = COTTAGE_MODELS[(b.cell * 7 + i) % COTTAGE_MODELS.length] ?? 'cottage-a';
+      const [cx, cz] = footprintCentre(b);
+      (groups[model] ??= []).push(placement(cx, 0, cz, 0, COTTAGE_SCALE));
+    });
+    return groups;
   }, [terrain]);
 
   return (
     <group>
-      <Instanced matrices={matrices.walls} receiveShadow>
-        <boxGeometry />
-        <meshStandardMaterial color={PLASTER} flatShading roughness={0.9} />
-      </Instanced>
-      <Instanced matrices={matrices.roofs}>
-        <coneGeometry args={[1.42, 1.05, 4]} />
-        <meshStandardMaterial color={THATCH} flatShading roughness={1} />
-      </Instanced>
-      <Instanced matrices={matrices.dark} castShadow={false}>
-        <boxGeometry />
-        <meshStandardMaterial color={TIMBER} flatShading />
-      </Instanced>
-      <Instanced matrices={matrices.windows} castShadow={false}>
-        <boxGeometry />
-        <meshStandardMaterial color="#f6d58a" emissive="#5a3a10" flatShading />
-      </Instanced>
-      <Instanced matrices={matrices.chimneys}>
-        <boxGeometry />
-        <meshStandardMaterial color={STONE} flatShading />
-      </Instanced>
+      {COTTAGE_MODELS.map((model) => (
+        <KitInstances
+          key={model}
+          model={model}
+          matrices={byModel[model] ?? []}
+          recolour={COTTAGE_COLOURS}
+          receiveShadow
+        />
+      ))}
     </group>
   );
 }
 
-/** Stone windmill; its sails turn as scenery (no milling mechanic yet). */
+/** Model units to cells for the mill: about 3 cells across with its sails, 4.3 tall. */
+const MILL_SCALE = 0.9;
+const MILL_COLOURS: Record<string, string> = { RoofTiles: THATCH, Plaster: PLASTER };
+
+/** The mill split into its body and its sails, which turn about their hub. */
+function useMillParts() {
+  const gltf = useModel('mill');
+  return useMemo(() => {
+    const body = bake(gltf.scene, (n) => n.name === 'Mill');
+    const sails = bake(gltf.scene, (n) => n.name === 'Mill_Blades', body.offset);
+    const hub = new Vector3();
+    gltf.scene.getObjectByName('Mill_Blades')?.getWorldPosition(hub);
+    hub.sub(new Vector3(body.offset.x, body.offset.y, body.offset.z));
+    for (const p of sails.parts) p.geometry.translate(-hub.x, -hub.y, -hub.z);
+    return { body: body.parts, sails: sails.parts, hub };
+  }, [gltf]);
+}
+
+function Parts({ parts }: { parts: KitPart[] }) {
+  return parts.map((p) => (
+    <mesh key={p.material} geometry={p.geometry} castShadow receiveShadow>
+      <meshStandardMaterial color={MILL_COLOURS[p.material] ?? p.colour} flatShading roughness={0.9} />
+    </mesh>
+  ));
+}
+
+/** The windmill; its sails turn as scenery (no milling mechanic yet). */
 export function Mill({ terrain }: { terrain: Terrain }) {
   const sails = useRef<Group>(null);
   const reducedMotion = usePrefersReducedMotion();
   const [cx, cz] = footprintCentre(terrain.mill);
+  const parts = useMillParts();
 
   useFrame((_, delta) => {
     if (!sails.current || reducedMotion || useAppStore.getState().paused) return;
@@ -97,40 +87,10 @@ export function Mill({ terrain }: { terrain: Terrain }) {
   });
 
   return (
-    <group position={[cx, 0, cz]}>
-      <mesh position-y={1.2} castShadow receiveShadow>
-        <cylinderGeometry args={[0.72, 0.95, 2.4, 8]} />
-        <meshStandardMaterial color={PLASTER} flatShading roughness={0.9} />
-      </mesh>
-      <mesh position-y={0.2} castShadow>
-        <cylinderGeometry args={[1.0, 1.05, 0.4, 8]} />
-        <meshStandardMaterial color={STONE} flatShading />
-      </mesh>
-      <mesh position-y={2.8} castShadow>
-        <coneGeometry args={[0.95, 1.0, 8]} />
-        <meshStandardMaterial color={TIMBER} flatShading />
-      </mesh>
-      <mesh position={[0, 0.4, 0.93]}>
-        <boxGeometry args={[0.4, 0.7, 0.06]} />
-        <meshStandardMaterial color={TIMBER} />
-      </mesh>
-      <group ref={sails} position={[0, 2.35, 0.85]}>
-        <mesh>
-          <cylinderGeometry args={[0.12, 0.12, 0.25, 6]} />
-          <meshStandardMaterial color={TIMBER} />
-        </mesh>
-        {[0, 1, 2, 3].map((k) => (
-          <group key={k} rotation-z={(k * Math.PI) / 2}>
-            <mesh position-y={0.95} castShadow>
-              <boxGeometry args={[0.08, 1.9, 0.05]} />
-              <meshStandardMaterial color={TIMBER} />
-            </mesh>
-            <mesh position={[0.2, 1.05, 0.01]} castShadow>
-              <boxGeometry args={[0.36, 1.5, 0.02]} />
-              <meshStandardMaterial color="#efe6cf" flatShading />
-            </mesh>
-          </group>
-        ))}
+    <group position={[cx, 0, cz]} scale={MILL_SCALE}>
+      <Parts parts={parts.body} />
+      <group ref={sails} position={parts.hub}>
+        <Parts parts={parts.sails} />
       </group>
     </group>
   );

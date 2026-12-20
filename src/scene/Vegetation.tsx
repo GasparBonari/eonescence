@@ -4,6 +4,8 @@ import { Color, type Matrix4, type MeshStandardMaterial } from 'three';
 import { Cell, MAP_HALF_SIZE, cellX, cellZ, nextFloat, nextInt, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
+import { useKit, type ModelName } from './kit';
+import { fitScale, KitInstances } from './KitInstances';
 import { CANOPY, DROUGHT_CANOPY_TINT, GRASS_DARK, PINE, STONE, TRUNK } from './palette';
 import { decorRng, placement } from './util';
 
@@ -36,37 +38,63 @@ function treeSpots(terrain: Terrain, seed: string): TreeSpot[] {
   return spots;
 }
 
+/** Broadleaf tree models, chosen per tree; pines use the pine model. */
+const BROADLEAF = ['tree-a', 'tree-b', 'birch'] as const;
+const ROCKS = ['rock-a', 'rock-b', 'rock-c'] as const;
+/** Tree heights in cells, per unit of a spot's scale. */
+const BROADLEAF_HEIGHT = 2.1;
+const PINE_HEIGHT = 2.2;
+/** Leaf materials, coloured per tree and tinted in a drought. */
+const LEAVES = ['Green', 'DarkGreen'];
+const BARK = { Brown: TRUNK, Wood: TRUNK };
+
+interface Copies {
+  matrices: Matrix4[];
+  leaves: Record<string, string[]>;
+}
+
+const darker = (hex: string) => `#${new Color(hex).multiplyScalar(0.78).getHexString()}`;
+
 export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }) {
   const frames = useFrames();
-  const canopyMaterial = useRef<MeshStandardMaterial>(null);
+  const leafMaterials = useRef(new Map<string, MeshStandardMaterial>());
   const hillMaterial = useRef<MeshStandardMaterial>(null);
+  const treeA = useKit('tree-a');
+  const treeB = useKit('tree-b');
+  const birch = useKit('birch');
+  const pine = useKit('pine');
+  const rockA = useKit('rock-a');
+  const rockB = useKit('rock-b');
+  const rockC = useKit('rock-c');
 
   const parts = useMemo(() => {
+    const heights: Record<string, number> = {
+      'tree-a': treeA.size.y,
+      'tree-b': treeB.size.y,
+      birch: birch.size.y,
+      pine: pine.size.y,
+    };
+    const rockSizes = { 'rock-a': rockA.size, 'rock-b': rockB.size, 'rock-c': rockC.size };
     const rng = decorRng(seed, 'tree-colour');
-    const spots = treeSpots(terrain, seed);
-    const broad = spots.filter((s) => !s.pine);
-    const pines = spots.filter((s) => s.pine);
-    const trunks = spots.map((s) =>
-      placement(s.x, 0.35 * s.scale, s.z, 0, 0.11 * s.scale, 0.7 * s.scale, 0.11 * s.scale),
-    );
-    const canopies = broad.map((s) =>
-      placement(s.x, 1.05 * s.scale, s.z, nextFloat(rng) * 3, 0.62 * s.scale, 0.56 * s.scale, 0.62 * s.scale),
-    );
-    const canopyColours = broad.map(() => CANOPY[nextInt(rng, CANOPY.length)] ?? '#8db53e');
-    const cones = pines.flatMap((s) => [
-      placement(s.x, 0.95 * s.scale, s.z, 0, 0.55 * s.scale, 0.9 * s.scale),
-      placement(s.x, 1.45 * s.scale, s.z, 0.5, 0.4 * s.scale, 0.75 * s.scale),
-    ]);
-    const coneColours = pines.flatMap(() => {
-      const c = PINE[nextInt(rng, PINE.length)] ?? '#4f7f3a';
-      return [c, c];
-    });
+    const trees: Record<string, Copies> = {};
+    for (const s of treeSpots(terrain, seed)) {
+      const model: ModelName = s.pine ? 'pine' : (BROADLEAF[nextInt(rng, BROADLEAF.length)] ?? 'tree-a');
+      const height = (s.pine ? PINE_HEIGHT : BROADLEAF_HEIGHT) * s.scale;
+      const k = height / (heights[model] ?? 1);
+      const copies = (trees[model] ??= { matrices: [], leaves: { Green: [], DarkGreen: [] } });
+      copies.matrices.push(placement(s.x, 0, s.z, nextFloat(rng) * 6.28, k));
+      const palette = s.pine ? PINE : CANOPY;
+      const leaf = palette[nextInt(rng, palette.length)] ?? '#8db53e';
+      copies.leaves.Green?.push(leaf);
+      copies.leaves.DarkGreen?.push(darker(leaf));
+    }
 
-    const rocks: Matrix4[] = [];
+    const rocks: Record<string, Matrix4[]> = {};
     terrain.cells.forEach((type, c) => {
       if (type !== Cell.Rock) return;
-      const s = 0.5 + nextFloat(rng) * 0.35;
-      rocks.push(placement(cellX(c), 0.12, cellZ(c), nextFloat(rng) * 6, s, s * 0.7, s));
+      const model = ROCKS[nextInt(rng, ROCKS.length)] ?? 'rock-a';
+      const k = fitScale(rockSizes[model], 0.75 + nextFloat(rng) * 0.35);
+      (rocks[model] ??= []).push(placement(cellX(c), 0, cellZ(c), nextFloat(rng) * 6.28, k));
     });
 
     const hills: Matrix4[] = [];
@@ -78,36 +106,54 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
       const s = 7 + nextFloat(rng) * 6;
       hills.push(placement(x, -1, z, nextFloat(rng) * 6, s, s * (0.35 + nextFloat(rng) * 0.3), s));
     }
-    return { trunks, canopies, canopyColours, cones, coneColours, rocks, hills };
-  }, [terrain, seed]);
+    return { trees, rocks, hills };
+  }, [terrain, seed, treeA, treeB, birch, pine, rockA, rockB, rockC]);
 
   const applied = useRef(-1);
+  const leafRef = useMemo(
+    () => (key: string) => (material: string, value: MeshStandardMaterial | null) => {
+      if (!LEAVES.includes(material)) return;
+      if (value) leafMaterials.current.set(`${key}/${material}`, value);
+      else leafMaterials.current.delete(`${key}/${material}`);
+      applied.current = -1;
+    },
+    [],
+  );
+
   useFrame(() => {
     const level = frames.droughtLevel;
     if (Math.abs(level - applied.current) < 0.01) return;
     applied.current = level;
-    canopyMaterial.current?.color.set('#ffffff').lerp(new Color(DROUGHT_CANOPY_TINT), level);
+    const tint = new Color('#ffffff').lerp(new Color(DROUGHT_CANOPY_TINT), level);
+    for (const m of leafMaterials.current.values()) m.color.copy(tint);
     hillMaterial.current?.color.set(GRASS_DARK).lerp(new Color('#b98f5a'), level);
   });
 
   return (
     <group>
-      <Instanced matrices={parts.trunks}>
-        <cylinderGeometry args={[0.7, 1, 1, 5]} />
-        <meshStandardMaterial color={TRUNK} flatShading />
-      </Instanced>
-      <Instanced matrices={parts.canopies} colours={parts.canopyColours}>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial ref={canopyMaterial} flatShading roughness={0.9} />
-      </Instanced>
-      <Instanced matrices={parts.cones} colours={parts.coneColours}>
-        <coneGeometry args={[1, 1, 6]} />
-        <meshStandardMaterial flatShading roughness={0.9} />
-      </Instanced>
-      <Instanced matrices={parts.rocks} receiveShadow>
-        <dodecahedronGeometry args={[0.6, 0]} />
-        <meshStandardMaterial color={STONE} flatShading roughness={0.95} />
-      </Instanced>
+      {(['pine', ...BROADLEAF] as const).map((model) => {
+        const copies = parts.trees[model];
+        if (!copies) return null;
+        return (
+          <KitInstances
+            key={model}
+            model={model}
+            matrices={copies.matrices}
+            recolour={BARK}
+            instanceColours={copies.leaves}
+            materialRef={leafRef(model)}
+          />
+        );
+      })}
+      {ROCKS.map((model) => (
+        <KitInstances
+          key={model}
+          model={model}
+          matrices={parts.rocks[model] ?? []}
+          recolour={{ Stone: STONE }}
+          receiveShadow
+        />
+      ))}
       <Instanced matrices={parts.hills} castShadow={false} receiveShadow>
         <icosahedronGeometry args={[1, 1]} />
         <meshStandardMaterial ref={hillMaterial} color={GRASS_DARK} flatShading roughness={1} />

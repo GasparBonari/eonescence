@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Matrix4, type InstancedMesh } from 'three';
 import { cellX, cellZ } from '../sim';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import type { PatchInfo } from '../worker/protocol';
-import { Instanced } from './Instanced';
+import { useKit } from './kit';
+import { fitScale, KitInstances, setInstances } from './KitInstances';
 import { BERRY, BREAD, BUSH, CRATE } from './palette';
 import { placement } from './util';
 
@@ -67,7 +68,9 @@ export function Food() {
   const frames = useFrames();
   const patches = useAppStore((s) => s.patches);
   const portionsMesh = useRef<InstancedMesh>(null);
-  const cratesMesh = useRef<InstancedMesh>(null);
+  const crateMeshes = useRef<InstancedMesh[]>([]);
+  const bush = useKit('bush');
+  const crate = useKit('crate');
   const lastPortions = useRef<Float32Array | null>(null);
 
   const slots = useMemo(() => slotsFor(patches), [patches]);
@@ -75,10 +78,23 @@ export function Food() {
     () =>
       patches
         .filter((p) => p.kind === 'amber' || p.kind === 'violet')
-        .map((p) => placement(cellX(p.cell), 0.36, cellZ(p.cell), p.id, 0.5, 0.42, 0.5)),
-    [patches],
+        .map((p) => placement(cellX(p.cell), 0, cellZ(p.cell), p.id, fitScale(bush.size, 1.05))),
+    [patches, bush],
   );
   const drops = useMemo(() => patches.filter((p) => p.kind === 'drop'), [patches]);
+  // A crate 0.7 × 0.36 × 0.55 cells, hidden until its drop is active.
+  const crates = useMemo(
+    () =>
+      drops.map((p) =>
+        placement(cellX(p.cell), 0, cellZ(p.cell), 0.3, 0.7 / crate.size.x, 0.36 / crate.size.y, 0.55 / crate.size.z),
+      ),
+    [drops, crate],
+  );
+  const hiddenCrates = useMemo(() => crates.map(() => HIDDEN), [crates]);
+  const onCrateMesh = useCallback((index: number, mesh: InstancedMesh) => {
+    crateMeshes.current[index] = mesh;
+    lastPortions.current = null;
+  }, []);
 
   useLayoutEffect(() => {
     const mesh = portionsMesh.current;
@@ -99,38 +115,24 @@ export function Food() {
       slots.forEach((s, i) => mesh.setMatrixAt(i, s.index < (portions[s.patch] ?? 0) ? s.matrix : HIDDEN));
       mesh.instanceMatrix.needsUpdate = true;
     }
-    const crates = cratesMesh.current;
-    if (crates) {
-      drops.forEach((p, i) => {
-        const active = (portions[p.id] ?? -1) >= 0;
-        crates.setMatrixAt(i, active ? placement(cellX(p.cell), 0.18, cellZ(p.cell), 0.3, 0.7, 0.36, 0.55) : HIDDEN);
-      });
-      crates.instanceMatrix.needsUpdate = true;
-    }
+    setInstances(crateMeshes.current, drops.length, (i) =>
+      (portions[drops[i]?.id ?? -1] ?? -1) >= 0 ? (crates[i] ?? HIDDEN) : HIDDEN,
+    );
   });
 
   return (
     <group>
-      <Instanced matrices={bushes} receiveShadow>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color={BUSH} flatShading roughness={0.9} />
-      </Instanced>
+      <KitInstances model="bush" matrices={bushes} recolour={{ Green: BUSH }} receiveShadow />
       <instancedMesh ref={portionsMesh} args={[undefined, undefined, MAX_SLOTS]} castShadow frustumCulled={false}>
         <icosahedronGeometry args={[1, 0]} />
         <meshStandardMaterial flatShading roughness={0.5} />
       </instancedMesh>
-      {drops.length > 0 && (
-        <instancedMesh
-          key={drops.length}
-          ref={cratesMesh}
-          args={[undefined, undefined, drops.length]}
-          castShadow
-          frustumCulled={false}
-        >
-          <boxGeometry />
-          <meshStandardMaterial color={CRATE} flatShading />
-        </instancedMesh>
-      )}
+      <KitInstances
+        model="crate"
+        matrices={hiddenCrates}
+        recolour={{ Wood: CRATE }}
+        onMesh={onCrateMesh}
+      />
     </group>
   );
 }

@@ -2,6 +2,30 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 21: 3D models for the village and the villagers ✅
+
+**Done** (details in DECISIONS.md)
+
+- Low-poly CC0 models by Quaternius, from Poly Pizza, in `public/models` with `CREDITS.md`: four cottages, the mill (its sails turn), the granary hut on its stilts, three broadleaf trees and a pine, three rocks, the berry bush, wheat, fence segments, drop crates, logs and grain sacks. Trees and wheat simplified to about a third of their triangles after the first benchmark.
+- Villagers are two animated CC0 characters (Man, Woman Casual) with their own shirt, hair and skin colours. They walk, sit on a log stool to rest, bend to eat, swing to cut and reap, carry log and sack models, and fall when they die. Animations are baked at load into vertex animation textures (`characters.ts`), so all villagers are 8 instanced draw calls; an invisible box per villager takes clicks and hover.
+- `kit.ts` and `KitInstances.tsx` load, bake, instance and recolour the static models. The world waits behind `Suspense` until the models load.
+- README asset credits; ARCHITECTURE scene notes; ROADMAP "Better 3D models" ✅. 21 model files, about 550 KB.
+
+**Verified**
+
+- `npm run check`: 90 unit tests. `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 19 of 19 passed in the final run. Earlier on battery one run had 17 of 19: "comparing worlds… while the village waits" (the village went 151 ticks on, limit 60) and the share-link replay (the replay page took over 5 s to show). Both passed when rerun, the first alone and both in the full suite; they are timing checks, slowed by parallel tests on a throttled CPU.
+- Screenshots at 1600×1000 (headless Chrome with GPU): the whole village, cottages, mill, granary with sacks, woods, wheat fields, a drought, the side-by-side view, every villager pose lined up (forced in a throwaway build), and hovering then clicking a villager opens its panel. Tuned from them: the mill larger, the granary in the palette's wood, taller sacks, stockier villagers, the seated pose on a stool.
+- `npm run bench` with the environment models and the old villagers, on mains power: village 1× and 4× at 60 FPS (95th percentile 16.8 ms); side by side mean 59.0 FPS, 95th percentile 16.8 ms. With the full tree models it had been mean 45.8 FPS (below the 30 FPS target), hence the simplification.
+- **Not yet measured with the new villagers.** The later runs were made on battery (power saving, CPU around 0.9 GHz), where even the old villagers measured about 30 FPS in the village; they can't be compared with the runs above, so `docs/reports/performance.md` was left at its committed version.
+- `npm run compare` and `npm run balance` not rerun: no rule or tuning change.
+
+**Known issues / notes**
+
+- Rerun `npm run bench` on mains power before release and record the numbers.
+- The model preparation scripts are not in the repository; the steps are written in `public/models/CREDITS.md`.
+- Loading bakes the models and the villagers' animations in one main-thread task of about 1.9 s on battery (measured in Chrome); the world appears after it. Worth measuring on mains power, and moving the animation bake into a worker or the build if it is slow there too.
+- Two browser tests that check timing failed under load on battery (see above); watch them.
+
 ## 2026-12-20 · Session 20: Wood, grain and the granary ✅
 
 **Done** (details in DECISIONS.md)

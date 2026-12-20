@@ -1,43 +1,69 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useLayoutEffect, useRef } from 'react';
-import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  BufferGeometry,
+  Color,
+  DynamicDrawUsage,
+  Euler,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Quaternion,
+  Vector3,
+} from 'three';
 import { ACTIVITY_CODES, CARRY_CODES, CARRY_CODE_STEP } from '../sim';
+import type { VillagerInfo } from '../worker/protocol';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
-import { CLOTHING, HAIR, SKIN, TROUSERS, WHEAT, WOOD } from './palette';
+import { partMaterials, useCharacter, type Character, type Clip } from './characters';
+import { useKit, type Kit } from './kit';
+import { CLOTHING, HAIR, SKIN, WHEAT, WOOD } from './palette';
 import { interpolatedPosition } from './positions';
 
 /** Pointer travel in pixels above which a release counts as a drag, not a click. */
 const DRAG_THRESHOLD_PX = 5;
 
-const legGeometry = new BoxGeometry(0.1, 0.34, 0.1).translate(0, -0.17, 0);
-
-/** Part offsets in the figure's own space (y up, facing +z). */
-const BODY = new Matrix4().compose(new Vector3(0, 0.56, 0), new Quaternion(), new Vector3(1, 1, 1));
-const HEAD = new Matrix4().makeTranslation(0, 0.96, 0);
-const HAIR_OFFSET = new Matrix4().compose(new Vector3(0, 1.02, -0.03), new Quaternion(), new Vector3(1.08, 0.7, 1.08));
-/** A log across the shoulder, and a sack of grain on the back. */
-const LOG = new Matrix4().compose(
-  new Vector3(0.12, 0.86, 0),
-  new Quaternion().setFromEuler(new Euler(0, 0, Math.PI / 2 - 0.25)),
-  new Vector3(1, 1, 1),
-);
-const SACK = new Matrix4().compose(new Vector3(0, 0.7, -0.2), new Quaternion(), new Vector3(1, 1.15, 0.8));
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 const figure = new Matrix4();
 const part = new Matrix4();
-const legMatrix = new Matrix4();
 const rotation = new Quaternion();
 const euler = new Euler();
 const position = new Vector3();
-const unit = new Vector3(1, 1, 1);
-const legPosition = new Vector3();
-const legRotation = new Quaternion();
-const legEuler = new Euler();
+/** Stockier and a little taller than the model, so villagers read at the usual zoom. */
+const BUILD = new Vector3(1.3, 1.2, 1.3);
 const NO_VILLAGERS: never[] = [];
+
+/** Seconds per loop of the idle and work animations. */
+const IDLE_SECONDS = 3;
+const SWING_SECONDS = 1.3;
+/** The sitting pose sits on a chair: resting villagers get a log stool this tall (model units, before BUILD). */
+const STOOL_HEIGHT = 0.3;
+/** An invisible box per villager takes clicks and hover. */
+const HIT_BOX = new Matrix4().compose(new Vector3(0, 0.55, 0), new Quaternion(), new Vector3(0.5, 1.1, 0.5));
+
+/** Two frames and how far to mix from the first to the second. */
+const pose = { a: 0, b: 0, t: 0 };
+
+/** A looping clip `cycles` of the way through (any real number). */
+function loopPose(clip: Clip, cycles: number): void {
+  const f = (cycles - Math.floor(cycles)) * clip.frames;
+  const k = Math.floor(f);
+  pose.a = clip.start + (k % clip.frames);
+  pose.b = clip.start + ((k + 1) % clip.frames);
+  pose.t = f - k;
+}
+
+/** A one-way clip at `share` (0–1) of the way through. */
+function oncePose(clip: Clip, share: number): void {
+  const f = Math.min(Math.max(share, 0), 1) * (clip.frames - 1);
+  const k = Math.min(Math.floor(f), clip.frames - 1);
+  pose.a = clip.start + k;
+  pose.b = clip.start + Math.min(k + 1, clip.frames - 1);
+  pose.t = f - k;
+}
 
 /** Walking at WALK_SPEED_PER_SECOND (1.8) gives about 9 radians of stride per second, as before. */
 const STRIDE_PER_UNIT = 5;
@@ -97,40 +123,136 @@ function ease(from: number | undefined, to: number, t: number): number {
   return a + (to - a) * t;
 }
 
+/** Every villager drawn by one character model: one instanced mesh per part, sharing matrices and frames. */
+interface Rig {
+  character: Character;
+  meshes: InstancedMesh[];
+  matrices: InstancedBufferAttribute;
+  frames: InstancedBufferAttribute;
+}
+
+/** Which model draws a villager: alternating, so both appear in every world. */
+const modelOf = (id: number) => id % 2;
+
+function createRig(character: Character, ids: number[], villagers: readonly VillagerInfo[]): Rig {
+  const count = ids.length;
+  const matrices = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 16), 16).setUsage(DynamicDrawUsage);
+  const frames = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 3), 3).setUsage(DynamicDrawUsage);
+  const c = new Color();
+  const meshes = character.parts.map((p) => {
+    // Own geometry per rig, so the main world and branch B keep separate frames.
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', p.geometry.getAttribute('position'));
+    const colour = p.geometry.getAttribute('color');
+    if (colour) geometry.setAttribute('color', colour);
+    geometry.setAttribute('vatFrame', frames);
+    geometry.boundingSphere = p.geometry.boundingSphere;
+    const { surface, depth } = partMaterials(p);
+    const mesh = new InstancedMesh(geometry, surface, count);
+    mesh.customDepthMaterial = depth;
+    mesh.instanceMatrix = matrices;
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    if (p.name !== 'fixed') {
+      ids.forEach((id, slot) => {
+        const v = villagers[id];
+        const value =
+          p.name === 'shirt'
+            ? (CLOTHING[v?.clothing ?? 0] ?? '#888888')
+            : p.name === 'hair'
+              ? (HAIR[v?.hair ?? 0] ?? '#3b2a1e')
+              : (SKIN[(id * 7) % SKIN.length] ?? '#f1c7a0');
+        mesh.setColorAt(slot, c.set(value));
+      });
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    return mesh;
+  });
+  return { character, meshes, matrices, frames };
+}
+
+/** Sends this frame's matrices and animation frames to the GPU. */
+function uploadRig(rig: Rig): void {
+  rig.matrices.needsUpdate = true;
+  rig.frames.needsUpdate = true;
+}
+
+/** Matrices that carry a log across the shoulder and a sack on the back, from the models' sizes. */
+function carryMatrices(log: Kit, sack: Kit) {
+  return {
+    log: new Matrix4().compose(
+      new Vector3(0.05, 0.78, 0.02),
+      new Quaternion().setFromEuler(new Euler(0, 0.2, -0.25)),
+      new Vector3(0.62 / log.size.x, 0.12 / log.size.y, 0.12 / log.size.z),
+    ),
+    sack: new Matrix4().compose(
+      new Vector3(0, 0.5, -0.22),
+      new Quaternion(),
+      new Vector3(0.3 / sack.size.x, 0.34 / sack.size.y, 0.24 / sack.size.z),
+    ),
+    // A short log stood on end under the seat.
+    stool: new Matrix4()
+      .makeTranslation(0, STOOL_HEIGHT / 2, -0.06)
+      .multiply(new Matrix4().makeRotationZ(Math.PI / 2))
+      .multiply(new Matrix4().makeScale(STOOL_HEIGHT / log.size.x, 0.3 / log.size.y, 0.3 / log.size.z))
+      .multiply(new Matrix4().makeTranslation(0, -log.size.y / 2, 0)),
+  };
+}
+
 /**
- * Low-poly placeholder figures: one instanced mesh per body part (5 draw calls
- * for everyone). Poses come from the activity in each snapshot.
+ * Villagers as animated low-poly people (two CC0 character models). Each
+ * model is a few instanced meshes; poses come from the activity in each
+ * snapshot and play baked animation frames (see characters.ts).
  */
 export function Villagers() {
   const frames = useFrames();
   const world = useAppStore((s) => s.world);
   const villagers = world?.villagers ?? NO_VILLAGERS;
   const reducedMotion = usePrefersReducedMotion();
-  const bodies = useRef<InstancedMesh>(null);
-  const heads = useRef<InstancedMesh>(null);
-  const hair = useRef<InstancedMesh>(null);
-  const legsLeft = useRef<InstancedMesh>(null);
-  const legsRight = useRef<InstancedMesh>(null);
-  const logs = useRef<InstancedMesh>(null);
-  const sacks = useRef<InstancedMesh>(null);
+  const man = useCharacter('villager-man');
+  const woman = useCharacter('villager-woman');
+  const logKit = useKit('log');
+  const sackKit = useKit('sack');
+  const hits = useRef<InstancedMesh>(null);
+  const logs = useRef<InstancedMesh[]>([]);
+  const sacks = useRef<InstancedMesh[]>([]);
+  const stools = useRef<InstancedMesh[]>([]);
   // Per-frame scratch state lives in refs: the frame loop mutates it.
   const motion = useRef<Motion | null>(null);
   const point = useRef({ x: 0, z: 0 });
 
+  const rigs = useMemo(() => {
+    const ids: number[][] = [[], []];
+    const slots = new Int32Array(villagers.length);
+    villagers.forEach((_, id) => {
+      const list = ids[modelOf(id)] ?? [];
+      slots[id] = list.length;
+      list.push(id);
+    });
+    return {
+      models: [createRig(woman, ids[0] ?? [], villagers), createRig(man, ids[1] ?? [], villagers)],
+      slots,
+    };
+  }, [villagers, man, woman]);
+  useEffect(
+    () => () => {
+      for (const rig of rigs.models) for (const mesh of rig.meshes) mesh.geometry.dispose();
+    },
+    [rigs],
+  );
+  const carry = useMemo(() => carryMatrices(logKit, sackKit), [logKit, sackKit]);
+
   useLayoutEffect(() => {
-    const c = new Color();
-    for (const v of villagers) {
-      bodies.current?.setColorAt(v.id, c.set(CLOTHING[v.clothing] ?? '#888888'));
-      hair.current?.setColorAt(v.id, c.set(HAIR[v.hair] ?? '#3b2a1e'));
-      heads.current?.setColorAt(v.id, c.set(SKIN[(v.id * 7) % SKIN.length] ?? '#f1c7a0'));
+    // Hidden until the first frame places them.
+    for (const mesh of [...logs.current, ...sacks.current, ...stools.current]) {
+      for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
+      mesh.instanceMatrix.needsUpdate = true;
     }
-    for (const mesh of [bodies.current, hair.current, heads.current])
-      if (mesh?.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [villagers]);
 
   useFrame(({ clock }, delta) => {
     const { prev, curr } = frames;
-    if (!curr || !bodies.current) return;
+    if (!curr) return;
     const paused = useAppStore.getState().paused;
     const time = clock.elapsedTime;
     if (motion.current?.heading.length !== villagers.length)
@@ -143,10 +265,14 @@ export function Villagers() {
     const fall = reducedMotion ? 1 : 1 - Math.exp(-delta * FALL_RATE);
 
     for (let id = 0; id < villagers.length; id++) {
+      const rig = rigs.models[modelOf(id)];
+      const slot = rigs.slots[id] ?? 0;
+      if (!rig) continue;
+      const { clips } = rig.character;
       const { x, z } = interpolatedPosition(id, point.current, frames);
       const code = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
       const activity = code % CARRY_CODE_STEP;
-      const carry = Math.floor(code / CARRY_CODE_STEP);
+      const carrying = Math.floor(code / CARRY_CODE_STEP);
       let target = m.targetHeading[id] ?? 0;
       if (prev) {
         const dx = (curr[id * SNAPSHOT_STRIDE] ?? 0) - (prev[id * SNAPSHOT_STRIDE] ?? 0);
@@ -169,7 +295,7 @@ export function Villagers() {
       heading = fresh ? target : heading + diff * turn;
       m.heading[id] = heading;
 
-      // Steps follow ground covered, so legs match the pace at every speed and stop when paused.
+      // Steps follow ground covered, so feet match the pace at every speed and stop when paused.
       const moved = Math.hypot(x - (m.lastX[id] ?? x), z - (m.lastZ[id] ?? z));
       m.lastX[id] = x;
       m.lastZ[id] = z;
@@ -183,44 +309,44 @@ export function Villagers() {
       const rest = m.rest[id] ?? 0;
       const eat = m.eat[id] ?? 0;
       const down = m.dead[id] ?? 0;
+      const clockTime = animate ? time + id * 0.37 : 0;
 
-      const phase = (m.phase[id] ?? 0) + id;
-      const stride = Math.sin(phase) * 0.6 * walk * (1 - down);
-      const legSwing = stride * (1 - rest) + rest * (-Math.PI / 2);
-      const bob = Math.abs(Math.sin(phase)) * 0.05 * walk;
-      const y = bob * (1 - rest) + rest * -0.3 + down * 0.12;
-      const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
-      // Cutting and reaping: a steady swing from the waist.
-      const chop = animate ? 0.35 + Math.sin(time * 5 + id) * 0.3 : 0.4;
-      const tilt = eat * nod + (m.work[id] ?? 0) * chop;
-      const roll = down * (Math.PI / 2);
-
-      position.set(x, y, z);
-      rotation.setFromEuler(euler.set(tilt, heading, roll, 'YXZ'));
-      figure.compose(position, rotation, unit);
-
-      bodies.current.setMatrixAt(id, part.multiplyMatrices(figure, BODY));
-      heads.current?.setMatrixAt(id, part.multiplyMatrices(figure, HEAD));
-      hair.current?.setMatrixAt(id, part.multiplyMatrices(figure, HAIR_OFFSET));
-      logs.current?.setMatrixAt(id, carry === CARRY_CODES.wood ? part.multiplyMatrices(figure, LOG) : HIDDEN);
-      sacks.current?.setMatrixAt(id, carry === CARRY_CODES.grain ? part.multiplyMatrices(figure, SACK) : HIDDEN);
-      for (const [mesh, side, swing] of [
-        [legsLeft.current, -0.08, legSwing],
-        [legsRight.current, 0.08, stride * -(1 - rest) + rest * (-Math.PI / 2)],
-      ] as const) {
-        legMatrix.compose(legPosition.set(side, 0.34, 0), legRotation.setFromEuler(legEuler.set(swing, 0, 0)), unit);
-        mesh?.setMatrixAt(id, part.multiplyMatrices(figure, legMatrix));
+      // The pose: falling or fallen; else the activity's pose, mixed with the walk cycle while starting or stopping.
+      if (down > 0.01) {
+        oncePose(clips.death, down);
+      } else {
+        if (resting) oncePose(clips.sit, 1);
+        else if (working) loopPose(clips.swing, clockTime / SWING_SECONDS);
+        else loopPose(clips.idle, clockTime / IDLE_SECONDS);
+        if (walk > 0.01) {
+          const base = pose.t < 0.5 ? pose.a : pose.b;
+          loopPose(clips.walk, ((m.phase[id] ?? 0) + id) / (2 * Math.PI));
+          if (walk < 0.99) {
+            pose.a = pose.t < 0.5 ? pose.a : pose.b;
+            pose.b = base;
+            pose.t = 1 - walk;
+          }
+        }
       }
+      rig.frames.setXYZ(slot, pose.a, pose.b, pose.t);
+
+      // Eating bends over the food, as before; the rest is in the animation.
+      const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
+      position.set(x, 0, z);
+      rotation.setFromEuler(euler.set(eat * nod, heading, 0, 'YXZ'));
+      figure.compose(position, rotation, BUILD);
+      figure.toArray(rig.matrices.array, slot * 16);
+
+      hits.current?.setMatrixAt(id, part.multiplyMatrices(figure, HIT_BOX));
+      const log = carrying === CARRY_CODES.wood && down < 0.01 ? part.multiplyMatrices(figure, carry.log) : HIDDEN;
+      for (const mesh of logs.current) mesh.setMatrixAt(id, log);
+      const sack = carrying === CARRY_CODES.grain && down < 0.01 ? part.multiplyMatrices(figure, carry.sack) : HIDDEN;
+      for (const mesh of sacks.current) mesh.setMatrixAt(id, sack);
+      const stool = rest > 0.5 && down < 0.01 ? part.multiplyMatrices(figure, carry.stool) : HIDDEN;
+      for (const mesh of stools.current) mesh.setMatrixAt(id, stool);
     }
-    for (const mesh of [
-      bodies.current,
-      heads.current,
-      hair.current,
-      legsLeft.current,
-      legsRight.current,
-      logs.current,
-      sacks.current,
-    ]) {
+    for (const rig of rigs.models) uploadRig(rig);
+    for (const mesh of [hits.current, ...logs.current, ...sacks.current, ...stools.current]) {
       if (mesh) mesh.instanceMatrix.needsUpdate = true;
     }
   });
@@ -249,48 +375,59 @@ export function Villagers() {
   const count = villagers.length;
   return (
     <group>
+      {rigs.models.flatMap((rig) => rig.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} />))}
       <instancedMesh
-        ref={bodies}
+        key={`hits-${count}`}
+        ref={hits}
         args={[undefined, undefined, count]}
-        castShadow
         onClick={onClick}
         onPointerMove={onPointerMove}
         onPointerOut={onPointerOut}
         frustumCulled={false}
       >
-        <cylinderGeometry args={[0.15, 0.22, 0.5, 6]} />
-        <meshStandardMaterial flatShading roughness={0.8} />
+        <boxGeometry />
+        <meshBasicMaterial visible={false} />
       </instancedMesh>
-      <instancedMesh
-        ref={heads}
-        args={[undefined, undefined, count]}
-        castShadow
-        onClick={onClick}
-        onPointerMove={onPointerMove}
-        onPointerOut={onPointerOut}
-        frustumCulled={false}
-      >
-        <icosahedronGeometry args={[0.15, 1]} />
-        <meshStandardMaterial flatShading roughness={0.7} />
-      </instancedMesh>
-      <instancedMesh ref={hair} args={[undefined, undefined, count]} frustumCulled={false}>
-        <icosahedronGeometry args={[0.15, 1]} />
-        <meshStandardMaterial flatShading roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh ref={legsLeft} args={[legGeometry, undefined, count]} castShadow frustumCulled={false}>
-        <meshStandardMaterial color={TROUSERS} flatShading />
-      </instancedMesh>
-      <instancedMesh ref={legsRight} args={[legGeometry, undefined, count]} castShadow frustumCulled={false}>
-        <meshStandardMaterial color={TROUSERS} flatShading />
-      </instancedMesh>
-      <instancedMesh ref={logs} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.06, 0.06, 0.6, 6]} />
-        <meshStandardMaterial color={WOOD} flatShading />
-      </instancedMesh>
-      <instancedMesh ref={sacks} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
-        <icosahedronGeometry args={[0.13, 0]} />
-        <meshStandardMaterial color={WHEAT} flatShading roughness={1} />
-      </instancedMesh>
+      {logKit.parts.map((p, i) => (
+        <instancedMesh
+          key={`log-${p.material}-${count}`}
+          ref={(mesh) => {
+            if (mesh) logs.current[i] = mesh;
+          }}
+          args={[p.geometry, undefined, count]}
+          castShadow
+          frustumCulled={false}
+        >
+          <meshStandardMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
+        </instancedMesh>
+      ))}
+      {logKit.parts.map((p, i) => (
+        <instancedMesh
+          key={`stool-${p.material}-${count}`}
+          ref={(mesh) => {
+            if (mesh) stools.current[i] = mesh;
+          }}
+          args={[p.geometry, undefined, count]}
+          castShadow
+          receiveShadow
+          frustumCulled={false}
+        >
+          <meshStandardMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
+        </instancedMesh>
+      ))}
+      {sackKit.parts.map((p, i) => (
+        <instancedMesh
+          key={`sack-${p.material}-${count}`}
+          ref={(mesh) => {
+            if (mesh) sacks.current[i] = mesh;
+          }}
+          args={[p.geometry, undefined, count]}
+          castShadow
+          frustumCulled={false}
+        >
+          <meshStandardMaterial color={WHEAT} flatShading roughness={1} />
+        </instancedMesh>
+      ))}
     </group>
   );
 }

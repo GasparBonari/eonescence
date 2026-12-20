@@ -1,5 +1,6 @@
 import { MapControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
+import { Suspense } from 'react';
 import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore } from '../state/store';
 import type { StaticWorld } from '../worker/protocol';
@@ -11,6 +12,8 @@ import { Fields } from './Fields';
 import { Food } from './Food';
 import { FramesContext } from './frameSource';
 import { FOG } from './palette';
+import { preloadCharacters } from './characters';
+import { preloadModels } from './kit';
 import { GroundInput } from './PlacementPreview';
 import { Selection } from './Selection';
 import { Terrain } from './Terrain';
@@ -42,10 +45,16 @@ export function Lights({ shadowMapSize = 2048 }: { shadowMapSize?: number }) {
   );
 }
 
-/** Everything that shows one world. Reads per-frame data from FramesContext. */
+preloadModels();
+preloadCharacters();
+
+/**
+ * Everything that shows one world. Reads per-frame data from FramesContext.
+ * The models load once; until then the world is empty sky.
+ */
 export function WorldContent({ world }: { world: StaticWorld }) {
   return (
-    <>
+    <Suspense fallback={null}>
       <Terrain terrain={world.terrain} seed={world.seed} />
       <Water terrain={world.terrain} seed={world.seed} />
       <Bridge terrain={world.terrain} />
@@ -56,7 +65,7 @@ export function WorldContent({ world }: { world: StaticWorld }) {
       <Vegetation terrain={world.terrain} seed={world.seed} />
       <Food />
       <Villagers />
-    </>
+    </Suspense>
   );
 }
 

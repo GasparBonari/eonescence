@@ -1,10 +1,12 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Matrix4, type Group, type InstancedMesh } from 'three';
 import { cellX, cellZ, GRANARY_CAPACITY, GRANARY_WOOD, type Terrain } from '../sim';
 import { useAppStore } from '../state/store';
 import { useFrames } from './frameSource';
-import { SOIL, STONE, THATCH, TIMBER, WHEAT, WOOD } from './palette';
+import { useKit } from './kit';
+import { fitScale, KitInstances, setInstances } from './KitInstances';
+import { SOIL, STONE, TIMBER, WHEAT, WOOD } from './palette';
 import { placement } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
@@ -16,15 +18,17 @@ const STAGES = { stilts: 0.3, floor: 0.6, frame: 0.85 } as const;
 /**
  * The granary on its plot near the plaza: a marked plot and a woodpile while
  * villagers bring logs, then stilts, floor and frame as the pile grows, and the
- * finished building with sacks of grain by the door. A procedural stand-in,
- * like the cottages. Reads the logs, whether it stands and the grain held from
+ * finished building (a model) with sacks of grain by the door. Reads the logs, whether it stands and the grain held from
  * per-frame data, so it changes without React renders.
  */
 export function Granary({ terrain }: { terrain: Terrain }) {
   const frames = useFrames();
   const patchId = useAppStore((s) => s.patches.find((p) => p.kind === 'granary')?.id ?? -1);
-  const logs = useRef<InstancedMesh>(null);
-  const sacks = useRef<InstancedMesh>(null);
+  const logs = useRef<InstancedMesh[]>([]);
+  const sacks = useRef<InstancedMesh[]>([]);
+  const hut = useKit('granary');
+  const log = useKit('log');
+  const sack = useKit('sack');
   const stilts = useRef<Group>(null);
   const floor = useRef<Group>(null);
   const frame = useRef<Group>(null);
@@ -35,18 +39,41 @@ export function Granary({ terrain }: { terrain: Terrain }) {
   const cz = cellZ(terrain.granary.cell) + 0.5;
 
   // The woodpile sits beside the plot, four logs to a row; sacks stand in front of the door.
-  const { logMatrices, sackMatrices } = useMemo(() => {
+  const { logMatrices, sackMatrices, hidden } = useMemo(() => {
     const logMatrices: Matrix4[] = [];
     for (let k = 0; k < GRANARY_WOOD; k++) {
       const layer = Math.floor(k / 4);
       const row = k % 4;
-      logMatrices.push(placement(cx - 1.45, 0.07 + layer * 0.12, cz - 0.6 + row * 0.13 + (layer % 2) * 0.06, 0, 1, 1, 1));
+      // Logs 0.7 cells long and 0.12 thick.
+      logMatrices.push(
+        placement(
+          cx - 1.45,
+          0.01 + layer * 0.12,
+          cz - 0.6 + row * 0.13 + (layer % 2) * 0.06,
+          0,
+          0.7 / log.size.x,
+          0.12 / log.size.y,
+          0.12 / log.size.z,
+        ),
+      );
     }
+    // Sacks about 0.4 cells across and 0.32 tall (the model is a flat pouch), two rows of four.
+    const k = fitScale(sack.size, 0.4);
+    const ky = 0.32 / sack.size.y;
     const sackMatrices: Matrix4[] = [];
-    for (let k = 0; k < SACKS; k++)
-      sackMatrices.push(placement(cx - 0.75 + (k % 4) * 0.5, 0.17 + Math.floor(k / 4) * 0.25, cz + 1.35, k, 1));
-    return { logMatrices, sackMatrices };
-  }, [cx, cz]);
+    for (let i = 0; i < SACKS; i++)
+      sackMatrices.push(placement(cx - 0.75 + (i % 4) * 0.5, Math.floor(i / 4) * 0.26, cz + 1.35, i, k, ky, k));
+    return { logMatrices, sackMatrices, hidden: { logs: logMatrices.map(() => HIDDEN), sacks: sackMatrices.map(() => HIDDEN) } };
+  }, [cx, cz, log, sack]);
+  const onLogMesh = useCallback((index: number, mesh: InstancedMesh) => {
+    logs.current[index] = mesh;
+    shown.current.wood = -1;
+  }, []);
+  const onSackMesh = useCallback((index: number, mesh: InstancedMesh) => {
+    sacks.current[index] = mesh;
+    shown.current.sacks = -1;
+  }, []);
+  const hutMatrix = useMemo(() => [placement(0, 0.67, 0, 0, fitScale(hut.size, 1.8))], [hut]);
 
   useFrame(() => {
     const works = frames.works;
@@ -63,14 +90,10 @@ export function Granary({ terrain }: { terrain: Terrain }) {
     if (floor.current) floor.current.visible = works.built || share >= STAGES.floor;
     if (frame.current) frame.current.visible = !works.built && share >= STAGES.frame;
     if (body.current) body.current.visible = works.built;
-    if (logs.current) {
-      logMatrices.forEach((m, k) => logs.current?.setMatrixAt(k, !works.built && k < works.wood ? m : HIDDEN));
-      logs.current.instanceMatrix.needsUpdate = true;
-    }
-    if (sacks.current) {
-      sackMatrices.forEach((m, k) => sacks.current?.setMatrixAt(k, k < sackCount ? m : HIDDEN));
-      sacks.current.instanceMatrix.needsUpdate = true;
-    }
+    setInstances(logs.current, logMatrices.length, (k) =>
+      !works.built && k < works.wood ? (logMatrices[k] ?? HIDDEN) : HIDDEN,
+    );
+    setInstances(sacks.current, sackMatrices.length, (k) => (k < sackCount ? (sackMatrices[k] ?? HIDDEN) : HIDDEN));
   });
 
   const corners = [
@@ -117,38 +140,11 @@ export function Granary({ terrain }: { terrain: Terrain }) {
           ))}
         </group>
         <group ref={body} visible={false}>
-          <mesh position-y={1.15} castShadow receiveShadow>
-            <boxGeometry args={[1.7, 1.0, 1.7]} />
-            <meshStandardMaterial color={WOOD} flatShading roughness={0.9} />
-          </mesh>
-          {[-0.5, 0, 0.5].map((y) => (
-            <mesh key={y} position={[0, 1.15 + y * 0.8, 0.86]}>
-              <boxGeometry args={[1.72, 0.05, 0.04]} />
-              <meshStandardMaterial color={TIMBER} />
-            </mesh>
-          ))}
-          <mesh position={[0, 1.05, 0.87]}>
-            <boxGeometry args={[0.42, 0.7, 0.05]} />
-            <meshStandardMaterial color={TIMBER} />
-          </mesh>
-          <mesh position={[0, 0.35, 1.25]} rotation-x={0.55} castShadow>
-            <boxGeometry args={[0.45, 0.06, 0.9]} />
-            <meshStandardMaterial color={TIMBER} flatShading />
-          </mesh>
-          <mesh position-y={2.05} rotation-y={Math.PI / 4} castShadow>
-            <coneGeometry args={[1.45, 0.95, 4]} />
-            <meshStandardMaterial color={THATCH} flatShading roughness={1} />
-          </mesh>
+          <KitInstances model="granary" matrices={hutMatrix} recolour={{ Wood: WOOD }} receiveShadow />
         </group>
       </group>
-      <instancedMesh ref={logs} args={[undefined, undefined, GRANARY_WOOD]} castShadow frustumCulled={false}>
-        <boxGeometry args={[0.7, 0.11, 0.11]} />
-        <meshStandardMaterial color={WOOD} flatShading />
-      </instancedMesh>
-      <instancedMesh ref={sacks} args={[undefined, undefined, SACKS]} castShadow frustumCulled={false}>
-        <icosahedronGeometry args={[0.2, 0]} />
-        <meshStandardMaterial color={WHEAT} flatShading roughness={1} />
-      </instancedMesh>
+      <KitInstances model="log" matrices={hidden.logs} recolour={{ Wood: WOOD }} onMesh={onLogMesh} />
+      <KitInstances model="sack" matrices={hidden.sacks} recolour={{ Bag: WHEAT }} onMesh={onSackMesh} />
     </group>
   );
 }

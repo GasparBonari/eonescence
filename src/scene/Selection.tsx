@@ -39,7 +39,7 @@ function NameTag({
   const portal = useHtmlPortal();
   return (
     <group ref={ref}>
-      <Html position={[0, 1.55, 0]} center portal={portal} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+      <Html position={[0, 1.75, 0]} center portal={portal} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
         <div className={emphasis ? 'name-tag selected' : 'name-tag'} style={{ display: hidden ? 'none' : undefined }}>
           {name}
         </div>

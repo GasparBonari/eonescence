@@ -67,4 +67,7 @@ The simulation is deterministic: the same seed and the same commands give the sa
 
 ## Asset credits
 
-All visuals so far are procedural meshes and an original SVG favicon written for this project. Any third-party asset added later must be listed here with its licence.
+- **3D models**: the villagers, buildings, trees, rocks, bushes, wheat, fences, crates, logs and sacks are low-poly models by [Quaternius](https://quaternius.com), released under CC0 1.0 (public domain), downloaded from [Poly Pizza](https://poly.pizza). Every file, its source page and how it was prepared: [public/models/CREDITS.md](public/models/CREDITS.md).
+- Everything else (terrain, river, bridge, food portions) is procedural meshes written for this project, as is the SVG favicon.
+
+Any third-party asset added later must be listed here with its licence.
