@@ -141,6 +141,10 @@ button.primary.small {
   width: auto;
   padding: 6px 12px;
 }
+/* A secondary action next to a primary one. */
+button.secondary.small {
+  padding: 6px 12px;
+}
 button.link {
   background: none;
   color: var(--text-muted);
@@ -352,8 +356,8 @@ button.link.small {
   color: var(--warn);
 }
 .notice {
-  font-size: 0.78rem;
-  color: var(--mint-muted);
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
 /* ── Opening prompt and toast ────────────────────────────────────────────── */
@@ -739,6 +743,9 @@ button.link.small {
 .goal {
   font-size: 0.9rem;
 }
+.goal .muted {
+  white-space: nowrap;
+}
 .world-actions {
   display: flex;
   flex-wrap: wrap;
@@ -864,26 +871,10 @@ button.link.small {
   color: var(--text);
   border-bottom-color: var(--mint-muted);
 }
-.compare-button {
-  position: absolute;
-  right: 12px;
-  bottom: 16px;
-  padding: 10px 14px;
-  background: var(--surface);
-  border: 1px solid var(--mint-muted);
-  color: var(--mint);
-  font-weight: 600;
-}
-.villager-panel ~ .compare-button {
-  display: none;
-}
 .phone-only {
   display: none;
 }
 @media (max-width: 720px) {
-  .compare-button {
-    display: none;
-  }
   .world-actions .phone-only {
     display: inline-flex;
   }

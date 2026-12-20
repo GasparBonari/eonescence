@@ -85,8 +85,7 @@ export function WorldCard() {
         </div>
       )}
       <p className="notice">
-        Each villager learns which berry to seek from its own meals and from the meals it sees neighbours eat. When to
-        eat, rest or wander is rule-based. <HowItLearnsButton className="link inline" />
+        Villagers learn which berry to seek; the rest follows fixed rules. <HowItLearnsButton className="link inline" />
       </p>
       <div className="world-actions">
         {challenge ? (
@@ -113,7 +112,7 @@ export function WorldCard() {
             </button>
           </>
         )}
-        {/* Phones: the floating Compare worlds button would cover the tool bar. */}
+        {/* Phones have no tabs, so Compare worlds and How it learns live here. */}
         <button type="button" className="link phone-only" onClick={startExperiment}>
           Compare worlds
         </button>

@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 7 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 8 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -29,7 +29,7 @@ Open straight into **Riverbend**, a busy low-poly village. No account, character
 
 Keep the response honest. If nobody changes course, show why using the simulation state. Never force a dramatic outcome or invent a villager's reasoning.
 
-**No villager is the protagonist.** The opening prompt is about the village. **Meet a villager** selects and follows a random living villager, a different one each time, so it works for any seed. Names appear on hover and stay on the selected or followed villager (and on villagers the visitor created). If the selected villager dies, say so plainly and offer to meet another.
+**No villager is the protagonist.** The opening prompt is about the village, and its main button does what it suggests: **Start a drought**. **Meet a villager** selects and follows a random living villager, a different one each time, so it works for any seed. Names appear on hover and stay on the selected or followed villager (and on villagers the visitor created). If the selected villager dies, say so plainly and offer to meet another.
 
 ### Play modes
 
@@ -43,9 +43,8 @@ Match the three reference images in [ART_DIRECTION.md](ART_DIRECTION.md), within
 
 | Area | Interface |
 |---|---|
-| Top bar | Logo and Eonescence, centred World / Inspect / Experiments tabs, day, pause, speed dropdown (1× / 2× / 4×) |
+| Top bar | Logo and Eonescence, centred World / Villagers / Compare worlds tabs, day, pause, speed dropdown (1× / 2× / 4×) |
 | Upper left | Riverbend, living population, edible portions, weather and active challenge goal |
-| Bottom right | Compare worlds, which opens Experiments |
 | Bottom centre | Select, Add food, Drought, Rain, with remaining uses during challenges |
 | Right panel | Selected villager's live 3D figure, needs, next action with utility scores (not percentages), route, recent events with place names, learned preferences and Follow |
 | End screen | Outcome, key changes, retry with same seed, new world |

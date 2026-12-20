@@ -2,6 +2,20 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 17: Usability pass ✅
+
+**Done** (details in DECISIONS.md)
+
+- Screenshot review of the first visit, Add food, The Long Dry and Compare worlds, desktop and phone.
+- One name and one entry point per view: tabs World / Villagers / Compare worlds; the floating Compare worlds button removed.
+- The opening prompt's main button is Start a drought; Meet a villager is second.
+- Shorter, muted learning note on the world card; The Long Dry's day counter no longer wraps. Brief revision 8.
+
+**Verified**
+
+- `npm run check`: 69 unit tests. `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 17 browser tests (new: the prompt starts a drought; the tabs and a single Compare worlds button are checked on load).
+- Screenshots of the revised first visit and The Long Dry card at 1440×900.
+
 ## 2026-12-20 · Session 16: Choose what to compare ✅
 
 **Done**

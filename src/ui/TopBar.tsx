@@ -44,7 +44,7 @@ export function TopBar() {
 
 type Tab = 'world' | 'inspect' | 'experiments';
 
-/** World · Inspect · Experiments. Inspect opens the villager panel (a random living villager if nobody is selected). */
+/** World · Villagers · Compare worlds. Villagers opens the villager panel (a random living villager if nobody is selected). */
 function Tabs() {
   const view = useAppStore((s) => s.view);
   const selectedId = useAppStore((s) => s.selectedId);
@@ -64,8 +64,8 @@ function Tabs() {
       {(
         [
           ['world', 'World'],
-          ['inspect', 'Inspect'],
-          ['experiments', 'Experiments'],
+          ['inspect', 'Villagers'],
+          ['experiments', 'Compare worlds'],
         ] as const
       ).map(([tab, label]) => (
         <button

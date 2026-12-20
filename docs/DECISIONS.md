@@ -2,6 +2,17 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-20 · Usability pass (brief revision 8)
+
+Reviewed from screenshots of the first visit, Add food, The Long Dry and Compare worlds at 1440×900 and 390×844.
+
+| Change                                                                                                                                                                                                                   | Reason                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Tabs are World / **Villagers** / **Compare worlds** (were Inspect and Experiments). The floating Compare worlds button is gone; phones, which have no tabs, keep the one on the world card.                              | The same view had two names and two buttons. "Inspect" did what "Meet a villager" does under another name. |
+| The opening prompt's main button is **Start a drought**, which does what the prompt suggests; Meet a villager is the second button. In The Long Dry, where the drought is scheduled, Meet a villager stays the only one. | The prompt said "Try a drought" but its button opened a villager.                                          |
+| The world card's learning note is one muted sentence ("Villagers learn which berry to seek; the rest follows fixed rules.") instead of three teal lines that looked like a link.                                         | Less to read on arrival; How it learns has the details.                                                    |
+| The Long Dry's "Day 1 of 30" no longer breaks across lines.                                                                                                                                                              | It wrapped as "Day 1 of / 30".                                                                             |
+
 ## 2026-12-20 · Choose what Compare worlds compares (brief revision 7)
 
 | Change                                                                                                                                                                                                                                                                                                                                     | Reason                                                                                                                                                                                                 |

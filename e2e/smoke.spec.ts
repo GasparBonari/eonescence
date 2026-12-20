@@ -21,6 +21,9 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   // The first load builds the world and compiles shaders in software rendering: allow for a busy machine.
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
+  // There is one way into each view: the tabs, named as the views are.
+  await expect(page.getByRole('navigation', { name: 'Views' })).toHaveText('WorldVillagersCompare worlds');
+  await expect(page.getByRole('button', { name: 'Compare worlds' })).toHaveCount(1);
   // Nobody is singled out: no name is shown until a villager is pointed at or selected.
   await expect(page.locator('.name-tag:visible')).toHaveCount(0);
 
@@ -59,12 +62,20 @@ test('a seed in the URL changes the world', async ({ page }) => {
 test('drought changes regrowth immediately, and rain restores it', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
-  await page.getByRole('button', { name: 'Drought' }).click();
+  await page.getByRole('button', { name: 'Drought', exact: true }).click();
   await expect(page.getByTestId('weather')).toHaveText(
     /Drought · regrowth (amber 20%, violet 80%|amber 80%, violet 20%)/,
   );
   await page.getByRole('button', { name: 'Rain' }).click();
   await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
+});
+
+test('the opening prompt starts the drought it suggests', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Start a drought' }).click();
+  await expect(page.getByTestId('weather')).toHaveText(/^Drought/);
+  await expect(page.getByText('Try a drought.')).toBeHidden();
 });
 
 test('your villager wears the chosen colours, can be found again, and comes back in a new world', async ({ page }) => {
@@ -196,7 +207,7 @@ test('The Long Dry shows its goal and counts down the food drops', async ({ page
   await expect(page.getByTestId('goal')).toContainText('Keep 43 of 50 alive through day 30');
   await expect(page).toHaveURL(/mode=challenge/);
   const tools = page.getByRole('navigation', { name: 'Tools' });
-  await expect(tools.getByRole('button', { name: 'Drought' })).toHaveCount(0);
+  await expect(tools.getByRole('button', { name: 'Drought', exact: true })).toHaveCount(0);
   await expect(tools.getByRole('button', { name: /Rain burst/ })).toBeDisabled(); // no drought before day 6
   await expect(tools.getByRole('button', { name: /Add food/ })).toContainText('3 left');
   await expect(page.getByRole('button', { name: 'Create a villager' })).toHaveCount(0);
@@ -316,7 +327,7 @@ test('food can be dropped and villagers chosen with the keyboard alone', async (
   await expect(page.getByTestId('food')).toContainText('12 dropped');
 
   await page.getByRole('button', { name: 'Select' }).click();
-  await page.getByRole('button', { name: 'Inspect' }).click();
+  await page.getByRole('button', { name: 'Villagers' }).click();
   const picker = page.getByRole('combobox', { name: 'Villager to show' });
   const fifth = (await picker.locator('option').nth(5).textContent()) ?? '';
   await picker.selectOption({ index: 5 });

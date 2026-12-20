@@ -14,9 +14,22 @@ export function OpeningPrompt() {
       <p>
         {challenge ? 'The drought comes on day 6.' : 'Try a drought.'} <strong>Can the village still find food?</strong>
       </p>
+      {!challenge && (
+        <button
+          type="button"
+          className="primary small"
+          disabled={!ready}
+          onClick={() => {
+            useAppStore.getState().setWeather('drought');
+            dismiss();
+          }}
+        >
+          Start a drought
+        </button>
+      )}
       <button
         type="button"
-        className="primary small"
+        className={challenge ? 'primary small' : 'secondary small'}
         disabled={!ready}
         onClick={() => useAppStore.getState().meetVillager()}
       >

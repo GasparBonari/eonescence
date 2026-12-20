@@ -17,15 +17,6 @@ import { ErrorBoundary, FatalScreen, Loading, NoWebGL, webglAvailable } from './
 
 const DEFAULT_SEED = 'riverbend';
 
-function CompareButton() {
-  const startExperiment = useAppStore((s) => s.startExperiment);
-  return (
-    <button type="button" className="compare-button" onClick={startExperiment}>
-      Compare worlds
-    </button>
-  );
-}
-
 export function App() {
   const [webgl] = useState(webglAvailable);
   if (!webgl) {
@@ -74,7 +65,6 @@ function Village() {
             <OpeningPrompt />
             <VillagerPanel />
             <ToolBar />
-            <CompareButton />
             <EndScreen />
           </>
         )}
