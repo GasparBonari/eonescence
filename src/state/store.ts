@@ -27,6 +27,8 @@ import {
   type VillagerDetail,
   type WorldMode,
 } from '../worker/protocol';
+import type { Recorded } from '../storage/results';
+import { encodeRun, shareUrl, type RunResult, type SharedRun } from '../ui/runs';
 import { frames, initWorld, sendCommand, sendWorldCommand } from './simBridge';
 
 export type Tool = 'select' | 'addFood';
@@ -61,6 +63,12 @@ interface AppState {
   placementCell: number | null;
   toast: { id: number; text: string } | null;
   promptDismissed: boolean;
+  /** A shared run being watched (its interventions replay; the player's are off), or null when playing. */
+  watching: { seed: string; version: number } | null;
+  /** The game of The Long Dry that just ended here, compared with the best for its world. */
+  lastResult: Recorded | null;
+  /** Personal bests per world, most recently played first. */
+  bests: RunResult[];
   challenge: ChallengeState | null;
   interventions: LoggedCommand[];
   view: View;
@@ -89,7 +97,8 @@ interface AppState {
   leaveExperiment: () => void;
   setExperimentSide: (side: 'a' | 'b') => void;
   /** Replaces the world: a seed and a mode. Also used for Retry (same seed). */
-  startWorld: (seed: string, mode: WorldMode) => void;
+  /** Starts a fresh world; with `replay`, a watched run whose interventions are replayed. */
+  startWorld: (seed: string, mode: WorldMode, replay?: LoggedCommand[]) => void;
   setPaused: (paused: boolean) => void;
   togglePaused: () => void;
   setSpeed: (speed: Speed) => void;
@@ -107,6 +116,8 @@ interface AppState {
   rainBurst: () => void;
   showToast: (text: string) => void;
   dismissPrompt: () => void;
+  /** Watches a shared run of The Long Dry: its seed, with its interventions replayed. */
+  watchRun: (run: SharedRun) => void;
 }
 
 let toastCounter = 0;
@@ -126,6 +137,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
   placementCell: null,
   toast: null,
   promptDismissed: false,
+  watching: null,
+  lastResult: null,
+  bests: [],
   challenge: null,
   interventions: [],
   view: 'world',
@@ -172,7 +186,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   },
   setExperimentSide: (experimentSide) => set({ experimentSide }),
 
-  startWorld: (seed, mode) => {
+  startWorld: (seed, mode, replay) => {
     // The world itself stays until the new one is ready: unmounting the scene's labels mid-render crashes.
     set({
       selected: null,
@@ -186,15 +200,28 @@ export const useAppStore = create<AppState>()((set, get) => ({
       view: 'world',
       experiment: null,
       promptDismissed: mode === 'challenge' || get().promptDismissed,
+      watching: null,
+      lastResult: null,
     });
     sendCommand({ type: 'select', id: null });
-    initWorld(seed, mode);
+    initWorld(seed, mode, replay);
     if (get().paused) get().setPaused(false);
     const url = new URL(window.location.href);
     url.searchParams.set('seed', seed);
     if (mode === 'challenge') url.searchParams.set('mode', 'challenge');
     else url.searchParams.delete('mode');
+    url.searchParams.delete('run');
+    url.searchParams.delete('v');
     window.history.replaceState(null, '', url);
+  },
+  watchRun: (run) => {
+    get().startWorld(run.seed, 'challenge', run.log);
+    set({ watching: { seed: run.seed, version: run.version } });
+    window.history.replaceState(
+      null,
+      '',
+      shareUrl(window.location.origin + window.location.pathname, run.seed, encodeRun(run.log) ?? '', run.version),
+    );
   },
   setPaused: (paused) => {
     set({ paused });

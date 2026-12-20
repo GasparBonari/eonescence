@@ -14,6 +14,7 @@ export {
   checkFoodPlacement,
   placementProblem,
   replayTo,
+  applyScheduled,
   COMMAND_MESSAGES,
   newVillagerProblem,
   type CommandProblem,

@@ -1,6 +1,40 @@
-import { reachableFrom, type CommandResult, type WorldCommand } from '../sim';
+import {
+  ENGINE_VERSION,
+  reachableFrom,
+  type ChallengeState,
+  type CommandResult,
+  type LoggedCommand,
+  type WorldCommand,
+} from '../sim';
+import { loadBests, recordResult } from '../storage/results';
+import { dayOf } from '../ui/describe';
+import { encodeRun, type RunResult } from '../ui/runs';
 import type { Command, WorkerMessage, WorldMode } from '../worker/protocol';
 import { useAppStore } from './store';
+
+/**
+ * Records a game of The Long Dry as a result the moment it ends while being
+ * played here: not a watched shared run, and not a save that was already over.
+ */
+function noteChallengeEnd(before: ChallengeState | null, message: Extract<WorkerMessage, { type: 'snapshot' }>): void {
+  const after = message.challenge;
+  if (before?.status !== 'playing' || !after || after.status === 'playing') return;
+  const { watching, world } = useAppStore.getState();
+  const run = encodeRun(message.interventions);
+  if (watching || !world || run === null) return;
+  const result: RunResult = {
+    seed: world.seed,
+    won: after.status === 'won',
+    alive: message.stats.alive,
+    endDay: dayOf((after.endTick ?? 1) - 1),
+    run,
+    version: ENGINE_VERSION,
+    at: Date.now(),
+  };
+  void recordResult(result).then(async (recorded) =>
+    useAppStore.setState({ lastResult: recorded, bests: await loadBests() }),
+  );
+}
 
 /** Latest per-frame data for one world, read every frame by the renderer. */
 export interface FrameData {
@@ -67,6 +101,7 @@ function handleMessage(message: WorkerMessage): void {
       break;
     case 'snapshot':
       receive(frames, message.positions, message.portions, message.droughtLevel);
+      noteChallengeEnd(useAppStore.getState().challenge, message);
       // A challenge that has just ended stops the clock: pause so animations stop too.
       if (message.challenge && message.challenge.status !== 'playing' && !useAppStore.getState().paused) {
         useAppStore.getState().setPaused(true);
@@ -118,12 +153,12 @@ function handleMessage(message: WorkerMessage): void {
 }
 
 /** Replaces the running world with a fresh one. */
-export function initWorld(seed: string, mode: WorldMode): void {
-  sendCommand({ type: 'init', seed, mode, resume: false });
+export function initWorld(seed: string, mode: WorldMode, replay?: LoggedCommand[]): void {
+  sendCommand({ type: 'init', seed, mode, resume: false, ...(replay ? { replay } : {}) });
 }
 
 /** Starts the simulation worker with a fresh world. Returns a function that stops it. */
-export function startSimulation(seed: string, mode: WorldMode): () => void {
+export function startSimulation(seed: string, mode: WorldMode, replay?: LoggedCommand[]): () => void {
   const w = new Worker(new URL('../worker/sim.worker.ts', import.meta.url), { type: 'module' });
   worker = w;
   w.onmessage = (event: MessageEvent<WorkerMessage>) => handleMessage(event.data);
@@ -135,7 +170,7 @@ export function startSimulation(seed: string, mode: WorldMode): () => void {
   w.onmessageerror = () => useAppStore.setState({ fatal: 'A message from the simulation could not be read.' });
   const { paused, speed, selectedId } = useAppStore.getState();
   // Resume the autosave if it holds this seed and mode.
-  w.postMessage({ type: 'init', seed, mode, resume: true } satisfies Command);
+  w.postMessage({ type: 'init', seed, mode, resume: true, ...(replay ? { replay } : {}) } satisfies Command);
   w.postMessage({ type: 'setPaused', paused } satisfies Command);
   w.postMessage({ type: 'setSpeed', speed } satisfies Command);
   w.postMessage({ type: 'select', id: selectedId } satisfies Command);

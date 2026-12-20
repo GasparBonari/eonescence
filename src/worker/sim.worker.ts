@@ -8,6 +8,7 @@ import {
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   applyCommand,
+  applyScheduled,
   forkScenario,
   sampleBranch,
   createWorld,
@@ -20,6 +21,7 @@ import {
   type Villager,
   type World,
   type ExperimentScenario,
+  type LoggedCommand,
 } from '../sim';
 import {
   type BranchFrame,
@@ -48,6 +50,8 @@ let lastSentTick = -1;
 let lastSavedTick = -1;
 let lastSaveTime = performance.now();
 let initToken = 0;
+/** A shared run being watched: its interventions, and the index of the next one due. */
+let replay: { log: LoggedCommand[]; next: number } | null = null;
 let saveFailedNoticeSent = false;
 
 /** While an experiment runs, the main world waits untouched and these two branches advance instead. */
@@ -151,9 +155,12 @@ const NOTICES = {
 };
 
 /** Starts a world, restoring the autosave when asked and it matches. */
-async function init(seed: string, mode: WorldMode, resume: boolean): Promise<void> {
+async function init(seed: string, mode: WorldMode, resume: boolean, log?: LoggedCommand[]): Promise<void> {
   const token = ++initToken;
   world = null;
+  replay = log ? { log, next: 0 } : null;
+  // A shared run never resumes or overwrites the player's own save.
+  if (replay) resume = false;
   let next: World | null = null;
   if (resume) {
     const saved = await loadWorld();
@@ -191,9 +198,22 @@ async function init(seed: string, mode: WorldMode, resume: boolean): Promise<voi
   sendSnapshot(w);
 }
 
+/** Runs a change and tells the page about any food patches or villagers it added. */
+function announcingAdditions<T>(w: World, change: () => T): T {
+  const patches = w.patches.length;
+  const villagers = w.villagers.length;
+  const result = change();
+  for (let id = patches; id < w.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(w, id) });
+  for (let id = villagers; id < w.villagers.length; id++) {
+    const v = w.villagers[id];
+    if (v) post({ type: 'villagerAdded', villager: villagerInfo(v) });
+  }
+  return result;
+}
+
 /** Saves the world if it changed since the last save. */
 async function autosave(w: World): Promise<void> {
-  if (w.tick === lastSavedTick) return;
+  if (replay || w.tick === lastSavedTick) return;
   lastSavedTick = w.tick;
   lastSaveTime = performance.now();
   const ok = await saveWorld(w, Date.now());
@@ -276,7 +296,7 @@ function handle(command: Command): void {
   switch (command.type) {
     case 'init':
       experiment = null;
-      init(command.seed, command.mode, command.resume).catch(fail);
+      init(command.seed, command.mode, command.resume, command.replay).catch(fail);
       break;
     case 'setPaused':
       paused = command.paused;
@@ -304,14 +324,12 @@ function handle(command: Command): void {
       break;
     case 'world': {
       if (!world || experiment) break;
-      const before = world.patches.length;
-      const villagersBefore = world.villagers.length;
-      const result = applyCommand(world, command.command);
-      for (let id = before; id < world.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(world, id) });
-      for (let id = villagersBefore; id < world.villagers.length; id++) {
-        const v = world.villagers[id];
-        if (v) post({ type: 'villagerAdded', villager: villagerInfo(v) });
+      if (replay) {
+        post({ type: 'commandResult', requestId: command.requestId, result: { ok: false, problem: 'watchingRun' } });
+        break;
       }
+      const w = world;
+      const result = announcingAdditions(w, () => applyCommand(w, command.command));
       post({ type: 'commandResult', requestId: command.requestId, result });
       sendSnapshot(world);
       break;
@@ -342,7 +360,12 @@ function tickLoop(): void {
     return;
   }
   while (pendingTicks >= 1) {
-    step(world);
+    const w = world;
+    if (replay) {
+      const r = replay;
+      announcingAdditions(w, () => (r.next = applyScheduled(w, r.log, r.next)));
+    }
+    step(w);
     pendingTicks -= 1;
   }
   if (world.tick !== lastSentTick) sendSnapshot(world);

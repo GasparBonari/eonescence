@@ -2,6 +2,20 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 18: World of the day, personal bests, share links ✅
+
+**Done** (details in DECISIONS.md)
+
+- World of the day: a sandbox button starts The Long Dry on today's seed (`day-YYYY-MM-DD`, local date).
+- Personal bests per world in IndexedDB; the end screen says first result, new best (with the old one) or your best; the world card shows your best during a challenge; "Watch your best" when this game wasn't it.
+- Share links: the end screen shows and copies a link that replays the run (seed, interventions, engine version). Watching hides the tools, refuses interventions, never autosaves, and offers "Play this world yourself".
+- Engine: `applyScheduled` applies logged commands due at the current tick; `replayTo` uses it. Brief revision 9.
+
+**Verified**
+
+- `npm run check`: 75 unit tests (new: daily seed and label, the run codec and malformed links, result ranking). `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 19 browser tests. The new share test plays `balance-6` with a food drop to its end, opens the share link, watches the replay to its end and checks the same outcome and interventions.
+- Screenshots: the end screen at 1440×900 and a watched run at 390×844.
+
 ## 2026-12-20 · Session 17: Usability pass ✅
 
 **Done** (details in DECISIONS.md)

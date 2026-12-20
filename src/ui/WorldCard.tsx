@@ -1,9 +1,10 @@
-import { CHALLENGE_DAYS, CHALLENGE_SURVIVORS_NEEDED, MAX_CREATED_VILLAGERS } from '../sim';
+import { CHALLENGE_DAYS, CHALLENGE_SURVIVORS_NEEDED, ENGINE_VERSION, MAX_CREATED_VILLAGERS } from '../sim';
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
 import { challengeWeatherText, dayOf } from './describe';
 import { PeopleIcon } from './icons';
+import { dailyLabel, dailySeed, resultText } from './runs';
 import { randomSeed } from './seeds';
 
 function percent(fraction: number): string {
@@ -20,7 +21,11 @@ export function WorldCard() {
   const startExperiment = useAppStore((s) => s.startExperiment);
   const setCreateVillagerOpen = useAppStore((s) => s.setCreateVillagerOpen);
   const follow = useAppStore((s) => s.follow);
+  const watching = useAppStore((s) => s.watching);
+  const bests = useAppStore((s) => s.bests);
   if (!stats || !world) return null;
+  const daily = dailyLabel(world.seed);
+  const best = bests.find((b) => b.seed === world.seed);
   const yours = world.villagers.filter((v) => v.created);
   const { food, regrowth } = stats;
   const lost = stats.total - stats.alive;
@@ -30,6 +35,19 @@ export function WorldCard() {
   return (
     <section className="world-card panel" aria-label="Riverbend status">
       <h2>{challenge ? 'The Long Dry' : 'Riverbend'}</h2>
+      {challenge && (daily || watching) && (
+        <p className="run-kind" data-testid="run-kind">
+          {[watching && 'Watching a shared run', daily && `World of the day · ${daily}`].filter(Boolean).join(' · ')}
+        </p>
+      )}
+      {watching && watching.version !== ENGINE_VERSION && (
+        <p className="notice">It was played with an older version of the rules, so this replay may not match it.</p>
+      )}
+      {challenge && !watching && best && (
+        <p className="notice" data-testid="best">
+          Your best here: {resultText(best)}.
+        </p>
+      )}
       {challenge && (
         <p className="goal" data-testid="goal">
           Keep {CHALLENGE_SURVIVORS_NEEDED} of {stats.total} alive through day {CHALLENGE_DAYS}.{' '}
@@ -90,8 +108,12 @@ export function WorldCard() {
       <div className="world-actions">
         {challenge ? (
           <>
-            <button type="button" className="link" onClick={() => startWorld(world.seed, 'challenge')}>
-              Restart
+            <button
+              type="button"
+              className={watching ? 'primary small' : 'link'}
+              onClick={() => startWorld(world.seed, 'challenge')}
+            >
+              {watching ? 'Play this world yourself' : 'Restart'}
             </button>
             <button type="button" className="link" onClick={() => startWorld(world.seed, 'sandbox')}>
               Back to the sandbox
@@ -101,6 +123,9 @@ export function WorldCard() {
           <>
             <button type="button" className="primary small" onClick={() => startWorld(world.seed, 'challenge')}>
               Play The Long Dry
+            </button>
+            <button type="button" className="link" onClick={() => startWorld(dailySeed(new Date()), 'challenge')}>
+              World of the day
             </button>
             {yours.length < MAX_CREATED_VILLAGERS && (
               <button type="button" className="link" onClick={() => setCreateVillagerOpen(true)}>

@@ -1249,6 +1249,40 @@ button.link.small {
   min-width: 0;
   font-size: 0.85rem;
 }
+.run-kind {
+  margin: 2px 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--mint);
+}
+.personal-best {
+  color: var(--mint);
+  font-weight: 600;
+}
+.share-run {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.share-run label {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.share-row {
+  display: flex;
+  gap: 6px;
+}
+.share-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 6px;
+  background: var(--surface-deep);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+}
 .your-villagers {
   display: flex;
   flex-wrap: wrap;

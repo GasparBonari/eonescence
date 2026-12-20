@@ -7,8 +7,9 @@ export function OpeningPrompt() {
   const selectedId = useAppStore((s) => s.selectedId);
   const dismiss = useAppStore((s) => s.dismissPrompt);
   const challenge = useAppStore((s) => s.challenge !== null);
+  const over = useAppStore((s) => s.challenge !== null && s.challenge.status !== 'playing');
   const ready = useAppStore((s) => s.world !== null);
-  if (dismissed || selectedId !== null) return null;
+  if (dismissed || over || selectedId !== null) return null;
   return (
     <div className="opening-prompt panel" role="status">
       <p>

@@ -308,6 +308,57 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog).toBeHidden();
 });
 
+test('world of the day starts The Long Dry on today’s shared world', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await page.getByRole('button', { name: 'World of the day' }).click();
+  await expect(page.getByTestId('run-kind')).toContainText('World of the day');
+  await expect(page.getByTestId('goal')).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('seed')).toMatch(/^day-\d{4}-\d{2}-\d{2}$/);
+});
+
+test('a finished Long Dry is kept as a personal best, and its share link replays the same run', async ({ page }) => {
+  test.setTimeout(180_000);
+  // balance-6 is lost around day 20 even with a little help, so the run ends quickly at 4×.
+  await page.goto('/?seed=balance-6&mode=challenge');
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  const addFood = page.getByRole('button', { name: 'Add food' });
+  await addFood.focus();
+  await page.keyboard.press('Enter');
+  const announcement = page.locator('.tool-bar [aria-live="polite"]');
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press(i % 2 ? 'ArrowRight' : 'ArrowDown');
+    if ((await announcement.textContent())?.includes('press Enter to drop')) break;
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('food')).toContainText('dropped');
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
+
+  const end = page.getByRole('dialog', { name: /The Long Dry|fell below/ });
+  await expect(end).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId('personal-best')).toHaveText('Your first result on this world.');
+  const outcome = await page.getByTestId('outcome').textContent();
+  const interventions = await end.locator('.events').textContent();
+  const link = await end.getByRole('textbox', { name: 'Share this run' }).inputValue();
+  expect(link).toMatch(/[?&]run=f[0-9a-z]+\.[0-9a-z]+&v=\d+/);
+
+  // The link replays the run: watch-only, same interventions, same ending, and nothing recorded.
+  await page.goto(link);
+  await expect(page.getByTestId('run-kind')).toHaveText('Watching a shared run');
+  await expect(page.getByRole('navigation', { name: 'Tools' })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
+  const replayEnd = page.getByRole('dialog', { name: /The Long Dry|fell below/ });
+  await expect(replayEnd).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId('outcome')).toHaveText(outcome ?? '');
+  await expect(replayEnd.locator('.events')).toHaveText(interventions ?? '');
+  await expect(replayEnd.getByRole('heading', { name: 'Their interventions' })).toBeVisible();
+  await expect(page.getByTestId('personal-best')).toHaveCount(0);
+  await replayEnd.getByRole('button', { name: 'Play this world yourself' }).click();
+  await expect(page.getByRole('navigation', { name: 'Tools' })).toBeVisible();
+  await expect(page.getByTestId('best')).toContainText('Your best here: lost on day');
+  expect(new URL(page.url()).searchParams.get('run')).toBeNull();
+});
+
 test('food can be dropped and villagers chosen with the keyboard alone', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();

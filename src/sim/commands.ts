@@ -27,6 +27,7 @@ export type CommandProblem =
   | 'notInChallenge'
   | 'sandboxOnly'
   | 'challengeOver'
+  | 'watchingRun'
   | 'nameMissing'
   | 'nameTooLong'
   | 'nameTaken'
@@ -51,6 +52,7 @@ export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   notInChallenge: 'The weather follows the challenge schedule.',
   sandboxOnly: 'The Long Dry keeps the rules it was balanced with.',
   challengeOver: 'The challenge is over.',
+  watchingRun: 'This is a shared run: play the world yourself to make changes.',
   nameMissing: 'Give your villager a name.',
   nameTooLong: `Names can be up to ${VILLAGER_NAME_MAX_LENGTH} characters.`,
   nameTaken: 'Someone in Riverbend already has that name.',
@@ -199,8 +201,21 @@ export function replayTo(world: World, log: readonly LoggedCommand[], tick: numb
   let next = log.findIndex((entry) => entry.tick >= world.tick);
   if (next === -1) next = log.length;
   while (world.tick < tick) {
-    while (next < log.length && log[next]?.tick === world.tick)
-      applyCommand(world, (log[next++] as LoggedCommand).command);
+    next = applyScheduled(world, log, next);
     stepFn(world);
   }
+}
+
+/**
+ * Applies the commands in `log` (sorted by tick) that are due at the world's
+ * current tick, starting from index `next`, exactly as they were applied when
+ * recorded: between ticks. Returns the index of the next command still to come.
+ * Commands that are refused (as they were then, if the run is honest) are skipped.
+ */
+export function applyScheduled(world: World, log: readonly LoggedCommand[], next: number): number {
+  let i = next;
+  while (i < log.length && (log[i] as LoggedCommand).tick < world.tick) i++;
+  while (i < log.length && (log[i] as LoggedCommand).tick === world.tick)
+    applyCommand(world, (log[i++] as LoggedCommand).command);
+  return i;
 }

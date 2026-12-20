@@ -30,7 +30,14 @@ export type Command =
    * Starts a world, replacing the current one. With `resume`, the autosave is
    * restored instead if it holds the same seed and mode.
    */
-  | { type: 'init'; seed: string; mode: WorldMode; resume: boolean }
+  | {
+      type: 'init';
+      seed: string;
+      mode: WorldMode;
+      resume: boolean;
+      /** A shared run to watch: these interventions are replayed at their ticks, the player's are refused, nothing is saved. */
+      replay?: LoggedCommand[];
+    }
   | { type: 'setPaused'; paused: boolean }
   | { type: 'setSpeed'; speed: Speed }
   | { type: 'select'; id: number | null }

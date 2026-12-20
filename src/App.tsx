@@ -10,6 +10,8 @@ import { useAppStore } from './state/store';
 import { EndScreen } from './ui/EndScreen';
 import { ExperimentView } from './ui/ExperimentView';
 import { worldFromUrl } from './ui/seeds';
+import { sharedRunFrom } from './ui/runs';
+import { loadBests } from './storage/results';
 import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
 import { CreateVillager } from './ui/CreateVillager';
 import { HowItLearns } from './ui/HowItLearns';
@@ -38,6 +40,13 @@ function Village() {
   const fatal = useAppStore((s) => s.fatal);
   useEffect(() => {
     // A seed in the URL (?seed=…) recreates the same initial world.
+    void loadBests().then((bests) => useAppStore.setState({ bests }));
+    // A share link opens its run to watch; anything else opens the world it names.
+    const shared = sharedRunFrom(window.location.search);
+    if (shared) {
+      useAppStore.setState({ watching: { seed: shared.seed, version: shared.version }, promptDismissed: true });
+      return startSimulation(shared.seed, 'challenge', shared.log);
+    }
     const { seed, mode } = worldFromUrl(DEFAULT_SEED);
     return startSimulation(seed, mode);
   }, []);

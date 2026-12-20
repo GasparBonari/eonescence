@@ -1,7 +1,40 @@
-import { CHALLENGE_DROPS, CHALLENGE_RAIN_BURSTS, CHALLENGE_SURVIVORS_NEEDED } from '../sim';
+import { useState } from 'react';
+import { CHALLENGE_DROPS, CHALLENGE_RAIN_BURSTS, CHALLENGE_SURVIVORS_NEEDED, ENGINE_VERSION } from '../sim';
 import { useAppStore } from '../state/store';
 import { dayOf, interventionText, lossesText } from './describe';
+import { dailyLabel, decodeRun, encodeRun, resultText, shareUrl } from './runs';
 import { randomSeed } from './seeds';
+
+const pageAddress = () => window.location.origin + window.location.pathname;
+
+/** The link that replays a run, with a button that copies it. The link is also shown, to copy by hand. */
+function ShareRun({ url }: { url: string }) {
+  const showToast = useAppStore((s) => s.showToast);
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(url).then(
+      () => {
+        setCopied(true);
+        showToast('Link copied');
+      },
+      () => showToast('Copy the link from the box'),
+    );
+  };
+  return (
+    <div className="share-run">
+      <label htmlFor="share-link">Share this run</label>
+      <div className="share-row">
+        <input id="share-link" type="text" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" onClick={copy}>
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+      </div>
+      <p className="fine-print">
+        Whoever opens it watches this exact run: same world, same interventions, same result.
+      </p>
+    </div>
+  );
+}
 
 /** The Long Dry's outcome, built from the world's final state and its intervention log. */
 export function EndScreen() {
@@ -10,13 +43,26 @@ export function EndScreen() {
   const world = useAppStore((s) => s.world);
   const interventions = useAppStore((s) => s.interventions);
   const startWorld = useAppStore((s) => s.startWorld);
+  const watching = useAppStore((s) => s.watching);
+  const lastResult = useAppStore((s) => s.lastResult);
+  const watchRun = useAppStore((s) => s.watchRun);
   if (!challenge || challenge.status === 'playing' || !stats || !world) return null;
   const won = challenge.status === 'won';
   const endDay = dayOf((challenge.endTick ?? 1) - 1);
+  const daily = dailyLabel(world.seed);
+  const run = encodeRun(interventions);
+  const recorded = !watching && lastResult?.result.seed === world.seed ? lastResult : null;
+  const bestLog = recorded ? decodeRun(recorded.best.run) : null;
+  const bestIsThis = recorded?.best === recorded?.result;
 
   return (
     <div className="end-screen" role="dialog" aria-modal="true" aria-labelledby="end-title">
       <div className="panel">
+        {(watching || daily) && (
+          <p className="run-kind">
+            {[watching && 'A shared run', daily && `World of the day · ${daily}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
         <h2 id="end-title">
           {won ? 'Riverbend made it through The Long Dry' : `Riverbend fell below ${CHALLENGE_SURVIVORS_NEEDED}`}
         </h2>
@@ -25,6 +71,16 @@ export function EndScreen() {
             ? `${stats.alive} of ${stats.total} villagers were alive at the end of day ${endDay}.`
             : `On day ${endDay} only ${stats.alive} of ${stats.total} were left.`}
         </p>
+        {recorded && (
+          <p className="personal-best" data-testid="personal-best">
+            {recorded.previous === null
+              ? 'Your first result on this world.'
+              : bestIsThis
+                ? `New personal best on this world (before: ${resultText(recorded.previous)}).`
+                : `Your best on this world: ${resultText(recorded.best)}.`}
+            {daily && ' A new world of the day comes tomorrow.'}
+          </p>
+        )}
         <dl className="end-facts">
           <dt>Lost</dt>
           <dd>{lossesText(stats.losses)}</dd>
@@ -34,7 +90,7 @@ export function EndScreen() {
             {CHALLENGE_RAIN_BURSTS - challenge.rainBurstsLeft} of {CHALLENGE_RAIN_BURSTS}
           </dd>
         </dl>
-        <h3>Your interventions</h3>
+        <h3>{watching ? 'Their interventions' : 'Your interventions'}</h3>
         {interventions.length === 0 ? (
           <p className="muted">None. The village was left to itself.</p>
         ) : (
@@ -44,11 +100,20 @@ export function EndScreen() {
             ))}
           </ol>
         )}
+        {!watching && run !== null && <ShareRun url={shareUrl(pageAddress(), world.seed, run, ENGINE_VERSION)} />}
         <div className="end-actions">
           {/* The dialog takes focus, so keyboard users land on its first action. */}
           <button type="button" className="primary" autoFocus onClick={() => startWorld(world.seed, 'challenge')}>
-            Retry this world
+            {watching ? 'Play this world yourself' : 'Retry this world'}
           </button>
+          {recorded && !bestIsThis && bestLog && recorded.best.version === ENGINE_VERSION && (
+            <button
+              type="button"
+              onClick={() => watchRun({ seed: world.seed, log: bestLog, version: recorded.best.version })}
+            >
+              Watch your best
+            </button>
+          )}
           <button type="button" onClick={() => startWorld(randomSeed(), 'challenge')}>
             New world
           </button>

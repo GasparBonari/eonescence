@@ -23,6 +23,9 @@ export function ToolBar() {
     world && keyboardCell !== null
       ? `Drop ${placePhrase(world.terrain, keyboardCell)}: ${problem ? COMMAND_MESSAGES[problem] : 'press Enter to drop'}`
       : '';
+  // Watching a shared run: its interventions replay by themselves, so there is nothing to use.
+  const watching = useAppStore((s) => s.watching !== null);
+  if (watching) return null;
 
   return (
     <nav className="tool-bar panel" aria-label="Tools">

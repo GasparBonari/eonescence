@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 8 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 9 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -156,6 +156,6 @@ Polish animation, lighting, accessibility, mobile controls, error handling and l
 | Social learning | Let villagers notice when a neighbour falls ill after eating, and compare learning speed with and without it. |
 | Social experiments | Compare sharing rules, cooperation and trade across repeated seeds. |
 | Time travel | Restore a snapshot, replay commands to a chosen tick and branch into an alternative future. |
-| Sharing and challenges | Export versioned worlds, share seed links and add survival scenarios and local achievements. |
+| Sharing and challenges | Export versioned worlds, share seed links and add survival scenarios and local achievements. Built first: a world of the day (a seed from the local date, the same for everyone), personal bests per world kept in the browser, and share links that replay a run of The Long Dry exactly (seed, interventions and engine version in the URL; watch-only, never saved over the player's game). |
 
 **Release priority** — a visitor should be able to explain what changed, which villager reacted and what that villager learned within one short session.
