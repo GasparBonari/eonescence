@@ -21,6 +21,7 @@ Short log for continuing between sessions. Newest first. What is built and what 
 
 **Known issues / notes**
 
+- Fixed after the user's report: hovering and clicking villagers didn't work. three kept the hit boxes' bounds from the first raycast; with the mouse over the view while the world loaded, that was before the villagers were placed. A new browser test moves the mouse over the view during loading, then hovers and clicks a villager; it fails without the fix (20 browser tests now).
 - Rerun `npm run bench` on mains power before release and record the numbers.
 - The model preparation scripts are not in the repository; the steps are written in `public/models/CREDITS.md`.
 - Loading bakes the models and the villagers' animations in one main-thread task of about 1.9 s on battery (measured in Chrome); the world appears after it. Worth measuring on mains power, and moving the animation bake into a worker or the build if it is slow there too.

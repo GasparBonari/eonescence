@@ -349,6 +349,10 @@ export function Villagers() {
     for (const mesh of [hits.current, ...logs.current, ...sacks.current, ...stools.current]) {
       if (mesh) mesh.instanceMatrix.needsUpdate = true;
     }
+    // three computes an instanced mesh's bounds at its first raycast and keeps them, so
+    // villagers who walked out of them (or weren't placed yet) could never be hovered or
+    // clicked. Dropping them makes the next raycast recompute them from where everyone is.
+    if (hits.current) hits.current.boundingSphere = null;
   });
 
   const onClick = (event: ThreeEvent<MouseEvent>) => {

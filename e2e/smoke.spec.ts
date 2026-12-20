@@ -132,6 +132,41 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await expect(panel).toBeHidden();
 });
 
+test('villagers can be pointed at and clicked in the 3D view, with the mouse over it while it loads', async ({
+  page,
+}) => {
+  // A pointer over the view as the villagers appear used to fix their hit bounds before they
+  // were placed, so no villager could ever be hovered or clicked.
+  test.setTimeout(90_000);
+  const loading = page.goto('/?seed=riverbend');
+  for (let i = 0; i < 40; i++) {
+    await page.mouse.move(700 + (i % 10) * 8, 500);
+    await page.waitForTimeout(50);
+  }
+  await loading;
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await page.waitForTimeout(3000);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
+
+  // Sweep the village until a villager is under the pointer.
+  let found: { x: number; y: number } | null = null;
+  sweep: for (let y = 200; y < 800; y += 14)
+    for (let x = 400; x < 1200; x += 14) {
+      await page.mouse.move(x, y);
+      if ((await page.locator('body').getAttribute('style'))?.includes('cursor: pointer')) {
+        found = { x, y };
+        break sweep;
+      }
+    }
+  expect(found).not.toBeNull();
+  const tag = page.locator('.name-tag:visible');
+  await expect(tag).toHaveCount(1);
+  const name = (await tag.textContent()) ?? '';
+  await page.mouse.click(found?.x ?? 0, found?.y ?? 0);
+  await expect(page.getByRole('complementary', { name: `Selected villager: ${name}` })).toBeVisible();
+});
+
 test("a villager's learned preferences show a real decision and the value it changed", async ({ page }) => {
   // Waits for a whole foraging trip at 4×.
   test.setTimeout(60_000);
