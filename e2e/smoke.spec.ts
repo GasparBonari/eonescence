@@ -139,12 +139,14 @@ test("a villager's learned preferences show a real decision and the value it cha
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   const learned = page.getByRole('region', { name: 'What Mira has learned' });
   await expect(learned.getByRole('listitem')).toHaveCount(3);
-  await expect(learned).toContainText(/When (less|very) hungry, /);
+  await expect(learned).toContainText(/Right now |hasn't learned anything yet/);
   // Mira decides what to seek once she is hungry, and the value moves once the trip is over.
   await expect(learned.getByTestId('decision')).toContainText(/Chose|random try|Searched for new food/, {
     timeout: 45_000,
   });
   await expect(learned.getByTestId('decision')).toContainText(/Result: .* → /, { timeout: 45_000 });
+  // What the best value is made of, sense by sense, from Mira's own network.
+  await expect(learned.getByTestId('value-parts')).toContainText(/right now: .*from its baseline and other senses/);
 });
 
 test('a created villager joins with the chosen traits, labelled and selected', async ({ page }) => {
@@ -298,7 +300,9 @@ test('How it learns shows the measured comparison and closes with Escape', async
   const dialog = page.getByRole('dialog', { name: 'How it learns' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(/chose the hardy berry in \d+\.\d% of choices on days 1–10/);
-  await expect(dialog).toContainText('tabular Q-learning in bandit form');
+  await expect(dialog).toContainText('one-hidden-layer ReLU network');
+  // The network is measured against the value table it replaced.
+  await expect(dialog.getByTestId('network-result')).toContainText(/\d+\.\d with the network, \d+\.\d with the table/);
   // Learning from neighbours is part of how villagers learn, with what it adds measured.
   await expect(dialog).toContainText('They notice good meals and illness alike.');
   await expect(dialog.getByTestId('social-learning-result')).toContainText(

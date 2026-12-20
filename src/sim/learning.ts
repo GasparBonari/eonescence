@@ -9,6 +9,10 @@
  */
 import {
   FAILED_TRIP_PENALTY,
+  HIDDEN_UNITS,
+  NETWORK_LEARNING_RATE,
+  NETWORK_SOCIAL_LEARNING_RATE,
+  NETWORK_VALUE_SCALE,
   HIGH_HUNGER,
   LEARNING_RATE,
   RANDOM_TRY_CHANCE,
@@ -22,8 +26,9 @@ import {
   URGENT_HUNGER,
 } from './constants';
 import { cellAt, cellDistance } from './grid';
+import { contributions, createNetwork, forward, train } from './network';
 import { deriveRng, nextFloat, nextInt } from './rng';
-import { Region } from './types';
+import { FORAGE_ACTIONS, Region, SENSES } from './types';
 import type {
   BerryColour,
   ChoiceOutcome,
@@ -34,6 +39,7 @@ import type {
   Learning,
   LearningUpdate,
   RegionId,
+  ValueParts,
   ValueTable,
   Villager,
   World,
@@ -58,6 +64,7 @@ export function createLearning(seed: string, id: number): Learning {
     decisions: 0,
     eaten: { amber: { portions: 0, ill: 0 }, violet: { portions: 0, ill: 0 } },
     rng: deriveRng(seed, `choices/${id}`),
+    network: createNetwork(SENSES.length, HIDDEN_UNITS, FORAGE_ACTIONS.length, deriveRng(seed, `network/${id}`)),
   };
 }
 
@@ -89,10 +96,31 @@ export function choiceReward(startHunger: number, endHunger: number, healthLost:
  * probability RANDOM_TRY_CHANCE, otherwise the highest value, ties broken by
  * the villager's choice stream. Random policy: uniformly at random.
  */
-export function chooseAction(world: World, v: Villager, valid: readonly ForageAction[]): ForageDecision {
+/** The network's value of each action, in reward points, for what the villager senses. */
+export function networkValues(learning: Learning, senses: readonly number[]): Record<ForageAction, number> {
+  const out = forward(learning.network, senses).out;
+  return {
+    amber: (out[0] ?? 0) * NETWORK_VALUE_SCALE,
+    violet: (out[1] ?? 0) * NETWORK_VALUE_SCALE,
+    explore: (out[2] ?? 0) * NETWORK_VALUE_SCALE,
+  };
+}
+
+/** What the network's value of `action` is made of, in reward points: a part per sense plus a baseline. */
+export function valueParts(learning: Learning, senses: readonly number[], action: ForageAction): ValueParts {
+  const { baseline, parts } = contributions(learning.network, senses, FORAGE_ACTIONS.indexOf(action));
+  return { baseline: baseline * NETWORK_VALUE_SCALE, parts: parts.map((p) => p * NETWORK_VALUE_SCALE) };
+}
+
+export function chooseAction(
+  world: World,
+  v: Villager,
+  valid: readonly ForageAction[],
+  senses: readonly number[],
+): ForageDecision {
   const learning = v.learning;
   const band = hungerBand(v.hunger);
-  const values = { ...learning.values[band] };
+  const values = world.learner === 'network' ? networkValues(learning, senses) : { ...learning.values[band] };
   const pick = (options: readonly ForageAction[]): ForageAction =>
     options.length === 1
       ? (options[0] as ForageAction)
@@ -116,6 +144,8 @@ export function chooseAction(world: World, v: Villager, valid: readonly ForageAc
     hunger: v.hunger,
     valid: [...valid],
     values,
+    senses: [...senses],
+    parts: world.learner === 'network' ? valueParts(learning, senses, action) : null,
     action,
     random,
   };
@@ -174,18 +204,39 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
 
   // A berry meal, and whether it made the villager ill, is visible to neighbours.
   const food = pending.food;
-  if (outcome !== 'failed' && food !== null && food !== 'drop') witnessMeal(world, v, food, seen);
+  if (outcome !== 'failed' && food !== null && food !== 'drop')
+    witnessMeal(world, v, food, seen, pending.decision.senses);
 
   // With nothing else known, searching was the only option: there was no choice to learn from.
   if (pending.decision.valid.length === 1) return null;
-  const before = learning.values[band][action];
-  const after = before + LEARNING_RATE * (reward - before);
-  learning.values[band][action] = after;
+  const { before, after } = learn(world, learning, pending.decision.senses, band, action, reward, LEARNING_RATE);
   learning.tries[band][action] += 1;
 
   const update: LearningUpdate = { ...seen, source: 'own', neighbourId: null, action, before, after };
   pushUpdate(learning, update);
   return update;
+}
+
+/** Moves the value of `action` toward `reward`: the table cell at `rate`, or the network by one gradient step. */
+function learn(
+  world: World,
+  learning: Learning,
+  senses: readonly number[],
+  band: HungerBand,
+  action: ForageAction,
+  reward: number,
+  rate: number,
+): { before: number; after: number } {
+  if (world.learner === 'network') {
+    const index = FORAGE_ACTIONS.indexOf(action);
+    const networkRate = rate === LEARNING_RATE ? NETWORK_LEARNING_RATE : NETWORK_SOCIAL_LEARNING_RATE;
+    const before = train(learning.network, senses, index, reward / NETWORK_VALUE_SCALE, networkRate);
+    return { before: before * NETWORK_VALUE_SCALE, after: networkValues(learning, senses)[action] };
+  }
+  const before = learning.values[band][action];
+  const after = before + rate * (reward - before);
+  learning.values[band][action] = after;
+  return { before, after };
 }
 
 function pushUpdate(learning: Learning, update: LearningUpdate): void {
@@ -205,7 +256,13 @@ type SeenMeal = Pick<
   'tick' | 'band' | 'outcome' | 'startHunger' | 'hungerReduced' | 'healthLost' | 'sickness' | 'portions' | 'reward'
 >;
 
-function witnessMeal(world: World, eater: Villager, food: BerryColour, seen: SeenMeal): void {
+function witnessMeal(
+  world: World,
+  eater: Villager,
+  food: BerryColour,
+  seen: SeenMeal,
+  senses: readonly number[],
+): void {
   const band = seen.band;
   if (!world.socialLearning || world.policy !== 'learning') return;
   const here = cellAt(eater.x, eater.z);
@@ -215,9 +272,7 @@ function witnessMeal(world: World, eater: Villager, food: BerryColour, seen: See
     if (w.task.kind === 'rest' && w.task.resting) continue;
     if (cellDistance(cellAt(w.x, w.z), here) > SOCIAL_NOTICE_RADIUS * w.traits.sociability) continue;
     const learning = w.learning;
-    const before = learning.values[band][food];
-    const after = before + SOCIAL_LEARNING_RATE * (seen.reward - before);
-    learning.values[band][food] = after;
+    const { before, after } = learn(world, learning, senses, band, food, seen.reward, SOCIAL_LEARNING_RATE);
     learning.seen[band][food] += 1;
     learning.lastSeen = { ...seen, source: 'neighbour', neighbourId: eater.id, action: food, before, after };
     if (seen.sickness <= 0) continue;

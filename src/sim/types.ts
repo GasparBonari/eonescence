@@ -1,3 +1,4 @@
+import type { Network } from './network';
 import type { RngState } from './rng';
 
 // ── Terrain ─────────────────────────────────────────────────────────────────
@@ -185,6 +186,31 @@ export type ChoiceOutcome = 'ate' | 'failed' | 'died';
 
 export type ValueTable = Record<HungerBand, Record<ForageAction, number>>;
 
+/**
+ * What a villager senses when it chooses, each scaled to 0–1: the network's
+ * inputs. Which berry is harmful is never one of them.
+ */
+export const SENSES = [
+  'hunger',
+  'hungerAboveHalf',
+  'health',
+  'energy',
+  'amberNear',
+  'violetNear',
+  'amberHadFood',
+  'violetHadFood',
+  'dryLand',
+  'sitesKnown',
+] as const;
+export type Sense = (typeof SENSES)[number];
+/** A network value split exactly into a part per sense (SENSES order) plus a baseline, in reward points. */
+export interface ValueParts {
+  baseline: number;
+  parts: number[];
+}
+/** Which learner villagers use. The app always uses one; the other exists only for headless comparison. */
+export type Learner = 'table' | 'network';
+
 /** One foraging choice exactly as it was made. */
 export interface ForageDecision {
   tick: number;
@@ -194,6 +220,10 @@ export interface ForageDecision {
   valid: ForageAction[];
   /** The villager's values for this hunger band at the moment of choosing. */
   values: Record<ForageAction, number>;
+  /** What the villager sensed (network inputs, in SENSES order). */
+  senses: number[];
+  /** What the chosen action's value was made of (network learner only). */
+  parts: ValueParts | null;
   action: ForageAction;
   /** True for a random try (or every choice under the random policy), false for the highest value. */
   random: boolean;
@@ -253,6 +283,7 @@ export interface Learning {
   eaten: Record<BerryColour, { portions: number; ill: number }>;
   /** Random stream for choices only, so the learning and random policies draw alike. */
   rng: RngState;
+  network: Network;
 }
 
 // ── World ───────────────────────────────────────────────────────────────────
@@ -295,6 +326,7 @@ export interface World {
   readonly policy: ChoicePolicy;
   /** Villagers also learn from seeing neighbours' berry meals. Always on in the app; off only in headless comparisons. */
   socialLearning: boolean;
+  readonly learner: Learner;
   weather: Weather;
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */
   droughtLevel: number;

@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 9 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 10 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -79,25 +79,24 @@ Separate three responsibilities so the visitor can tell what is learned.
 2. **Utility scores** determine when to rest or seek food from current hunger and energy. A* handles the route.
 3. **Individual preference learning** determines what to pursue when foraging. Each person changes their own preferences from experience. No LLM calls, downloaded model or training server.
 
-The learner is a **contextual bandit**: tabular Q-learning with a discount of zero. The next foraging decision does not depend on which berry was just eaten, so bootstrapping from it would only inflate the values without adding meaning. Call it “learned preferences” in the interface, and “tabular Q-learning (bandit form)” in the How it learns panel.
+The learner is a **contextual bandit** whose values come from a **small neural network per villager**, with a discount of zero. The next foraging decision does not depend on which berry was just eaten, so bootstrapping from it would only inflate the values without adding meaning. Call it “learned preferences” in the interface, and describe the network plainly in the How it learns panel. (Until revision 10 the values came from a table keyed by hunger band; the table is kept only as a headless comparison.)
 
-| Component | Initial design |
+| Component | Design |
 |---|---|
-| State | Hunger band (low below 60, high at 60 or more) and which berry types are currently reachable or remembered |
-| Actions | Seek amber, seek violet or explore. Mask berry choices that are neither reachable nor remembered. Explore is always valid. |
-| Choice | With probability 0.1 explore among valid choices, otherwise choose the highest Q-value. Break ties with the agent's seeded random stream. |
+| Senses (network inputs, each 0–1) | Hunger, hunger above 50, health, energy; how near the closest known amber and violet sites are and whether each had food when last seen; how many food sites it knows; whether the land is dry. Which berry is harmful is never an input. |
+| Network | One hidden layer of 8 ReLU units, one output per action: the value of that action, in reward points. Hidden weights start small and random from the villager's own seeded stream; output weights start at zero, so every value starts at exactly 0. Plain arrays in the world state; only +, × and max, so it stays deterministic. |
+| Actions | Seek amber, seek violet or explore. Mask berry choices that are neither reachable nor remembered. Explore is always valid. Built so further actions (gathering, building) can be added as outputs. |
+| Choice | With probability 0.1 explore among valid choices, otherwise choose the highest value. Break ties with the agent's seeded random stream. |
 | Reward | Measured from the villager's needs between decision and resolution: hunger cost removed − 1 × health lost, from sickness and starvation alike. Hunger costs 0.2 a point, and 1 a point above 50, where health stops recovering. A failed trip adds −1. Apply once, on resolution. |
-| Update | Learning rate 0.2. Every Q-value starts at zero. |
+| Update | One step of stochastic gradient descent on (value − reward)², for the action taken, from the senses at the moment of choosing: rate 0.1 for its own meals, 0.05 for a neighbour's meal seen (trained on the neighbour's senses and reward). |
 
-```text
-Q(state, action) += 0.2 * (reward - Q(state, action))
-```
+Explain every value from real numbers: with the hidden units that are active, a value is exactly a baseline plus one part per sense, and the inspector shows the largest parts.
 
-Q-values are each villager's running estimate of the reward a choice brings in that situation, in reward points. They are not percentages or probabilities. With the starting values, below 50 hunger a nourishing meal is worth about +7 and a sickening hardy meal about −3; above 50 both are worth more, so a very hungry villager can come out ahead eating the hardy berry. Because starvation costs health during a fruitless search, exploring while starving can score worse than eating the hardy berry. Check in headless runs whether villagers' values for the hardy berry actually differ between hunger bands, and report what you find. Do not tune toward a desired story.
+Values are each villager's running estimate of the reward a choice brings in that situation, in reward points. They are not percentages or probabilities. With the starting values, below 50 hunger a nourishing meal is worth about +7 and a sickening hardy meal about −3; above 50 both are worth more, so a very hungry villager can come out ahead eating the hardy berry. Because starvation costs health during a fruitless search, exploring while starving can score worse than eating the hardy berry. Check in headless runs whether villagers' values for the hardy berry actually differ between hunger levels (below 60 and 60+), and report what you find. Measure the network against the table it replaced, and report the result as it comes out. Do not tune toward a desired story.
 
 Persist each unresolved choice with its state, action, starting hunger and starting health, so a trip interrupted by a save resolves correctly after loading. On death, resolve the pending choice with the health lost so far and stop learning. Never award points repeatedly for standing beside a bush.
 
-**Inspect example** — “Mira's hunger is high. No nourishing berries are within reach or memory. Violet made her ill in 3 of her last 4 meals, but her value for violet when hunger is high is +0.8 against −2.1 for exploring. She chose violet. Afterwards: violet when hunger is high, +0.8 → +1.3.” Generate this from real events and scores. Show exploration explicitly when it occurs. Let visitors see the old and new value after an update. This first version learns food preferences. Trade, friendships and settlement building require further mechanics.
+**Inspect example** — “Mira's hunger is high. No nourishing berries are within reach or memory. Violet made her ill in 3 of her last 4 meals, but her network values violet at +0.8 against −2.1 for exploring, mostly from her hunger (+1.9). She chose violet. Afterwards: violet, +0.8 → +1.3.” Generate this from real events and scores. Show exploration explicitly when it occurs. Let visitors see the old and new value after an update. This first version learns food preferences. Trade, friendships and settlement building require further mechanics.
 
 ## 4 · Technical design
 

@@ -33,6 +33,7 @@ export {
   type ExperimentScenario,
 } from './branches';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
-export { isWalking, regionAt, currentCell, scoreGoals, knownColours, validActions } from './villager';
-export { choiceReward, hungerBand, hungerCost } from './learning';
+export { isWalking, regionAt, currentCell, scoreGoals, knownColours, validActions, sense } from './villager';
+export { choiceReward, hungerBand, hungerCost, networkValues, valueParts } from './learning';
+export type { Network } from './network';
 export { CHALLENGE_END_TICK, DROUGHT_END_TICK, DROUGHT_START_TICK, isOver, scheduledWeather } from './challenge';

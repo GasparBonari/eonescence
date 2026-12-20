@@ -5,8 +5,8 @@
 import {
   DROUGHT_END_TICK,
   DROUGHT_START_TICK,
-  HIGH_HUNGER,
   FORAGE_ACTIONS,
+  HUNGER_BANDS,
   RANDOM_TRY_CHANCE,
   REGIONS,
   TICKS_PER_DAY,
@@ -15,12 +15,14 @@ import {
   type FoodKind,
   type ForageAction,
   type ForageDecision,
-  type HungerBand,
   type LearningUpdate,
   type LoggedCommand,
   type RegionId,
+  type Sense,
+  SENSES,
   type Terrain,
   type Traits,
+  type ValueParts,
   type ValueTable,
   type VillagerEvent,
 } from '../sim';
@@ -118,12 +120,21 @@ export function personalityText(traits: Traits): string {
 }
 
 export const ACTION_LABELS: Record<ForageAction, string> = { amber: 'Amber', violet: 'Violet', explore: 'Explore' };
-/** The two hunger levels the learning tells apart. */
-export const BAND_LABELS: Record<HungerBand, string> = { low: 'Less hungry', high: 'Very hungry' };
-export const BAND_RANGES: Record<HungerBand, string> = {
-  low: `hunger below ${HIGH_HUNGER}`,
-  high: `hunger ${HIGH_HUNGER} or more`,
+/** What each of the network's inputs is, in words. */
+export const SENSE_LABELS: Record<Sense, string> = {
+  hunger: 'hunger',
+  hungerAboveHalf: 'hunger above 50',
+  health: 'health',
+  energy: 'energy',
+  amberNear: 'how near an amber site is',
+  violetNear: 'how near a violet site is',
+  amberHadFood: 'amber site had food',
+  violetHadFood: 'violet site had food',
+  dryLand: 'dry land',
+  sitesKnown: 'food sites known',
 };
+/** Parts smaller than this are not named. */
+const NOTABLE_PART = 0.05;
 const OPTION_NAMES: Record<ForageAction, string> = {
   amber: 'amber berries',
   violet: 'violet berries',
@@ -157,23 +168,44 @@ function knownText(valid: readonly ForageAction[]): string {
   return 'knew of amber and violet berries';
 }
 
-/** One sentence on what a villager's learned values say at one hunger level. */
+/** Own trips plus neighbours' meals seen that taught the network about an option. */
+export function lessons(learning: { tries: ValueTable; seen: ValueTable }, a: ForageAction): number {
+  return HUNGER_BANDS.reduce((n, b) => n + learning.tries[b][a] + learning.seen[b][a], 0);
+}
+
+/** One sentence on what the villager's network expects right now, among the options it has now. */
 export function preferenceSummary(
   name: string,
-  band: HungerBand,
-  learning: { values: ValueTable; tries: ValueTable; seen: ValueTable },
+  learning: { now: { values: Record<ForageAction, number> }; tries: ValueTable; seen: ValueTable },
+  options: readonly ForageAction[],
 ): string {
-  const when = `When ${BAND_LABELS[band].toLowerCase()}`;
-  const tried = FORAGE_ACTIONS.filter((a) => learning.tries[band][a] + learning.seen[band][a] > 0);
-  if (tried.length === 0) return `${when}, ${name} hasn't learned anything yet. Every option starts at 0.`;
-  const v = learning.values[band];
+  const tried = options.filter((a) => lessons(learning, a) > 0);
+  if (FORAGE_ACTIONS.every((a) => lessons(learning, a) === 0))
+    return `${name} hasn't learned anything yet. Every option starts at 0.`;
+  if (tried.length === 0) return `Right now ${name} has only options it has never tried, so they count as 0.`;
+  const v = learning.now.values;
   const best = tried.reduce((a, b) => (v[b] > v[a] ? b : a));
-  if (v[best] > 0.05) {
-    const avoided = tried.filter((a) => a !== best && v[a] < -0.05).map((a) => OPTION_NAMES[a]);
-    return `${when}, ${name} expects the most from ${OPTION_NAMES[best]}${avoided.length ? ` and avoids ${listText(avoided)}` : ''}.`;
+  if (v[best] > NOTABLE_PART) {
+    const avoided = tried.filter((a) => a !== best && v[a] < -NOTABLE_PART).map((a) => OPTION_NAMES[a]);
+    return `Right now ${name} expects the most from ${OPTION_NAMES[best]}${avoided.length ? ` and avoids ${listText(avoided)}` : ''}.`;
   }
-  const untried = tried.length < FORAGE_ACTIONS.length ? ' Untried options still count as 0.' : '';
-  return `${when}, nothing has gone well for ${name} yet: ${OPTION_NAMES[best]} ${best === 'explore' ? 'looks' : 'look'} least bad.${untried}`;
+  const untried = tried.length < options.length ? ' Untried options still count as 0.' : '';
+  return `Right now nothing looks good to ${name}: ${OPTION_NAMES[best]} ${best === 'explore' ? 'looks' : 'look'} least bad.${untried}`;
+}
+
+/**
+ * What a network value is made of, largest parts first, e.g. "hunger +3.0,
+ * dry land −1.2 and +0.4 from its baseline and other senses". The parts add up to the value.
+ */
+export function partsText(p: ValueParts, top = 3): string {
+  const ranked = SENSES.map((sense, i) => ({ sense, v: p.parts[i] ?? 0 })).sort(
+    (a, b) => Math.abs(b.v) - Math.abs(a.v),
+  );
+  const shown = ranked.slice(0, top).filter((x) => Math.abs(x.v) >= NOTABLE_PART);
+  const rest = p.baseline + ranked.filter((x) => !shown.includes(x)).reduce((t, x) => t + x.v, 0);
+  const named = shown.map((x) => `${SENSE_LABELS[x.sense]} ${signed(x.v)}`);
+  if (named.length === 0) return `${signed(rest)}, with no sense standing out`;
+  return `${listText([...named, `${signed(rest)} from its baseline and other senses`])}`;
 }
 
 /** What a berry has done to the villager so far, e.g. "So far: ill after 3 of 4 portions". */
@@ -196,6 +228,7 @@ export function choiceText(name: string, d: ForageDecision): { main: string; con
     };
   }
   const values = `Values then: ${d.valid.map((a) => `${ACTION_LABELS[a].toLowerCase()} ${signed(d.values[a])}`).join(', ')}.`;
+  const made = d.parts ? ` ${ACTION_LABELS[d.action]} came from ${partsText(d.parts)}.` : '';
   let main: string;
   if (d.random) {
     main = `Made a random try: ${CHOICE_NAMES[d.action]}. ${Math.round(RANDOM_TRY_CHANCE * 100)}% of choices are random, so other options keep getting tested.`;
@@ -206,7 +239,7 @@ export function choiceText(name: string, d: ForageDecision): { main: string; con
       ? `Chose ${CHOICE_NAMES[d.action]}: tied for the highest value, picked at random.`
       : `Chose ${CHOICE_NAMES[d.action]}, the highest value.`;
   }
-  return { main, context: `${hunger} ${values}` };
+  return { main, context: `${hunger} ${values}${made}` };
 }
 
 function hungerChange(reduced: number): string {
@@ -220,7 +253,7 @@ export function updateText(
   u: LearningUpdate,
   nameOf: (id: number) => string = () => 'a neighbour',
 ): { headline: string; detail: string } {
-  const headline = `${ACTION_LABELS[u.action]}, ${BAND_LABELS[u.band].toLowerCase()}: ${signed(u.before)} → ${signed(u.after)}`;
+  const headline = `${ACTION_LABELS[u.action]}: ${signed(u.before)} → ${signed(u.after)}`;
   const measured = `${hungerChange(u.hungerReduced)}${u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : ''}, reward ${signed(u.reward)}`;
   const portions = plural(u.portions, 'portion', 'portions');
   if (u.source === 'neighbour') {

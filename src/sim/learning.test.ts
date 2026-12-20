@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { FAILED_TRIP_PENALTY, LEARNING_RATE, SEARCH_TICKS, TICKS_PER_DAY } from './constants';
 import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds } from './grid';
-import { beginChoice, chooseAction, choiceReward, hungerCost } from './learning';
+import { beginChoice, chooseAction, choiceReward, hungerCost, networkValues } from './learning';
 import { step } from './step';
 import type { BerryColour, FoodPatch, Villager, World } from './types';
 import { validActions } from './villager';
 import { createWorld, type WorldOptions } from './world';
 
-/** A world where only villager `id` is active, standing on `cell` and ready to decide. */
+/**
+ * A world where only villager `id` is active, ready to decide. Uses the value
+ * table, whose numbers these tests set and check directly (network.test.ts covers the network).
+ */
 function soloWorld(seed = 'riverbend', id = 3, options: WorldOptions = {}): { world: World; v: Villager } {
-  const world = createWorld(seed, options);
+  const world = createWorld(seed, { learner: 'table', ...options });
   for (const other of world.villagers) if (other.id !== id) other.alive = false;
   const v = world.villagers[id]!;
   v.task = { kind: 'idle', untilTick: 0 };
@@ -72,7 +75,7 @@ describe('learning', () => {
     const picks = { amber: 0, violet: 0, explore: 0 };
     let random = 0;
     for (let k = 0; k < 2000; k++) {
-      const d = chooseAction(world, v, ['amber', 'explore']);
+      const d = chooseAction(world, v, ['amber', 'explore'], []);
       picks[d.action] += 1;
       if (d.random) random += 1;
     }
@@ -87,7 +90,7 @@ describe('learning', () => {
     v.learning.values.low = { amber: 100, violet: 0, explore: -100 };
     v.hunger = 30;
     let amber = 0;
-    for (let k = 0; k < 2000; k++) if (chooseAction(world, v, ['amber', 'explore']).action === 'amber') amber += 1;
+    for (let k = 0; k < 2000; k++) if (chooseAction(world, v, ['amber', 'explore'], []).action === 'amber') amber += 1;
     expect(amber / 2000).toBeGreaterThan(0.45);
     expect(amber / 2000).toBeLessThan(0.55);
   });
@@ -199,7 +202,7 @@ describe('learning', () => {
     v.task = { kind: 'idle', untilTick: world.tick };
     v.nextDecisionTick = world.tick;
     v.learning.pending = null;
-    const decision = chooseAction(world, v, ['amber', 'explore']);
+    const decision = chooseAction(world, v, ['amber', 'explore'], []);
     decision.action = 'explore';
     beginChoice(v, decision);
     v.task = { kind: 'explore', destination: 0, giveUpTick: world.tick + SEARCH_TICKS };
@@ -238,10 +241,13 @@ describe('learning', () => {
           if (c.action === hardy) late[policy][0]! += 1;
         });
         if (policy !== 'learning') continue;
+        // The network's values at each villager's last choice, for those who have eaten the hardy berry.
         for (const v of world.villagers) {
-          if (v.learning.tries.low[hardy] === 0) continue;
-          values.hardy += v.learning.values.low[hardy];
-          values.nourishing += v.learning.values.low[hardy === 'amber' ? 'violet' : 'amber'];
+          const d = v.learning.lastDecision;
+          if (!d || v.learning.tries.low[hardy] + v.learning.tries.high[hardy] === 0) continue;
+          const now = networkValues(v.learning, d.senses);
+          values.hardy += now[hardy];
+          values.nourishing += now[hardy === 'amber' ? 'violet' : 'amber'];
           values.n += 1;
         }
       }

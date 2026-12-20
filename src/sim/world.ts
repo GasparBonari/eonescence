@@ -21,6 +21,7 @@ import {
   Region,
   type BerryColour,
   type ChoicePolicy,
+  type Learner,
   type FoodPatch,
   type Memory,
   type RegionId,
@@ -39,6 +40,8 @@ export interface WorldOptions {
   policy?: ChoicePolicy;
   /** Villagers also learn from seeing neighbours fall ill. Always on in the app; false only for headless comparisons. */
   socialLearning?: boolean;
+  /** The network is the game's learner; 'table' is the old value table, kept for headless comparison only. */
+  learner?: Learner;
   /** Start The Long Dry instead of the sandbox. */
   challenge?: boolean;
 }
@@ -63,6 +66,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     roles,
     policy: options.policy ?? 'learning',
     socialLearning: options.socialLearning ?? true,
+    learner: options.learner ?? 'network',
     weather: 'normal',
     droughtLevel: 0,
     patches,

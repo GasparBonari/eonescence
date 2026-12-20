@@ -6,6 +6,7 @@ import type {
   ExperimentScenario,
   LoggedCommand,
   CommandResult,
+  ForageAction,
   ForageDecision,
   LearningUpdate,
   FoodKind,
@@ -14,6 +15,7 @@ import type {
   Task,
   Terrain,
   Traits,
+  ValueParts,
   ValueTable,
   VillagerEvent,
   WorldCommand,
@@ -94,7 +96,8 @@ export interface VillagerDetail {
   /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
   known: BerryColour[];
   learning: {
-    values: ValueTable;
+    /** What its network expects of each option right now, from what it senses now, and what each value is made of. */
+    now: { senses: number[]; values: Record<ForageAction, number>; parts: Record<ForageAction, ValueParts> };
     tries: ValueTable;
     /** Updates per value from seeing neighbours' meals. */
     seen: ValueTable;

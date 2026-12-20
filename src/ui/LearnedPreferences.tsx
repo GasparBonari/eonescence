@@ -1,13 +1,13 @@
-import { useId, useState } from 'react';
-import { FORAGE_ACTIONS, HUNGER_BANDS, hungerBand, type HungerBand } from '../sim';
+import { useId } from 'react';
+import { FORAGE_ACTIONS, type ForageAction } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import {
   ACTION_LABELS,
-  BAND_LABELS,
-  BAND_RANGES,
   berryRecord,
   choiceText,
   dayOf,
+  lessons,
+  partsText,
   preferenceSummary,
   signed,
   updateText,
@@ -19,9 +19,9 @@ const MIN_SCALE = 2;
 
 /**
  * What the villager has learned, in words first: a summary sentence, one
- * diverging bar per option (left worse, right better), its last food choice and
+ * diverging bar per option (left worse, right better) with what its network
+ * expects right now, what the best value is made of, its last food choice and
  * its latest lesson from a neighbour. Everything is read from the simulation.
- * Remount per villager (key) so the hunger level switch starts at "now".
  */
 export function LearnedPreferences({
   name,
@@ -34,20 +34,18 @@ export function LearnedPreferences({
 }) {
   const headingId = useId();
   const learning = detail.learning;
-  const { values, tries, seen, lastDecision, pending, updates, lastSeen, eaten } = learning;
-  const now = hungerBand(detail.hunger);
-  const [picked, setPicked] = useState<HungerBand | null>(null);
-  const band = picked ?? now;
+  const { now, tries, seen, lastDecision, pending, updates, lastSeen, eaten } = learning;
+  const options: ForageAction[] = [...detail.known, 'explore'];
 
-  // One scale for both hunger levels, so switching between them compares like with like.
   const scale = Math.max(
     MIN_SCALE,
-    ...HUNGER_BANDS.flatMap((b) =>
-      FORAGE_ACTIONS.filter((a) => tries[b][a] + seen[b][a] > 0).map((a) => Math.abs(values[b][a])),
-    ),
+    ...FORAGE_ACTIONS.filter((a) => lessons(learning, a) > 0).map((a) => Math.abs(now.values[a])),
   );
-  const ownTrips = FORAGE_ACTIONS.reduce((n, a) => n + tries[band][a], 0);
-  const mealsSeen = FORAGE_ACTIONS.reduce((n, a) => n + seen[band][a], 0);
+  const sum = (t: typeof tries, a: ForageAction) => t.low[a] + t.high[a];
+  const ownTrips = FORAGE_ACTIONS.reduce((n, a) => n + sum(tries, a), 0);
+  const mealsSeen = FORAGE_ACTIONS.reduce((n, a) => n + sum(seen, a), 0);
+  const tried = options.filter((a) => lessons(learning, a) > 0);
+  const best = tried.length ? tried.reduce((a, b) => (now.values[b] > now.values[a] ? b : a)) : null;
 
   const last = updates.at(-1);
   // The newest own update belongs to the last decision only if it came after it.
@@ -61,36 +59,28 @@ export function LearnedPreferences({
         <h3 id={headingId}>What {name} has learned</h3>
         <HowItLearnsButton className="link small" />
       </div>
-      <p className="learned-summary">{preferenceSummary(name, band, learning)}</p>
-
-      <div className="band-switch" role="group" aria-label="Hunger level">
-        {HUNGER_BANDS.map((b) => (
-          <button key={b} type="button" aria-pressed={b === band} title={BAND_RANGES[b]} onClick={() => setPicked(b)}>
-            {BAND_LABELS[b]}
-            {b === now && detail.alive ? ' · now' : ''}
-          </button>
-        ))}
-      </div>
+      <p className="learned-summary">{preferenceSummary(name, learning, options)}</p>
 
       <ul className="prefs">
         {FORAGE_ACTIONS.map((a) => {
-          const own = tries[band][a];
-          const watched = seen[band][a];
-          const tried = own + watched > 0;
-          const v = values[band][a];
-          const width = tried ? (Math.min(Math.abs(v), scale) / scale) * 50 : 0;
+          const own = sum(tries, a);
+          const watched = sum(seen, a);
+          const taught = own + watched > 0;
+          const v = now.values[a];
+          const width = taught ? (Math.min(Math.abs(v), scale) / scale) * 50 : 0;
+          const available = options.includes(a);
           const note =
             a === 'explore'
               ? own > 0
-                ? `Tried ${own} ${own === 1 ? 'time' : 'times'} at this hunger level`
-                : 'Not tried at this hunger level'
-              : berryRecord(eaten[a], watched);
+                ? `Tried ${own} ${own === 1 ? 'time' : 'times'}`
+                : 'Not tried yet'
+              : `${berryRecord(eaten[a], watched)}${available ? '' : ' · no site known now'}`;
           return (
             <li
               key={a}
-              className="pref"
+              className={available ? 'pref' : 'pref unavailable'}
               title={
-                tried
+                taught
                   ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'explore' ? '' : ` and ${watched} neighbours' meals seen`}`
                   : 'Not tried yet: counts as 0'
               }
@@ -107,15 +97,21 @@ export function LearnedPreferences({
                   />
                 )}
               </span>
-              <span className="pref-value">{tried ? signed(v) : '–'}</span>
+              <span className="pref-value">{taught ? signed(v) : '–'}</span>
               <span className="pref-note">{note}</span>
             </li>
           );
         })}
       </ul>
+      {best && detail.alive && (
+        <p className="value-parts" data-testid="value-parts">
+          {ACTION_LABELS[best]} {signed(now.values[best])} right now: {partsText(now.parts[best])}.
+        </p>
+      )}
       <p className="fine-print">
-        Bars show what {name} expects each choice to bring at this hunger level: right is better, left is worse. From{' '}
-        {ownTrips} of its own {ownTrips === 1 ? 'trip' : 'trips'} and {mealsSeen} neighbours&apos;{' '}
+        Bars show what {name}&apos;s network expects each choice to bring right now, from what it senses: hunger,
+        health, energy, the food sites it knows and whether the land is dry. Right is better, left is worse. Learned
+        from {ownTrips} of its own {ownTrips === 1 ? 'trip' : 'trips'} and {mealsSeen} neighbours&apos;{' '}
         {mealsSeen === 1 ? 'meal' : 'meals'} seen.
       </p>
 

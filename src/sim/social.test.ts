@@ -14,7 +14,7 @@ function placeAt(v: Villager, cell: number): void {
 
 /** Villager 3 eats; 4 stands close by, 5 just outside the notice radius. Everyone else is gone. */
 function scene(options: WorldOptions = {}) {
-  const world = createWorld('riverbend', options);
+  const world = createWorld('riverbend', { learner: 'table', ...options });
   const [eater, near, far] = [3, 4, 5].map((id) => world.villagers[id]!) as [Villager, Villager, Villager];
   for (const v of world.villagers) if (![3, 4, 5].includes(v.id)) v.alive = false;
   const here = cellAt(eater.x, eater.z);
@@ -48,6 +48,8 @@ function meal(
     hunger: 50,
     valid,
     values: { amber: 0, violet: 0, explore: 0 },
+    senses: [],
+    parts: null,
     action,
     random: false,
   });

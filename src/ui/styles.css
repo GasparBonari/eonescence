@@ -629,28 +629,6 @@ button.link.small {
   font-size: 0.9rem;
   line-height: 1.45;
 }
-.band-switch {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  margin-bottom: 10px;
-  border-radius: 8px;
-  background: var(--surface-raised);
-}
-.band-switch button {
-  font: inherit;
-  font-size: 0.78rem;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.band-switch button[aria-pressed='true'] {
-  background: #3a4448;
-  color: var(--text);
-}
 .prefs {
   list-style: none;
   margin: 0 0 8px;
@@ -708,6 +686,19 @@ button.link.small {
   grid-column: 2 / -1;
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+/* An option it can't choose right now (no site of that colour known). */
+.pref.unavailable .pref-name,
+.pref.unavailable .pref-value {
+  color: var(--text-muted);
+}
+.pref.unavailable .pref-bar span {
+  opacity: 0.5;
+}
+.value-parts {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 .card {
   margin-top: 10px;

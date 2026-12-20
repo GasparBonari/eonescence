@@ -2,6 +2,24 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 19: A neural network per villager ✅
+
+**Done** (details in DECISIONS.md)
+
+- Plan agreed with the user, in order: the neural network, then materials and building (wood and granaries, decided by villagers), then 3D models (free kits or our own), then release.
+- `src/sim/network.ts`: a one-hidden-layer ReLU network in plain arrays: `createNetwork`, `forward`, `train` (one gradient step for one output), `contributions` (exact split of a value per input).
+- Every villager learns with it: 10 senses from `sense(world, v)`, values for amber, violet and explore; social learning trains on the eater's senses. The old table remains as `learner: 'table'` for the headless comparison only. Engine version 12, brief revision 10.
+- Villager panel: values right now from the network, the largest parts of the best value and of each decision, no hunger-level switch. How it learns describes the network and shows the measured comparison with the table.
+- `npm run compare` has a section 6, network against table, and the summary carries it.
+
+**Verified**
+
+- `npm run check`: 82 unit tests (new: network starts at 0 and is seeded, training moves the right output, the split adds up exactly, it learns different values for different senses, senses stay in 0–1, own and neighbour training, save and load mid-run).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 19 browser tests (updated: the panel's summary and value parts, How it learns' network section).
+- `npm run compare` (20 seeds): network vs table: late harmful choices 4.1% / 4.0%; survivors normal 46.6 / 46.0, The Long Dry's weather 30.9 / 31.6; all within the spread between seeds. Learning vs random: normal 46.6 / 44.6; Long Dry weather 30.9 / 32.0.
+- `npm run balance`: 0 / 9 / 15 wins of 20 (no interventions / random / sensible plan).
+- Screenshots of the panel and How it learns at 1400×1000.
+
 ## 2026-12-20 · Session 18: World of the day, personal bests, share links ✅
 
 **Done** (details in DECISIONS.md)

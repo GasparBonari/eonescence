@@ -148,7 +148,7 @@ describe('traits change real rules', () => {
   });
 
   it('sociability sets how far away a neighbour falling ill is noticed', () => {
-    const world = createWorld('riverbend');
+    const world = createWorld('riverbend', { learner: 'table' });
     const eater = world.villagers[3]!;
     const plain = add(world, 'Plain');
     const sociable = add(world, 'Sociable', { sociability: 1.5 });
@@ -169,6 +169,8 @@ describe('traits change real rules', () => {
       hunger: 50,
       valid: ['amber', 'violet', 'explore'],
       values: { amber: 0, violet: 0, explore: 0 },
+      senses: [],
+      parts: null,
       action: hardy,
       random: false,
     });

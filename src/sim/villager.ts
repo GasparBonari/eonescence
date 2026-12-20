@@ -8,6 +8,7 @@ import {
   ENERGY_REST_GAIN_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
   FOOD_UTILITY_PER_HUNGER,
+  GRID_SIZE,
   HEALTH_RECOVERY_PER_DAY,
   HUNGER_PER_DAY,
   MEMORY_SIZE,
@@ -246,6 +247,40 @@ export function knownColours(world: World, v: Villager): BerryColour[] {
   );
 }
 
+/** What the villager senses when it chooses (SENSES order), each 0–1. */
+export function sense(world: World, v: Villager): number[] {
+  const here = currentCell(v);
+  const site = (colour: BerryColour) => {
+    let nearest: Memory | null = null;
+    let distance = Infinity;
+    for (const m of v.memory) {
+      const patch = world.patches[m.patchId];
+      if (patch?.kind !== colour || !worthVisiting(world, m)) continue;
+      const d = cellDistance(patch.cell, here);
+      if (d < distance || (d === distance && m.patchId < (nearest?.patchId ?? Infinity))) {
+        nearest = m;
+        distance = d;
+      }
+    }
+    if (!nearest) return { near: 0, hadFood: 0 };
+    return { near: 1 - Math.min(distance, GRID_SIZE) / GRID_SIZE, hadFood: nearest.portionsSeen > 0 ? 1 : 0 };
+  };
+  const amber = site('amber');
+  const violet = site('violet');
+  return [
+    v.hunger / 100,
+    Math.max(0, v.hunger - RECOVERY_MAX_HUNGER) / (100 - RECOVERY_MAX_HUNGER),
+    v.health / 100,
+    v.energy / 100,
+    amber.near,
+    violet.near,
+    amber.hadFood,
+    violet.hadFood,
+    world.droughtLevel,
+    v.memory.length / MEMORY_SIZE,
+  ];
+}
+
 export function validActions(world: World, v: Villager): ForageAction[] {
   return [...knownColours(world, v), 'explore'];
 }
@@ -296,7 +331,7 @@ function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) =
 export function startForaging(world: World, v: Villager): void {
   if (goToNearestSite(world, v, (p) => p.kind === 'drop')) return;
 
-  const decision = chooseAction(world, v, validActions(world, v));
+  const decision = chooseAction(world, v, validActions(world, v), sense(world, v));
   beginChoice(v, decision);
   if (decision.action === 'explore') {
     startExplore(world, v, world.tick + SEARCH_TICKS);

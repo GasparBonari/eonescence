@@ -14,8 +14,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
   ENGINE_VERSION,
+  HIDDEN_UNITS,
   HIGH_HUNGER,
   LEARNING_RATE,
+  NETWORK_LEARNING_RATE,
+  NETWORK_SOCIAL_LEARNING_RATE,
+  SENSES,
   RANDOM_TRY_CHANCE,
   SEARCH_TICKS,
   SOCIAL_LEARNING_RATE,
@@ -26,6 +30,7 @@ import {
   TRAIT_KEYS,
   createWorld,
   type ChoicePolicy,
+  type Learner,
   type Traits,
   type World,
 } from '../src/sim';
@@ -39,8 +44,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5. */
-const RUNS_PER_SEED = 12;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3. */
+const RUNS_PER_SEED = 15;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -78,8 +83,8 @@ interface ControlledRun {
   late: Window;
 }
 
-function controlled(seed: string, policy: ChoicePolicy): ControlledRun {
-  const world = createWorld(seed, { policy });
+function controlled(seed: string, policy: ChoicePolicy, learner: Learner = 'network'): ControlledRun {
+  const world = createWorld(seed, { policy, learner });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   const run: ControlledRun = { early: { harmful: 0, total: 0 }, late: { harmful: 0, total: 0 } };
@@ -100,10 +105,16 @@ function controlled(seed: string, policy: ChoicePolicy): ControlledRun {
 type TraitOutcome = { traits: Traits; alive: boolean };
 const traitOutcomes: Record<'normal' | 'longDry', TraitOutcome[][]> = { normal: [], longDry: [] };
 
-function survival(seed: string, policy: ChoicePolicy, longDry: boolean, socialLearning = true): number {
-  const world = createWorld(seed, { policy, socialLearning });
+function survival(
+  seed: string,
+  policy: ChoicePolicy,
+  longDry: boolean,
+  socialLearning = true,
+  learner: Learner = 'network',
+): number {
+  const world = createWorld(seed, { policy, socialLearning, learner });
   runDays(world, 30, undefined, longDry ? LONG_DRY_WEATHER : {});
-  if (policy === 'learning' && socialLearning)
+  if (policy === 'learning' && socialLearning && learner === 'network')
     traitOutcomes[longDry ? 'longDry' : 'normal'].push(
       world.villagers.map((v) => ({ traits: v.traits, alive: v.alive })),
     );
@@ -114,7 +125,7 @@ function survival(seed: string, policy: ChoicePolicy, longDry: boolean, socialLe
 
 interface DroughtRun {
   alive: number;
-  /** Per band and action ('hardy' | 'explore'): values of villagers who tried it, after the test. */
+  /** Per band and action ('hardy' | 'explore'): the values villagers had for it when choosing during the test. */
   values: Record<string, number[]>;
   /** Choices made while only the hardy berry was left, by band and action. */
   choices: Record<string, number>;
@@ -127,24 +138,14 @@ function droughtTest(seed: string, socialLearning = true): DroughtRun {
   runDays(world, DROUGHT_LEARN_DAYS);
   removeNourishing(world);
   const choices: Record<string, number> = {};
+  const values: Record<string, number[]> = {};
   runDays(world, DROUGHT_TEST_DAYS, (c) => {
     if (c.valid.length < 2) return; // forced search: no choice
     const key = `${c.band}/${c.action === hardy ? 'hardy' : c.action === 'explore' ? 'explore' : 'nourishing'}`;
     choices[key] = (choices[key] ?? 0) + 1;
+    (values[`${c.band}/hardy`] ??= []).push(c.values[hardy]);
+    (values[`${c.band}/explore`] ??= []).push(c.values.explore);
   });
-  const values: Record<string, number[]> = {};
-  for (const v of world.villagers) {
-    if (!v.alive) continue;
-    for (const band of ['low', 'high'] as const) {
-      for (const [label, action] of [
-        ['hardy', hardy],
-        ['explore', 'explore'],
-      ] as const) {
-        if (v.learning.tries[band][action] === 0) continue;
-        (values[`${band}/${label}`] ??= []).push(v.learning.values[band][action]);
-      }
-    }
-  }
   return { alive: alive(world), values, choices };
 }
 
@@ -193,6 +194,12 @@ const survivalRuns = SEEDS.map((seed) => ({
   longDry: { learning: survival(seed, 'learning', true), random: survival(seed, 'random', true) },
 }));
 const droughtRuns = SEEDS.map((seed) => ({ seed, ...droughtTest(seed) }));
+const tableRuns = SEEDS.map((seed) => ({
+  seed,
+  controlled: controlled(seed, 'learning', 'table'),
+  normal: survival(seed, 'learning', false, true, 'table'),
+  longDry: survival(seed, 'learning', true, true, 'table'),
+}));
 const socialRuns = SEEDS.map((seed) => ({
   seed,
   speed: { alone: learningSpeed(seed, false), social: learningSpeed(seed, true) },
@@ -221,7 +228,7 @@ out(
 );
 out();
 out(
-  `Settings: learning rate ${LEARNING_RATE}, random tries ${pct(RANDOM_TRY_CHANCE)}, high hunger band from ${HIGH_HUNGER}, a search gives up after ${SEARCH_TICKS / TICKS_PER_DAY} day. Learning and random villagers follow identical needs rules; only the choice of what to forage for differs. "±" is the standard deviation across seeds.`,
+  `Settings: each villager learns with its own neural network (${SENSES.length} senses, ${HIDDEN_UNITS} hidden ReLU units, one value per option), one gradient step per lesson at rate ${NETWORK_LEARNING_RATE} for its own meals and ${NETWORK_SOCIAL_LEARNING_RATE} for neighbours' meals; random tries ${pct(RANDOM_TRY_CHANCE)}; a search gives up after ${SEARCH_TICKS / TICKS_PER_DAY} day. "Less hungry" and "very hungry" split choices at hunger ${HIGH_HUNGER} for reporting. Learning and random villagers follow identical needs rules; only the choice of what to forage for differs. "±" is the standard deviation across seeds. Section 6 compares the network with the value table it replaced.`,
 );
 
 // 1
@@ -318,7 +325,7 @@ out();
 out('## 3. Drought test: only the hardy berry left');
 out();
 out(
-  `Learning villagers with equal access learn for ${DROUGHT_LEARN_DAYS} days, then every nourishing patch is removed for ${DROUGHT_TEST_DAYS} days, leaving the hardy berry (plentiful) and exploring, which can find nothing new. Values are those of surviving villagers who had tried that action in that hunger band at least once; untried values (still 0) are left out.`,
+  `Learning villagers with equal access learn for ${DROUGHT_LEARN_DAYS} days, then every nourishing patch is removed for ${DROUGHT_TEST_DAYS} days, leaving the hardy berry (plentiful) and exploring, which can find nothing new. Values are the ones villagers' networks gave each option at the moment of every choice during the test (n = choices).`,
 );
 out();
 const allValues = (key: string) => droughtRuns.flatMap((r) => r.values[key] ?? []);
@@ -344,7 +351,7 @@ out();
 out('## 4. What learning from neighbours adds');
 out();
 out(
-  `Part of how villagers learn, in the sandbox and The Long Dry. When a villager eats berries, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater's measured reward, at rate ${SOCIAL_LEARNING_RATE} (own meals: ${LEARNING_RATE}). Good meals and illness are both noticed. "With neighbours" is the game as played and the learning column of sections 1–3; "without" switches it off for this comparison only. Same seeds and rules otherwise.`,
+  `Part of how villagers learn, in the sandbox and The Long Dry. When a villager eats berries, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells train their own network on the eater's situation and measured reward for that berry, at rate ${NETWORK_SOCIAL_LEARNING_RATE} (own meals: ${NETWORK_LEARNING_RATE}). Good meals and illness are both noticed. "With neighbours" is the game as played and the learning column of sections 1–3; "without" switches it off for this comparison only. Same seeds and rules otherwise.`,
 );
 out();
 out('### Learning speed: harmful choices with equal access to both foods');
@@ -487,6 +494,60 @@ out(
   'A third holds about 17 villagers per seed, so a few points either way is within chance; the per-seed count shows how consistent a difference is.',
 );
 out();
+// ── 6. The network against the value table it replaced ─────────────────────
+
+const tableLate = tableRuns.map((r) => rate(r.controlled.late));
+const tablePooled = (pick: (r: (typeof tableRuns)[number]) => Window) => {
+  const ws = tableRuns.map(pick);
+  return ws.reduce((t, w) => t + w.harmful, 0) / ws.reduce((t, w) => t + w.total, 0);
+};
+const versusTable = (key: 'normal' | 'longDry') => {
+  const net = survivalRuns.map((r) => r[key].learning);
+  const table = tableRuns.map((r) => r[key]);
+  const d = net.map((x, i) => x - (table[i] ?? 0));
+  return { net, table, d };
+};
+out('## 6. The network against the value table it replaced');
+out();
+out(
+  `Until engine version 11 each villager learned a table of six values: one per option for hunger below ${HIGH_HUNGER} and ${HIGH_HUNGER}+, updated by value ← value + ${LEARNING_RATE} × (reward − value), ${SOCIAL_LEARNING_RATE} for neighbours' meals. Same seeds, rules, rewards and random tries; only the learner differs. "Network" is the game as played (sections 1–2).`,
+);
+out();
+out('| Measure | Value table | Network (as played) | Network minus table | Seeds better / same / worse with the network |');
+out('|---|---|---|---|---|');
+{
+  const netLate = learnLate;
+  const d = netLate.map((x, i) => x - (tableLate[i] ?? 0));
+  out(
+    `| Harmful choices, equal access, days ${LATE_FIRST_DAY}–${CONTROLLED_DAYS} | ${pct(tablePooled((r) => r.controlled.late))} | ${pct(pooled((r) => r.learning.late).rate)} | ${meanSd(d, (x) => num(x * 100, 1))} points | ${d.filter((x) => x < 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x > 0).length} |`,
+  );
+  out(
+    `| Harmful choices, equal access, days 1–${EARLY_LAST_DAY} | ${pct(tablePooled((r) => r.controlled.early))} | ${pct(pooled((r) => r.learning.early).rate)} | – | – |`,
+  );
+}
+for (const [label, key] of [
+  ['Survivors, normal weather', 'normal'],
+  ["Survivors, The Long Dry's weather", 'longDry'],
+] as const) {
+  const { net, table, d } = versusTable(key);
+  out(
+    `| ${label} | ${meanSd(table, (x) => x.toFixed(1))} | ${meanSd(net, (x) => x.toFixed(1))} | ${meanSd(d, (x) => num(x, 1))} | ${d.filter((x) => x > 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x < 0).length} |`,
+  );
+}
+out();
+out('<details><summary>Every seed</summary>');
+out();
+out('| Seed | Late harmful: table | network | Normal: table | network | Long Dry: table | network |');
+out('|---|---|---|---|---|---|---|');
+tableRuns.forEach((r, i) => {
+  const s = survivalRuns[i]!;
+  out(
+    `| ${r.seed} | ${pct(rate(r.controlled.late))} | ${pct(learnLate[i] ?? NaN)} | ${r.normal} | ${s.normal.learning} | ${r.longDry} | ${s.longDry.learning} |`,
+  );
+});
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -535,6 +596,21 @@ const summary = {
   },
   survival: { normal: survivalSummary('normal'), longDry: survivalSummary('longDry') },
   drought: { hardyShareLow: hardyShare('low'), hardyShareHigh: hardyShare('high'), highHunger: HIGH_HUNGER },
+  table: {
+    controlledLate: round(tablePooled((r) => r.controlled.late), 3),
+    survival: (['normal', 'longDry'] as const).map((key) => {
+      const { net, table, d } = versusTable(key);
+      return {
+        weather: key,
+        table: round(mean(table), 1),
+        network: round(mean(net), 1),
+        differenceSd: round(sd(d), 1),
+        better: d.filter((x) => x > 0).length,
+        same: d.filter((x) => x === 0).length,
+        worse: d.filter((x) => x < 0).length,
+      };
+    }),
+  },
   traits: (['normal', 'longDry'] as const).map((weather) => ({
     weather,
     rows: traitTable[weather].map((r) => ({

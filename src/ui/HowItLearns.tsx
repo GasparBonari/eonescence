@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
   FAILED_TRIP_PENALTY,
-  SOCIAL_LEARNING_RATE,
+  HIDDEN_UNITS,
+  NETWORK_LEARNING_RATE,
+  NETWORK_SOCIAL_LEARNING_RATE,
+  SENSES,
   SOCIAL_NOTICE_RADIUS,
-  HIGH_HUNGER,
-  LEARNING_RATE,
   RANDOM_TRY_CHANCE,
   REWARD_PER_HEALTH_LOST,
   REWARD_PER_HUNGER_REDUCED,
@@ -16,6 +17,7 @@ import { useAppStore } from '../state/store';
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const share = (x: number) => `${Math.round(x * 100)}%`;
+const one = (x: number) => x.toFixed(1);
 const weight = (x: number) => (x === 1 ? '' : `${x} × `);
 
 /** Learning vs random survival in words; "about the same" when the gap is inside the spread between seeds. */
@@ -23,6 +25,13 @@ function survivalPhrase(s: { learning: number; random: number; differenceSd: num
   const gap = s.learning - s.random;
   if (Math.abs(gap) < s.differenceSd) return 'about the same as random choosers';
   return gap > 0 ? `${gap.toFixed(1)} more than random choosers` : `${(-gap).toFixed(1)} fewer than random choosers`;
+}
+
+/** Network vs the old table in words; "about the same" when the gap is inside the spread between seeds. */
+function tablePhrase(s: { network: number; table: number; differenceSd: number }): string {
+  const gap = s.network - s.table;
+  if (Math.abs(gap) < s.differenceSd) return 'about the same';
+  return gap > 0 ? `${gap.toFixed(1)} more` : `${(-gap).toFixed(1)} fewer`;
 }
 
 /** With neighbours vs alone, counted per world: "fewer on 18 of 20 worlds, more on 2". */
@@ -59,6 +68,7 @@ export function HowItLearns() {
   const firstWindow = social.windows[0];
   const lastWindow = social.windows[social.windows.length - 1];
   const droughtWorse = dry.random - dry.learning >= dry.differenceSd;
+  const tableSimilar = S.table.survival.every((t) => Math.abs(t.network - t.table) < t.differenceSd);
   const socialWary =
     social.drought.hardyShareHigh < social.drought.hardyShareHighWithout &&
     social.drought.hardyShareLow < social.drought.hardyShareLowWithout;
@@ -85,15 +95,20 @@ export function HowItLearns() {
         <section>
           <h3>What each villager learns</h3>
           <p>
-            Every villager keeps its own small table: for being less hungry (below {HIGH_HUNGER}) and very hungry (
-            {HIGH_HUNGER}+), a value for seeking amber berries, violet berries, or exploring for something new. All
-            values start at 0. One berry is nourishing; the other is hardy (it keeps growing in a drought) but makes
-            villagers ill. Which is which changes from world to world, and nobody is told.
+            Every villager has its own small neural network. When it goes for food, the network takes{' '}
+            {SENSES.length} things it senses: its hunger (and how far above 50), health and energy; how near the
+            closest amber and violet sites it knows are, and whether they had food when it last saw them; how many food
+            sites it knows; and whether the land is dry. It passes them through {HIDDEN_UNITS} hidden units and gives a
+            value for seeking amber berries, violet berries, or exploring for something new. Every value starts at 0.
+          </p>
+          <p>
+            One berry is nourishing; the other is hardy (it keeps growing in a drought) but makes villagers ill. Which
+            is which changes from world to world, and nobody is told: it is never one of the senses.
           </p>
           <p>
             Villagers also learn from each other. When a villager eats berries, awake villagers within{' '}
-            {SOCIAL_NOTICE_RADIUS} cells move their own value for that berry towards the eater&apos;s reward, at{' '}
-            {SOCIAL_LEARNING_RATE} instead of {LEARNING_RATE}. They notice good meals and illness alike.
+            {SOCIAL_NOTICE_RADIUS} cells train their own network on the eater&apos;s situation and reward, at{' '}
+            {NETWORK_SOCIAL_LEARNING_RATE} instead of {NETWORK_LEARNING_RATE}. They notice good meals and illness alike.
           </p>
           <p>
             Only the choice of <em>what</em> to seek is learned. <em>When</em> to eat, rest or wander comes from fixed
@@ -115,16 +130,21 @@ export function HowItLearns() {
             {REWARD_PER_HUNGER_REDUCED + REWARD_PER_URGENT_HUNGER_REDUCED} a point above {URGENT_HUNGER}
             <br />
             (−{FAILED_TRIP_PENALTY} more if the food was gone or a search found nothing)
-            <br />
-            value ← value + {LEARNING_RATE} × (reward − value)
+          </p>
+          <p>
+            Then one small step of training moves the network&apos;s value for the choice it made, in that situation,
+            towards the reward (rate {NETWORK_LEARNING_RATE}). The other values can shift a little too, because all
+            three share the hidden units.
           </p>
           <p className="muted">
             Hunger costs more above {URGENT_HUNGER} because health stops recovering there: a meal matters more the
             closer a villager is to starving, even if it makes them ill.
           </p>
           <p className="muted">
-            Technically: tabular Q-learning in bandit form (no discounting), with ε-greedy exploration. The villager
-            panel shows each decision and the value it changed.
+            Technically: a contextual bandit whose values come from a one-hidden-layer ReLU network, trained online
+            by stochastic gradient descent on squared error, with ε-greedy exploration. With the hidden units that
+            are active, a value is exactly a sum of one part per sense plus a baseline: the villager panel shows those
+            parts for each decision and the value it changed.
           </p>
         </section>
 
@@ -143,9 +163,9 @@ export function HowItLearns() {
               choices counted).
             </li>
             <li>
-              <strong>Survival</strong> after {S.days} days without help: {normal.learning} of 50 in normal weather,{' '}
-              {survivalPhrase(normal)} ({normal.random}); {dry.learning} in The Long Dry&apos;s weather,{' '}
-              {survivalPhrase(dry)} ({dry.random}).
+              <strong>Survival</strong> after {S.days} days without help: {one(normal.learning)} of 50 in normal weather,{' '}
+              {survivalPhrase(normal)} ({one(normal.random)}); {one(dry.learning)} in The Long Dry&apos;s weather,{' '}
+              {survivalPhrase(dry)} ({one(dry.random)}).
             </li>
             <li>
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
@@ -153,6 +173,33 @@ export function HowItLearns() {
               when very hungry; the rest of the time they kept looking.
             </li>
           </ul>
+        </section>
+
+        <section data-testid="network-result">
+          <h3>Against the simpler table it replaced</h3>
+          <p className="muted">
+            Until engine version 11 each villager learned six numbers: one per option, for hunger below and above 60.
+            Same {S.seeds} worlds and rules, only the learner changed:
+          </p>
+          <ul>
+            <li>
+              <strong>Harmful choices</strong> on days {c.lateDays}, with both foods available:{' '}
+              {pct(c.learning.late)} with the network, {pct(S.table.controlledLate)} with the table.
+            </li>
+            {S.table.survival.map((t) => (
+              <li key={t.weather}>
+                <strong>Survival, {t.weather === 'normal' ? 'normal weather' : 'The Long Dry’s weather'}</strong>:{' '}
+                {one(t.network)} with the network, {one(t.table)} with the table: {tablePhrase(t)} (better on {t.better} of{' '}
+                {S.seeds} worlds, worse on {t.worse}).
+              </li>
+            ))}
+          </ul>
+          {tableSimilar && (
+            <p>
+              The network does not measurably beat the table yet. It weighs more of what a villager senses, explains
+              each value, and can take on new choices as the world grows.
+            </p>
+          )}
         </section>
 
         <section data-testid="social-learning-result">
@@ -172,7 +219,7 @@ export function HowItLearns() {
             {social.survival.map((s) => (
               <li key={s.weather}>
                 <strong>Survival, {s.weather === 'normal' ? 'normal weather' : 'The Long Dry’s weather'}</strong>:{' '}
-                {s.social} with neighbours, {s.alone} without; {socialSurvivalPhrase(s, S.seeds)}.
+                {one(s.social)} with neighbours, {one(s.alone)} without; {socialSurvivalPhrase(s, S.seeds)}.
               </li>
             ))}
             <li>
@@ -209,7 +256,9 @@ export function HowItLearns() {
               Villagers learn from what they eat and from the meals they see neighbours eat. They never tell each other
               anything.
             </li>
-            <li>Values are noisy, and the very-hungry row is rarely used until food runs short.</li>
+            <li>
+              Each network learns from a few dozen trips and the meals it sees in a lifetime, so its values are noisy.
+            </li>
             <li>
               This is one simulated world with hand-set rules. The results describe these rules, not real animals or
               people.

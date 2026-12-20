@@ -14,6 +14,9 @@ import {
   createWorld,
   isOver,
   knownColours,
+  networkValues,
+  sense,
+  valueParts,
   step,
   worldStats,
   type Activity,
@@ -91,7 +94,14 @@ function patchInfo(w: World, id: number): PatchInfo {
 }
 
 function detailOf(w: World, v: Villager): VillagerDetail {
-  const { values, tries, seen, lastDecision, pending, updates, lastSeen, eaten } = v.learning;
+  const { tries, seen, lastDecision, pending, updates, lastSeen, eaten } = v.learning;
+  const senses = sense(w, v);
+  const values = networkValues(v.learning, senses);
+  const parts = {
+    amber: valueParts(v.learning, senses, 'amber'),
+    violet: valueParts(v.learning, senses, 'violet'),
+    explore: valueParts(v.learning, senses, 'explore'),
+  };
   return structuredClone({
     id: v.id,
     alive: v.alive,
@@ -106,7 +116,16 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     memory: v.memory,
     events: v.events,
     known: knownColours(w, v),
-    learning: { values, tries, seen, lastDecision, pending: pending !== null, updates, lastSeen, eaten },
+    learning: {
+      now: { senses, values, parts },
+      tries,
+      seen,
+      lastDecision,
+      pending: pending !== null,
+      updates,
+      lastSeen,
+      eaten,
+    },
   });
 }
 
