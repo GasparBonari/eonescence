@@ -10,8 +10,8 @@ import { startRainBurst } from './challenge';
 import { Cell, cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
 import { TRAIT_KEYS } from './types';
-import type { LoggedCommand, Traits, World, WorldCommand } from './types';
-import { addCreatedVillager } from './world';
+import type { LoggedCommand, Looks, Traits, World, WorldCommand } from './types';
+import { CLOTHING_COLOURS, HAIR_COLOURS, addCreatedVillager } from './world';
 import { currentCell, record, regionAt, remember } from './villager';
 
 export type PlacementProblem =
@@ -31,6 +31,7 @@ export type CommandProblem =
   | 'nameTooLong'
   | 'nameTaken'
   | 'traitOutOfRange'
+  | 'looksOutOfRange'
   | 'villagerLimit';
 
 export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
@@ -54,8 +55,11 @@ export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   nameTooLong: `Names can be up to ${VILLAGER_NAME_MAX_LENGTH} characters.`,
   nameTaken: 'Someone in Riverbend already has that name.',
   traitOutOfRange: `Traits go from ${TRAIT_MIN} to ${TRAIT_MAX}.`,
+  looksOutOfRange: 'Pick one of the colours shown.',
   villagerLimit: `Up to ${MAX_CREATED_VILLAGERS} villagers can be added to one world.`,
 };
+
+const validIndex = (x: number, count: number) => Number.isInteger(x) && x >= 0 && x < count;
 
 /** Why a new villager can't be added, or null if it can. The UI checks names with the same rule. */
 export function newVillagerProblem(
@@ -63,6 +67,7 @@ export function newVillagerProblem(
   createdCount: number,
   name: string,
   traits: Traits,
+  looks?: Looks,
 ): CommandProblem | null {
   const trimmed = name.trim();
   if (trimmed.length === 0) return 'nameMissing';
@@ -72,6 +77,8 @@ export function newVillagerProblem(
   for (const value of TRAIT_KEYS.map((key) => traits[key])) {
     if (!(value >= TRAIT_MIN && value <= TRAIT_MAX)) return 'traitOutOfRange';
   }
+  if (looks && !(validIndex(looks.clothing, CLOTHING_COLOURS) && validIndex(looks.hair, HAIR_COLOURS)))
+    return 'looksOutOfRange';
   if (createdCount >= MAX_CREATED_VILLAGERS) return 'villagerLimit';
   return null;
 }
@@ -176,9 +183,10 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
         world.villagers.filter((v) => v.created).length,
         command.name,
         command.traits,
+        command.looks,
       );
       if (problem) return { ok: false, problem };
-      addCreatedVillager(world, command.name.trim(), command.traits);
+      addCreatedVillager(world, command.name.trim(), command.traits, command.looks);
       break;
     }
   }

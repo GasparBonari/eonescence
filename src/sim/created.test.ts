@@ -58,6 +58,15 @@ describe('creating a villager', () => {
     expect(tryAdd('Ottilie', { stamina: 0.4 })).toEqual({ ok: false, problem: 'traitOutOfRange' });
     expect(tryAdd('Ottilie', { curiosity: Number.NaN })).toEqual({ ok: false, problem: 'traitOutOfRange' });
     expect(tryAdd('Ottilie', { restfulness: 1.6 })).toEqual({ ok: false, problem: 'traitOutOfRange' });
+    for (const looks of [
+      { clothing: 8, hair: 0 },
+      { clothing: 0, hair: -1 },
+      { clothing: 1.5, hair: 0 },
+    ])
+      expect(applyCommand(world, { type: 'addVillager', name: 'Ottilie', traits: AVERAGE, looks })).toEqual({
+        ok: false,
+        problem: 'looksOutOfRange',
+      });
     expect(world.commandLog).toEqual([]);
 
     for (let k = 0; k < MAX_CREATED_VILLAGERS; k++) add(world, `Newcomer ${k}`);
@@ -70,6 +79,14 @@ describe('creating a villager', () => {
       problem: 'sandboxOnly',
     });
     expect(challenge.villagers).toHaveLength(VILLAGER_COUNT);
+  });
+
+  it('wears the chosen colours, or colours from its id when none were chosen (older saves)', () => {
+    const world = createWorld('riverbend');
+    applyCommand(world, { type: 'addVillager', name: 'Ottilie', traits: AVERAGE, looks: { clothing: 5, hair: 2 } });
+    expect(world.villagers.at(-1)).toMatchObject({ clothing: 5, hair: 2 });
+    const plain = add(world, 'Plain');
+    expect(plain).toMatchObject({ clothing: plain.id % 8, hair: plain.id % 5 });
   });
 
   it('gives generated villagers varied traits, every one within the generated range', () => {

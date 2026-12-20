@@ -16,9 +16,13 @@ import {
   WANDER_UTILITY,
   newVillagerProblem,
   type CommandProblem,
+  type Looks,
   type Traits,
 } from '../sim';
+import { CLOTHING, CLOTHING_NAMES, HAIR, HAIR_NAMES } from '../scene/palette';
 import { useAppStore } from '../state/store';
+import { forgetCharacter, loadCharacters, rememberCharacter, type SavedCharacter } from '../storage/characters';
+import { personalityText } from './describe';
 
 const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1 };
 const cells = (x: number) => `${Math.round(x)} ${Math.round(x) === 1 ? 'cell' : 'cells'}`;
@@ -52,7 +56,7 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
       ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MIN,
     )}.`,
     sociability: `Learns from neighbours' meals up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)}.`,
-    restfulness: `Stops wandering to rest ${restText(traits.restfulness)}. Others: below ${Math.round(
+    restfulness: `Stops wandering to rest ${restText(traits.restfulness)}. Others: ${Math.round(
       restStopEnergy(GENERATED_TRAIT_MIN),
     )}–${Math.round(restStopEnergy(GENERATED_TRAIT_MAX))}.`,
   };
@@ -65,7 +69,49 @@ const TRAITS: { key: keyof Traits; label: string }[] = [
   { key: 'restfulness', label: 'Restfulness' },
 ];
 
-/** Sandbox dialog: name a villager, set four traits, and add it to the running world. */
+/** Two colour radio groups: clothing and hair, from the scene's own palette. */
+function LooksPicker({ looks, onChange }: { looks: Looks; onChange: (looks: Looks) => void }) {
+  const groups = [
+    { key: 'clothing', legend: 'Clothing', colours: CLOTHING, names: CLOTHING_NAMES },
+    { key: 'hair', legend: 'Hair', colours: HAIR, names: HAIR_NAMES },
+  ] as const;
+  return (
+    <>
+      {groups.map(({ key, legend, colours, names }) => (
+        <fieldset className="looks" key={key}>
+          <legend>{legend}</legend>
+          {colours.map((colour, i) => (
+            <label className="swatch" key={colour} title={names[i]}>
+              <input
+                type="radio"
+                name={`looks-${key}`}
+                aria-label={names[i]}
+                checked={looks[key] === i}
+                onChange={() => onChange({ ...looks, [key]: i })}
+              />
+              <span style={{ background: colour }} aria-hidden="true" />
+            </label>
+          ))}
+        </fieldset>
+      ))}
+    </>
+  );
+}
+
+/** A saved villager's colours, small. */
+function LooksBadge({ looks }: { looks: Looks }) {
+  return (
+    <span className="looks-badge" aria-hidden="true">
+      <span style={{ background: HAIR[looks.hair] }} />
+      <span style={{ background: CLOTHING[looks.clothing] }} />
+    </span>
+  );
+}
+
+/**
+ * Sandbox dialog: bring back one of your saved villagers, or name a new one,
+ * choose its colours and four traits, and add it to the running world.
+ */
 export function CreateVillager() {
   const open = useAppStore((s) => s.createVillagerOpen);
   const setOpen = useAppStore((s) => s.setCreateVillagerOpen);
@@ -74,40 +120,61 @@ export function CreateVillager() {
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
   const [traits, setTraits] = useState<Traits>(AVERAGE);
+  const [chosenLooks, setLooks] = useState<Looks | null>(null);
+  const [saved, setSaved] = useState<SavedCharacter[]>([]);
   const [problem, setProblem] = useState<CommandProblem | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   const villagers = world?.villagers ?? [];
   const added = villagers.filter((v) => v.created).length;
   const effects = traitEffects(traits);
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.showModal();
+      void loadCharacters().then(setSaved);
+    }
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  // Until the player picks, a different outfit for each new villager in this world.
+  const looks = chosenLooks ?? { clothing: villagers.length % CLOTHING.length, hair: villagers.length % HAIR.length };
+
+  const here = new Set(villagers.map((v) => v.name.toLowerCase()));
+  const away = saved.filter((c) => !here.has(c.name.toLowerCase()));
+
+  /** Adds a villager and keeps it in Your villagers. Returns false if refused. */
+  const join = (who: { name: string; traits: Traits; looks: Looks }) => {
     const local = newVillagerProblem(
       villagers.map((v) => v.name),
       added,
-      name,
-      traits,
+      who.name,
+      who.traits,
+      who.looks,
     );
     if (local) {
       setProblem(local);
-      return;
+      return Promise.resolve(false);
     }
     setBusy(true);
-    void addVillager(name, traits).then((refused) => {
+    return addVillager(who.name, who.traits, who.looks).then((refused) => {
       setBusy(false);
       setProblem(refused);
-      if (!refused) {
-        setName('');
-        setTraits(AVERAGE);
-      }
+      if (refused) return false;
+      void rememberCharacter({ ...who, name: who.name.trim(), savedAt: Date.now() }).then(setSaved);
+      return true;
+    });
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void join({ name, traits, looks }).then((ok) => {
+      if (!ok) return;
+      setName('');
+      setTraits(AVERAGE);
+      setLooks(null);
     });
   };
 
@@ -128,9 +195,48 @@ export function CreateVillager() {
             ✕
           </button>
         </header>
+
+        {away.length > 0 && (
+          <section aria-labelledby="bring-back-title" className="bring-back">
+            <h3 id="bring-back-title">Bring back one of your villagers</h3>
+            <p className="muted">
+              Kept in this browser. They join knowing nothing: which berry is harmful changes from world to world.
+            </p>
+            <ul>
+              {away.map((c) => (
+                <li key={c.name}>
+                  <LooksBadge looks={c.looks} />
+                  <span className="saved-name">
+                    <strong>{c.name}</strong> <span className="muted">{personalityText(c.traits)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="primary small"
+                    disabled={busy}
+                    aria-label={`Bring back ${c.name}`}
+                    onClick={() => void join(c)}
+                  >
+                    Bring back
+                  </button>
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label={`Forget ${c.name}`}
+                    onClick={() => void forgetCharacter(c.name).then(setSaved)}
+                  >
+                    Forget
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <h3>Or create a new one</h3>
+          </section>
+        )}
+
         <p className="muted">
           Your villager joins at the plaza, moves into a cottage and knows the berry sites near it, like everyone else.
-          It learns which berry to seek from scratch. Each trait changes one rule; 1 is the village norm.
+          It learns which berry to seek from scratch. Each trait changes one rule; 1 is the village norm. It is kept in
+          this browser, so you can bring it into other worlds.
         </p>
 
         <label className="field">
@@ -148,6 +254,8 @@ export function CreateVillager() {
             }}
           />
         </label>
+
+        <LooksPicker looks={looks} onChange={setLooks} />
 
         {TRAITS.map(({ key, label }) => (
           <div className="trait" key={key}>

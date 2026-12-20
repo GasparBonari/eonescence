@@ -1168,6 +1168,118 @@ button.link.small {
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+.looks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.looks legend {
+  float: left;
+  width: 6.5rem;
+  margin-right: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+.swatch {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+.swatch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.swatch span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+.swatch input:checked + span {
+  box-shadow: 0 0 0 2px var(--mint);
+}
+.swatch input:focus-visible + span {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+.looks-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+}
+.looks-badge span:first-child {
+  width: 8px;
+  height: 5px;
+  border-radius: 4px 4px 0 0;
+}
+.looks-badge span:last-child {
+  width: 12px;
+  height: 9px;
+  border-radius: 3px 3px 1px 1px;
+}
+.bring-back {
+  display: grid;
+  gap: 8px;
+}
+.bring-back h3,
+.bring-back p {
+  margin: 0;
+}
+.bring-back h3:last-child {
+  margin-top: 10px;
+}
+.bring-back ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.bring-back li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.saved-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.your-villagers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  font-size: 0.85rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--mint);
+}
+.chip:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
 .form-problem {
   min-height: 1.2em;
   margin: 0 !important;

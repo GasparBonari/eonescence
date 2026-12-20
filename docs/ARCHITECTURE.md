@@ -10,7 +10,7 @@ src/
   scene/      React Three Fiber scene: terrain, villagers, lights, camera.
   ui/         HTML overlay: panels, controls, keyboard shortcuts, loading and error screens.
   generated/  Written by scripts (do not edit): the How it learns numbers from `npm run compare`.
-  storage/    IndexedDB autosave (one slot).
+  storage/    IndexedDB autosave (one slot) and Your villagers.
 scripts/      Node tools: `compare` and `balance` (headless, through Vite's module runner) and
               `bench` (drives the production build in Chrome with Playwright).
 e2e/          Playwright browser tests.
@@ -54,6 +54,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 - **React state** holds only slow-changing UI data (static world, patches, stats, selected villager's detail, pause, speed, tool). Per-frame positions, portions and drought level never go through React.
 - **The selected villager** gets a full detail record in every snapshot (needs, task, remaining route, scores, memory, events, learned values, last decision and recent updates). Everyone else is just `x, z, activity`.
 - **Saves**: the worker writes the whole world to IndexedDB (`src/storage/saves.ts`) every 10 s, on pause and when a challenge ends. On start it resumes the save if the seed and mode match the URL. Problems come back as a `notice` message, shown on the world card.
+- **Your villagers**: the main thread keeps the name, traits and looks of every created villager (up to 10) under a second key in the same IndexedDB store (`src/storage/characters.ts`), so Create a villager can bring them into another world. Never their learning: berry roles differ between worlds. `addVillager` takes optional `looks`; without them, colours follow the id, so older saves replay unchanged.
 - **Experiments**: the worker clones the world into branches A and B (`forkBranch`) and steps both instead of the main world, which waits unchanged. It sends `experimentSnapshot` messages with both branches' positions and one sample per simulated day for the chart strip. Experiments aren't saved.
 - **World commands** go through `sendWorldCommand`, which resolves with the worker's result, so rejected placements can show their reason.
 

@@ -25,6 +25,7 @@ import {
   type Memory,
   type RegionId,
   type Terrain,
+  type Looks,
   type Traits,
   type Villager,
   type World,
@@ -194,7 +195,7 @@ function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatc
  * the one random extra site, so no random draws are taken from existing
  * streams. Its own streams are new, named by its id. Validation is in commands.ts.
  */
-export function addCreatedVillager(world: World, name: string, traits: Traits): Villager {
+export function addCreatedVillager(world: World, name: string, traits: Traits, looks?: Looks): Villager {
   const { terrain } = world;
   const id = world.villagers.length;
   const residents = terrain.cottages.map((_, home) => world.villagers.filter((v) => v.home === home).length);
@@ -207,8 +208,9 @@ export function addCreatedVillager(world: World, name: string, traits: Traits): 
   const villager: Villager = {
     id,
     name,
-    clothing: id % CLOTHING_COLOURS,
-    hair: id % HAIR_COLOURS,
+    // Without chosen looks (saves from before looks could be chosen), colours follow the id.
+    clothing: looks?.clothing ?? id % CLOTHING_COLOURS,
+    hair: looks?.hair ?? id % HAIR_COLOURS,
     traits: { ...traits },
     created: true,
     home,

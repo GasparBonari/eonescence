@@ -33,5 +33,8 @@ export const BREAD = '#e9c27f';
 export const CLOTHING = ['#c8553d', '#3d6fb8', '#e0a43a', '#6a4c93', '#2f9e7a', '#d97a9c', '#8a6a4a', '#4f7a8c'];
 /** Hair colours, indexed by Villager.hair (HAIR_COLOURS entries). */
 export const HAIR = ['#a5512a', '#3b2a1e', '#d8b46a', '#6b4630', '#1f1a17'];
+/** Names for the colours above, for the Create a villager swatches. */
+export const CLOTHING_NAMES = ['Brick', 'Blue', 'Mustard', 'Plum', 'Green', 'Rose', 'Brown', 'Slate'];
+export const HAIR_NAMES = ['Auburn', 'Dark brown', 'Blond', 'Brown', 'Black'];
 export const SKIN = ['#f1c7a0', '#d9a477', '#b5835a', '#8d5f3e'];
 export const TROUSERS = '#4a3b2c';

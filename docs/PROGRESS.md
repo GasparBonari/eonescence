@@ -2,6 +2,20 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-20 · Session 15: Your own character ✅
+
+**Done**
+
+- Create a villager: choose clothing and hair colours (swatches from the scene's palette).
+- The world card lists your villagers; a button finds and follows each one.
+- Your villagers are kept in the browser (IndexedDB, up to 10) and can be brought back into any sandbox world, or forgotten. They come back without what they learned, and the dialog says why.
+
+**Verified**
+
+- `npm run check`: 68 unit tests (new: chosen colours, colours out of range refused, colours from the id without a choice). `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 16 browser tests (new: colours, Find from the world card, Bring back in a new world).
+- Screenshots at 1440×900: the dialog with colours, the Yours chip, and Bring back in a new world.
+- No rule changed, so `compare` and `balance` were not rerun.
+
 ## 2026-12-20 · Session 14: Different personalities ✅
 
 **Done**

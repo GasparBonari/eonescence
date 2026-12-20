@@ -2,6 +2,16 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-20 · Your own character
+
+| Change                                                                                                                                                                                 | Reason                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a villager offers clothing and hair colours from the scene's palette. `addVillager` takes optional `looks`; without them a created villager's colours follow its id, as before. | Optional, so saves and recorded runs from engine version 11 replay unchanged and no version bump was needed.                            |
+| The world card lists your villagers ("Yours"); each button selects and follows one.                                                                                                    | The roadmap asked for a way to jump back to your character.                                                                             |
+| Your villagers (name, traits, looks; up to 10, newest first) are kept in this browser, and Create a villager can bring one into any sandbox world. What they learned is not kept.      | Which berry is harmful is drawn per world, so carrying learned values over would teach a villager the wrong lesson. The dialog says so. |
+
+No simulation rule changed, so `compare` and `balance` were not rerun.
+
 ## 2026-12-20 · Different personalities (brief revision 6)
 
 | Change                                                                                                                                                                                                          | Reason                                                                                                                                       |

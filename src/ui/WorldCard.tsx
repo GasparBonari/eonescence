@@ -1,4 +1,5 @@
 import { CHALLENGE_DAYS, CHALLENGE_SURVIVORS_NEEDED, MAX_CREATED_VILLAGERS } from '../sim';
+import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
 import { challengeWeatherText, dayOf } from './describe';
@@ -18,7 +19,9 @@ export function WorldCard() {
   const startWorld = useAppStore((s) => s.startWorld);
   const startExperiment = useAppStore((s) => s.startExperiment);
   const setCreateVillagerOpen = useAppStore((s) => s.setCreateVillagerOpen);
+  const follow = useAppStore((s) => s.follow);
   if (!stats || !world) return null;
+  const yours = world.villagers.filter((v) => v.created);
   const { food, regrowth } = stats;
   const lost = stats.total - stats.alive;
   const drought = stats.weather === 'drought';
@@ -61,6 +64,26 @@ export function WorldCard() {
             ? `Drought · ${regrowthText}`
             : 'Normal rainfall · full regrowth'}
       </p>
+      {yours.length > 0 && (
+        <div className="your-villagers" role="group" aria-label="Your villagers">
+          <span className="muted">Yours</span>
+          {yours.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              className="chip"
+              aria-label={`Find ${v.name}`}
+              onClick={() => follow(v.id)}
+            >
+              <span className="looks-badge" aria-hidden="true">
+                <span style={{ background: HAIR[v.hair] }} />
+                <span style={{ background: CLOTHING[v.clothing] }} />
+              </span>
+              {v.name}
+            </button>
+          ))}
+        </div>
+      )}
       <p className="notice">
         Each villager learns which berry to seek from its own meals and from the meals it sees neighbours eat. When to
         eat, rest or wander is rule-based. <HowItLearnsButton className="link inline" />
@@ -80,7 +103,7 @@ export function WorldCard() {
             <button type="button" className="primary small" onClick={() => startWorld(world.seed, 'challenge')}>
               Play The Long Dry
             </button>
-            {world.villagers.filter((v) => v.created).length < MAX_CREATED_VILLAGERS && (
+            {yours.length < MAX_CREATED_VILLAGERS && (
               <button type="button" className="link" onClick={() => setCreateVillagerOpen(true)}>
                 Create a villager
               </button>

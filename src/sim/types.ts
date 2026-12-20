@@ -129,6 +129,12 @@ export interface Traits {
   restfulness: number;
 }
 
+/** A created villager's colours: indices into the renderer's clothing and hair palettes. */
+export interface Looks {
+  clothing: number;
+  hair: number;
+}
+
 export const TRAIT_KEYS: readonly (keyof Traits)[] = ['curiosity', 'stamina', 'sociability', 'restfulness'];
 
 export interface Villager {
@@ -259,7 +265,7 @@ export type WorldCommand =
   /** Challenge only: normal regrowth for two days. */
   | { type: 'rainBurst' }
   /** Sandbox only: a villager made by the player joins at the plaza. */
-  | { type: 'addVillager'; name: string; traits: Traits };
+  | { type: 'addVillager'; name: string; traits: Traits; looks?: Looks };
 
 /** Progress through The Long Dry. */
 export interface ChallengeState {

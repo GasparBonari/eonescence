@@ -13,6 +13,7 @@ import {
   type ChallengeState,
   type CommandProblem,
   type LoggedCommand,
+  type Looks,
   type Traits,
   type Weather,
   type WorldStats,
@@ -73,7 +74,9 @@ interface AppState {
   createVillagerOpen: boolean;
   setCreateVillagerOpen: (open: boolean) => void;
   /** Adds a villager made by the player, then selects and follows it. Resolves with the reason if refused. */
-  addVillager: (name: string, traits: Traits) => Promise<CommandProblem | null>;
+  addVillager: (name: string, traits: Traits, looks: Looks) => Promise<CommandProblem | null>;
+  /** Selects and follows a villager (Your villagers). */
+  follow: (id: number) => void;
 
   startExperiment: () => void;
   restartExperiment: () => void;
@@ -128,8 +131,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setHowItLearnsOpen: (howItLearnsOpen) => set({ howItLearnsOpen }),
   createVillagerOpen: false,
   setCreateVillagerOpen: (createVillagerOpen) => set({ createVillagerOpen }),
-  addVillager: async (name, traits) => {
-    const result = await sendWorldCommand({ type: 'addVillager', name, traits });
+  addVillager: async (name, traits, looks) => {
+    const result = await sendWorldCommand({ type: 'addVillager', name, traits, looks });
     if (!result.ok) return result.problem;
     // The worker sends the new villager before the command's result, so it is already in the list.
     const villagers = get().world?.villagers ?? [];
@@ -211,6 +214,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ following: true });
   },
   setFollowing: (following) => set({ following }),
+  follow: (id) => {
+    get().select(id);
+    set({ following: true });
+  },
   setTool: (tool) => set({ tool, placementCell: null }),
   movePlacement: (di, dj) => {
     const { world, placementCell } = get();
