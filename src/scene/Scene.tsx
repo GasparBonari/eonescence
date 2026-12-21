@@ -4,8 +4,9 @@ import { Suspense } from 'react';
 import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore } from '../state/store';
 import type { StaticWorld } from '../worker/protocol';
-import { Bridge, Cottages, Mill } from './Buildings';
+import { Bridge, Mill } from './Buildings';
 import { Granary } from './Granary';
+import { Plots, Tents } from './Homes';
 import { CameraRig } from './CameraRig';
 import { ExperimentBranch } from './ExperimentBranch';
 import { Fields } from './Fields';
@@ -20,6 +21,7 @@ import { Terrain } from './Terrain';
 import { Vegetation } from './Vegetation';
 import { Villagers } from './Villagers';
 import { Water } from './Water';
+import { Weather } from './Weather';
 
 const SHADOW_EXTENT = 32;
 
@@ -58,13 +60,15 @@ export function WorldContent({ world }: { world: StaticWorld }) {
       <Terrain terrain={world.terrain} seed={world.seed} />
       <Water terrain={world.terrain} seed={world.seed} />
       <Bridge terrain={world.terrain} />
-      <Cottages terrain={world.terrain} />
+      <Tents terrain={world.terrain} />
+      <Plots terrain={world.terrain} />
       <Mill terrain={world.terrain} />
       <Fields terrain={world.terrain} seed={world.seed} />
       <Granary terrain={world.terrain} />
       <Vegetation terrain={world.terrain} seed={world.seed} />
       <Food />
       <Villagers />
+      <Weather seed={world.seed} />
     </Suspense>
   );
 }

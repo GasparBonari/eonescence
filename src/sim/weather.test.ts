@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { known, planFor } from './activity';
+import { applyCommand } from './commands';
+import {
+  CLOUDS_TICKS,
+  COTTAGE_CAPACITY,
+  COTTAGE_WOOD,
+  FIRST_SKY_EVENT_DAY,
+  STORM_TICKS,
+  TENT_CAPACITY,
+  TICKS_PER_DAY,
+} from './constants';
+import { cellX, cellZ } from './grid';
+import { addLog, homeDoor, homeOf, moveIn } from './homes';
+import { step } from './step';
+import type { Villager, World } from './types';
+import { createWorld } from './world';
+
+function stepTicks(world: World, ticks: number): void {
+  for (let t = 0; t < ticks; t++) step(world);
+}
+
+/** Puts a villager inside its home for the weather, as a sheltering villager is. */
+function inside(world: World, v: Villager): void {
+  const door = homeDoor(world, v);
+  v.x = cellX(door);
+  v.z = cellZ(door);
+  v.task = { kind: 'shelter', destination: door, inside: true, since: world.tick };
+  v.path = [];
+  v.pathIndex = 0;
+}
+
+describe('the sky', () => {
+  it('brings its first cold spell or storm on day 2 or 3, from its own stream', () => {
+    for (const seed of ['riverbend', 'alpha', 'beta', 'gamma']) {
+      const world = createWorld(seed);
+      expect(world.sky.kind).toBe('clear');
+      expect(world.sky.nextEventTick).toBeGreaterThanOrEqual((FIRST_SKY_EVENT_DAY - 1) * TICKS_PER_DAY);
+      expect(world.sky.nextEventTick).toBeLessThanOrEqual((FIRST_SKY_EVENT_DAY + 1) * TICKS_PER_DAY);
+    }
+  });
+
+  it('warns of a storm with a day of clouds (Storm tool, sandbox only, never in a drought)', () => {
+    const world = createWorld('riverbend');
+    expect(applyCommand(world, { type: 'storm' })).toEqual({ ok: true });
+    expect(world.sky.kind).toBe('clouds');
+    expect(applyCommand(world, { type: 'storm' })).toEqual({ ok: false, problem: 'stormComing' });
+    stepTicks(world, CLOUDS_TICKS + 1);
+    expect(world.sky.kind).toBe('storm');
+    stepTicks(world, STORM_TICKS);
+    expect(world.sky.kind).toBe('clear');
+
+    const dry = createWorld('riverbend');
+    applyCommand(dry, { type: 'setWeather', weather: 'drought' });
+    expect(applyCommand(dry, { type: 'storm' })).toEqual({ ok: false, problem: 'stormInDrought' });
+    const challenge = createWorld('riverbend', { challenge: true });
+    expect(applyCommand(challenge, { type: 'storm' })).toEqual({ ok: false, problem: 'sandboxOnly' });
+  });
+
+  it('chills villagers outside in a storm, less in a tent, not at all in a cottage, and tears tents', () => {
+    const world = createWorld('riverbend');
+    // The cottage takes its builder and the first tent dwellers by id, so the others are picked from the end.
+    const [out, tent, cottage] = [world.villagers[48]!, world.villagers[49]!, world.villagers[2]!];
+    world.plots[0]!.wood = COTTAGE_WOOD;
+    world.plots[0]!.built = true;
+    world.plots[0]!.builders = [{ id: cottage.id, logs: COTTAGE_WOOD }];
+    moveIn(world, 0);
+    expect(homeOf(world, cottage)?.kind).toBe('cottage');
+    applyCommand(world, { type: 'storm' });
+    stepTicks(world, CLOUDS_TICKS + 1);
+    expect(world.sky.kind).toBe('storm');
+    for (let t = 0; t < STORM_TICKS / 2; t++) {
+      inside(world, tent);
+      inside(world, cottage);
+      out.task = { kind: 'idle', untilTick: world.tick + 10 };
+      out.nextDecisionTick = world.tick + 10;
+      step(world);
+    }
+    expect(out.warmth).toBeLessThan(tent.warmth);
+    expect(tent.warmth).toBeLessThan(100);
+    expect(cottage.warmth).toBe(100);
+    expect(homeOf(world, tent)!.condition).toBeLessThan(1);
+  });
+});
+
+describe('homes', () => {
+  it('starts everyone in tents of at most four, and moves builders into a finished cottage first', () => {
+    const world = createWorld('riverbend');
+    const residents = world.homes.map((_, i) => world.villagers.filter((v) => v.home === i).length);
+    expect(Math.max(...residents)).toBeLessThanOrEqual(TENT_CAPACITY);
+    expect(world.homes.every((h) => h.kind === 'tent')).toBe(true);
+
+    const builder = world.villagers[17]!;
+    const helper = world.villagers[30]!;
+    let finished = false;
+    for (let k = 0; k < COTTAGE_WOOD; k++) finished = addLog(world, k < 6 ? builder : helper, 0);
+    expect(finished).toBe(true);
+    const moved = moveIn(world, 0);
+    expect(moved).toHaveLength(COTTAGE_CAPACITY);
+    expect(moved[0]).toEqual({ villager: builder, built: true });
+    expect(moved[1]).toEqual({ villager: helper, built: true });
+    // A tent nobody lives in any more is taken down.
+    for (const [i, home] of world.homes.entries()) {
+      const living = world.villagers.some((v) => v.alive && v.home === i);
+      expect(home.active).toBe(living);
+    }
+  });
+});
+
+describe('learning what the weather costs', () => {
+  it('learns from a storm spent outside, then plans to get out of the next one', () => {
+    const world = createWorld('riverbend');
+    const v = world.villagers[5]!;
+    for (const other of world.villagers) if (other !== v) other.alive = false;
+    applyCommand(world, { type: 'storm' });
+    stepTicks(world, CLOUDS_TICKS + 1);
+    // Kept outside, by its door, for the whole storm.
+    const door = homeDoor(world, v);
+    while (world.sky.kind === 'storm') {
+      v.x = cellX(door) + 3;
+      v.z = cellZ(door);
+      v.task = { kind: 'idle', untilTick: world.tick + 10 };
+      v.nextDecisionTick = world.tick + 10;
+      v.hunger = 10;
+      step(world);
+    }
+    stepTicks(world, TICKS_PER_DAY);
+    const harm = v.mind.beliefs.harm.storm;
+    expect(harm.outside.count).toBe(1);
+    expect(known(harm.outside)).toBeGreaterThan(0);
+    expect(v.mind.beliefs.sky.storms).toBe(1);
+    expect(v.mind.beliefs.sky.cloudsThenStorm).toBe(1);
+
+    // Caught a few steps from home in the next storm: going in now beats wandering about first.
+    applyCommand(world, { type: 'storm' });
+    stepTicks(world, CLOUDS_TICKS + 1);
+    v.health = 100;
+    v.warmth = 100;
+    v.x = cellX(door) + 3;
+    v.z = cellZ(door);
+    const plan = (kind: 'shelter' | 'wander') => {
+      const p = planFor(world, v, kind);
+      return p.needs + p.later;
+    };
+    expect(plan('shelter')).toBeGreaterThan(plan('wander') + 3);
+  });
+});

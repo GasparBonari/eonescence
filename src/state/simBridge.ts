@@ -4,6 +4,7 @@ import {
   type ChallengeState,
   type CommandResult,
   type LoggedCommand,
+  type Sky,
   type WorldCommand,
   type WorldStats,
 } from '../sim';
@@ -44,8 +45,18 @@ export interface FrameData {
   receivedAt: number;
   portions: Float32Array | null;
   droughtLevel: number;
-  /** The granary's logs and whether it stands, and ripe grain per field; changes a few times a day. */
-  works: { wood: number; built: boolean; fields: number[] } | null;
+  /**
+   * The granary's logs and whether it stands, ripe grain per field, each
+   * tent's state, each plot's logs and cottage, and the sky; changes a few times a day.
+   */
+  works: {
+    wood: number;
+    built: boolean;
+    fields: number[];
+    tents: { active: boolean; condition: number }[];
+    plots: { wood: number; built: boolean }[];
+    sky: Sky;
+  } | null;
 }
 
 function emptyFrames(): FrameData {
@@ -76,7 +87,14 @@ function receive(
   target.receivedAt = performance.now();
   target.portions = portions;
   target.droughtLevel = droughtLevel;
-  target.works = { wood: stats.granary.wood, built: stats.granary.built, fields: stats.fields };
+  target.works = {
+    wood: stats.granary.wood,
+    built: stats.granary.built,
+    fields: stats.fields,
+    tents: stats.tents,
+    plots: stats.plots,
+    sky: stats.sky.kind,
+  };
 }
 
 let worker: Worker | null = null;

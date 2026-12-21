@@ -28,6 +28,7 @@ import {
 import { cellAt, cellDistance } from './grid';
 import { contributions, createNetwork, forward, train } from './network';
 import { deriveRng, nextFloat, nextInt } from './rng';
+import { noteFoodOutcome } from './activity';
 import { FORAGE_ACTIONS, Region, SENSES } from './types';
 import type {
   BerryColour,
@@ -103,7 +104,6 @@ export function networkValues(learning: Learning, senses: readonly number[]): Re
   FORAGE_ACTIONS.forEach((a, i) => (values[a] = (out[i] ?? 0) * NETWORK_VALUE_SCALE));
   return values;
 }
-
 
 /** What the network's value of `action` is made of, in reward points: a part per sense plus a baseline. */
 export function valueParts(learning: Learning, senses: readonly number[], action: ForageAction): ValueParts {
@@ -186,6 +186,7 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
   const pending = learning.pending;
   if (!pending) return null;
   learning.pending = null;
+  if (outcome !== 'died') noteFoodOutcome(v, outcome === 'failed');
   const { band, action } = pending.decision;
   const hungerReduced = pending.startHunger - v.hunger;
   const reward = choiceReward(pending.startHunger, v.hunger, pending.healthLost, outcome === 'failed');

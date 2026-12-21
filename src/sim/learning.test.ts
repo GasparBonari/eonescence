@@ -208,6 +208,11 @@ describe('learning', () => {
     v.task = { kind: 'explore', destination: 0, giveUpTick: world.tick + SEARCH_TICKS };
     v.path = [];
     v.nextDecisionTick = world.tick;
+    // It has just chosen to look for food, and keeps at it.
+    v.mind.current = 'eat';
+    v.mind.lastChoice = { tick: world.tick, values: {}, chosen: 'eat', reason: 'learned' };
+    v.mind.skySeen = world.sky.kind;
+    world.sky.nextEventTick = Number.MAX_SAFE_INTEGER;
     stepUntil(world, () => v.learning.updates.length > 0, SEARCH_TICKS + 20);
     const u = v.learning.updates[0]!;
     expect(u.action).toBe('explore');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, checkFoodPlacement, replayTo } from './commands';
+import { applyCommand, checkFoodPlacement, placementProblem, replayTo } from './commands';
+import { reachableFrom } from './pathfinding';
 import { FOOD_DROP_NOTICE_RADIUS, FOOD_DROP_PORTIONS, TICKS_PER_DAY } from './constants';
 import { Cell, cellAt, cellDistance, cellX, cellZ } from './grid';
 import { step } from './step';
@@ -7,6 +8,19 @@ import { createWorld } from './world';
 
 function findCell(world: ReturnType<typeof createWorld>, type: number): number {
   return world.terrain.cells.findIndex((c) => c === type);
+}
+
+/** The nearest cell to the plaza where food can be dropped (the camp's tents stand right by it). */
+function nearPlaza(world: ReturnType<typeof createWorld>): number {
+  const plaza = world.terrain.plaza;
+  const reachable = reachableFrom(world.terrain.cells, plaza);
+  const food = world.patches.filter((p) => p.active).map((p) => p.cell);
+  let best = -1;
+  world.terrain.cells.forEach((_, cell) => {
+    if (placementProblem(world.terrain.cells, food, reachable, cell) !== null) return;
+    if (best < 0 || cellDistance(cell, plaza) < cellDistance(best, plaza)) best = cell;
+  });
+  return best;
 }
 
 describe('commands', () => {
@@ -26,7 +40,7 @@ describe('commands', () => {
   it('drops 12 portions that nearby villagers notice at once', () => {
     const world = createWorld('riverbend');
     for (let t = 0; t < 30; t++) step(world);
-    const cell = world.terrain.plaza + 2;
+    const cell = nearPlaza(world);
     expect(applyCommand(world, { type: 'placeFood', cell })).toEqual({ ok: true });
     const drop = world.patches.at(-1)!;
     expect(drop).toMatchObject({ kind: 'drop', portions: FOOD_DROP_PORTIONS, cell });
@@ -43,7 +57,7 @@ describe('commands', () => {
 
   it('sends hungry villagers near a drop to it', () => {
     const world = createWorld('riverbend');
-    const cell = world.terrain.plaza + 2;
+    const cell = nearPlaza(world);
     for (const v of world.villagers) v.hunger = 70;
     applyCommand(world, { type: 'placeFood', cell });
     const drop = world.patches.at(-1)!;
@@ -56,7 +70,7 @@ describe('commands', () => {
     for (let t = 0; t < 200; t++) step(live);
     applyCommand(live, { type: 'setWeather', weather: 'drought' });
     for (let t = 0; t < 150; t++) step(live);
-    applyCommand(live, { type: 'placeFood', cell: live.terrain.plaza + 2 });
+    applyCommand(live, { type: 'placeFood', cell: nearPlaza(live) });
     for (let t = 0; t < 300; t++) step(live);
 
     const replayed = createWorld('alpha');

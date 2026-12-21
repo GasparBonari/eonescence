@@ -12,7 +12,10 @@ import type {
   Carried,
   PatchKind,
   Memory,
-  Scores,
+  ActivityChoice,
+  ActivityKind,
+  Beliefs,
+  Place,
   Task,
   Terrain,
   Traits,
@@ -91,7 +94,18 @@ export interface VillagerDetail {
   task: Task;
   /** Remaining route, as cells. */
   route: number[];
-  scores: Scores;
+  warmth: number;
+  /** Its home, and whether the weather reaches it where it is now. */
+  home: { kind: 'tent' | 'cottage'; condition: number } | null;
+  place: Place;
+  /** What it is doing and why: its last choice (with the plan for each option) and what it has learned. */
+  mind: {
+    current: ActivityKind | null;
+    lastChoice: ActivityChoice | null;
+    beliefs: Beliefs;
+    choices: number;
+    instincts: number;
+  };
   memory: Memory[];
   events: VillagerEvent[];
   carrying: Carried | null;

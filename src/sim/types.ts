@@ -37,6 +37,12 @@ export interface Building {
   door: number;
 }
 
+/** A tent's pitch: one cell, with the walkable cell in front of its flap. */
+export interface Pitch {
+  cell: number;
+  door: number;
+}
+
 /** Static layout: generated once from the seed, never changed by the simulation. */
 export interface Terrain {
   /** Cell type per cell (see grid.ts `Cell`). */
@@ -45,7 +51,10 @@ export interface Terrain {
   regions: Uint8Array;
   /** Cell where the village paths meet. */
   plaza: number;
-  cottages: Building[];
+  /** Where the settlers' tents stand at the start, around the plaza. */
+  tents: Pitch[];
+  /** Cottage plots near the plaza: marked from the start, built by villagers. */
+  plots: Building[];
   mill: Building;
   /** Bridge cells, west to east. */
   bridge: number[];
@@ -82,7 +91,7 @@ export interface FoodPatch {
 
 // ── Villagers ───────────────────────────────────────────────────────────────
 
-export type Activity = 'standing' | 'walking' | 'eating' | 'resting' | 'dead' | 'working';
+export type Activity = 'standing' | 'walking' | 'eating' | 'resting' | 'dead' | 'working' | 'inside';
 export const ACTIVITY_CODES: Record<Activity, number> = {
   standing: 0,
   walking: 1,
@@ -90,6 +99,7 @@ export const ACTIVITY_CODES: Record<Activity, number> = {
   resting: 3,
   dead: 4,
   working: 5,
+  inside: 6,
 };
 /** What a villager carries. */
 export type Carried = 'wood' | 'grain';
@@ -110,8 +120,12 @@ export type Task =
   | { kind: 'chop'; destination: number; untilTick: number | null }
   /** Harvesting grain: walking to the edge of field `field` (index into World.fields), then reaping until `untilTick`. */
   | { kind: 'harvest'; field: number; destination: number; untilTick: number | null }
-  /** Carrying wood or grain to the granary. */
-  | { kind: 'deliver'; destination: number }
+  /** Carrying wood or grain to the granary (`plot` null) or wood to cottage plot `plot`. */
+  | { kind: 'deliver'; destination: number; plot: number | null }
+  /** Going home to stay inside; `inside` once there. */
+  | { kind: 'shelter'; destination: number; inside: boolean; since: number }
+  /** Mending its tent: walking home, then mending until `untilTick` (null while walking). */
+  | { kind: 'mend'; destination: number; untilTick: number | null }
   | { kind: 'dead' };
 
 /** What the villager believes about a food site; may be out of date. */
@@ -142,19 +156,16 @@ export type VillagerEvent =
   | { tick: number; kind: 'sawIll'; neighbourId: number; food: BerryColour; region: RegionId }
   | { tick: number; kind: 'died'; cause: DeathCause }
   /** Consecutive deliveries of the same thing are counted in one event. */
-  | { tick: number; kind: 'delivered'; item: Carried; count: number }
-  | { tick: number; kind: 'builtGranary' };
+  | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' }
+  | { tick: number; kind: 'builtGranary' }
+  | { tick: number; kind: 'builtCottage'; region: RegionId }
+  | { tick: number; kind: 'movedIn'; region: RegionId; built: boolean }
+  /** Warmth fell low enough to cost health, in a cold spell or a storm, and where it was. */
+  | { tick: number; kind: 'cold'; storm: boolean; where: 'outside' | 'tent' | 'cottage' }
+  | { tick: number; kind: 'mended' }
+  | { tick: number; kind: 'tentDamaged' };
 
-export type DeathCause = 'starvation' | 'sickness';
-
-/** Utility scores from the last decision, kept so the inspector can show real numbers. */
-export interface Scores {
-  food: number;
-  rest: number;
-  wander: number;
-  /** 0 when there is no work this villager can do. */
-  work: number;
-}
+export type DeathCause = 'starvation' | 'sickness' | 'cold';
 
 /**
  * Each trait scales one rule; 1 is the village norm.
@@ -187,19 +198,21 @@ export interface Villager {
   readonly traits: Traits;
   /** Added by the player (Create a villager) rather than generated with the world. */
   readonly created: boolean;
-  readonly home: number;
+  /** Index into World.homes: a tent at first, a cottage once it moves into one. */
+  home: number;
   x: number;
   z: number;
   hunger: number;
   energy: number;
   health: number;
+  /** 100 is warm. Falls outside in cold spells and storms, and in a tent in a storm; below COLD_HARM_WARMTH it costs health. */
+  warmth: number;
   alive: boolean;
   task: Task;
   /** Remaining route as cell indices; the villager walks to path[pathIndex] next. */
   path: number[];
   pathIndex: number;
   nextDecisionTick: number;
-  scores: Scores;
   memory: Memory[];
   events: VillagerEvent[];
   carrying: Carried | null;
@@ -210,6 +223,8 @@ export interface Villager {
   /** Health lost from sickness and starvation over the villager's life. */
   healthLost: number;
   learning: Learning;
+  /** Choosing what to do, and learning it (activity.ts). */
+  mind: Mind;
   /** This villager's own random stream. */
   rng: RngState;
 }
@@ -330,15 +345,148 @@ export interface Learning {
   network: Network;
 }
 
+// ── Activities (what to do now: learned facts and a plan) ──────────────────
+
+/** What a villager can choose to do. How each is done is a built-in skill; when to do it comes from what it has learned. */
+export const ACTIVITIES = [
+  'eat',
+  'rest',
+  'shelter',
+  'wander',
+  'buildCottage',
+  'buildGranary',
+  'harvest',
+  'mend',
+] as const;
+export type ActivityKind = (typeof ACTIVITIES)[number];
+export type WorkKind = 'buildCottage' | 'buildGranary' | 'harvest' | 'mend';
+export const WORK_KINDS: readonly WorkKind[] = ['buildCottage', 'buildGranary', 'harvest', 'mend'];
+
+/**
+ * How villagers choose activities. The app always uses 'learning'; 'random'
+ * (uniform at each choice) and 'rules' (fixed utility scores) exist only as
+ * headless baselines. Instincts apply to all three.
+ */
+export type ActivityPolicy = 'learning' | 'random' | 'rules';
+
+/** Why an activity was chosen. 'kept': it carried on with what it was doing; 'curious': it had never done it. */
+export type ActivityReason = 'learned' | 'curious' | 'random' | 'instinct' | 'kept' | 'rule';
+
+/** Where a villager spends a cold spell or storm. */
+export type Place = 'outside' | 'tent' | 'tornTent' | 'cottage';
+export const PLACES: readonly Place[] = ['outside', 'tent', 'tornTent', 'cottage'];
+
+/** Something learned: the mean of the latest observations (about FACT_MEMORY of them), and how many there were. */
+export interface Fact {
+  mean: number;
+  /** Observations so far; what was seen happen to neighbours counts SEEN_WEIGHT each. */
+  count: number;
+}
+
+/** What a villager has learned about the world from its own experience and what it saw. */
+export interface Beliefs {
+  /** Per food trip: hunger relieved (0 when it failed), how long it took, health lost to sickness. Own and seen. */
+  mealRelief: Fact;
+  mealTicks: Fact;
+  mealSickness: Fact;
+  /** Share of its food choices that came to nothing. Own. */
+  foodShortage: Fact;
+  /** Per tick: hunger gained, energy gained resting, energy spent up and about. Own. */
+  hungerPerTick: Fact;
+  restPerTick: Fact;
+  activePerTick: Fact;
+  /** How long one round of each kind of work takes. Own. */
+  workTicks: Record<WorkKind, Fact>;
+  /** Health lost per day of cold spell or storm, by where it was spent. Own and seen. */
+  harm: Record<'cold' | 'storm', Record<Place, Fact>>;
+  /** What it has seen of the sky since it arrived. */
+  sky: { since: number; storms: number; coldSpells: number; clouds: number; cloudsThenStorm: number };
+}
+
+/** What the plan expects of one activity, in points: from needs over the next day, and from longer-term payoffs. */
+export interface PlanValue {
+  needs: number;
+  later: number;
+}
+
+export interface ActivityChoice {
+  tick: number;
+  /** The plan for each activity that was possible then (rule scores in `needs` under the rules policy; empty under random). */
+  values: Partial<Record<ActivityKind, PlanValue>>;
+  chosen: ActivityKind;
+  reason: ActivityReason;
+}
+
+export interface Mind {
+  /** The activity it is doing, or null before its first choice. */
+  current: ActivityKind | null;
+  lastChoice: ActivityChoice | null;
+  beliefs: Beliefs;
+  /** The activity in progress, measured to learn from: when it started, and the food eaten and sickness so far. */
+  started: { kind: ActivityKind; tick: number; relief: number; sickness: number } | null;
+  /** The cold spell or storm being measured: ticks spent in each place, and health lost to cold. */
+  spell: {
+    kind: 'cold' | 'storm';
+    start: number;
+    end: number | null;
+    ticks: Record<Place, number>;
+    lost: number;
+  } | null;
+  /** Random stream for activity choices only. */
+  rng: RngState;
+  /** Choices made, and how many were instinct. */
+  choices: number;
+  instincts: number;
+  /** The sky when it last chose: a change in the sky is a moment to choose again. */
+  skySeen: Sky;
+  /** Something it noticed (a food drop) makes it choose again at its next decision. */
+  interrupted: boolean;
+  /** Activities it has done at least once. */
+  tried: ActivityKind[];
+}
+
 // ── World ───────────────────────────────────────────────────────────────────
 
 export type Weather = 'normal' | 'drought';
 
+/** The sky, apart from the drought: clear, a cold spell, clouds gathering before a storm, or the storm. */
+export type Sky = 'clear' | 'cold' | 'clouds' | 'storm';
+
+export interface SkyState {
+  kind: Sky;
+  /** When the current cold spell, clouds or storm ends (clouds turn into the storm). */
+  untilTick: number;
+  /** When the next cold spell or storm is due, once the sky is clear. */
+  nextEventTick: number;
+  storms: number;
+  coldSpells: number;
+}
+
+/** A tent or a cottage. Tents come first, in Terrain.tents order; cottages are added as they are built. */
+export interface Home {
+  kind: 'tent' | 'cottage';
+  /** Index into Terrain.tents or Terrain.plots. */
+  site: number;
+  /** 1 is whole. Storms tear tents; mending restores them. Cottages stay at 1. */
+  condition: number;
+  /** A tent is taken down once everyone has moved out. */
+  active: boolean;
+}
+
+export interface PlotState {
+  wood: number;
+  built: boolean;
+  builtTick: number | null;
+  /** Logs each villager brought, in order of first delivery. They move in first. */
+  builders: { id: number; logs: number }[];
+}
 export type WorldCommand =
   | { type: 'placeFood'; cell: number }
   | { type: 'setWeather'; weather: Weather }
   /** Challenge only: normal regrowth for two days. */
   | { type: 'rainBurst' }
+  /** Sandbox only: clouds gather now and a storm follows a day later. */
+  | { type: 'storm' }
   /** Sandbox only: a villager made by the player joins at the plaza. */
   | { type: 'addVillager'; name: string; traits: Traits; looks?: Looks };
 
@@ -389,7 +537,10 @@ export interface World {
   /** Villagers also learn from seeing neighbours' berry meals. Always on in the app; off only in headless comparisons. */
   socialLearning: boolean;
   readonly learner: Learner;
+  /** How villagers choose what to do. The app always uses 'learning'. */
+  readonly activityPolicy: ActivityPolicy;
   weather: Weather;
+  sky: SkyState;
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */
   droughtLevel: number;
   patches: FoodPatch[];
@@ -400,10 +551,15 @@ export interface World {
   challenge: ChallengeState | null;
   granary: GranaryState;
   fields: FieldState[];
+  homes: Home[];
+  /** Cottage plots, in Terrain.plots order. */
+  plots: PlotState[];
   /** Villagers cut wood, build and stock the granary. Always on in the app; off only in headless comparisons. */
   readonly building: boolean;
   streams: {
     /** Seeded order for resolving competing claims on food. */
     claims: RngState;
+    /** When cold spells and storms come. */
+    sky: RngState;
   };
 }

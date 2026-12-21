@@ -2,6 +2,42 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-21 · Session 23: survival slice 1, warmth, weather, tents and cottages ✅
+
+**Done** (details in DECISIONS.md, brief revision 13, engine version 14)
+
+- Weather (`src/sim/weather.ts`): cold spells and storms every 3–6 clear days, with clouds a day before a storm. Warmth falls outside and in tents, and below 30 it costs health. A sandbox Storm tool brings clouds now and a storm a day later; it is off in a drought, and The Long Dry doesn't offer it.
+- Homes (`src/sim/homes.ts`): settlers start in 13 tents of 4. Storms tear tents and villagers mend them. Ten plots take 8 logs each to become a cottage for 5; the builders move in first and empty tents come down. The 10 starting cottages are gone.
+- Activities (`src/sim/activity.ts`): each villager learns facts from what happens to it and to neighbours it sees (what a meal is worth and how long it takes, how fast hunger and tiredness grow, how often storms come, what a storm or cold spell costs outside, in a tent, a torn tent or a cottage). It plans a day ahead from them, with longer payoffs for mending, grain and cottages. Two labelled instincts cover hunger 85+ and energy 5 or less. Random and fixed-rule choosers are headless baselines.
+- First built as agreed with a temporal-difference activity network. It never beat random choice on dev seeds (eight versions; DECISIONS), so the user chose learned facts and a plan instead.
+- Scene: tents that sag and fade as they tear, plots with log piles, corner posts and then a cottage, and weather moods (clouds dim the light, storms bring rain, cold brings a blue haze). Villagers inside a home are hidden.
+- Interface:
+  - The world card shows the sky and housing.
+  - The villager panel has a Warmth bar, the home line and "Why". "Why" shows the plan table (next day and later for each option) and what the villager knows of the world, all from simulation state. The old utility scores are gone.
+  - How it learns has a new section with the measured result.
+  - Create a villager's restfulness text now describes the plan.
+- `npm run compare` section 8 (learned, random and rules); the balance runner describes storms; The Long Dry's goal is back to 40.
+
+**Verified**
+
+- `npm run check`: 95 unit tests. New weather tests: first sky event on day 2–3; the Storm tool and its refusals; warmth outside < tent < cottage, and tents tear; homes; a villager learns storm harm outside and shelters in the next storm.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 21 of 21. New: the Storm tool. Updated: traits summary, restfulness text, goal 40.
+- `npm run compare` (20 seeds), section 8:
+  - Survivors: learned 42.8 ± 4.0, random 28.9 ± 4.9, fixed rules 43.5 ± 3.4. Learned beat random on 20 of 20 seeds and was worse than the rules on 12 of 20 (−0.8 ± 3.7).
+  - Cottages: learners built 2.0 per run against the rules' 2.8, and the granary on 9 of 20 seeds against 20 of 20.
+  - Storms: learners spent 78% of storm time outside against the rules' 40%.
+  - Building now costs lives: 44.7 alive with building off against 42.8 with it.
+  - Section 2: learning 42.8 against random food choice 39.5 in normal weather, and 30.8 against 30.4 in The Long Dry's weather.
+- `npm run balance` at 40: no interventions 0 of 20, random play 10 of 20, sensible plan 13 of 20. At 45 the sensible plan had won 4 of 20.
+- Screenshots at 1600×1000 (headless Chrome with GPU) checked tents, plots and a cottage going up, a storm with rain, the world card's sky and housing rows, and the villager panel's plan and facts.
+- `npm run bench` not rerun (still due on mains power).
+
+**Known issues / notes**
+
+- Learners stay out in storms and build less than the rules, and building costs them lives. Explaining and closing that gap comes before the next slice.
+- The campfire from the tent plan was left for a later slice (firewood).
+- BRIEF section 2 and ART_DIRECTION now describe the camp; the tents are our own procedural models, not a kit.
+
 ## 2026-12-21 · Session 22: direction for learning to survive (docs only)
 
 **Done**

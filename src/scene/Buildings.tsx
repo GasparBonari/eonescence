@@ -6,46 +6,12 @@ import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { Instanced } from './Instanced';
 import { bake, useModel, type KitPart } from './kit';
-import { KitInstances } from './KitInstances';
 import { PLASTER, THATCH, TIMBER } from './palette';
 import { placement } from './util';
 
 /** Centre of a 2×2 footprint whose top-left cell is `cell`. */
 function footprintCentre(b: Building): [number, number] {
   return [cellX(b.cell) + 0.5, cellZ(b.cell) + 0.5];
-}
-
-/** Cottage models, all from one pack and drawn at one scale. Doors face +z (south). */
-const COTTAGE_MODELS = ['cottage-a', 'cottage-b', 'cottage-c', 'cottage-d'] as const;
-/** Model units to cells: the smallest cottage comes out about 1.7 cells wide. */
-const COTTAGE_SCALE = 1.9;
-/** Thatched roofs and plaster walls, as in the art references. */
-const COTTAGE_COLOURS = { Main: THATCH, Walls: PLASTER };
-
-export function Cottages({ terrain }: { terrain: Terrain }) {
-  const byModel = useMemo(() => {
-    const groups: Record<string, Matrix4[]> = {};
-    terrain.cottages.forEach((b, i) => {
-      const model = COTTAGE_MODELS[(b.cell * 7 + i) % COTTAGE_MODELS.length] ?? 'cottage-a';
-      const [cx, cz] = footprintCentre(b);
-      (groups[model] ??= []).push(placement(cx, 0, cz, 0, COTTAGE_SCALE));
-    });
-    return groups;
-  }, [terrain]);
-
-  return (
-    <group>
-      {COTTAGE_MODELS.map((model) => (
-        <KitInstances
-          key={model}
-          model={model}
-          matrices={byModel[model] ?? []}
-          recolour={COTTAGE_COLOURS}
-          receiveShadow
-        />
-      ))}
-    </group>
-  );
 }
 
 /** Model units to cells for the mill: about 3 cells across with its sails, 4.3 tall. */

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Cell, cellDistance, isWalkableType } from './grid';
 import { reachableFrom } from './pathfinding';
-import { MAP_HALF_SIZE, TICKS_PER_SECOND, VILLAGER_COUNT, createWorld, step, type World } from './index';
+import {
+  MAP_HALF_SIZE,
+  PLOT_COUNT,
+  TENT_COUNT,
+  TICKS_PER_SECOND,
+  VILLAGER_COUNT,
+  createWorld,
+  step,
+  type World,
+} from './index';
 
 const SEEDS = ['riverbend', 'alpha', 'beta', 'gamma', 'delta', 'drought-42'];
 
@@ -18,8 +27,10 @@ describe('world generation', () => {
       expect(new Set(world.villagers.map((v) => v.name)).size).toBe(VILLAGER_COUNT);
       for (const v of world.villagers) {
         const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
-        // Everyone starts near their own cottage.
-        expect(cellDistance(cell, world.terrain.cottages[v.home]!.door)).toBeLessThanOrEqual(5);
+        // Everyone starts in a tent of the camp, near its door.
+        const home = world.homes[v.home]!;
+        expect(home.kind).toBe('tent');
+        expect(cellDistance(cell, world.terrain.tents[home.site]!.door)).toBeLessThanOrEqual(5);
       }
     }
   });
@@ -29,7 +40,9 @@ describe('world generation', () => {
       const { terrain, patches } = createWorld(seed);
       const reachable = reachableFrom(terrain.cells, terrain.plaza);
       expect(reachable[terrain.bridge.at(-1) ?? 0]).toBe(1);
-      expect(terrain.cottages.length).toBeGreaterThanOrEqual(8);
+      expect(terrain.plots.length).toBe(PLOT_COUNT);
+      expect(terrain.tents.length).toBe(TENT_COUNT);
+      for (const t of terrain.tents) expect(reachable[t.door]).toBe(1);
       for (const p of patches) expect(reachable[p.cell]).toBe(1);
       expect(patches.filter((p) => p.kind === 'amber').length).toBeGreaterThan(0);
       expect(patches.filter((p) => p.kind === 'violet').length).toBeGreaterThan(0);

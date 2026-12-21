@@ -1,0 +1,605 @@
+/**
+ * What a villager does now: eat, rest, shelter, wander, build, harvest or mend
+ * (docs/BRIEF.md §3, learning to survive). How each is done is a built-in
+ * skill (villager.ts); when to do which comes from what the villager has
+ * learned.
+ *
+ * Each villager learns facts from its own experience and from what it sees
+ * happen to neighbours (Beliefs): what a food trip brings, how fast hunger
+ * rises and rest restores, how long work takes, how much health a storm or a
+ * cold spell costs outside, in a tent or in a cottage, how often storms come,
+ * how often food runs short. Nothing is known at the start; a fact with no
+ * observations counts as nothing.
+ *
+ * At each choice it plans with those facts: for every possible activity it
+ * predicts its needs a day ahead (hunger, tiredness, health) and adds the
+ * longer-term payoff the facts imply (a cottage spares its residents what
+ * storms cost in tents; a mended tent, what they cost in torn ones; stored
+ * grain, hunger when food runs short), counting what its work does for others
+ * by its sociability. It does the best, with an occasional random try;
+ * something it has never done counts CURIOSITY_BONUS points more. What a building is for is known;
+ * what it is worth is learned.
+ *
+ * An activity runs until it is done (a meal, a log delivered, rested, the bad
+ * weather over); the villager chooses again then, or sooner when the sky
+ * changes, an instinct fires or it notices a food drop. Instincts, labelled as
+ * such: a starving villager seeks food and an exhausted one rests.
+ */
+import {
+  ACTIVITY_PERSISTENCE,
+  ACTIVITY_RANDOM_TRY_CHANCE,
+  BUILDING_HORIZON_DAYS,
+  CURIOSITY_BONUS,
+  COTTAGE_CAPACITY,
+  COTTAGE_WOOD,
+  FACT_MEMORY,
+  FATIGUE_COST,
+  FIRST_GUESS_TICKS,
+  FOOD_UTILITY_PER_HUNGER,
+  GRAIN_HUNGER_RELIEF,
+  GRANARY_CAPACITY,
+  GRANARY_WOOD,
+  HARM_TAIL_TICKS,
+  HARVEST_BASKET,
+  HEALTH_VALUE,
+  INSTINCT_ENERGY,
+  INSTINCT_HUNGER,
+  LONG_HORIZON_DAYS,
+  PLAN_HORIZON_TICKS,
+  REST_AT_HOME_MAX_STEPS,
+  REST_UTILITY_PER_FATIGUE,
+  RESTED_ENERGY,
+  SATED_HUNGER,
+  SEEN_WEIGHT,
+  SHELTER_UTILITY,
+  SOCIAL_NOTICE_RADIUS,
+  STARVATION_HEALTH_PER_DAY,
+  STARVING_HUNGER,
+  TASK_PERSISTENCE_BONUS,
+  TENT_CAPACITY,
+  TICKS_PER_DAY,
+  TICKS_PER_SECOND,
+  TORN_TENT,
+  VILLAGE_SHARE,
+  WALK_SPEED_PER_SECOND,
+  WANDER_UTILITY,
+  WORK_UTILITY,
+} from './constants';
+import { cellAt, cellDistance } from './grid';
+import { homeDoor, homeOf, isInside, nextPlot } from './homes';
+import { hungerCost } from './learning';
+import { deriveRng, nextFloat, nextInt } from './rng';
+import {
+  WORK_KINDS,
+  type ActivityChoice,
+  type ActivityKind,
+  type ActivityReason,
+  type Beliefs,
+  type Fact,
+  type Mind,
+  type Place,
+  type PlanValue,
+  type Sky,
+  type Villager,
+  type WorkKind,
+  type World,
+} from './types';
+
+const fact = (): Fact => ({ mean: 0, count: 0 });
+const places = (): Record<Place, Fact> => ({ outside: fact(), tent: fact(), tornTent: fact(), cottage: fact() });
+
+export function createBeliefs(tick: number): Beliefs {
+  return {
+    mealRelief: fact(),
+    mealTicks: fact(),
+    mealSickness: fact(),
+    foodShortage: fact(),
+    hungerPerTick: fact(),
+    restPerTick: fact(),
+    activePerTick: fact(),
+    workTicks: { buildCottage: fact(), buildGranary: fact(), harvest: fact(), mend: fact() },
+    harm: { cold: places(), storm: places() },
+    sky: { since: tick, storms: 0, coldSpells: 0, clouds: 0, cloudsThenStorm: 0 },
+  };
+}
+
+export function createMind(seed: string, id: number, tick = 0): Mind {
+  return {
+    current: null,
+    lastChoice: null,
+    beliefs: createBeliefs(tick),
+    started: null,
+    spell: null,
+    rng: deriveRng(seed, `activities/${id}`),
+    choices: 0,
+    instincts: 0,
+    skySeen: 'clear',
+    interrupted: false,
+    tried: [],
+  };
+}
+
+/** Adds an observation: the fact moves toward it by weight / (observations so far, at most FACT_MEMORY). */
+export function observe(f: Fact, x: number, weight = 1): void {
+  f.count += weight;
+  f.mean += (weight * (x - f.mean)) / Math.min(f.count, FACT_MEMORY);
+}
+
+/** A fact's mean, or `otherwise` while it has no observations. */
+export function known(f: Fact, otherwise = 0): number {
+  return f.count > 0 ? f.mean : otherwise;
+}
+
+// ── Learning facts ──────────────────────────────────────────────────────────
+
+/** Where a home keeps the weather off: a cottage, a tent, or a torn tent. */
+function homePlace(world: World, v: Villager): Place {
+  const home = homeOf(world, v);
+  if (!home) return 'outside';
+  if (home.kind === 'cottage') return 'cottage';
+  return home.condition >= TORN_TENT ? 'tent' : 'tornTent';
+}
+
+/** Where the villager is for the weather: outside, or inside its home. */
+export function placeOf(world: World, v: Villager): Place {
+  return isInside(world, v) ? homePlace(world, v) : 'outside';
+}
+
+/** One tick of experience of its body: how fast hunger rises, rest restores and being up tires. */
+export function learnFromTick(v: Villager, hungerChange: number, energyChange: number, resting: boolean): void {
+  const b = v.mind.beliefs;
+  // Only ticks where the need could move: nothing is learned about resting from being fully rested.
+  if (v.hunger < 100) observe(b.hungerPerTick, hungerChange);
+  if (resting && v.energy < 100) observe(b.restPerTick, energyChange);
+  else if (!resting && v.energy > 0) observe(b.activePerTick, -energyChange);
+}
+
+/** Food eaten (and health lost to sickness from it) during the activity in progress. */
+export function noteMealEaten(v: Villager, relief: number, sickness: number): void {
+  const started = v.mind.started;
+  if (!started || started.kind !== 'eat') return;
+  started.relief += relief;
+  started.sickness += sickness;
+}
+
+/** A food choice resolved: it came to nothing, or it didn't. */
+export function noteFoodOutcome(v: Villager, failed: boolean): void {
+  observe(v.mind.beliefs.foodShortage, failed ? 1 : 0);
+}
+
+/** Awake villagers outside within sight of `v` (SOCIAL_NOTICE_RADIUS × their sociability), in id order. */
+function forWatchers(world: World, v: Villager, fn: (n: Villager) => void): void {
+  const here = cellAt(v.x, v.z);
+  for (const n of world.villagers) {
+    if (n.id === v.id || !n.alive || isInside(world, n)) continue;
+    if (n.task.kind === 'rest' && n.task.resting) continue;
+    if (cellDistance(cellAt(n.x, n.z), here) > SOCIAL_NOTICE_RADIUS * n.traits.sociability) continue;
+    fn(n);
+  }
+}
+
+/**
+ * Closes the activity in progress. One it finished is learned from (how long
+ * it took, what a meal brought; watchers learn from a meal too); one it broke
+ * off says nothing about either.
+ */
+function finishActivity(world: World, v: Villager, finished: boolean): void {
+  const started = v.mind.started;
+  v.mind.started = null;
+  if (!started || !finished) return;
+  const ticks = world.tick - started.tick;
+  if (started.kind === 'eat') {
+    const learnMeal = (b: Beliefs, w: number) => {
+      observe(b.mealRelief, started.relief, w);
+      observe(b.mealTicks, ticks, w);
+      observe(b.mealSickness, started.sickness, w);
+    };
+    learnMeal(v.mind.beliefs, 1);
+    forWatchers(world, v, (n) => learnMeal(n.mind.beliefs, SEEN_WEIGHT));
+  } else if ((WORK_KINDS as readonly string[]).includes(started.kind)) {
+    observe(v.mind.beliefs.workTicks[started.kind as WorkKind], ticks);
+  }
+}
+
+/** The sky changed from `before`: everyone sees it, and starts measuring a cold spell or storm. */
+export function learnFromSky(world: World, before: Sky): void {
+  const kind = world.sky.kind;
+  for (const v of world.villagers) {
+    if (!v.alive) continue;
+    const sky = v.mind.beliefs.sky;
+    if (kind === 'clouds') sky.clouds += 1;
+    if (kind === 'cold') sky.coldSpells += 1;
+    if (kind === 'storm') {
+      sky.storms += 1;
+      if (before === 'clouds') sky.cloudsThenStorm += 1;
+    }
+    if (kind === 'cold' || kind === 'storm') {
+      v.mind.spell = {
+        kind,
+        start: world.tick,
+        end: null,
+        ticks: { outside: 0, tent: 0, tornTent: 0, cottage: 0 },
+        lost: 0,
+      };
+    } else if (v.mind.spell && v.mind.spell.end === null) {
+      v.mind.spell.end = world.tick;
+    }
+  }
+}
+
+/**
+ * One tick of a cold spell or storm being measured: where it is and what the
+ * cold cost it. HARM_TAIL_TICKS after the end (cold harm lingers while it
+ * warms up) it learns the health lost per day of it, for the place it spent
+ * most of it, and so do the watchers who see it then.
+ */
+export function learnFromWeather(world: World, v: Villager, healthLost: number): void {
+  const spell = v.mind.spell;
+  if (!spell) return;
+  spell.lost += healthLost;
+  if (spell.end === null) {
+    spell.ticks[placeOf(world, v)] += 1;
+    return;
+  }
+  if (world.tick < spell.end + HARM_TAIL_TICKS) return;
+  v.mind.spell = null;
+  const days = (spell.end - spell.start) / TICKS_PER_DAY;
+  if (days <= 0) return;
+  let place: Place = 'outside';
+  for (const p of ['tent', 'tornTent', 'cottage'] as const) if (spell.ticks[p] > spell.ticks[place]) place = p;
+  const perDay = spell.lost / days;
+  observe(v.mind.beliefs.harm[spell.kind][place], perDay);
+  forWatchers(world, v, (n) => observe(n.mind.beliefs.harm[spell.kind][place], perDay, SEEN_WEIGHT));
+}
+
+// ── Planning ────────────────────────────────────────────────────────────────
+
+/** A villager's wellbeing in points, from its needs alone. */
+export function wellbeing(hunger: number, energy: number, health: number, restfulness: number): number {
+  return -hungerCost(hunger) - FATIGUE_COST * (100 - energy) * restfulness + HEALTH_VALUE * health;
+}
+
+const STEP_PER_TICK = WALK_SPEED_PER_SECOND / TICKS_PER_SECOND;
+const REST_AT_HOME_TICKS = REST_AT_HOME_MAX_STEPS / STEP_PER_TICK;
+const clamp100 = (x: number) => (x < 0 ? 0 : x > 100 ? 100 : x);
+const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+
+/**
+ * Storms and cold spells a day, from what it has seen of the sky. Until it has
+ * watched the sky for LONG_HORIZON_DAYS, it expects as many in the next
+ * LONG_HORIZON_DAYS as it has seen so far.
+ */
+function skyRates(world: World, v: Villager): { storms: number; cold: number } {
+  const sky = v.mind.beliefs.sky;
+  const days = Math.max(LONG_HORIZON_DAYS, (world.tick - sky.since) / TICKS_PER_DAY);
+  return { storms: sky.storms / days, cold: sky.coldSpells / days };
+}
+
+/** Health a resident is spared over LONG_HORIZON_DAYS by living in `to` rather than `from`, by what it has learned. */
+function spared(world: World, v: Villager, from: Place, to: Place, days = LONG_HORIZON_DAYS): number {
+  const harm = v.mind.beliefs.harm;
+  const rates = skyRates(world, v);
+  const diff = (kind: 'cold' | 'storm') => Math.max(0, known(harm[kind][from]) - known(harm[kind][to]));
+  // A storm or cold spell lasts about a day.
+  return days * (rates.storms * diff('storm') + rates.cold * diff('cold'));
+}
+
+/** How much a villager counts a benefit to each other villager. */
+function care(v: Villager): number {
+  return VILLAGE_SHARE * v.traits.sociability;
+}
+
+/** Points one portion of stored grain is worth to this villager: hunger relieved when food runs short, mostly for others. */
+function grainWorth(world: World, v: Villager): number {
+  let living = 0;
+  for (const x of world.villagers) if (x.alive) living += 1;
+  living = Math.max(1, living);
+  const shortage = known(v.mind.beliefs.foodShortage);
+  // Hunger costs 0.2–1 point a point; grain is eaten by the hungry, so about halfway.
+  return GRAIN_HUNGER_RELIEF * 0.5 * shortage * ((1 + care(v) * (living - 1)) / living);
+}
+
+/** Ticks an activity is expected to take, by what it has learned. */
+function durationOf(v: Villager, kind: ActivityKind, walkHome: number): number {
+  const b = v.mind.beliefs;
+  switch (kind) {
+    case 'eat':
+      return known(b.mealTicks, FIRST_GUESS_TICKS);
+    case 'rest': {
+      const rate = known(b.restPerTick);
+      const walk = walkHome <= REST_AT_HOME_TICKS ? walkHome : 0;
+      return rate > 0 ? walk + (RESTED_ENERGY - v.energy) / rate : PLAN_HORIZON_TICKS;
+    }
+    case 'shelter':
+      return PLAN_HORIZON_TICKS;
+    case 'wander':
+      return FIRST_GUESS_TICKS / 2;
+    default:
+      return known(b.workTicks[kind], FIRST_GUESS_TICKS);
+  }
+}
+
+/**
+ * The plan for one activity: the change in wellbeing it predicts over the next
+ * day from what it has learned (needs), and the longer-term payoff (later).
+ * After the activity it expects to go home if the weather is bad.
+ */
+export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValue {
+  const b = v.mind.beliefs;
+  const H = PLAN_HORIZON_TICKS;
+  const walkHome = isInside(world, v) ? 0 : cellDistance(homeDoor(world, v), cellAt(v.x, v.z)) / STEP_PER_TICK;
+  const d = Math.min(H, durationOf(v, kind, walkHome));
+  const home = homeOf(world, v);
+  const atHome = homePlace(world, v);
+
+  // When it rests, and how long it is outside before it can be home.
+  const restsAtHome = kind === 'shelter' || (kind === 'rest' && walkHome <= REST_AT_HOME_TICKS);
+  const outsideUntil = restsAtHome ? walkHome : d + walkHome;
+  const restTicks =
+    kind === 'shelter'
+      ? Math.max(0, H - walkHome)
+      : kind === 'rest'
+        ? Math.max(0, d - (restsAtHome ? walkHome : 0))
+        : 0;
+
+  // Hunger and energy a day from now.
+  const hungerRate = known(b.hungerPerTick);
+  // Before it has finished a meal or seen one, it hopes a meal takes away all its hunger.
+  const relief = kind === 'eat' ? Math.min(known(b.mealRelief, v.hunger), v.hunger) : 0;
+  const hunger = v.hunger + hungerRate * H - relief;
+  const energy = clamp100(v.energy + known(b.restPerTick) * restTicks - known(b.activePerTick) * (H - restTicks));
+
+  // Health: sickness, the weather now or the storm clouds promise, and starving.
+  let health = v.health - (kind === 'eat' ? known(b.mealSickness) : 0);
+  const sky = world.sky;
+  let weather: 'cold' | 'storm' | null = null;
+  let from = 0;
+  let to = 0;
+  let chance = 1;
+  if (sky.kind === 'cold' || sky.kind === 'storm') {
+    weather = sky.kind;
+    to = sky.untilTick - world.tick;
+  } else if (sky.kind === 'clouds' && b.sky.clouds > 0) {
+    weather = 'storm';
+    from = sky.untilTick - world.tick;
+    to = from + TICKS_PER_DAY;
+    chance = b.sky.cloudsThenStorm / b.sky.clouds;
+  }
+  // The bad weather counts to its end, past the day if need be: clouds warn of a storm a day ahead.
+  if (weather) {
+    const harm = b.harm[weather];
+    const outside = overlap(0, outsideUntil, from, to);
+    const inside = overlap(outsideUntil, to, from, to);
+    health -= (chance * (known(harm.outside) * outside + known(harm[atHome]) * inside)) / TICKS_PER_DAY;
+  }
+  // Starving before the next meal can be had: after this activity and a food trip, or after this trip.
+  if (hungerRate > 0) {
+    const mealTicks = known(b.mealTicks, FIRST_GUESS_TICKS);
+    const fedAt = kind === 'eat' ? mealTicks : Math.min(d, H) + mealTicks;
+    const starving = Math.max(0, fedAt - Math.max(0, (STARVING_HUNGER - v.hunger) / hungerRate));
+    health -= (starving * STARVATION_HEALTH_PER_DAY) / TICKS_PER_DAY;
+  }
+
+  const now = wellbeing(v.hunger, v.energy, v.health, v.traits.restfulness);
+  let needs = wellbeing(clamp100(hunger), energy, clamp100(health), v.traits.restfulness) - now;
+  // Exhaustion forces a rest of about a day: the hunger that day adds counts against this option.
+  if (energy <= INSTINCT_ENERGY && kind !== 'rest' && kind !== 'shelter') {
+    const after = clamp100(hunger);
+    needs -= hungerCost(clamp100(after + hungerRate * TICKS_PER_DAY)) - hungerCost(after);
+  }
+
+  // Longer-term payoffs.
+  let later = 0;
+  if (kind === 'buildCottage') {
+    const self = home?.kind === 'tent' ? 1 : 0;
+    // A cottage stands for good: what it spares counts over BUILDING_HORIZON_DAYS.
+    later =
+      (spared(world, v, 'tent', 'cottage', BUILDING_HORIZON_DAYS) * (self + care(v) * (COTTAGE_CAPACITY - self))) /
+      COTTAGE_WOOD;
+  } else if (kind === 'mend' && home?.kind === 'tent') {
+    let others = 0;
+    for (const x of world.villagers) if (x.alive && x.id !== v.id && x.home === v.home) others += 1;
+    const torn = Math.min(1, (1 - home.condition) / (1 - TORN_TENT));
+    later = spared(world, v, 'tornTent', 'tent') * torn * (1 + care(v) * Math.min(others, TENT_CAPACITY - 1));
+  } else if (kind === 'buildGranary') {
+    later = (grainWorth(world, v) * GRANARY_CAPACITY) / GRANARY_WOOD;
+  } else if (kind === 'harvest') {
+    later = grainWorth(world, v) * HARVEST_BASKET;
+  }
+  return { needs, later };
+}
+
+export function planValues(
+  world: World,
+  v: Villager,
+  valid: readonly ActivityKind[],
+): Partial<Record<ActivityKind, PlanValue>> {
+  const values: Partial<Record<ActivityKind, PlanValue>> = {};
+  for (const kind of valid) values[kind] = planFor(world, v, kind);
+  return values;
+}
+
+// ── Options ─────────────────────────────────────────────────────────────────
+
+/** The granary has room for grain. */
+function harvestPossible(world: World): boolean {
+  const site = world.patches[world.granary.patchId];
+  return Boolean(world.granary.built && site && site.portions < site.capacity);
+}
+
+/** The activities possible for this villager now. */
+export function validActivities(world: World, v: Villager): ActivityKind[] {
+  // It can't eat when full, rest when rested, or shelter from weather that isn't there.
+  const valid: ActivityKind[] = ['wander'];
+  if (v.hunger >= SATED_HUNGER) valid.push('eat');
+  if (v.energy < RESTED_ENERGY) valid.push('rest');
+  if (world.sky.kind !== 'clear') valid.push('shelter');
+  if (world.building) {
+    const canCut = v.carrying === 'wood' || world.terrain.woodcuts.length > 0;
+    if (canCut && nextPlot(world) !== null) valid.push('buildCottage');
+    if (canCut && !world.granary.built) valid.push('buildGranary');
+    if (harvestPossible(world) && (v.carrying === 'grain' || world.fields.some((f) => f.grain >= 1)))
+      valid.push('harvest');
+  }
+  const home = homeOf(world, v);
+  if (home?.kind === 'tent' && home.condition < 1 && world.sky.kind !== 'storm') valid.push('mend');
+  return valid;
+}
+
+// ── Rules: a headless baseline the learning is measured against ─────────────
+
+const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | 'work'> = {
+  eat: 'food',
+  rest: 'rest',
+  shelter: 'shelter',
+  wander: 'wander',
+  buildCottage: 'work',
+  buildGranary: 'work',
+  harvest: 'work',
+  mend: 'work',
+};
+
+/** The work a rule-following villager does, in a fixed order. */
+function ruleJob(v: Villager, valid: readonly ActivityKind[]): ActivityKind | null {
+  if (v.carrying === 'wood')
+    return valid.includes('buildGranary') ? 'buildGranary' : valid.includes('buildCottage') ? 'buildCottage' : null;
+  if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
+  for (const kind of ['mend', 'buildGranary', 'harvest', 'buildCottage'] as const)
+    if (valid.includes(kind)) return kind;
+  return null;
+}
+
+/** Fixed utility scores, as before villagers learned what to do, plus going inside when the weather turns. */
+function ruleChoice(world: World, v: Villager, valid: readonly ActivityKind[], current: ActivityKind | null) {
+  const job = ruleJob(v, valid);
+  // Home as soon as clouds gather: from the far side of the river, the walk takes most of a day.
+  const bad = world.sky.kind !== 'clear';
+  const scores = {
+    food: v.hunger * FOOD_UTILITY_PER_HUNGER,
+    rest: (100 - v.energy) * REST_UTILITY_PER_FATIGUE * v.traits.restfulness,
+    shelter: bad ? SHELTER_UTILITY : 0,
+    wander: WANDER_UTILITY,
+    work: job ? WORK_UTILITY : 0,
+  };
+  if (current) scores[RULE_GOAL[current]] += TASK_PERSISTENCE_BONUS;
+  const order = ['food', 'shelter', 'rest', 'work', 'wander'] as const;
+  let goal: (typeof order)[number] = 'food';
+  for (const g of order) if (scores[g] > scores[goal]) goal = g;
+  const chosen: ActivityKind = goal === 'food' ? 'eat' : goal === 'work' ? (job as ActivityKind) : goal;
+  const values: Partial<Record<ActivityKind, PlanValue>> = {};
+  for (const kind of valid) {
+    const score =
+      kind === chosen && goal === 'work' ? scores.work : RULE_GOAL[kind] === 'work' ? 0 : scores[RULE_GOAL[kind]];
+    values[kind] = { needs: score, later: 0 };
+  }
+  return { chosen, values };
+}
+
+// ── Choosing ────────────────────────────────────────────────────────────────
+
+function pick(mind: Mind, options: readonly ActivityKind[]): ActivityKind {
+  return options.length === 1
+    ? (options[0] as ActivityKind)
+    : (options[nextInt(mind.rng, options.length)] as ActivityKind);
+}
+
+/**
+ * Done with its task (or before its first choice): nothing to carry on with.
+ * A food trip is done when it has eaten: food gone before it got there means
+ * looking elsewhere.
+ */
+function isFree(world: World, v: Villager): boolean {
+  const mind = v.mind;
+  if (mind.current === null) return true;
+  if (v.task.kind !== 'idle' || world.tick < v.task.untilTick) return false;
+  return mind.current !== 'eat' || (mind.started?.relief ?? 0) > 0 || v.hunger < SATED_HUNGER;
+}
+
+/**
+ * A moment to choose: its activity is done, the sky has changed, an instinct
+ * fires, it noticed something (a food drop), or a day has passed since it
+ * last chose (its plan looks a day ahead). Otherwise it carries on.
+ */
+export function isDecisionPoint(world: World, v: Villager): boolean {
+  const mind = v.mind;
+  if (isFree(world, v) || mind.interrupted || world.sky.kind !== mind.skySeen) return true;
+  if (mind.lastChoice && world.tick - mind.lastChoice.tick >= PLAN_HORIZON_TICKS && v.energy > INSTINCT_ENERGY)
+    return true;
+  if (v.hunger >= INSTINCT_HUNGER && mind.current !== 'eat') return true;
+  return v.energy <= INSTINCT_ENERGY && mind.current !== 'rest' && mind.current !== 'shelter';
+}
+
+/**
+ * Chooses what to do now. Call at a decision point; the caller starts or
+ * continues the activity. When it turns to something new, the activity it
+ * leaves is closed and learned from (how long it took, what a meal brought).
+ */
+export function chooseActivity(world: World, v: Villager): ActivityChoice {
+  const mind = v.mind;
+  const valid = validActivities(world, v);
+  const free = isFree(world, v);
+  const current = mind.current !== null && valid.includes(mind.current) ? mind.current : null;
+  const policy = world.activityPolicy;
+
+  let values: Partial<Record<ActivityKind, PlanValue>> = policy === 'learning' ? planValues(world, v, valid) : {};
+  let chosen: ActivityKind;
+  let reason: ActivityReason;
+
+  if (v.hunger >= INSTINCT_HUNGER) {
+    chosen = 'eat';
+    reason = 'instinct';
+  } else if (v.energy <= INSTINCT_ENERGY && current !== 'shelter') {
+    chosen = 'rest';
+    reason = 'instinct';
+  } else if (policy === 'rules') {
+    const rule = ruleChoice(world, v, valid, free ? null : current);
+    values = rule.values;
+    chosen = rule.chosen;
+    reason = chosen === current && !free ? 'kept' : 'rule';
+  } else if (policy === 'random') {
+    if (!free && current) {
+      chosen = current;
+      reason = 'kept';
+    } else {
+      chosen = pick(mind, valid);
+      reason = 'random';
+    }
+  } else if (nextFloat(mind.rng) < ACTIVITY_RANDOM_TRY_CHANCE) {
+    chosen = pick(mind, valid);
+    reason = 'random';
+  } else {
+    let best = -Infinity;
+    const scored = valid.map((kind) => {
+      const plan = values[kind] as PlanValue;
+      const score =
+        plan.needs +
+        plan.later +
+        (!free && kind === current ? ACTIVITY_PERSISTENCE : 0) +
+        (mind.tried.includes(kind) ? 0 : CURIOSITY_BONUS);
+      if (score > best) best = score;
+      return { kind, score };
+    });
+    chosen = pick(
+      mind,
+      scored.filter((s) => s.score === best).map((s) => s.kind),
+    );
+    const plan = values[chosen] as PlanValue;
+    const curious =
+      !mind.tried.includes(chosen) && scored.some((s) => s.kind !== chosen && s.score > plan.needs + plan.later);
+    reason = !free && chosen === current ? 'kept' : curious ? 'curious' : 'learned';
+  }
+
+  if (!mind.tried.includes(chosen)) mind.tried.push(chosen);
+  if (free || chosen !== mind.current) {
+    finishActivity(world, v, free);
+    mind.started = { kind: chosen, tick: world.tick, relief: 0, sickness: 0 };
+  }
+  mind.choices += 1;
+  if (reason === 'instinct') mind.instincts += 1;
+  const choice: ActivityChoice = { tick: world.tick, values, chosen, reason };
+  mind.lastChoice = choice;
+  mind.current = chosen;
+  mind.skySeen = world.sky.kind;
+  mind.interrupted = false;
+  return choice;
+}

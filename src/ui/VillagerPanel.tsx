@@ -1,12 +1,11 @@
-import { TASK_PERSISTENCE_BONUS, WORK_UTILITY, type Scores } from '../sim';
+import { TORN_TENT } from '../sim';
 import { useAppStore } from '../state/store';
+import { ActivityPlan } from './ActivityPlan';
 import { dayOf, eventText, personalityText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
 
-const SCORE_LABELS: Record<keyof Scores, string> = { food: 'Seek food', rest: 'Rest', work: 'Work', wander: 'Wander' };
-const SCORE_MAX = 110;
 const TRAIT_LABELS = [
   ['curiosity', 'Curiosity'],
   ['stamina', 'Stamina'],
@@ -44,15 +43,17 @@ export function VillagerPanel() {
   const select = useAppStore((s) => s.select);
   const setFollowing = useAppStore((s) => s.setFollowing);
   const meetVillager = useAppStore((s) => s.meetVillager);
+  const tick = useAppStore((s) => s.tick);
   if (!world || selectedId === null) return null;
   const info = world.villagers[selectedId];
   if (!info) return null;
 
-  const scores = detail?.scores;
-  const best = scores
-    ? (Object.keys(scores) as (keyof Scores)[]).reduce((a, b) => (scores[b] > scores[a] ? b : a))
-    : null;
-  const knownFood = detail ? detail.memory.filter((m) => m.portionsSeen > 0).length : 0;
+  const home = detail?.home;
+  const homeText = !home
+    ? null
+    : home.kind === 'cottage'
+      ? 'Lives in a cottage.'
+      : `Lives in a tent${home.condition < TORN_TENT ? ', torn by storms' : home.condition < 1 ? ', a little worn' : ''}.`;
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
 
@@ -106,8 +107,11 @@ export function VillagerPanel() {
               <Need label="Hunger" value={detail.hunger} invert />
               <Need label="Energy" value={detail.energy} />
               <Need label="Health" value={detail.health} />
+              <Need label="Warmth" value={detail.warmth} />
+              {homeText && <p className="fine-print home-line">{homeText}</p>}
             </section>
           )}
+          {detail.alive && <ActivityPlan name={info.name} detail={detail} tick={tick} />}
           <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
           <section aria-label="Recent events">
             <h3>Recent events</h3>
@@ -127,27 +131,7 @@ export function VillagerPanel() {
             )}
           </section>
           <details className="how-decides">
-            <summary>How {info.name} decides what to do</summary>
-            {detail.alive && scores && (
-              <section aria-label="Next action">
-                <h3>Next action</h3>
-                {(Object.keys(SCORE_LABELS) as (keyof Scores)[]).map((key) => (
-                  <div className={key === best ? 'score chosen' : 'score'} key={key}>
-                    <span>{SCORE_LABELS[key]}</span>
-                    <div className="bar">
-                      <div className="fill" style={{ width: `${Math.min(100, (scores[key] / SCORE_MAX) * 100)}%` }} />
-                    </div>
-                    <span className="value">{Math.round(scores[key])}</span>
-                  </div>
-                ))}
-                <p className="fine-print">
-                  Fixed rules score each goal from {info.name}&apos;s needs; work scores {WORK_UTILITY} while there is
-                  work to do (building the granary, then filling it with grain). The highest wins, and the current goal
-                  gets +{TASK_PERSISTENCE_BONUS} so villagers don&apos;t flip-flop. Only what food to seek is learned,
-                  grain from the granary included. Remembers {knownFood} {knownFood === 1 ? 'site' : 'sites'} with food.
-                </p>
-              </section>
-            )}
+            <summary>{info.name}&apos;s traits</summary>
             <section aria-label="Traits" className="traits">
               <h3>Traits{info.created ? ', chosen by you' : ''}</h3>
               <p className="trait-row">

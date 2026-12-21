@@ -16,7 +16,10 @@ import {
   sampleBranch,
   createWorld,
   isOver,
+  homeOf,
+  isInside,
   knownColours,
+  placeOf,
   networkValues,
   sense,
   valueParts,
@@ -80,12 +83,14 @@ function post(message: WorkerMessage, transfer: Transferable[] = []): void {
   self.postMessage(message, { transfer });
 }
 
-function activityOf(v: Villager): Activity {
+function activityOf(w: World, v: Villager): Activity {
   if (!v.alive) return 'dead';
+  if (isInside(w, v)) return 'inside';
   if (v.pathIndex < v.path.length) return 'walking';
   if (v.task.kind === 'eat') return 'eating';
   if (v.task.kind === 'rest' && v.task.resting) return 'resting';
-  if ((v.task.kind === 'chop' || v.task.kind === 'harvest') && v.task.untilTick !== null) return 'working';
+  if ((v.task.kind === 'chop' || v.task.kind === 'harvest' || v.task.kind === 'mend') && v.task.untilTick != null)
+    return 'working';
   return 'standing';
 }
 
@@ -102,6 +107,7 @@ function patchInfo(w: World, id: number): PatchInfo {
 function detailOf(w: World, v: Villager): VillagerDetail {
   const { tries, seen, lastDecision, pending, updates, lastSeen, eaten } = v.learning;
   const senses = sense(w, v);
+  const home = homeOf(w, v);
   const values = networkValues(v.learning, senses);
   const parts = Object.fromEntries(FORAGE_ACTIONS.map((a) => [a, valueParts(v.learning, senses, a)])) as Record<
     ForageAction,
@@ -117,7 +123,16 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     health: v.health,
     task: v.task,
     route: v.path.slice(v.pathIndex),
-    scores: v.scores,
+    warmth: v.warmth,
+    home: home ? { kind: home.kind, condition: home.condition } : null,
+    place: placeOf(w, v),
+    mind: {
+      current: v.mind.current,
+      lastChoice: v.mind.lastChoice,
+      beliefs: v.mind.beliefs,
+      choices: v.mind.choices,
+      instincts: v.mind.instincts,
+    },
     memory: v.memory,
     events: v.events,
     carrying: v.carrying,
@@ -142,7 +157,7 @@ function packPositions(w: World): Float32Array {
     const o = v.id * SNAPSHOT_STRIDE;
     positions[o] = v.x;
     positions[o + 1] = v.z;
-    positions[o + 2] = ACTIVITY_CODES[activityOf(v)] + (v.carrying ? CARRY_CODE_STEP * CARRY_CODES[v.carrying] : 0);
+    positions[o + 2] = ACTIVITY_CODES[activityOf(w, v)] + (v.carrying ? CARRY_CODE_STEP * CARRY_CODES[v.carrying] : 0);
   }
   return positions;
 }

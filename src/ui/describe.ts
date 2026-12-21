@@ -72,9 +72,13 @@ export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terra
     case 'harvest':
       return task.untilTick === null ? 'Walking to the fields to harvest grain' : 'Harvesting grain';
     case 'deliver':
-      return v.carrying === 'wood'
-        ? 'Carrying a log to the granary'
-        : `Carrying ${plural(v.carryCount, 'portion', 'portions')} of grain to the granary`;
+      if (v.carrying !== 'wood')
+        return `Carrying ${plural(v.carryCount, 'portion', 'portions')} of grain to the granary`;
+      return task.plot === null ? 'Carrying a log to the granary' : 'Carrying a log to a cottage plot';
+    case 'shelter':
+      return task.inside ? 'Inside, out of the weather' : 'Going home to get out of the weather';
+    case 'mend':
+      return task.untilTick === null ? 'Walking home to mend the tent' : 'Mending the tent';
     case 'idle':
       return 'Standing about';
   }
@@ -109,10 +113,24 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
       return `Saw ${nameOf(e.neighbourId)} fall ill after eating ${foodName(e.food)} ${where}`;
     case 'delivered':
       return e.item === 'wood'
-        ? `Brought ${plural(e.count, 'log', 'logs')} to the granary`
+        ? `Brought ${plural(e.count, 'log', 'logs')} to ${e.to === 'cottage' ? 'a cottage plot' : 'the granary'}`
         : `Brought ${plural(e.count, 'portion', 'portions')} of grain to the granary`;
     case 'builtGranary':
       return 'Brought the last log: the granary is finished';
+    case 'builtCottage':
+      return `Brought the last log: a cottage ${where} is finished`;
+    case 'movedIn':
+      return e.built ? `Moved into the cottage it helped build ${where}` : `Moved from a tent into a cottage ${where}`;
+    case 'cold': {
+      const weather = e.storm ? 'the storm' : 'the cold spell';
+      const place =
+        e.where === 'outside' ? 'out in' : e.where === 'tent' ? 'in its tent during' : 'in its cottage during';
+      return `Got dangerously cold ${place} ${weather}`;
+    }
+    case 'mended':
+      return 'Mended its tent';
+    case 'tentDamaged':
+      return 'The storm tore its tent';
   }
 }
 
@@ -330,6 +348,8 @@ export function interventionText(entry: LoggedCommand, terrain: Terrain): string
       return `${when} · ${entry.command.weather === 'drought' ? 'Drought' : 'Rain'}`;
     case 'addVillager':
       return `${when} · ${entry.command.name.trim()} joined`;
+    case 'storm':
+      return `${when} · Storm`;
   }
 }
 

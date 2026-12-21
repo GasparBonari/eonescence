@@ -205,14 +205,14 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await dialog.getByRole('slider', { name: 'Stamina' }).fill('1.5');
   await expect(dialog.getByText('Walking costs 6.7 energy a day, standing 1.3.', { exact: false })).toBeVisible();
   await dialog.getByRole('slider', { name: 'Restfulness' }).fill('1.5');
-  await expect(dialog.getByText('Stops wandering to rest when energy falls below 63.', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('Weighs tiredness 0.4 points an energy point', { exact: false })).toBeVisible();
   await add.click();
 
   await expect(dialog).toBeHidden();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
-  await panel.getByText('How Ottilie decides what to do').click();
+  await panel.getByText("Ottilie's traits").click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
@@ -220,6 +220,17 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   // A created villager stays labelled when it isn't selected: it is yours.
   await panel.getByRole('button', { name: 'Close (Escape)' }).click();
   await expect(page.locator('.name-tag:not(.selected)', { hasText: 'Ottilie' })).toBeVisible();
+});
+
+test('the Storm tool gathers clouds in the sandbox, and a storm is on its way', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByTestId('sky')).toHaveText('Clear skies');
+  const storm = page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Storm' });
+  await storm.click();
+  await expect(page.getByTestId('sky')).toContainText('Storm clouds gathering');
+  await expect(storm).toBeDisabled();
+  await expect(page.getByTestId('housing')).toContainText('in tents');
 });
 
 test('food can be dropped on land but not in the river', async ({ page }) => {
@@ -243,7 +254,7 @@ test('food can be dropped on land but not in the river', async ({ page }) => {
 test('The Long Dry shows its goal and counts down the food drops', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Play The Long Dry' }).click();
-  await expect(page.getByTestId('goal')).toContainText('Keep 45 of 50 alive through day 30');
+  await expect(page.getByTestId('goal')).toContainText('Keep 40 of 50 alive through day 30');
   await expect(page).toHaveURL(/mode=challenge/);
   const tools = page.getByRole('navigation', { name: 'Tools' });
   await expect(tools.getByRole('button', { name: 'Drought', exact: true })).toHaveCount(0);

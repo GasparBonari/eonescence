@@ -57,11 +57,13 @@ describe('wood and the granary', () => {
     }
   });
 
-  it('is built by villagers, of their own accord, then filled with grain from the fields', () => {
-    const world = createWorld('riverbend');
+  // The mechanics of building and filling, with rule-following villagers (a headless baseline) so the test
+  // doesn't hang on when learners judge it worth their time.
+  it('is built from logs villagers bring, then filled with grain from the fields', () => {
+    const world = createWorld('riverbend', { activityPolicy: 'rules' });
     expect(world.granary.built).toBe(false);
     expect(granarySite(world).active).toBe(false);
-    stepDays(world, 8);
+    stepDays(world, 14);
     expect(world.granary.built).toBe(true);
     expect(world.granary.wood).toBe(GRANARY_WOOD);
     expect(world.granary.stored).toBeGreaterThan(0);
@@ -75,7 +77,9 @@ describe('wood and the granary', () => {
     const world = createWorld('riverbend', { building: false });
     stepDays(world, 4);
     expect(world.granary.wood).toBe(0);
-    expect(world.villagers.every((v) => v.carrying === null && v.scores.work === 0)).toBe(true);
+    expect(
+      world.villagers.every((v) => v.carrying === null && v.task.kind !== 'chop' && v.task.kind !== 'deliver'),
+    ).toBe(true);
   });
 
   it('grows grain in normal weather and not in a drought', () => {
@@ -90,7 +94,7 @@ describe('wood and the granary', () => {
   });
 
   it('harvests a basket at a time and carries it to the granary', () => {
-    const world = createWorld('riverbend');
+    const world = createWorld('riverbend', { activityPolicy: 'rules' });
     builtAndStocked(world, 0);
     // A drought stops the fields growing, so every portion taken can be counted.
     applyCommand(world, { type: 'setWeather', weather: 'drought' });

@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 13;
+export const ENGINE_VERSION = 14;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -26,6 +26,8 @@ export const WALK_SPEED_PER_SECOND = 1.8;
 export const PERCEPTION_RADIUS = 7;
 /** Villagers start out knowing food sites within this distance of home (plus one at random). */
 export const HOME_KNOWLEDGE_RADIUS = 12;
+/** Berry sites each settler scouted on the way to the camp, at random: the camp shares its nearest sites, so this spreads where they look. */
+export const SCOUTED_SITES = 3;
 /** How many food sites a villager can remember. */
 export const MEMORY_SIZE = 8;
 export const RECENT_EVENTS = 10;
@@ -53,7 +55,7 @@ export const STARVATION_HEALTH_PER_DAY = 25;
 export const RECOVERY_MAX_HUNGER = 50;
 export const HEALTH_RECOVERY_PER_DAY = 6;
 
-// ── Utility scores (rule-based choice between seeking food, resting, wandering)
+// ── Utility scores (the 'rules' baseline only: the app's villagers learn what to do)
 export const FOOD_UTILITY_PER_HUNGER = 1;
 export const REST_UTILITY_PER_FATIGUE = 0.8;
 export const WANDER_UTILITY = 35;
@@ -111,9 +113,80 @@ export const HARVEST_TICKS = 10;
 export const HARVEST_BASKET = 4;
 /** The granary is a reserve: villagers take from it only at this hunger or above. */
 export const GRANARY_OPEN_HUNGER = 60;
-/** Score of the work goal when there is work to do; wandering scores WANDER_UTILITY. */
+/** Rules baseline: score of work when there is work to do; wandering scores WANDER_UTILITY. */
 export const WORK_UTILITY = 40;
+/** Rules baseline: score of going inside in a cold spell, under storm clouds or in a storm. */
+export const SHELTER_UTILITY = 70;
 export const CUT_WOOD_TICKS = TICKS_PER_DAY / 2;
+
+// ── Camp and cottages (docs/BRIEF.md §3, learning to survive) ──────────────
+export const TENT_COUNT = 13;
+export const TENT_CAPACITY = 4;
+export const PLOT_COUNT = 10;
+export const COTTAGE_CAPACITY = 5;
+export const COTTAGE_WOOD = 8;
+/** Mending a torn tent, once home. */
+export const MEND_TICKS = TICKS_PER_DAY / 2;
+
+// ── Weather: cold spells and storms ─────────────────────────────────────────
+/** The first cold spell or storm comes no earlier than this. */
+export const FIRST_SKY_EVENT_DAY = 2;
+/** Clear days between one cold spell or storm and the next: uniform between these. */
+export const SKY_GAP_MIN_DAYS = 3;
+export const SKY_GAP_MAX_DAYS = 6;
+/** Chance that the next event is a storm rather than a cold spell. No storms come in a drought: a storm then is a cold spell. */
+export const STORM_CHANCE = 0.4;
+/** Clouds gather this long before a storm: the warning villagers and the player can see. */
+export const CLOUDS_TICKS = TICKS_PER_DAY;
+export const STORM_TICKS = TICKS_PER_DAY;
+export const COLD_SPELL_TICKS = TICKS_PER_DAY;
+
+// ── Warmth (0–100) ──────────────────────────────────────────────────────────
+export const WARMTH_LOSS_COLD_PER_DAY = 80;
+export const WARMTH_LOSS_STORM_PER_DAY = 120;
+/** Warmth comes back whenever a villager isn't losing it. */
+export const WARMTH_GAIN_PER_DAY = 60;
+/** A whole tent keeps out this much of a storm (all of a cold spell); a torn one less, in proportion. A cottage keeps out everything. */
+export const TENT_STORM_PROTECTION = 0.35;
+/** Below this warmth, health falls: up to COLD_HEALTH_PER_DAY at warmth 0. */
+export const COLD_HARM_WARMTH = 30;
+export const COLD_HEALTH_PER_DAY = 60;
+/** How much of a tent a day of storm tears. */
+export const TENT_STORM_DAMAGE_PER_DAY = 0.3;
+
+// ── What to do: learned facts and a plan (docs/BRIEF.md §3, learning to survive)
+/** The plan looks this far ahead for needs. */
+export const PLAN_HORIZON_TICKS = TICKS_PER_DAY;
+/** Longer-term payoffs (a cottage, a mended tent, stored grain) are counted over this many days. */
+export const LONG_HORIZON_DAYS = 10;
+/** A building lasts: what a cottage spares its residents counts over this many days. */
+export const BUILDING_HORIZON_DAYS = 30;
+/** A fact is the mean of about this many latest observations, so it follows a changing world. */
+export const FACT_MEMORY = 20;
+/** What a villager sees happen to a neighbour counts this much of what happens to itself. */
+export const SEEN_WEIGHT = 0.5;
+/** Health lost to cold is still counted toward a cold spell or storm this long after it ends. */
+export const HARM_TAIL_TICKS = TICKS_PER_DAY / 2;
+/** A tent below this condition counts as torn. */
+export const TORN_TENT = 0.75;
+/** Chance of a random try at each choice. */
+export const ACTIVITY_RANDOM_TRY_CHANCE = 0.05;
+/** When a change (the sky, a food drop) interrupts an activity, carrying on with it gets this many points. */
+export const ACTIVITY_PERSISTENCE = 0.5;
+/** Points added to an activity a villager has never done: what is unknown is worth trying once. */
+export const CURIOSITY_BONUS = 5;
+/** Sheltering in clear weather ends after this long. */
+export const SHELTER_MIN_TICKS = TICKS_PER_DAY / 4;
+/** How long an activity is expected to take before the villager has done it once. */
+export const FIRST_GUESS_TICKS = TICKS_PER_DAY / 2;
+/** Wellbeing, in points: hunger costs hungerCost(); each point of tiredness costs this (× restfulness); each point of health is worth this. */
+export const FATIGUE_COST = 0.25;
+export const HEALTH_VALUE = 1;
+/** How much a villager counts what its work does for others, times its sociability. */
+export const VILLAGE_SHARE = 0.2;
+/** Instincts, labelled as such: at or above this hunger it seeks food; at or below this energy it rests. */
+export const INSTINCT_HUNGER = 85;
+export const INSTINCT_ENERGY = 5;
 
 // ── Neural network learner ──────────────────────────────────────────────────
 export const HIDDEN_UNITS = 8;
@@ -135,8 +208,8 @@ export const GENERATED_TRAIT_MAX = 1.4;
 
 // ── The Long Dry (challenge) ────────────────────────────────────────────────
 export const CHALLENGE_DAYS = 30;
-/** Brief: 40. Raised to 43 when learning got better at droughts, then to 45 when the granary made droughts easier, to keep the balance (docs/DECISIONS.md). */
-export const CHALLENGE_SURVIVORS_NEEDED = 45;
+/** Brief: 40. Raised to 43, then 45, as droughts got easier; back to 40 when the settlers' camp and storms made them harder (docs/DECISIONS.md). */
+export const CHALLENGE_SURVIVORS_NEEDED = 40;
 export const CHALLENGE_DROUGHT_FIRST_DAY = 6;
 export const CHALLENGE_DROUGHT_LAST_DAY = 24;
 export const CHALLENGE_DROPS = 3;

@@ -1,0 +1,133 @@
+/**
+ * Cold spells and storms, and the warmth they cost (docs/BRIEF.md §3, learning
+ * to survive). They come on a seeded schedule from the world's `sky` stream:
+ * a clear gap of SKY_GAP_MIN_DAYS–SKY_GAP_MAX_DAYS, then a cold spell, or
+ * clouds for a day followed by a storm. No storm comes in a drought. The
+ * drought (food regrowth) is separate and unchanged.
+ */
+import {
+  CLOUDS_TICKS,
+  COLD_HARM_WARMTH,
+  COLD_HEALTH_PER_DAY,
+  COLD_SPELL_TICKS,
+  FIRST_SKY_EVENT_DAY,
+  RECENT_EVENTS,
+  SKY_GAP_MAX_DAYS,
+  SKY_GAP_MIN_DAYS,
+  STORM_CHANCE,
+  STORM_TICKS,
+  TENT_STORM_DAMAGE_PER_DAY,
+  TICKS_PER_DAY,
+  WARMTH_GAIN_PER_DAY,
+  WARMTH_LOSS_COLD_PER_DAY,
+  WARMTH_LOSS_STORM_PER_DAY,
+} from './constants';
+import { learnFromSky } from './activity';
+import { exposure, homeOf, isInside } from './homes';
+import { nextFloat, nextInt, type RngState } from './rng';
+import type { SkyState, Villager, VillagerEvent, World } from './types';
+
+function gapTicks(rng: RngState): number {
+  return SKY_GAP_MIN_DAYS * TICKS_PER_DAY + nextInt(rng, (SKY_GAP_MAX_DAYS - SKY_GAP_MIN_DAYS) * TICKS_PER_DAY + 1);
+}
+
+export function createSky(rng: RngState): SkyState {
+  return {
+    kind: 'clear',
+    untilTick: 0,
+    nextEventTick: (FIRST_SKY_EVENT_DAY - 1) * TICKS_PER_DAY + nextInt(rng, 2 * TICKS_PER_DAY),
+    storms: 0,
+    coldSpells: 0,
+  };
+}
+
+/** Advances the sky by one tick, and tears tents in a storm. Runs at the start of each tick. */
+/** Moves the sky on a tick; when it changes, every villager sees it. */
+export function advanceSky(world: World): void {
+  const before = world.sky.kind;
+  moveSky(world);
+  if (world.sky.kind !== before) learnFromSky(world, before);
+}
+
+function moveSky(world: World): void {
+  const sky = world.sky;
+  if (sky.kind === 'clear') {
+    if (world.tick < sky.nextEventTick) return;
+    // Drawn even in a drought, so the schedule doesn't shift with the weather.
+    const storm = nextFloat(world.streams.sky) < STORM_CHANCE && world.weather !== 'drought';
+    if (storm) {
+      sky.kind = 'clouds';
+      sky.untilTick = world.tick + CLOUDS_TICKS;
+    } else {
+      sky.kind = 'cold';
+      sky.untilTick = world.tick + COLD_SPELL_TICKS;
+      sky.coldSpells += 1;
+    }
+    return;
+  }
+  if (sky.kind === 'storm') {
+    for (const home of world.homes) {
+      if (home.kind === 'tent' && home.active)
+        home.condition = Math.max(0, home.condition - TENT_STORM_DAMAGE_PER_DAY / TICKS_PER_DAY);
+    }
+  }
+  if (world.tick < sky.untilTick) return;
+  if (sky.kind === 'clouds') {
+    sky.kind = 'storm';
+    sky.untilTick = world.tick + STORM_TICKS;
+    sky.storms += 1;
+    return;
+  }
+  if (sky.kind === 'storm') {
+    for (const v of world.villagers) {
+      const home = homeOf(world, v);
+      if (v.alive && home?.kind === 'tent' && home.condition < 1) record(v, { tick: world.tick, kind: 'tentDamaged' });
+    }
+  }
+  sky.kind = 'clear';
+  sky.nextEventTick = world.tick + gapTicks(world.streams.sky);
+}
+
+/** The Storm tool: clouds gather now, and the storm follows CLOUDS_TICKS later. */
+export function startStorm(world: World): void {
+  const before = world.sky.kind;
+  world.sky.kind = 'clouds';
+  world.sky.untilTick = world.tick + CLOUDS_TICKS;
+  learnFromSky(world, before);
+}
+
+function record(v: Villager, event: VillagerEvent): void {
+  v.events.push(event);
+  if (v.events.length > RECENT_EVENTS) v.events.shift();
+}
+
+/** Warmth lost per day at full exposure in the current sky. */
+export function warmthLossPerDay(world: World): number {
+  if (world.sky.kind === 'cold') return WARMTH_LOSS_COLD_PER_DAY;
+  if (world.sky.kind === 'storm') return WARMTH_LOSS_STORM_PER_DAY;
+  return 0;
+}
+
+/**
+ * One tick of warmth: lost in proportion to exposure, regained otherwise.
+ * Below COLD_HARM_WARMTH it costs health. Returns the health lost.
+ */
+export function updateWarmth(world: World, v: Villager): number {
+  const wasHarmed = v.warmth < COLD_HARM_WARMTH;
+  const loss = (warmthLossPerDay(world) * exposure(world, v)) / TICKS_PER_DAY;
+  if (loss > 0) v.warmth = Math.max(0, v.warmth - loss);
+  else v.warmth = Math.min(100, v.warmth + WARMTH_GAIN_PER_DAY / TICKS_PER_DAY);
+  if (v.warmth >= COLD_HARM_WARMTH) return 0;
+  if (!wasHarmed) {
+    const home = homeOf(world, v);
+    const where = !isInside(world, v) ? 'outside' : home?.kind === 'cottage' ? 'cottage' : 'tent';
+    record(v, { tick: world.tick, kind: 'cold', storm: world.sky.kind === 'storm', where });
+  }
+  const lost = Math.min(
+    v.health,
+    ((COLD_HARM_WARMTH - v.warmth) / COLD_HARM_WARMTH) * (COLD_HEALTH_PER_DAY / TICKS_PER_DAY),
+  );
+  v.health -= lost;
+  v.lastHarm = 'cold';
+  return lost;
+}

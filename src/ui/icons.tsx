@@ -46,6 +46,12 @@ export const RainIcon = () => (
     <path d="M9 18l-1 2M13 18l-1 2M17 18l-1 2" />
   </Icon>
 );
+export const StormIcon = () => (
+  <Icon>
+    <path d="M7 14a4 4 0 0 1 .5-8A5 5 0 0 1 17 7a3.5 3.5 0 0 1 0 7z" />
+    <path d="M12.5 14l-2 3.5h3l-2 3.5" />
+  </Icon>
+);
 export const PauseIcon = () => (
   <Icon>
     <path d="M9 5v14M15 5v14" />

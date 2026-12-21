@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
+  ACTIVITY_RANDOM_TRY_CHANCE,
+  BUILDING_HORIZON_DAYS,
   FAILED_TRIP_PENALTY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
   HIDDEN_UNITS,
+  INSTINCT_ENERGY,
+  INSTINCT_HUNGER,
   NETWORK_LEARNING_RATE,
   NETWORK_SOCIAL_LEARNING_RATE,
   SENSES,
@@ -125,10 +129,34 @@ export function HowItLearns() {
             {NETWORK_SOCIAL_LEARNING_RATE} instead of {NETWORK_LEARNING_RATE}. They notice good meals and illness alike.
           </p>
           <p>
-            Only the choice of <em>what</em> to seek is learned. <em>When</em> to eat, rest, work or wander comes from
-            fixed utility scores, and a food drop a villager knows about is always taken. The granary is an option only
-            once a villager is hungry ({GRANARY_OPEN_HUNGER}+) and last saw grain in it; grain is learned from like any
-            meal, but neighbours do not watch it being eaten.
+            A food drop a villager knows about is always taken. The granary is an option only once a villager is hungry
+            ({GRANARY_OPEN_HUNGER}+) and last saw grain in it; grain is learned from like any meal, but neighbours do
+            not watch it being eaten.
+          </p>
+        </section>
+
+        <section>
+          <h3>What to do: learned facts and a plan</h3>
+          <p>
+            <em>When</em> to eat, rest, get out of the weather, wander, build, harvest or mend is learned too, in a
+            different way. A villager starts knowing nothing about food, weather or work. It learns facts from what
+            happens to it and to neighbours it sees: what a food trip brings and how long it takes, how fast hunger
+            grows and rest restores, how long each job takes, how much health a day of storm or cold spell costs
+            outside, in a tent, in a torn tent or in a cottage, how often storms come, and how often food runs short.
+          </p>
+          <p>
+            Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
+            thing it could do, it predicts its hunger, tiredness and health a day ahead, and adds what the work pays
+            later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS} days;
+            a mended tent, what they cost in a torn one; stored grain, hunger when food runs short). Work for others
+            counts by its sociability. It does what comes out best; {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it
+            tries something at random, and something it has never done counts a little higher. What a building is for is
+            known; what it is worth is learned. The villager panel shows the plan behind each choice and the facts
+            behind the plan.
+          </p>
+          <p>
+            Instincts, labelled as such: a starving villager (hunger {INSTINCT_HUNGER}+) looks for food and an exhausted
+            one (energy {INSTINCT_ENERGY} or less) rests, whatever its plan says.
           </p>
         </section>
 
@@ -187,6 +215,14 @@ export function HowItLearns() {
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
               {share(S.drought.hardyShareLow)} of food choices when less hungry and {share(S.drought.hardyShareHigh)}{' '}
               when very hungry; the rest of the time they kept looking.
+            </li>
+            <li data-testid="activity-result">
+              <strong>What to do</strong>, with storms and cold spells: villagers planning from learned facts kept{' '}
+              {one(S.activities.learning.alive)} of 50 alive after {S.days} days and built{' '}
+              {one(S.activities.learning.cottages)} cottages; picking activities at random kept{' '}
+              {one(S.activities.random.alive)}; fixed utility rules kept {one(S.activities.rules.alive)}. Learning did
+              better than random in {S.activities.betterThanRandom} of {S.seeds} worlds, and better than the rules in{' '}
+              {S.activities.betterThanRules} (worse in {S.activities.worseThanRules}).
             </li>
           </ul>
         </section>

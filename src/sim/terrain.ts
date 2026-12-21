@@ -1,8 +1,8 @@
-import { GRID_SIZE } from './constants';
+import { GRID_SIZE, PLOT_COUNT, TENT_COUNT } from './constants';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, inBounds } from './grid';
 import { findPath, reachableFrom } from './pathfinding';
 import { nextFloat, nextInt, type RngState } from './rng';
-import { Region, type Building, type Terrain } from './types';
+import { Region, type Building, type Pitch, type Terrain } from './types';
 
 const LAST = GRID_SIZE - 1;
 
@@ -12,7 +12,8 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * Generates Riverbend's layout: a river winding north–south east of the
- * village, one bridge, fenced fields, a mill, cottages, paths, woods and rocks.
+ * village, one bridge, fenced fields, a mill, the settlers' tents around the
+ * plaza, plots for cottages and the granary, paths, woods and rocks.
  * The composition is fixed; the seed varies the details.
  */
 export function generateTerrain(rng: RngState): Terrain {
@@ -22,9 +23,10 @@ export function generateTerrain(rng: RngState): Terrain {
   const plaza = cellIndex(13 + nextInt(rng, 3), 22 + nextInt(rng, 5));
   const fields = placeFields(cells, rng);
   const mill = placeMill(cells, rng);
-  const cottages = placeCottages(cells, plaza, rng);
+  const plots = placePlots(cells, plaza, rng);
   const granary = placeGranary(cells, plaza);
-  layPaths(cells, plaza, mill, [...cottages, granary], bridge);
+  const tents = pitchTents(cells, plaza);
+  layPaths(cells, plaza, mill, [...plots, granary], bridge);
   const clusters = plantTrees(cells, plaza, bridge, rng);
   placeRocks(cells, rng);
   const regions = assignRegions(cells, riverCentre, plaza, mill, bridge, clusters);
@@ -33,7 +35,8 @@ export function generateTerrain(rng: RngState): Terrain {
     cells,
     regions,
     plaza,
-    cottages,
+    tents,
+    plots,
     mill,
     bridge,
     fields: fields.map((f) => ({ ...f, edges: fieldEdges(cells, reachable, f) })),
@@ -159,11 +162,12 @@ function rectIsClear(cells: Uint8Array, i0: number, j0: number, w: number, d: nu
   return true;
 }
 
-function placeCottages(cells: Uint8Array, plaza: number, rng: RngState): Building[] {
+/** Cottage plots: 2×2 footprints 4–10 cells from the plaza. */
+function placePlots(cells: Uint8Array, plaza: number, rng: RngState): Building[] {
   const pi = cellI(plaza);
   const pj = cellJ(plaza);
   const cottages: Building[] = [];
-  for (let attempt = 0; attempt < 600 && cottages.length < 10; attempt++) {
+  for (let attempt = 0; attempt < 600 && cottages.length < PLOT_COUNT; attempt++) {
     const i = pi + nextInt(rng, 21) - 10;
     const j = pj + nextInt(rng, 21) - 10;
     const distance = cellDistance(cellIndex(i + 1, j + 1), plaza);
@@ -175,6 +179,34 @@ function placeCottages(cells: Uint8Array, plaza: number, rng: RngState): Buildin
   }
   // Nearest the plaza first.
   return cottages.sort((a, b) => cellDistance(a.door, plaza) - cellDistance(b.door, plaza) || a.cell - b.cell);
+}
+
+/**
+ * The camp: TENT_COUNT one-cell pitches nearest the plaza (but not on it),
+ * each with its flap cell in front and clear grass all round, so paths pass
+ * between them. No random draws.
+ */
+function pitchTents(cells: Uint8Array, plaza: number): Pitch[] {
+  const pi = cellI(plaza);
+  const pj = cellJ(plaza);
+  const candidates: number[] = [];
+  for (let j = pj - 9; j <= pj + 9; j++) {
+    for (let i = pi - 9; i <= pi + 9; i++) {
+      if (inBounds(i, j) && cellDistance(cellIndex(i, j), plaza) >= 2) candidates.push(cellIndex(i, j));
+    }
+  }
+  candidates.sort((a, b) => cellDistance(a, plaza) - cellDistance(b, plaza) || a - b);
+  const tents: Pitch[] = [];
+  for (const c of candidates) {
+    if (tents.length >= TENT_COUNT) break;
+    const i = cellI(c);
+    const j = cellJ(c);
+    if (!rectIsClear(cells, i, j, 1, 2, 1)) continue;
+    cells[c] = Cell.Building;
+    tents.push({ cell: c, door: cellIndex(i, j + 1) });
+  }
+  if (tents.length < TENT_COUNT) throw new Error('No room for the camp');
+  return tents;
 }
 
 function markPath(cells: Uint8Array, route: number[] | null): void {

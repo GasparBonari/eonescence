@@ -1,6 +1,7 @@
 import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
-import { GRANARY_WOOD } from './constants';
-import type { DeathCause, Weather, World } from './types';
+import { COTTAGE_CAPACITY, COTTAGE_WOOD, GRANARY_WOOD, TENT_CAPACITY } from './constants';
+import { housedShare } from './homes';
+import type { DeathCause, Sky, Weather, World } from './types';
 
 export interface WorldStats {
   alive: number;
@@ -16,11 +17,24 @@ export interface WorldStats {
   granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
   /** Ripe grain in each field (Terrain.fields order). */
   fields: number[];
+  /** Cold spells and storms: the sky now, when it changes, and how many have come. */
+  sky: { kind: Sky; untilTick: number; storms: number; coldSpells: number };
+  /** Tents in Terrain.tents order: standing or taken down, and how whole (0–1). */
+  tents: { active: boolean; condition: number; residents: number; capacity: number }[];
+  /** Cottage plots in Terrain.plots order. */
+  plots: { wood: number; woodNeeded: number; built: boolean; residents: number; capacity: number }[];
+  /** Living villagers in a cottage, and in a tent. */
+  housed: { cottage: number; tent: number; share: number };
 }
 
 export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
-  const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0 };
+  const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
+  const residents = world.homes.map(() => 0);
+  for (const v of living) residents[v.home] = (residents[v.home] ?? 0) + 1;
+  const tents = world.homes.filter((h) => h.kind === 'tent');
+  const cottageHome = (plot: number) => world.homes.findIndex((h) => h.kind === 'cottage' && h.site === plot);
+  const inCottages = living.filter((v) => world.homes[v.home]?.kind === 'cottage').length;
   for (const d of world.deaths) losses[d.cause] += 1;
   return {
     alive: living.length,
@@ -38,5 +52,25 @@ export function worldStats(world: World): WorldStats {
       capacity: world.patches[world.granary.patchId]?.capacity ?? 0,
     },
     fields: world.fields.map((f) => f.grain),
+    sky: {
+      kind: world.sky.kind,
+      untilTick: world.sky.untilTick,
+      storms: world.sky.storms,
+      coldSpells: world.sky.coldSpells,
+    },
+    tents: tents.map((h) => ({
+      active: h.active,
+      condition: h.condition,
+      residents: residents[world.homes.indexOf(h)] ?? 0,
+      capacity: TENT_CAPACITY,
+    })),
+    plots: world.plots.map((p, index) => ({
+      wood: p.wood,
+      woodNeeded: COTTAGE_WOOD,
+      built: p.built,
+      residents: residents[cottageHome(index)] ?? 0,
+      capacity: COTTAGE_CAPACITY,
+    })),
+    housed: { cottage: inCottages, tent: living.length - inCottages, share: housedShare(world) },
   };
 }

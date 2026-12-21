@@ -12,7 +12,6 @@ import {
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_REST_GAIN_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
-  FOOD_UTILITY_PER_HUNGER,
   GRID_SIZE,
   HEALTH_RECOVERY_PER_DAY,
   HUNGER_PER_DAY,
@@ -20,20 +19,21 @@ import {
   PERCEPTION_RADIUS,
   RECENT_EVENTS,
   RECHECK_AFTER_TICKS,
+  MEND_TICKS,
   RECOVERY_MAX_HUNGER,
-  REST_UTILITY_PER_FATIGUE,
   REST_AT_HOME_MAX_STEPS,
   RESTED_ENERGY,
   SATED_HUNGER,
+  SHELTER_MIN_TICKS,
   STARVATION_HEALTH_PER_DAY,
   STARVING_HUNGER,
-  TASK_PERSISTENCE_BONUS,
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   WALK_SPEED_PER_SECOND,
-  WANDER_UTILITY,
-  WORK_UTILITY,
 } from './constants';
+import { chooseActivity, isDecisionPoint, learnFromTick, learnFromWeather, noteMealEaten } from './activity';
+import { addLog, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
+import { updateWarmth } from './weather';
 import { eat } from './food';
 import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
@@ -41,13 +41,13 @@ import { findPath } from './pathfinding';
 import { nextInt } from './rng';
 import {
   Region,
+  type ActivityKind,
   type BerryColour,
   type Carried,
   type ForageAction,
   type FoodPatch,
   type Memory,
   type RegionId,
-  type Scores,
   type Villager,
   type VillagerEvent,
   type World,
@@ -79,14 +79,18 @@ export function record(v: Villager, event: VillagerEvent): void {
 // ── Needs ───────────────────────────────────────────────────────────────────
 
 export function updateNeeds(world: World, v: Villager): void {
-  const resting = v.task.kind === 'rest' && v.task.resting;
+  // Inside, sheltering villagers rest too.
+  const resting = (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside);
   const wasStarving = v.hunger >= STARVING_HUNGER;
+  const hungerBefore = v.hunger;
+  const energyBefore = v.energy;
   v.hunger = clamp100(v.hunger + HUNGER_PER_DAY / TICKS_PER_DAY);
   // Stamina divides the cost of walking and standing; resting recovers at the same rate for everyone.
   const energyChange = resting
     ? ENERGY_REST_GAIN_PER_DAY
     : -(isWalking(v) ? ENERGY_WALK_COST_PER_DAY : ENERGY_IDLE_COST_PER_DAY) / v.traits.stamina;
   v.energy = clamp100(v.energy + energyChange / TICKS_PER_DAY);
+  learnFromTick(v, v.hunger - hungerBefore, v.energy - energyBefore, resting);
 
   if (v.hunger >= STARVING_HUNGER) {
     if (!wasStarving) record(v, { tick: world.tick, kind: 'starving' });
@@ -97,6 +101,10 @@ export function updateNeeds(world: World, v: Villager): void {
   } else if (v.hunger < RECOVERY_MAX_HUNGER) {
     v.health = clamp100(v.health + HEALTH_RECOVERY_PER_DAY / TICKS_PER_DAY);
   }
+  // Cold harm counts toward the villager's total, not toward what it chose to eat.
+  const cold = updateWarmth(world, v);
+  v.healthLost += cold;
+  learnFromWeather(world, v, cold);
   if (v.health <= 0) die(world, v);
 }
 
@@ -155,60 +163,45 @@ function forget(v: Villager, patchId: number): void {
 
 // ── Decisions ───────────────────────────────────────────────────────────────
 
-type Goal = keyof Scores;
-
-function goalOf(v: Villager): Goal {
+/** Is the villager's task part of this activity? */
+function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
   switch (v.task.kind) {
     case 'forage':
     case 'explore':
     case 'eat':
-      return 'food';
+      return kind === 'eat';
     case 'rest':
-      return 'rest';
+      return kind === 'rest';
+    case 'shelter':
+      return kind === 'shelter';
+    case 'wander':
+      return kind === 'wander';
     case 'chop':
-    case 'harvest':
+      return kind === 'buildCottage' || kind === 'buildGranary';
     case 'deliver':
-      return 'work';
+      return v.task.plot === null ? kind === 'buildGranary' || kind === 'harvest' : kind === 'buildCottage';
+    case 'harvest':
+      return kind === 'harvest';
+    case 'mend':
+      return kind === 'mend';
     default:
-      return 'wander';
+      return false;
   }
 }
 
 /**
- * Utility scores: urgency of each goal from current needs, plus a bonus for the
- * current goal. Work scores WORK_UTILITY only when there is work this villager can do.
+ * Looks around and, at a decision point, chooses an activity (activity.ts);
+ * then carries on with its task, or starts the activity's next task. Nothing
+ * interrupts a meal.
  */
-export function scoreGoals(world: World, v: Villager): Scores {
-  const scores: Scores = {
-    food: v.hunger * FOOD_UTILITY_PER_HUNGER,
-    rest: (100 - v.energy) * REST_UTILITY_PER_FATIGUE * v.traits.restfulness,
-    wander: WANDER_UTILITY,
-    work: nextJob(world, v) ? WORK_UTILITY : 0,
-  };
-  // Standing idle is not a goal worth keeping.
-  if (v.task.kind !== 'idle') scores[goalOf(v)] += TASK_PERSISTENCE_BONUS;
-  return scores;
-}
-
-function bestGoal(scores: Scores): Goal {
-  // Ties favour food, then rest, then work.
-  if (scores.food >= scores.rest && scores.food >= scores.work && scores.food >= scores.wander) return 'food';
-  if (scores.rest >= scores.work && scores.rest >= scores.wander) return 'rest';
-  if (scores.work >= scores.wander) return 'work';
-  return 'wander';
-}
-
-/** Reconsiders goals. Keeps the current task until it completes or becomes invalid. */
 export function decide(world: World, v: Villager): void {
   v.nextDecisionTick = world.tick + DECISION_INTERVAL_TICKS;
   perceive(world, v);
-  v.scores = scoreGoals(world, v);
   if (v.task.kind === 'eat') return;
+  const kind = isDecisionPoint(world, v) ? chooseActivity(world, v).chosen : v.mind.current;
+  if (kind === null) return;
 
-  const goal = bestGoal(v.scores);
-  const current = goalOf(v);
-
-  if (goal === 'food') {
+  if (kind === 'eat') {
     if (v.task.kind === 'forage') {
       if (v.task.secondHelping) return;
       const onDrop = world.patches[v.task.patchId]?.kind === 'drop';
@@ -231,25 +224,27 @@ export function decide(world: World, v: Villager): void {
     return;
   }
 
-  // Resting continues until rested, unless hunger takes over (handled above).
-  if (current === 'rest' && v.energy < RESTED_ENERGY) return;
+  // Carrying on: the task already serves the activity.
+  if (taskBelongsTo(v, kind)) return;
+  if (kind === 'wander' && v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
 
-  if (goal === 'rest') {
-    startRest(world, v);
-    return;
+  endChoice(world, v);
+  switch (kind) {
+    case 'rest':
+      startRest(world, v);
+      return;
+    case 'shelter':
+      startShelter(world, v);
+      return;
+    case 'wander':
+      startWander(world, v);
+      return;
+    case 'mend':
+      startMend(world, v);
+      return;
+    default:
+      startWork(world, v, kind);
   }
-
-  if (goal === 'work') {
-    if (current === 'work') return;
-    if (v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
-    endChoice(world, v);
-    startWork(world, v);
-    return;
-  }
-
-  if (v.task.kind === 'wander') return;
-  if (v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
-  startWander(world, v);
 }
 
 /**
@@ -330,6 +325,11 @@ function granaryMemory(world: World, v: Villager): Memory | undefined {
 export function knowsGranaryFood(world: World, v: Villager): boolean {
   const m = granaryMemory(world, v);
   return Boolean(m && worthVisiting(world, m));
+}
+
+/** It knows food worth walking to: a berry site, a drop, or grain in the granary. */
+export function knowsFood(world: World, v: Villager): boolean {
+  return knownColours(world, v).length > 0 || knowsDrop(world, v) || knowsGranaryFood(world, v);
 }
 
 export function validActions(world: World, v: Villager): ForageAction[] {
@@ -438,7 +438,7 @@ export function startExplore(world: World, v: Villager, giveUpTick: number): voi
 export function startRest(world: World, v: Villager): void {
   endChoice(world, v);
   const here = currentCell(v);
-  const door = world.terrain.cottages[v.home]?.door ?? world.terrain.plaza;
+  const door = homeDoor(world, v);
   const path = findPath(world.terrain.cells, here, door);
   if (!path || path.length > REST_AT_HOME_MAX_STEPS) {
     v.task = { kind: 'rest', destination: here, resting: true };
@@ -461,21 +461,33 @@ export function startWander(world: World, v: Villager): void {
   setRoute(v, path);
 }
 
-// ── Work: wood and the granary ──────────────────────────────────────────────
-
-type Job = 'deliver' | 'chop' | 'harvest';
-
-/** The work this villager would do now, in a fixed order, or null if there is none. */
-function nextJob(world: World, v: Villager): Job | null {
-  if (!world.building) return null;
-  const g = world.granary;
-  const room = (world.patches[g.patchId]?.capacity ?? 0) - (world.patches[g.patchId]?.portions ?? 0);
-  if (v.carrying === 'wood' && !g.built) return 'deliver';
-  if (v.carrying === 'grain' && g.built && room > 0) return 'deliver';
-  if (!g.built) return world.terrain.woodcuts.length > 0 ? 'chop' : null;
-  if (room > 0 && world.fields.some((f) => f.grain >= 1)) return 'harvest';
-  return null;
+/** Goes home, however far, and stays inside. Rests where it is if home can't be reached. */
+export function startShelter(world: World, v: Villager): void {
+  const door = homeDoor(world, v);
+  const path = findPath(world.terrain.cells, currentCell(v), door);
+  if (!path) {
+    v.task = { kind: 'rest', destination: currentCell(v), resting: true };
+    setRoute(v, []);
+    return;
+  }
+  v.task = { kind: 'shelter', destination: door, inside: path.length === 0, since: world.tick };
+  setRoute(v, path);
 }
+
+/** Goes home and mends its torn tent. */
+export function startMend(world: World, v: Villager): void {
+  const door = homeDoor(world, v);
+  const path = findPath(world.terrain.cells, currentCell(v), door);
+  if (!path) {
+    v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
+    setRoute(v, []);
+    return;
+  }
+  v.task = { kind: 'mend', destination: door, untilTick: path.length === 0 ? world.tick + MEND_TICKS : null };
+  setRoute(v, path);
+}
+
+// ── Work: wood, cottages and the granary ────────────────────────────────────
 
 /** One of the `count` spots nearest `here`, chosen with the villager's stream so workers spread out, and a route to it. */
 function routeToNearby(world: World, v: Villager, spots: readonly number[], count: number) {
@@ -490,60 +502,102 @@ function routeToNearby(world: World, v: Villager, spots: readonly number[], coun
   return null;
 }
 
-export function startWork(world: World, v: Villager): void {
-  const job = nextJob(world, v);
-  // Something it can no longer use (wood once the granary stands, grain once it is full) is left behind.
-  if (v.carrying && job !== 'deliver') {
-    v.carrying = null;
-    v.carryCount = 0;
-  }
+function startDelivery(world: World, v: Villager, plot: number | null): boolean {
+  const door = plot === null ? world.terrain.granary.door : world.terrain.plots[plot]?.door;
+  if (door === undefined) return false;
+  const path = findPath(world.terrain.cells, currentCell(v), door);
+  if (!path) return false;
+  v.task = { kind: 'deliver', destination: door, plot };
+  setRoute(v, path);
+  if (path.length === 0) deliver(world, v);
+  return true;
+}
+
+function startChop(world: World, v: Villager): boolean {
+  const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
+  if (!route) return false;
+  const untilTick = route.path.length === 0 ? world.tick + CUT_WOOD_TICKS : null;
+  v.task = { kind: 'chop', destination: route.spot, untilTick };
+  setRoute(v, route.path);
+  return true;
+}
+
+/** The nearest field with ripe grain. */
+function startHarvest(world: World, v: Villager): boolean {
   const here = currentCell(v);
-  if (job === 'deliver') {
-    const door = world.terrain.granary.door;
-    const path = findPath(world.terrain.cells, here, door);
-    if (path) {
-      v.task = { kind: 'deliver', destination: door };
-      setRoute(v, path);
-      if (path.length === 0) deliver(world, v);
-      return;
-    }
-  } else if (job === 'chop') {
-    const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
-    if (route) {
-      const untilTick = route.path.length === 0 ? world.tick + CUT_WOOD_TICKS : null;
-      v.task = { kind: 'chop', destination: route.spot, untilTick };
-      setRoute(v, route.path);
-      return;
-    }
-  } else if (job === 'harvest') {
-    // The nearest field with ripe grain.
-    const fields = world.terrain.fields
-      .map((f, index) => ({ index, f, distance: cellDistance(f.cell, here) }))
-      .filter(({ index }) => (world.fields[index]?.grain ?? 0) >= 1)
-      .sort((a, b) => a.distance - b.distance || a.index - b.index);
-    for (const { index, f } of fields) {
-      const route = routeToNearby(world, v, f.edges, 4);
-      if (!route) continue;
-      const untilTick = route.path.length === 0 ? world.tick + HARVEST_TICKS : null;
-      v.task = { kind: 'harvest', field: index, destination: route.spot, untilTick };
-      setRoute(v, route.path);
-      return;
-    }
+  const fields = world.terrain.fields
+    .map((f, index) => ({ index, f, distance: cellDistance(f.cell, here) }))
+    .filter(({ index }) => (world.fields[index]?.grain ?? 0) >= 1)
+    .sort((a, b) => a.distance - b.distance || a.index - b.index);
+  for (const { index, f } of fields) {
+    const route = routeToNearby(world, v, f.edges, 4);
+    if (!route) continue;
+    const untilTick = route.path.length === 0 ? world.tick + HARVEST_TICKS : null;
+    v.task = { kind: 'harvest', field: index, destination: route.spot, untilTick };
+    setRoute(v, route.path);
+    return true;
   }
+  return false;
+}
+
+/**
+ * The next task of a work activity: deliver what it carries if the activity
+ * uses it, otherwise cut wood or reap grain. Something the activity can't use
+ * is left behind.
+ */
+export function startWork(world: World, v: Villager, kind: ActivityKind): void {
+  let started = false;
+  if (kind === 'buildGranary' || kind === 'buildCottage') {
+    const plot = kind === 'buildGranary' ? null : nextPlot(world);
+    if (v.carrying === 'grain') dropCarried(v);
+    if (v.carrying === 'wood') started = (kind === 'buildGranary' || plot !== null) && startDelivery(world, v, plot);
+    else started = startChop(world, v);
+  } else if (kind === 'harvest') {
+    if (v.carrying === 'wood') dropCarried(v);
+    started = v.carrying === 'grain' ? startDelivery(world, v, null) : startHarvest(world, v);
+  }
+  if (started) return;
   v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
   setRoute(v, []);
 }
 
-/** Hands over what it carries at the granary. GRANARY_WOOD logs finish the building. */
+function dropCarried(v: Villager): void {
+  v.carrying = null;
+  v.carryCount = 0;
+}
+
+/**
+ * Hands over what it carries: wood to the granary (GRANARY_WOOD logs build it)
+ * or to a cottage plot (COTTAGE_WOOD logs build it, and people move in), grain
+ * into the granary. If the building was finished meanwhile, it keeps the log.
+ */
 function deliver(world: World, v: Villager): void {
+  if (v.task.kind !== 'deliver') return;
+  const plot = v.task.plot;
   const g = world.granary;
   const site = world.patches[g.patchId] as FoodPatch;
   const item = v.carrying;
   const count = v.carryCount;
-  v.carrying = null;
-  v.carryCount = 0;
   takeBreak(world, v);
-  if (item === 'wood' && !g.built) {
+  if (item === 'wood' && plot !== null) {
+    if (world.plots[plot]?.built) return;
+    dropCarried(v);
+    recordDelivery(world, v, item, 1, 'cottage');
+    if (addLog(world, v, plot)) {
+      const region = plotRegion(world, plot);
+      record(v, { tick: world.tick, kind: 'builtCottage', region });
+      for (const { villager, built } of moveIn(world, plot)) {
+        record(villager, { tick: world.tick, kind: 'movedIn', region, built });
+        // Anyone inside the old home goes to the new one at its next choice.
+        if (villager.task.kind === 'shelter' || villager.task.kind === 'rest' || villager.task.kind === 'mend') {
+          villager.task = { kind: 'idle', untilTick: world.tick };
+          villager.nextDecisionTick = Math.min(villager.nextDecisionTick, world.tick + 1);
+          setRoute(villager, []);
+        }
+      }
+    }
+  } else if (item === 'wood' && !g.built) {
+    dropCarried(v);
     g.wood += 1;
     recordDelivery(world, v, item, 1);
     if (g.wood >= GRANARY_WOOD) {
@@ -553,11 +607,14 @@ function deliver(world: World, v: Villager): void {
       record(v, { tick: world.tick, kind: 'builtGranary' });
     }
   } else if (item === 'grain' && g.built && site.portions < site.capacity) {
+    dropCarried(v);
     // What doesn't fit is left behind.
     const added = Math.min(count, site.capacity - site.portions);
     g.stored += added;
     site.portions += added;
     recordDelivery(world, v, item, added);
+  } else if (item === 'grain') {
+    dropCarried(v);
   }
   if (g.built) remember(world, v, site);
 }
@@ -569,14 +626,20 @@ function takeBreak(world: World, v: Villager): void {
   setRoute(v, []);
 }
 
-function recordDelivery(world: World, v: Villager, item: Carried, count: number): void {
+function recordDelivery(
+  world: World,
+  v: Villager,
+  item: Carried,
+  count: number,
+  to: 'granary' | 'cottage' = 'granary',
+): void {
   const last = v.events[v.events.length - 1];
-  if (last?.kind === 'delivered' && last.item === item) {
+  if (last?.kind === 'delivered' && last.item === item && last.to === to) {
     last.count += count;
     last.tick = world.tick;
     return;
   }
-  record(v, { tick: world.tick, kind: 'delivered', item, count });
+  record(v, { tick: world.tick, kind: 'delivered', item, count, to });
 }
 
 // ── Movement and arrival ────────────────────────────────────────────────────
@@ -604,6 +667,12 @@ function arrive(world: World, v: Villager): void {
   switch (v.task.kind) {
     case 'rest':
       v.task.resting = true;
+      break;
+    case 'shelter':
+      v.task.inside = true;
+      break;
+    case 'mend':
+      v.task.untilTick = world.tick + MEND_TICKS;
       break;
     case 'chop':
       v.task.untilTick = world.tick + CUT_WOOD_TICKS;
@@ -662,6 +731,7 @@ export function resolveClaims(world: World): void {
       const food = patch.kind === 'granary' ? 'grain' : patch.kind;
       const effect = eat(world, v, food);
       noteMeal(v, food, effect.healthLost);
+      noteMealEaten(v, effect.hungerRelief, effect.healthLost);
       record(v, {
         tick: world.tick,
         kind: 'ate',
@@ -693,6 +763,25 @@ export function resolveClaims(world: World): void {
  * claims another portion from the same food (through resolveClaims next tick).
  */
 export function finishTimedTasks(world: World, v: Villager): void {
+  // Rested, or the bad weather over: the activity is done.
+  if (
+    (v.task.kind === 'rest' && v.task.resting && v.energy >= RESTED_ENERGY) ||
+    (v.task.kind === 'shelter' &&
+      v.task.inside &&
+      world.sky.kind === 'clear' &&
+      world.tick >= v.task.since + SHELTER_MIN_TICKS)
+  ) {
+    takeBreak(world, v);
+    return;
+  }
+  if (v.task.kind === 'mend') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    const home = homeOf(world, v);
+    if (home?.kind === 'tent') home.condition = 1;
+    record(v, { tick: world.tick, kind: 'mended' });
+    takeBreak(world, v);
+    return;
+  }
   if (v.task.kind === 'chop') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'wood';

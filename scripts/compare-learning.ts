@@ -13,6 +13,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
+  BUILDING_HORIZON_DAYS,
   ENGINE_VERSION,
   FIELD_CAPACITY,
   FIELD_GRAIN_PER_DAY,
@@ -30,13 +31,24 @@ import {
   SOCIAL_LEARNING_RATE,
   SOCIAL_NOTICE_RADIUS,
   TICKS_PER_DAY,
+  INSTINCT_ENERGY,
+  INSTINCT_HUNGER,
+  LONG_HORIZON_DAYS,
+  PLACES,
+  SHELTER_UTILITY,
+  WORK_UTILITY,
+  placeOf,
+  step,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   TRAIT_KEYS,
   applyCommand,
   createWorld,
+  type ActivityPolicy,
   type ChoicePolicy,
+  type DeathCause,
   type Learner,
+  type Place,
   type Traits,
   type World,
 } from '../src/sim';
@@ -50,8 +62,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6. */
-const RUNS_PER_SEED = 21;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3. */
+const RUNS_PER_SEED = 24;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -270,6 +282,60 @@ const granaryRuns = SEEDS.map((seed) => {
   const both = (key: GranaryWeather) => ({ without: granaryRun(seed, key, false), with: granaryRun(seed, key, true) });
   return { seed, normal: both('normal'), longDry: both('longDry'), lateDrought: both('lateDrought') };
 });
+// Section 8: what to do, learned from facts and a plan, against random activities and fixed rules.
+const POLICIES: ActivityPolicy[] = ['learning', 'random', 'rules'];
+interface ActivityRun {
+  alive: number;
+  deaths: Record<DeathCause, number>;
+  cottages: number;
+  firstCottageDay: number | null;
+  granaryDay: number | null;
+  /** Living villagers' ticks during storms: outside, and all. */
+  stormOutside: number;
+  stormTicks: number;
+  storms: number;
+  /** Learned storm harm per day by place, averaged over living villagers who learned it (learning runs). */
+  stormHarm: Partial<Record<Place, number>>;
+}
+function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
+  const world = createWorld(seed, { activityPolicy: policy });
+  let stormOutside = 0;
+  let stormTicks = 0;
+  let firstCottage: number | null = null;
+  while (world.tick < CONTROLLED_DAYS * TICKS_PER_DAY) {
+    step(world);
+    if (firstCottage === null && world.plots.some((p) => p.built)) firstCottage = world.tick / TICKS_PER_DAY;
+    if (world.sky.kind !== 'storm') continue;
+    for (const v of world.villagers) {
+      if (!v.alive) continue;
+      stormTicks += 1;
+      if (placeOf(world, v) === 'outside') stormOutside += 1;
+    }
+  }
+  const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
+  for (const d of world.deaths) deaths[d.cause] += 1;
+  const stormHarm: Partial<Record<Place, number>> = {};
+  for (const place of PLACES) {
+    const learned = world.villagers.filter((v) => v.alive && v.mind.beliefs.harm.storm[place].count > 0);
+    if (learned.length) stormHarm[place] = mean(learned.map((v) => v.mind.beliefs.harm.storm[place].mean));
+  }
+  return {
+    alive: alive(world),
+    deaths,
+    cottages: world.plots.filter((p) => p.built).length,
+    firstCottageDay: firstCottage,
+    granaryDay: world.granary.builtTick === null ? null : world.granary.builtTick / TICKS_PER_DAY,
+    stormOutside,
+    stormTicks,
+    storms: world.sky.storms,
+    stormHarm,
+  };
+}
+const activityRuns = SEEDS.map((seed) => ({
+  seed,
+  ...(Object.fromEntries(POLICIES.map((p) => [p, activityRun(seed, p)])) as Record<ActivityPolicy, ActivityRun>),
+}));
+
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
 // ── Report ──────────────────────────────────────────────────────────────────
@@ -620,7 +686,7 @@ const granaryCompare = (key: GranaryWeather) => {
 out('## 7. What the granary adds');
 out();
 out(
-  `The same game with villagers building nothing (no wood cut, no granary, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; villagers eat there from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
+  `The same game with villagers building nothing (no wood cut, no granary, no cottages, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; villagers eat there from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
 );
 out();
 out(
@@ -641,6 +707,55 @@ out('|---|---|---|---|---|---|---|');
 for (const r of granaryRuns)
   out(
     `| ${r.seed} | ${r.normal.without.alive} | ${r.normal.with.alive} | ${r.longDry.without.alive} | ${r.longDry.with.alive} | ${r.lateDrought.without.alive} | ${r.lateDrought.with.alive} |`,
+  );
+out();
+out('</details>');
+out();
+out('## 8. What to do: learned facts and a plan');
+out();
+out(
+  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
+);
+out();
+out('| Activities | Survivors | Starved | Sickness | Cold | Cottages built | First cottage (day) | Granary built (day) | Outside during storms |');
+out('|---|---|---|---|---|---|---|---|---|');
+for (const policy of POLICIES) {
+  const runs = activityRuns.map((r) => r[policy]);
+  const total = (k: DeathCause) => runs.reduce((a, r) => a + r.deaths[k], 0);
+  const first = runs.flatMap((r) => (r.firstCottageDay === null ? [] : [r.firstCottageDay]));
+  const granary = runs.flatMap((r) => (r.granaryDay === null ? [] : [r.granaryDay]));
+  const outside = runs.reduce((a, r) => a + r.stormOutside, 0) / Math.max(1, runs.reduce((a, r) => a + r.stormTicks, 0));
+  const label = policy === 'learning' ? 'Learned (as played)' : policy === 'random' ? 'Random' : 'Fixed rules';
+  out(
+    `| ${label} | ${meanSd(runs.map((r) => r.alive), (x) => x.toFixed(1))} | ${total('starvation')} | ${total('sickness')} | ${total('cold')} | ${mean(runs.map((r) => r.cottages)).toFixed(1)} | ${first.length ? `${mean(first).toFixed(1)} (${first.length} of ${SEEDS.length})` : 'never'} | ${granary.length ? `${mean(granary).toFixed(1)} (${granary.length} of ${SEEDS.length})` : 'never'} | ${pct(outside)} |`,
+  );
+}
+const versus = (other: ActivityPolicy) => activityRuns.map((r) => r.learning.alive - r[other].alive);
+for (const other of ['random', 'rules'] as const) {
+  const d = versus(other);
+  out();
+  out(
+    `Learned minus ${other === 'random' ? 'random' : 'fixed rules'}, survivors per seed: ${meanSd(d, (x) => num(x, 1))}; learned did better on ${d.filter((x) => x > 0).length}, the same on ${d.filter((x) => x === 0).length}, worse on ${d.filter((x) => x < 0).length} of ${SEEDS.length}.`,
+  );
+}
+out();
+const harmRow = PLACES.map((place) => {
+  const xs = activityRuns.flatMap((r) => (r.learning.stormHarm[place] === undefined ? [] : [r.learning.stormHarm[place]]));
+  return xs.length ? `${mean(xs).toFixed(1)} (${xs.length} seeds)` : 'not learned';
+});
+out('What learners believed a day of storm costs, at day 30 (health per day, mean over living villagers who had learned it):');
+out();
+out('| Outside | Whole tent | Torn tent | Cottage |');
+out('|---|---|---|---|');
+out(`| ${harmRow.join(' | ')} |`);
+out();
+out('<details><summary>Every seed</summary>');
+out();
+out('| Seed | Storms | Learned: survivors / cottages | Random | Rules |');
+out('|---|---|---|---|---|');
+for (const r of activityRuns)
+  out(
+    `| ${r.seed} | ${r.learning.storms} | ${r.learning.alive} / ${r.learning.cottages} | ${r.random.alive} / ${r.random.cottages} | ${r.rules.alive} / ${r.rules.cottages} |`,
   );
 out();
 out('</details>');
@@ -672,8 +787,20 @@ const hardyShare = (band: 'low' | 'high') => {
   const ch = allChoices(`${band}/hardy`);
   return round(ch / Math.max(1, ch + allChoices(`${band}/explore`)), 3);
 };
+const activitySummary = Object.fromEntries(
+  POLICIES.map((policy) => {
+    const runs = activityRuns.map((r) => r[policy]);
+    return [policy, { alive: round(mean(runs.map((r) => r.alive)), 1), cottages: round(mean(runs.map((r) => r.cottages)), 1) }];
+  }),
+) as Record<ActivityPolicy, { alive: number; cottages: number }>;
 const summary = {
   engineVersion: ENGINE_VERSION,
+  activities: {
+    ...activitySummary,
+    betterThanRandom: versus('random').filter((x) => x > 0).length,
+    betterThanRules: versus('rules').filter((x) => x > 0).length,
+    worseThanRules: versus('rules').filter((x) => x < 0).length,
+  },
   seeds: SEEDS.length,
   days: CONTROLLED_DAYS,
   controlled: {

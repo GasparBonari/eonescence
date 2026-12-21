@@ -1,7 +1,7 @@
 import { COMMAND_MESSAGES } from '../sim';
 import { placementProblemAt, useAppStore } from '../state/store';
 import { placePhrase } from './describe';
-import { FoodIcon, PointerIcon, RainIcon, SunIcon } from './icons';
+import { FoodIcon, PointerIcon, RainIcon, StormIcon, SunIcon } from './icons';
 
 function Uses({ left }: { left: number }) {
   return <span className="uses">{left} left</span>;
@@ -14,6 +14,8 @@ export function ToolBar() {
   const setTool = useAppStore((s) => s.setTool);
   const setWeather = useAppStore((s) => s.setWeather);
   const rainBurst = useAppStore((s) => s.rainBurst);
+  const storm = useAppStore((s) => s.storm);
+  const sky = useAppStore((s) => s.stats?.sky.kind ?? 'clear');
   const over = challenge !== null && challenge.status !== 'playing';
   const dropsLeft = challenge?.dropsLeft ?? Infinity;
   const world = useAppStore((s) => s.world);
@@ -77,6 +79,21 @@ export function ToolBar() {
           >
             <RainIcon />
             <span>Rain</span>
+          </button>
+          <button
+            type="button"
+            disabled={weather === 'drought' || sky === 'clouds' || sky === 'storm'}
+            onClick={storm}
+            title={
+              weather === 'drought'
+                ? 'No storm comes in a drought'
+                : sky === 'clouds' || sky === 'storm'
+                  ? 'A storm is already on its way'
+                  : 'Clouds gather now; the storm breaks a day later'
+            }
+          >
+            <StormIcon />
+            <span>Storm</span>
           </button>
         </>
       )}

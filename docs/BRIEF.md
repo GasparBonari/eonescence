@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 12 · 2026-12-21. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 13 · 2026-12-21. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -17,7 +17,7 @@ The numbers below are starting values for playtesting. Record changes and their 
 
 ## 1 · What the visitor experiences
 
-Open straight into **Riverbend**, a busy low-poly village. No account, character setup or long tutorial. A small prompt says “Try a drought. Can the village still find food?” The scene is already moving.
+Open straight into **Riverbend**, a busy low-poly settlers' camp of tents that its villagers may turn into a village. No account, character setup or long tutorial. A small prompt says “Try a drought. Can the village still find food?” The scene is already moving.
 
 | Moment | Visitor action | Visible response |
 |---|---|---|
@@ -39,7 +39,7 @@ Keep the response honest. If nobody changes course, show why using the simulatio
 
 ## 2 · Art direction and controls
 
-Match the three reference images in [ART_DIRECTION.md](ART_DIRECTION.md), within the corrections listed there. Use a warm, stylised low-poly landscape with an elevated three-quarter camera. Aim for an inviting miniature village distinct from the existing voxel portfolio. Frame a winding river, bridge, paths, wheat fields, clustered thatched cottages and a windmill. Use faceted trees, warm directional light, soft ground shadows and coloured clothing. Make individuals recognisable at normal zoom. Start with procedural meshes and simple walking animations. Prioritise good composition and legible motion over expensive effects.
+Match the three reference images in [ART_DIRECTION.md](ART_DIRECTION.md), within the corrections listed there. Use a warm, stylised low-poly landscape with an elevated three-quarter camera. Aim for an inviting miniature village distinct from the existing voxel portfolio. Frame a winding river, bridge, paths, wheat fields, a settlers' camp of tents that grows into clustered thatched cottages as villagers build, and a windmill. Weather shows in the light: clouds dim it, storms bring rain, cold spells a blue haze. Use faceted trees, warm directional light, soft ground shadows and coloured clothing. Make individuals recognisable at normal zoom. Start with procedural meshes and simple walking animations. Prioritise good composition and legible motion over expensive effects.
 
 | Area | Interface |
 |---|---|
@@ -92,7 +92,7 @@ The question to measure: does a village that stores grain before a drought keep 
 Separate three responsibilities so the visitor can tell what is learned.
 
 1. **Rules** define abilities and consequences. A villager can walk, rest, explore, eat, cut wood, build the granary and harvest grain into it. The simulator resolves the food's effects.
-2. **Utility scores** determine when to rest, seek food or work from current hunger and energy. A* handles the route.
+2. **A plan from learned facts** determines what to do and when: eat, rest, get out of the weather, wander, build, harvest or mend (section below, learning to survive). A* handles the route.
 3. **Individual preference learning** determines what to pursue when foraging. Each person changes their own preferences from experience. No LLM calls, downloaded model or training server.
 
 The learner is a **contextual bandit** whose values come from a **small neural network per villager**, with a discount of zero. The next foraging decision does not depend on which berry was just eaten, so bootstrapping from it would only inflate the values without adding meaning. Call it “learned preferences” in the interface, and describe the network plainly in the How it learns panel. (Until revision 10 the values came from a table keyed by hunger band; the table is kept only as a headless comparison.)
@@ -112,35 +112,37 @@ Values are each villager's running estimate of the reward a choice brings in tha
 
 Persist each unresolved choice with its state, action, starting hunger and starting health, so a trip interrupted by a save resolves correctly after loading. On death, resolve the pending choice with the health lost so far and stop learning. Never award points repeatedly for standing beside a bush.
 
-### Next: learning to survive (agreed in revision 12, not built yet)
+### Learning to survive (direction agreed in revision 12; first slice built in revision 13)
 
-Today villagers learn one thing, where to go for food. Everything else (when to eat, rest, work or wander, and which work) comes from fixed rules, which is why fed villagers work whenever a job exists, needed or not. The agreed direction is that villagers learn **what to do and when** from the consequences for their own needs, so they can face new challenges as the world grows: gather materials, build shelter against the weather, store food and whatever comes later. It is built in slices; until a slice is done, the sections above describe the game as it is.
+Until revision 13 villagers learned one thing, where to go for food, and fixed rules decided everything else, which is why fed villagers worked whenever a job existed, needed or not. The direction is that villagers learn **what to do and when** from the consequences for their own needs, so they can face new challenges as the world grows: gather materials, build shelter against the weather, store food and whatever comes later. It is built in slices.
 
 | Decision | Agreed design |
 |---|---|
-| What is learned | Learned: which **activity** to do now (eat, rest, gather wood, harvest, build, store food, take shelter, explore, wander, and later ones). Built in: how to do each, as skills (pathfinding, cutting, carrying, placing). Two levels: an activity network chooses the activity; the existing food network keeps choosing which food to seek. |
-| Reward | Only needs: hunger, energy, warmth, health and staying alive. Never a reward for an action (no points for "built a wall"); a building earns its value through what it does to needs. Learn with **temporal difference**: the value of a choice is the reward until the next choice plus a discount × the value of the situation then, so work whose payoff comes days later can be credited. A discount, not `pow`, keeps it deterministic. |
-| Self and village | A villager's reward is its own needs plus a share of the village's wellbeing. The share is a personality trait, so some villagers are more communal and some free-ride. Report whether cooperation emerges. |
+| What is learned | Learned: which **activity** to do now (eat, rest, gather wood, harvest, build, store food, take shelter, explore, wander, and later ones). Built in: how to do each, as skills (pathfinding, cutting, carrying, placing). Two levels: a plan from learned facts chooses the activity; the existing food network keeps choosing which food to seek. |
+| How it is learned | **Learned facts, then a plan** (revision 13). Each villager learns facts from what happens to it and to neighbours it sees: what a food trip brings and how long it takes, how fast hunger grows and rest restores, how long each job takes, how much health a day of storm or cold spell costs outside, in a tent, in a torn tent or in a cottage, how often storms come and how often food runs short. Nothing is known at the start. At each choice it predicts, from those facts, its needs a day ahead for every option and adds the longer-term payoff the facts imply (a cottage spares its residents what storms cost in tents; a mended tent, what they cost in a torn one; stored grain, hunger when food runs short). What a building is for is known; what it is worth is learned. (Revision 12 agreed a temporal-difference activity network; built and measured, it did worse than random choice, so it was replaced: DECISIONS.md, 2026-12-21.) |
+| Reward | Only needs: hunger, energy, warmth, health and staying alive. Never a reward for an action (no points for "built a wall"); a building earns its value through what it does to needs. |
+| Self and village | A villager counts what its work does for others at a share of what it does for itself. The share comes from a personality trait (sociability), so some villagers are more communal and some free-ride. Report whether cooperation emerges. |
 | How long they learn | Their own experience plus learning from neighbours (as with food) now. **Generations** later: children start from their parents' habits, so a village builds up culture over a long run. No pre-training in hidden runs: the app must not claim villagers learned in front of you what they learned elsewhere. |
 | Instincts | A small set of hard instincts stays as a safety net while learning, for example starving → eat and collapsing → sleep. The interface labels them as instinct, never as learned. Everything else is learned. |
-| A network that grows | The activity network scores one option at a time ("how good would doing X be now?") from the villager's senses plus a description of the option (what it uses, what it protects against), so a new activity needs a description, not a new network. |
+| A plan that grows | The plan scores one option at a time ("how good would doing X be now?") from the facts that bear on it, so a new activity needs the facts it depends on and what it does to needs, not a new learner. |
 | Materials and buildings | A shared village stockpile, not personal inventories. The world offers building plots (shelter, granary, fire pit); villagers learn whether contributing pays. Choosing where to build may come later. |
 | Roles | Emerge from learning and traits (villagers who end up mostly building or mostly farming), not assigned. Measured as specialisation over time. |
 | New challenges | Each one adds a **need**, a **threat** to it and a **remedy** villagers can learn. Threats must really hurt and remedies really help, or there is nothing to learn. |
 | Honesty | Every learned behaviour is measured in the headless comparison against random choice and against a simple rule, and reported as it comes out, failures included. If villagers don't learn something, tune the world so the lesson is learnable and report that; never fake it. The panel explains each choice from real numbers ("chose to gather wood; in the last storm she lost 18 health in the open"). |
 
-**First slice — warmth, weather and shelter.** An activity network with temporal-difference rewards; one new need, **warmth**; one new threat, **cold nights and storms**, as part of the weather (drought and rain stay); shelter as a ladder of two steps. It replaces the fixed work score, so working depends on what pays off.
+**First slice — warmth, weather and shelter (built in revision 13).** Activities chosen by a plan from learned facts; one new need, **warmth**; one new threat, **cold spells and storms**, as part of the weather (drought and rain stay; a storm due in a drought comes as a cold spell); shelter as a ladder of two steps. It replaces the fixed work score, so working depends on what pays off. (Cold spells instead of cold nights: a day lasts six seconds, too short for a night.)
 
 | Part | Agreed design |
 |---|---|
-| Start | The villagers arrive as settlers: everyone starts in a **tent** in a camp around a **campfire** at the plaza. The 10 cottages are gone from the start; the river, bridge, fields, granary plot and mill stay (the mill as a landmark, possibly something to build later). |
-| Tents | Protect from cold nights but little from storms, and storms damage them, so they need repair. Tuned so a tent is clearly worse in a storm: if tents are good enough, villagers would rightly never build, and there would be nothing to learn. |
-| Cottages | Empty plots near the plaza, marked from the start like the granary plot, become cottages built from wood. A cottage protects fully from cold and storms and houses a few villagers, who move out of their tents. |
+| Start | The villagers arrive as settlers: everyone starts in one of 13 **tents** (4 each) in a camp around the plaza. The 10 cottages are gone from the start; the river, bridge, fields, granary plot and mill stay (the mill as a landmark, possibly something to build later). Each settler knows the food sites near the camp and a few further afield, scouted on the way in. A campfire is left for later. |
+| Weather | A cold spell or storm every 3–6 clear days, the first on day 2 or 3. Storm clouds give a day's warning. The sandbox has a **Storm** tool (not in The Long Dry). |
+| Tents | Keep out all of a cold spell but only part of a storm, and storms tear them, so they need mending. Tuned so a tent is clearly worse in a storm: if tents are good enough, villagers would rightly never build, and there would be nothing to learn. |
+| Cottages | Ten empty plots near the plaza, marked from the start like the granary plot, become cottages from 8 logs each. A cottage protects fully from cold and storms and houses 5 villagers, its builders first, who move out of their tents; an empty tent is taken down. |
 | What you watch | The camp turns into a village during a run, as villagers decide to build. A village that never builds is a result to report, not to hide. |
 | Homes | A villager's home is its tent until it moves into a cottage; resting near home and knowing the food near it work as today. |
-| Models | A CC0 tent model with a checked licence, like the other models, or our own low-poly tent if none fits. |
+| Models | Our own low-poly tent (no external asset); cottages use the existing cottage models. |
 
-Prove it headless: do learning villagers build cottages and survive storms better than random and rule-based ones? Report whether The Long Dry changes and rebalance it if needed. When the slice lands, update the opening (section 1), the art direction (section 2 and ART_DIRECTION.md: a settlers' camp of tents that grows into the thatched village) and the How it learns panel. To decide when the slice starts: how storms look and are forecast in the scene, whether the player gets a storm tool in the sandbox, how many villagers a tent and a cottage hold, and what a cottage costs.
+Proved headless in section 8 of the learning comparison report: learning villagers against random and rule-based ones, with cottages built, deaths by cause and time outside during storms. The Long Dry was rebalanced (goal back to 40). Results and tuning are in DECISIONS.md, 2026-12-21.
 
 **Inspect example** — “Mira's hunger is high. No nourishing berries are within reach or memory. Violet made her ill in 3 of her last 4 meals, but her network values violet at +0.8 against −2.1 for exploring, mostly from her hunger (+1.9). She chose violet. Afterwards: violet, +0.8 → +1.3.” Generate this from real events and scores. Show exploration explicitly when it occurs. Let visitors see the old and new value after an update. This first version learns food preferences. Trade, friendships and settlement building require further mechanics.
 

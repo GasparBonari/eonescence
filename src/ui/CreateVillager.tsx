@@ -3,17 +3,16 @@ import {
   COMMAND_MESSAGES,
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
+  FATIGUE_COST,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   MAX_CREATED_VILLAGERS,
-  REST_UTILITY_PER_FATIGUE,
   SEARCH_MAX_DISTANCE,
   SOCIAL_NOTICE_RADIUS,
-  TASK_PERSISTENCE_BONUS,
   TRAIT_MAX,
   TRAIT_MIN,
+  VILLAGE_SHARE,
   VILLAGER_NAME_MAX_LENGTH,
-  WANDER_UTILITY,
   newVillagerProblem,
   type CommandProblem,
   type Looks,
@@ -28,20 +27,6 @@ const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness:
 const cells = (x: number) => `${Math.round(x)} ${Math.round(x) === 1 ? 'cell' : 'cells'}`;
 const oneDecimal = (x: number) => (Math.round(x * 10) / 10).toString();
 
-/**
- * The energy below which a wandering villager stops to rest: where the rest
- * score, (100 − energy) × REST_UTILITY_PER_FATIGUE × restfulness, beats
- * wandering's score plus the bonus for carrying on. 0 or less: never.
- */
-export function restStopEnergy(restfulness: number): number {
-  return 100 - (WANDER_UTILITY + TASK_PERSISTENCE_BONUS) / (REST_UTILITY_PER_FATIGUE * restfulness);
-}
-
-const restText = (restfulness: number) => {
-  const energy = restStopEnergy(restfulness);
-  return energy <= 0 ? 'never' : `when energy falls below ${Math.round(energy)}`;
-};
-
 /** What each trait does, in words, from the same constants the engine uses. */
 export function traitEffects(traits: Traits): Record<keyof Traits, string> {
   const range = (f: (x: number) => number) =>
@@ -55,10 +40,8 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
     )}. Others: walking ${oneDecimal(ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MAX)}–${oneDecimal(
       ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MIN,
     )}.`,
-    sociability: `Learns from neighbours' meals up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)}.`,
-    restfulness: `Stops wandering to rest ${restText(traits.restfulness)}. Others: ${Math.round(
-      restStopEnergy(GENERATED_TRAIT_MIN),
-    )}–${Math.round(restStopEnergy(GENERATED_TRAIT_MAX))}.`,
+    sociability: `Learns from what happens to neighbours up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away, and counts what its work does for others ${oneDecimal(VILLAGE_SHARE * traits.sociability)} as much as for itself. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)} cells, ${range((s) => VILLAGE_SHARE * s)}.`,
+    restfulness: `Weighs tiredness ${oneDecimal(FATIGUE_COST * traits.restfulness)} points an energy point when it plans, so it rests sooner. Others: ${range((r) => FATIGUE_COST * r)}.`,
   };
 }
 

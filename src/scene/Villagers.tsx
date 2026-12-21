@@ -136,7 +136,9 @@ const modelOf = (id: number) => id % 2;
 
 function createRig(character: Character, ids: number[], villagers: readonly VillagerInfo[]): Rig {
   const count = ids.length;
-  const matrices = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 16), 16).setUsage(DynamicDrawUsage);
+  const matrices = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 16), 16).setUsage(
+    DynamicDrawUsage,
+  );
   const frames = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 3), 3).setUsage(DynamicDrawUsage);
   const c = new Color();
   const meshes = character.parts.map((p) => {
@@ -285,6 +287,8 @@ export function Villagers() {
       const eating = activity === ACTIVITY_CODES.eating;
       const dead = activity === ACTIVITY_CODES.dead;
       const working = activity === ACTIVITY_CODES.working;
+      // Inside a tent or cottage: not drawn (and not hoverable) until it comes out.
+      const inside = activity === ACTIVITY_CODES.inside;
       const fresh = m.fresh[id] === 1;
       m.fresh[id] = 0;
 
@@ -335,6 +339,7 @@ export function Villagers() {
       position.set(x, 0, z);
       rotation.setFromEuler(euler.set(eat * nod, heading, 0, 'YXZ'));
       figure.compose(position, rotation, BUILD);
+      if (inside) figure.copy(HIDDEN);
       figure.toArray(rig.matrices.array, slot * 16);
 
       hits.current?.setMatrixAt(id, part.multiplyMatrices(figure, HIT_BOX));

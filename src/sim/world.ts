@@ -7,6 +7,7 @@ import {
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   HOME_KNOWLEDGE_RADIUS,
+  SCOUTED_SITES,
   MEMORY_SIZE,
   PATCH_CAPACITY,
   PERCEPTION_RADIUS,
@@ -19,9 +20,13 @@ import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
 import { createChallenge } from './challenge';
 import { createLearning } from './learning';
+import { createMind } from './activity';
+import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
+import { createSky } from './weather';
 import {
   Region,
   type BerryColour,
+  type ActivityPolicy,
   type ChoicePolicy,
   type Learner,
   type FoodPatch,
@@ -46,6 +51,8 @@ export interface WorldOptions {
   learner?: Learner;
   /** Villagers cut wood, build and stock the granary. Always on in the app; false only for headless comparisons. */
   building?: boolean;
+  /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
+  activityPolicy?: ActivityPolicy;
   /** Start The Long Dry instead of the sandbox. */
   challenge?: boolean;
 }
@@ -53,6 +60,7 @@ export interface WorldOptions {
 /** Creates the initial world for a seed. The same seed always gives the same world. */
 export function createWorld(seed: string, options: WorldOptions = {}): World {
   const gen = deriveRng(seed, 'world-gen');
+  const sky = deriveRng(seed, 'sky');
   const terrain = generateTerrain(gen);
   const amberNourishes = nextFloat(gen) < 0.5;
   const roles = {
@@ -60,6 +68,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     violet: amberNourishes ? 'hardy' : 'nourishing',
   } as const;
   const patches = placePatches(terrain, gen);
+  const homes = createHomes(terrain);
   const villagers = createVillagers(seed, terrain, patches, gen);
   // The granary's food site comes after the berry bushes; inactive until built.
   const granaryPatch = patches.length;
@@ -82,7 +91,9 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     policy: options.policy ?? 'learning',
     socialLearning: options.socialLearning ?? true,
     learner: options.learner ?? 'network',
+    activityPolicy: options.activityPolicy ?? 'learning',
     weather: 'normal',
+    sky: createSky(sky),
     droughtLevel: 0,
     patches,
     villagers,
@@ -98,8 +109,10 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
       eaten: 0,
     },
     fields: terrain.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
+    homes,
+    plots: createPlots(terrain),
     building: options.building ?? true,
-    streams: { claims: deriveRng(seed, 'claims') },
+    streams: { claims: deriveRng(seed, 'claims'), sky },
   };
 }
 
@@ -120,7 +133,12 @@ function placePatches(terrain: Terrain, rng: RngState): FoodPatch[] {
     { onWest: true, count: BERRY_PATCH_COUNT - eastCount },
   ];
   const cells: { cell: number; colour: BerryColour }[] = [];
-  const doors = new Set([terrain.mill.door, terrain.granary.door, ...terrain.cottages.map((c) => c.door)]);
+  const doors = new Set([
+    terrain.mill.door,
+    terrain.granary.door,
+    ...terrain.plots.map((c) => c.door),
+    ...terrain.tents.map((t) => t.door),
+  ]);
 
   for (const { onWest, count } of targets) {
     let colour: BerryColour = nextFloat(rng) < 0.5 ? 'amber' : 'violet';
@@ -160,16 +178,22 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
   const villagers: Villager[] = [];
   // Stamina, sociability and restfulness have their own stream, so adding them left the world's layout as it was.
   const traits = deriveRng(seed, 'traits');
+  // Sites each settler scouted on the way in: their own stream, so the rest of the world is drawn as before.
+  const scouting = deriveRng(seed, 'scouting');
   for (let id = 0; id < VILLAGER_COUNT; id++) {
-    const home = id % terrain.cottages.length;
-    const door = terrain.cottages[home]?.door ?? terrain.plaza;
+    const home = startingTent(id, terrain);
+    const door = terrain.tents[home]?.door ?? terrain.plaza;
     const start = randomWalkableNear(terrain, door, 3, gen);
-    // Long-time residents know the sites near home, and one further afield.
+    // Settlers know the sites near the camp, one further afield, and SCOUTED_SITES more seen on the way in.
     const known = patches.filter(
       (p) => cellDistance(p.cell, door) <= HOME_KNOWLEDGE_RADIUS || cellDistance(p.cell, start) <= PERCEPTION_RADIUS,
     );
     const extra = patches[nextInt(gen, patches.length)];
     if (extra && !known.includes(extra)) known.push(extra);
+    for (let k = 0; k < SCOUTED_SITES; k++) {
+      const scouted = patches[nextInt(scouting, patches.length)];
+      if (scouted && !known.includes(scouted)) known.push(scouted);
+    }
     const memory: Memory[] = known
       .slice(0, MEMORY_SIZE)
       .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: 0 }));
@@ -191,12 +215,12 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       hunger: nextRange(gen, 5, 45),
       energy: nextRange(gen, 60, 100),
       health: 100,
+      warmth: 100,
       alive: true,
       task: { kind: 'idle', untilTick: nextInt(gen, 20) },
       path: [],
       pathIndex: 0,
       nextDecisionTick: id % DECISION_INTERVAL_TICKS,
-      scores: { food: 0, rest: 0, wander: 0, work: 0 },
       memory,
       events: [],
       carrying: null,
@@ -204,6 +228,7 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       lastHarm: null,
       healthLost: 0,
       learning: createLearning(seed, id),
+      mind: createMind(seed, id),
       rng: deriveRng(seed, `agent/${id}`),
     });
   }
@@ -221,17 +246,16 @@ function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatc
 
 /**
  * Adds a villager made by the player (Create a villager). It starts at the
- * plaza with average starting needs (hunger 30, energy 80), moves into the cottage with the fewest
- * residents, and knows the berry sites near that home like everyone else, minus
+ * plaza with average starting needs (hunger 30, energy 80), moves into the home with the most
+ * room, and knows the berry sites near that home like everyone else, minus
  * the one random extra site, so no random draws are taken from existing
  * streams. Its own streams are new, named by its id. Validation is in commands.ts.
  */
 export function addCreatedVillager(world: World, name: string, traits: Traits, looks?: Looks): Villager {
   const { terrain } = world;
   const id = world.villagers.length;
-  const residents = terrain.cottages.map((_, home) => world.villagers.filter((v) => v.home === home).length);
-  const home = residents.indexOf(Math.min(...residents));
-  const door = terrain.cottages[home]?.door ?? terrain.plaza;
+  const home = homeForNewcomer(world);
+  const door = doorOf(world, world.homes[home]);
   const start = terrain.plaza;
   const memory: Memory[] = knownSites(world.patches, door, start)
     .slice(0, MEMORY_SIZE)
@@ -250,12 +274,12 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     hunger: 30,
     energy: 80,
     health: 100,
+    warmth: 100,
     alive: true,
     task: { kind: 'idle', untilTick: world.tick },
     path: [],
     pathIndex: 0,
     nextDecisionTick: world.tick,
-    scores: { food: 0, rest: 0, wander: 0, work: 0 },
     memory,
     events: [{ tick: world.tick, kind: 'joined', region: (terrain.regions[start] ?? Region.None) as RegionId }],
     carrying: null,
@@ -263,6 +287,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     lastHarm: null,
     healthLost: 0,
     learning: createLearning(world.seed, id),
+    mind: createMind(world.seed, id, world.tick),
     rng: deriveRng(world.seed, `agent/${id}`),
   };
   world.villagers.push(villager);

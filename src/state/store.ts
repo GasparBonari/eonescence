@@ -115,6 +115,8 @@ interface AppState {
   placeFood: (cell: number) => void;
   setWeather: (weather: Weather) => void;
   rainBurst: () => void;
+  /** Sandbox only: clouds now, a storm a day later. */
+  storm: () => void;
   showToast: (text: string) => void;
   dismissPrompt: () => void;
   /** Watches a shared run of The Long Dry: its seed, with its interventions replayed. */
@@ -280,6 +282,11 @@ export const useAppStore = create<AppState>()((set, get) => ({
   },
   rainBurst: () => {
     void sendWorldCommand({ type: 'rainBurst' }).then((result) => {
+      if (!result.ok) get().showToast(COMMAND_MESSAGES[result.problem]);
+    });
+  },
+  storm: () => {
+    void sendWorldCommand({ type: 'storm' }).then((result) => {
       if (!result.ok) get().showToast(COMMAND_MESSAGES[result.problem]);
     });
   },

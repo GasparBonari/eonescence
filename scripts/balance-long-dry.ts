@@ -107,6 +107,7 @@ function describe(seed: string, log: LoggedCommand[]): string[] {
     }
     if (command.type === 'rainBurst') return `${when}: rain burst`;
     if (command.type === 'setWeather') return `${when}: weather ${command.weather}`;
+    if (command.type === 'storm') return `${when}: storm`;
     return `${when}: ${command.name} joined`;
   });
 }

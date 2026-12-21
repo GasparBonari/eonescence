@@ -528,6 +528,60 @@ button.link.small {
   width: 16px;
   height: 16px;
 }
+/* Why a villager does what it does: its plan and what it has learned. */
+.activity-plan p {
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin: 0 0 8px;
+}
+.activity-plan h3 + p,
+.activity-plan h3 + ul {
+  margin-top: 0;
+}
+.plan {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 12px;
+}
+.plan caption {
+  caption-side: bottom;
+  text-align: left;
+  padding-top: 6px;
+}
+.plan th,
+.plan td {
+  text-align: right;
+  padding: 3px 4px;
+  font-weight: 400;
+}
+.plan th:first-child {
+  text-align: left;
+}
+.plan thead th {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+.plan tbody tr {
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+}
+.plan tr.chosen th,
+.plan tr.chosen td {
+  color: var(--mint);
+  font-weight: 600;
+}
+.facts {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.home-line {
+  margin: 4px 0 0;
+}
 .how-decides {
   border-top: 1px solid rgb(255 255 255 / 0.08);
   padding-top: 12px;

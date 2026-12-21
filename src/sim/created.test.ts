@@ -11,13 +11,15 @@ import {
   TICKS_PER_DAY,
   VILLAGER_COUNT,
 } from './constants';
+import { observe, planFor } from './activity';
+import { homeDoor } from './homes';
 import { applyCommand, replayTo } from './commands';
 import { hardyColour } from './experiments';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ } from './grid';
 import { beginChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
 import { step } from './step';
 import { TRAIT_KEYS, type Traits, type Villager, type World } from './types';
-import { decide, startExplore, updateNeeds } from './villager';
+import { startExplore, updateNeeds } from './villager';
 import { createWorld } from './world';
 
 const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1 };
@@ -117,19 +119,29 @@ describe('traits change real rules', () => {
     expect(80 - strong.energy).toBeCloseTo(ENERGY_IDLE_COST_PER_DAY / 1.5, 6);
   });
 
-  it('restfulness sets how tired a wandering villager gets before it stops to rest', () => {
+  it("restfulness sets how much tiredness weighs in a villager's plan", () => {
     const world = createWorld('riverbend');
     const restful = add(world, 'Restful', { restfulness: 1.5 });
     const tireless = add(world, 'Tireless', { restfulness: 0.5 });
-    for (const v of [restful, tireless]) {
+    const advantage = (v: Villager) => {
+      // Both at their own door, so neither has further to walk home to rest.
+      const door = homeDoor(world, v);
+      v.x = cellX(door);
+      v.z = cellZ(door);
       v.energy = 50;
       v.hunger = 10;
-      v.task = { kind: 'idle', untilTick: 0 };
-      decide(world, v);
-    }
-    // Rest scores (100 − 50) × 0.8 × restfulness: 60 for the restful one, 20 for the other; wandering 35 + 10.
-    expect(restful.task.kind).toBe('rest');
-    expect(tireless.task.kind).not.toBe('rest');
+      const b = v.mind.beliefs;
+      // Both have learned the same: how fast rest restores, being up tires, and hunger grows.
+      observe(b.restPerTick, 0.6);
+      observe(b.activePerTick, 0.05);
+      observe(b.hungerPerTick, 0.13);
+      return planFor(world, v, 'rest').needs - planFor(world, v, 'wander').needs;
+    };
+    const a = advantage(restful);
+    const b = advantage(tireless);
+    expect(a).toBeGreaterThan(0);
+    // Tiredness costs FATIGUE_COST a point, times restfulness: three times as much for the restful one.
+    expect(a / b).toBeCloseTo(3, 5);
   });
 
   it('curiosity sets how far a search for food goes', () => {

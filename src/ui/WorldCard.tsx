@@ -1,4 +1,11 @@
-import { CHALLENGE_DAYS, CHALLENGE_SURVIVORS_NEEDED, ENGINE_VERSION, MAX_CREATED_VILLAGERS } from '../sim';
+import {
+  CHALLENGE_DAYS,
+  CHALLENGE_SURVIVORS_NEEDED,
+  ENGINE_VERSION,
+  MAX_CREATED_VILLAGERS,
+  TICKS_PER_DAY,
+  type Sky,
+} from '../sim';
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
@@ -6,6 +13,22 @@ import { challengeWeatherText, dayOf } from './describe';
 import { PeopleIcon } from './icons';
 import { dailyLabel, dailySeed, resultText } from './runs';
 import { randomSeed } from './seeds';
+
+/** The sky now, and for how long. */
+function skyText(kind: Sky, untilTick: number, tick: number): string {
+  const left = Math.max(0, (untilTick - tick) / TICKS_PER_DAY);
+  const days = `${left.toFixed(1)} ${left > 1.05 ? 'days' : 'day'}`;
+  switch (kind) {
+    case 'clear':
+      return 'Clear skies';
+    case 'clouds':
+      return `Storm clouds gathering · a storm in ${days}`;
+    case 'storm':
+      return `Storm · ${days} left · tents tear, and anyone outside gets cold`;
+    case 'cold':
+      return `Cold spell · ${days} left · warmer inside`;
+  }
+}
 
 function percent(fraction: number): string {
   return `${Math.round(fraction * 100)}%`;
@@ -91,6 +114,17 @@ export function WorldCard() {
             ? `Drought · ${regrowthText}`
             : 'Normal rainfall · full regrowth'}
       </p>
+      <p className="weather sky" data-testid="sky">
+        {skyText(stats.sky.kind, stats.sky.untilTick, tick)}
+      </p>
+      <p className="stat-row" data-testid="housing">
+        <span className="stat">
+          {stats.housed.tent} in tents · {stats.housed.cottage} in cottages
+        </span>
+        <span className="muted">
+          {stats.plots.filter((p) => p.built).length} of {stats.plots.length} cottages built
+        </span>
+      </p>
       {yours.length > 0 && (
         <div className="your-villagers" role="group" aria-label="Your villagers">
           <span className="muted">Yours</span>
@@ -112,7 +146,8 @@ export function WorldCard() {
         </div>
       )}
       <p className="notice">
-        Villagers learn which berry to seek; the rest follows fixed rules. <HowItLearnsButton className="link inline" />
+        Villagers learn what to do from what happens to them and to neighbours they see.{' '}
+        <HowItLearnsButton className="link inline" />
       </p>
       <div className="world-actions">
         {challenge ? (

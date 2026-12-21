@@ -6,6 +6,7 @@
 import { PATCH_CAPACITY, TICKS_PER_DAY } from './constants';
 import { cellDistance } from './grid';
 import { applyCommand } from './commands';
+import { homeDoor } from './homes';
 import { step } from './step';
 import type { BerryColour, ForageDecision, World } from './types';
 
@@ -27,7 +28,7 @@ export function setUpEqualAccess(world: World): void {
     patch.portions = CONTROLLED_CAPACITY;
   }
   for (const v of world.villagers) {
-    const door = world.terrain.cottages[v.home]?.door ?? world.terrain.plaza;
+    const door = homeDoor(world, v);
     v.memory = (['amber', 'violet'] as const).flatMap((colour) =>
       world.patches
         .filter((p) => p.kind === colour)

@@ -14,7 +14,7 @@ Three reference images define the look and layout. They are **concept targets, n
 
 - Elevated three-quarter view (about 35–45° down), with the village filling the frame and a gentle fade into the distance. No visible map edge: frame the playable area with hills, cliffs and tree lines.
 - Warm, low, golden-hour key light from one side, cool soft fill and visible but soft shadows. Saturated but not neon.
-- Faceted, chunky shapes: round low-poly broadleaf trees, cone pines, big faceted grey boulders, thatched cottages with cream plaster and dark timber, fenced wheat fields, a windmill, a wooden bridge, worn dirt paths, reeds and small flowers along the river.
+- Faceted, chunky shapes: round low-poly broadleaf trees, cone pines, big faceted grey boulders, thatched cottages with cream plaster and dark timber (villagers start in a camp of canvas tents and build the cottages on marked plots during a run), fenced wheat fields, a windmill, a wooden bridge, worn dirt paths, reeds and small flowers along the river.
 - Villagers are small but readable: a distinct clothing colour and a hair colour each. No villager is singled out: a name tag appears on hover and stays on the selected or followed villager.
 - Selection: mint ring at the feet, name tag above the head, and a mint dotted line along the route to the destination with a small marker at the end.
 

@@ -7,6 +7,7 @@ import {
   VILLAGER_NAME_MAX_LENGTH,
 } from './constants';
 import { startRainBurst } from './challenge';
+import { startStorm } from './weather';
 import { Cell, cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
 import { TRAIT_KEYS } from './types';
@@ -33,7 +34,9 @@ export type CommandProblem =
   | 'nameTaken'
   | 'traitOutOfRange'
   | 'looksOutOfRange'
-  | 'villagerLimit';
+  | 'villagerLimit'
+  | 'stormInDrought'
+  | 'stormComing';
 
 export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   outOfBounds: 'That is outside Riverbend.',
@@ -59,6 +62,8 @@ export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   traitOutOfRange: `Traits go from ${TRAIT_MIN} to ${TRAIT_MAX}.`,
   looksOutOfRange: 'Pick one of the colours shown.',
   villagerLimit: `Up to ${MAX_CREATED_VILLAGERS} villagers can be added to one world.`,
+  stormInDrought: 'No storm comes in a drought.',
+  stormComing: 'A storm is already on its way.',
 };
 
 const validIndex = (x: number, count: number) => Number.isInteger(x) && x >= 0 && x < count;
@@ -125,7 +130,14 @@ export type CommandResult = { ok: true } | { ok: false; problem: CommandProblem 
 /** Why the challenge rules refuse a command, if they do. */
 function challengeProblem(world: World, command: WorldCommand): CommandProblem | null {
   const c = world.challenge;
-  if (!c) return command.type === 'rainBurst' ? 'challengeOnly' : null;
+  if (!c) {
+    if (command.type === 'rainBurst') return 'challengeOnly';
+    if (command.type === 'storm') {
+      if (world.weather === 'drought') return 'stormInDrought';
+      if (world.sky.kind === 'clouds' || world.sky.kind === 'storm') return 'stormComing';
+    }
+    return null;
+  }
   if (c.status !== 'playing') return 'challengeOver';
   switch (command.type) {
     case 'placeFood':
@@ -133,6 +145,7 @@ function challengeProblem(world: World, command: WorldCommand): CommandProblem |
     case 'setWeather':
       return 'notInChallenge';
     case 'addVillager':
+    case 'storm':
       return 'sandboxOnly';
     case 'rainBurst':
       if (c.rainBurstsLeft <= 0) return 'noRainLeft';
@@ -169,6 +182,7 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
         if (!v.alive || cellDistance(currentCell(v), command.cell) > FOOD_DROP_NOTICE_RADIUS) continue;
         remember(world, v, patch);
         record(v, { tick: world.tick, kind: 'noticedDrop', region: regionAt(world, command.cell) });
+        v.mind.interrupted = true;
         v.nextDecisionTick = world.tick;
       }
       break;
@@ -178,6 +192,9 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
       break;
     case 'rainBurst':
       startRainBurst(world);
+      break;
+    case 'storm':
+      startStorm(world);
       break;
     case 'addVillager': {
       const problem = newVillagerProblem(

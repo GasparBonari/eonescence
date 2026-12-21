@@ -1,0 +1,143 @@
+import {
+  ACTIVITIES,
+  TICKS_PER_DAY,
+  type ActivityKind,
+  type ActivityReason,
+  type Beliefs,
+  type Fact,
+  type Place,
+} from '../sim';
+import type { VillagerDetail } from '../worker/protocol';
+import { dayOf } from './describe';
+
+export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
+  eat: 'Seek food',
+  rest: 'Rest',
+  shelter: 'Get out of the weather',
+  wander: 'Wander',
+  buildCottage: 'Build a cottage',
+  buildGranary: 'Build the granary',
+  harvest: 'Harvest grain',
+  mend: 'Mend the tent',
+};
+
+const PLACE_WORDS: Record<Place, string> = {
+  outside: 'outside',
+  tent: 'in a whole tent',
+  tornTent: 'in a torn tent',
+  cottage: 'in a cottage',
+};
+
+function reasonText(reason: ActivityReason, chosen: ActivityKind): string {
+  switch (reason) {
+    case 'instinct':
+      return chosen === 'eat'
+        ? 'Instinct: it is starving, so it looks for food whatever its plan says.'
+        : 'Instinct: it is exhausted, so it rests whatever its plan says.';
+    case 'learned':
+      return 'Its plan: this comes out best from what it has learned.';
+    case 'curious':
+      return 'Curiosity: it had never done this, so it counted it a little higher than its plan did.';
+    case 'random':
+      return 'A random try, to learn something new.';
+    case 'kept':
+      return 'It carried on: still its best option.';
+    case 'rule':
+      return 'A fixed rule.';
+  }
+}
+
+const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
+const has = (f: Fact) => f.count > 0;
+
+/** What it has learned, one sentence per fact it has observed. Nothing it hasn't. */
+function learnedFacts(b: Beliefs, tick: number): string[] {
+  const facts: string[] = [];
+  if (has(b.mealRelief)) {
+    const days = b.mealTicks.mean / TICKS_PER_DAY;
+    facts.push(
+      `A food trip takes away about ${Math.round(b.mealRelief.mean)} hunger and takes about ${days.toFixed(1)} ${days === 1 ? 'day' : 'days'}` +
+        (b.mealSickness.mean >= 0.5 ? `, with about ${b.mealSickness.mean.toFixed(1)} health lost to sickness.` : '.'),
+    );
+  }
+  if (has(b.foodShortage))
+    facts.push(`Food was gone or not found on ${Math.round(b.foodShortage.mean * 100)}% of its food choices.`);
+  for (const kind of ['storm', 'cold'] as const) {
+    const known = (Object.keys(PLACE_WORDS) as Place[]).filter((p) => has(b.harm[kind][p]));
+    if (known.length === 0) continue;
+    const parts = known.map((p, i) => `${Math.round(b.harm[kind][p].mean)}${i === 0 ? ' health' : ''} ${PLACE_WORDS[p]}`);
+    facts.push(`A day of ${kind === 'storm' ? 'storm' : 'cold spell'} costs about ${parts.join(', ')}.`);
+  }
+  const sky = b.sky;
+  if (sky.storms + sky.coldSpells + sky.clouds > 0) {
+    const days = Math.max(1, Math.round((tick - sky.since) / TICKS_PER_DAY));
+    const clouds = sky.clouds > 0 ? `; clouds brought a storm ${sky.cloudsThenStorm} of ${sky.clouds} times` : '';
+    facts.push(
+      `Has seen ${sky.storms} ${sky.storms === 1 ? 'storm' : 'storms'} and ${sky.coldSpells} cold ${sky.coldSpells === 1 ? 'spell' : 'spells'} in ${days} ${days === 1 ? 'day' : 'days'}${clouds}.`,
+    );
+  }
+  return facts;
+}
+
+/**
+ * Why a villager is doing what it does: its last choice, the plan it made for
+ * each option then (from its learned facts), and the facts themselves. All
+ * from simulation state.
+ */
+export function ActivityPlan({ name, detail, tick }: { name: string; detail: VillagerDetail; tick: number }) {
+  const choice = detail.mind.lastChoice;
+  const facts = learnedFacts(detail.mind.beliefs, tick);
+  const options = choice ? ACTIVITIES.filter((k) => choice.values[k]) : [];
+  return (
+    <section aria-label="Why it is doing this" className="activity-plan">
+      <h3>Why</h3>
+      {choice ? (
+        <>
+          <p>
+            <strong>{ACTIVITY_LABELS[choice.chosen]}</strong>, chosen on day {dayOf(choice.tick)}.{' '}
+            {reasonText(choice.reason, choice.chosen)}
+          </p>
+          {choice.reason !== 'rule' && options.length > 0 && (
+            <table className="plan">
+              <caption className="fine-print">
+                What {name} expected of each option then, in points: the change to its needs over the next day, and what
+                it pays later.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Option</th>
+                  <th scope="col">Next day</th>
+                  <th scope="col">Later</th>
+                </tr>
+              </thead>
+              <tbody>
+                {options.map((k) => {
+                  const plan = choice.values[k]!;
+                  return (
+                    <tr key={k} className={k === choice.chosen ? 'chosen' : undefined}>
+                      <th scope="row">{ACTIVITY_LABELS[k]}</th>
+                      <td>{signed(plan.needs)}</td>
+                      <td>{plan.later > 0.05 ? signed(plan.later) : '–'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </>
+      ) : (
+        <p className="muted">No choice made yet.</p>
+      )}
+      <h3>What {name} knows of the world</h3>
+      {facts.length === 0 ? (
+        <p className="muted">Nothing yet: it starts knowing nothing about food, weather or work.</p>
+      ) : (
+        <ul className="facts">
+          {facts.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
