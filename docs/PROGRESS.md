@@ -2,6 +2,17 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-21 · Session 22: direction for learning to survive (docs only)
+
+**Done**
+
+- Measured why villagers seem to build all the time (DECISIONS, 2026-12-21): work scores a flat 40 whenever any job exists, above wandering's 35. On `probe-1`, 70% of villager time on days 1–2 is work; afterwards villagers keep topping up a granary that sits at about 30 of 40 and is eaten from 2–3 portions a day.
+- Agreed with the user how villagers will learn what to do and when, not only which food: brief revision 12, section 3 "Next: learning to survive"; the reasons are in DECISIONS; ROADMAP has a new "Learning to survive" goal, roles that emerge instead of being assigned, and the work rule as a known issue.
+
+**Verified:** docs only; no code, engine or report changed.
+
+**Next:** slice 1, warmth, cold nights and storms, and shelters from wood, with an activity network replacing the fixed work score. Decide first how storms look and are forecast, whether the sandbox gets a storm tool, and the shelter's cost and capacity.
+
 ## 2026-12-20 · Session 21: 3D models for the village and the villagers ✅
 
 **Done** (details in DECISIONS.md)

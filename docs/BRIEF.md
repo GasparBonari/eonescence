@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 11 · 2026-12-20. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 12 · 2026-12-21. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -112,6 +112,25 @@ Values are each villager's running estimate of the reward a choice brings in tha
 
 Persist each unresolved choice with its state, action, starting hunger and starting health, so a trip interrupted by a save resolves correctly after loading. On death, resolve the pending choice with the health lost so far and stop learning. Never award points repeatedly for standing beside a bush.
 
+### Next: learning to survive (agreed in revision 12, not built yet)
+
+Today villagers learn one thing, where to go for food. Everything else (when to eat, rest, work or wander, and which work) comes from fixed rules, which is why fed villagers work whenever a job exists, needed or not. The agreed direction is that villagers learn **what to do and when** from the consequences for their own needs, so they can face new challenges as the world grows: gather materials, build shelter against the weather, store food and whatever comes later. It is built in slices; until a slice is done, the sections above describe the game as it is.
+
+| Decision | Agreed design |
+|---|---|
+| What is learned | Learned: which **activity** to do now (eat, rest, gather wood, harvest, build, store food, take shelter, explore, wander, and later ones). Built in: how to do each, as skills (pathfinding, cutting, carrying, placing). Two levels: an activity network chooses the activity; the existing food network keeps choosing which food to seek. |
+| Reward | Only needs: hunger, energy, warmth, health and staying alive. Never a reward for an action (no points for "built a wall"); a building earns its value through what it does to needs. Learn with **temporal difference**: the value of a choice is the reward until the next choice plus a discount × the value of the situation then, so work whose payoff comes days later can be credited. A discount, not `pow`, keeps it deterministic. |
+| Self and village | A villager's reward is its own needs plus a share of the village's wellbeing. The share is a personality trait, so some villagers are more communal and some free-ride. Report whether cooperation emerges. |
+| How long they learn | Their own experience plus learning from neighbours (as with food) now. **Generations** later: children start from their parents' habits, so a village builds up culture over a long run. No pre-training in hidden runs: the app must not claim villagers learned in front of you what they learned elsewhere. |
+| Instincts | A small set of hard instincts stays as a safety net while learning, for example starving → eat and collapsing → sleep. The interface labels them as instinct, never as learned. Everything else is learned. |
+| A network that grows | The activity network scores one option at a time ("how good would doing X be now?") from the villager's senses plus a description of the option (what it uses, what it protects against), so a new activity needs a description, not a new network. |
+| Materials and buildings | A shared village stockpile, not personal inventories. The world offers building plots (shelter, granary, fire pit); villagers learn whether contributing pays. Choosing where to build may come later. |
+| Roles | Emerge from learning and traits (villagers who end up mostly building or mostly farming), not assigned. Measured as specialisation over time. |
+| New challenges | Each one adds a **need**, a **threat** to it and a **remedy** villagers can learn. Threats must really hurt and remedies really help, or there is nothing to learn. |
+| Honesty | Every learned behaviour is measured in the headless comparison against random choice and against a simple rule, and reported as it comes out, failures included. If villagers don't learn something, tune the world so the lesson is learnable and report that; never fake it. The panel explains each choice from real numbers ("chose to gather wood; in the last storm she lost 18 health in the open"). |
+
+**First slice — warmth, weather and shelter.** An activity network with temporal-difference rewards; one new need, **warmth**; one new threat, **cold nights and storms**, as part of the weather (drought and rain stay); **shelters** built from the wood villagers already gather. It replaces the fixed work utility, so working depends on what pays off. Prove it headless: do learning villagers build shelter and survive storms better than random and rule-based ones? Report whether The Long Dry changes and rebalance it if needed. To decide when the slice starts: how storms look and are forecast in the scene, whether the player gets a storm tool in the sandbox, and the shelter's cost and capacity.
+
 **Inspect example** — “Mira's hunger is high. No nourishing berries are within reach or memory. Violet made her ill in 3 of her last 4 meals, but her network values violet at +0.8 against −2.1 for exploring, mostly from her hunger (+1.9). She chose violet. Afterwards: violet, +0.8 → +1.3.” Generate this from real events and scores. Show exploration explicitly when it occurs. Let visitors see the old and new value after an update. This first version learns food preferences. Trade, friendships and settlement building require further mechanics.
 
 ## 4 · Technical design
@@ -167,7 +186,7 @@ Polish animation, lighting, accessibility, mobile controls, error handling and l
 |---|---|
 | Create a villager | Introduce a named character with adjustable curiosity, stamina, sociability and restfulness. Make each trait affect an implemented rule. |
 | Life stories | Follow favourites, relationships and family trees built from recorded events. |
-| Evolution | Introduce births, inherited traits and mutation. Track inherited traits separately from learned experience. |
+| Evolution | Introduce births, inherited traits and mutation. Track inherited traits separately from learned experience. Children start from their parents' learned habits (section 3, learning to survive), so culture builds up over generations. |
 | Social learning | Let villagers notice when a neighbour falls ill after eating, and compare learning speed with and without it. |
 | Social experiments | Compare sharing rules, cooperation and trade across repeated seeds. |
 | Time travel | Restore a snapshot, replay commands to a chosen tick and branch into an alternative future. |
