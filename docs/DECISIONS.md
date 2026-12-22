@@ -2,6 +2,20 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-23 · A better-looking river (no change to the brief or the engine)
+
+The user's request, towards the reference in ART_DIRECTION.md. Only the drawing changed: river cells, paths and results are the same.
+
+| Decision                                                                                                                    | Reason                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The river is drawn as a **smooth curve**, at most a third of a cell from the middle of its cells, and about 2.8 cells wide. | Drawn by cells, it had stair-stepped banks, and its water reached a third of a cell onto ground villagers walk on. More smoothing or width would do so again: with plain smoothing, walkable cells ended up under water. |
+| It **winds on beyond the map**; trees and hills stand clear of it.                                                          | It used to end in a straight line at the map's edge. ART_DIRECTION.md asks for no visible map edge.                                                                                                                      |
+| The water shows **depth, foam at the banks and soft streaks of current**; the white dashes are gone.                        | The dashes looked like rain. Contour-like current lines were tried first and looked like pen doodles.                                                                                                                    |
+| Banks have **sand, boulders, reeds and flowers**. Boulders stand in water cells only.                                       | As in the reference. Nobody walks through a boulder. Flowers are decoration: out in spring and summer, gone in a drought.                                                                                                |
+| **Ice** at the edges in winter, a **patchy dry bed** in a drought.                                                          | Decoration that follows the simulation's season and drought level, like the snow.                                                                                                                                        |
+
+**Cost:** about 0.6 ms of GPU time per frame in the village (6.6 → 7.2), 1.6 side by side (6.4 → 8.0). The village takes as long to appear as before.
+
 ## 2026-12-22 · Faster drawing (no change to the brief or the engine)
 
 Measured as GPU milliseconds per frame, which Chrome's GPU process reports, because frames per second depend on what else uses the GPU. 1920×1080, frame cap off, old and new builds in turn, three samples each.

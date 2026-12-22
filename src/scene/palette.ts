@@ -10,8 +10,19 @@ export const PATH = '#c9a77a';
 export const PATH_DRY = '#e3d0a6';
 export const SOIL = '#8a6a3f';
 export const RIVERBED_WET = '#55705a';
-export const RIVERBED_DRY = '#8f6b4b';
-export const WATER = '#3fa3c2';
+export const RIVERBED_DRY = '#a07a55';
+/** The strip of sand along the river. */
+export const SAND = '#cdb27c';
+export const SAND_DRY = '#dcc79c';
+export const WATER = '#2f8fb0';
+export const WATER_SHALLOW = '#6fcfca';
+export const FOAM = '#f2fbf8';
+export const ICE = '#dcecf5';
+export const REED = '#8fa84a';
+export const REED_HEAD = '#7a4a2a';
+export const REED_DRY = '#c2a35c';
+/** Small flowers on the river's banks. */
+export const FLOWERS = ['#a06be0', '#c98bea', '#f4d14a', '#ffffff'];
 export const WHEAT = '#e8b23a';
 export const WHEAT_DRY = '#9c7a45';
 export const THATCH = '#d9a441';

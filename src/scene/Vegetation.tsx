@@ -7,6 +7,7 @@ import { Instanced } from './Instanced';
 import { useKit, type ModelName } from './kit';
 import { fitScale, KitInstances } from './KitInstances';
 import { CANOPY, DROUGHT_CANOPY_TINT, GRASS_DARK, PINE, STONE, TRUNK } from './palette';
+import { riverOf } from './river';
 import { seasonLook, snowy } from './season';
 import { decorRng, placement } from './util';
 
@@ -20,6 +21,7 @@ interface TreeSpot {
 /** Trees on tree cells, plus a belt of woods and hills beyond the map edge to hide it. */
 function treeSpots(terrain: Terrain, seed: string): TreeSpot[] {
   const rng = decorRng(seed, 'trees');
+  const river = riverOf(terrain, seed);
   const spots: TreeSpot[] = [];
   terrain.cells.forEach((type, c) => {
     if (type !== Cell.Tree) return;
@@ -34,7 +36,8 @@ function treeSpots(terrain: Terrain, seed: string): TreeSpot[] {
     const x = (nextFloat(rng) - 0.5) * 2 * (MAP_HALF_SIZE + 14);
     const z = (nextFloat(rng) - 0.5) * 2 * (MAP_HALF_SIZE + 14);
     if (Math.abs(x) < MAP_HALF_SIZE + 0.5 && Math.abs(z) < MAP_HALF_SIZE + 0.5) continue;
-    spots.push({ x, z, scale: 1 + nextFloat(rng) * 0.6, pine: nextFloat(rng) < 0.45 });
+    const spot = { x, z, scale: 1 + nextFloat(rng) * 0.6, pine: nextFloat(rng) < 0.45 };
+    if (river.distance(x, z) > 0.9) spots.push(spot);
   }
   return spots;
 }
@@ -98,6 +101,8 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
       (rocks[model] ??= []).push(placement(cellX(c), 0, cellZ(c), nextFloat(rng) * 6.28, k));
     });
 
+    // Hills stand clear of the river, which runs on between them.
+    const river = riverOf(terrain, seed);
     const hills: Matrix4[] = [];
     for (let k = 0; k < 26; k++) {
       const side = k % 4;
@@ -105,7 +110,8 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
       const out = MAP_HALF_SIZE + 16 + nextFloat(rng) * 12;
       const [x, z] = side === 0 ? [along, -out] : side === 1 ? [out, along] : side === 2 ? [along, out] : [-out, along];
       const s = 7 + nextFloat(rng) * 6;
-      hills.push(placement(x, -1, z, nextFloat(rng) * 6, s, s * (0.35 + nextFloat(rng) * 0.3), s));
+      const hill = placement(x, -1, z, nextFloat(rng) * 6, s, s * (0.35 + nextFloat(rng) * 0.3), s);
+      if (river.distance(x, z) > s) hills.push(hill);
     }
     return { trees, rocks, hills };
   }, [terrain, seed, treeA, treeB, birch, pine, rockA, rockB, rockC]);

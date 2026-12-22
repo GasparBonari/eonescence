@@ -34,9 +34,11 @@ export interface SeasonLook {
   sun: Color;
   light: number;
   snow: number;
+  /** Flowers are out: spring and summer. */
+  blooming: boolean;
 }
 
-function lookOf(season: Season): Omit<SeasonLook, 'key'> {
+function lookOf(season: Season): Omit<SeasonLook, 'key' | 'blooming'> {
   const l = LOOKS[season];
   return {
     leaf: new Color().setRGB(...l.leaf),
@@ -72,6 +74,7 @@ export function seasonLook(yearDay: number, thaw = 0): SeasonLook {
     sun: a.sun.lerp(b.sun, t),
     light: a.light + (b.light - a.light) * t,
     snow: a.snow + (b.snow - a.snow) * t,
+    blooming: season === 'spring' || season === 'summer',
   };
   if (w > 0) {
     const spring = lookOf('spring');

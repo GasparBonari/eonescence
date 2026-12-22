@@ -38,16 +38,16 @@ Three reference images define the look and layout. They are **concept targets, n
 
 **Landscape palette**: eyeballed starting values. Tune them against the references with side-by-side screenshots.
 
-| Element          | Normal                | Drought                    |
-| ---------------- | --------------------- | -------------------------- |
-| Grass            | `#7fae45`             | `#c99a5e` (ochre)          |
-| Wheat            | `#e8b23a`             | `#9c7a45` (brown, sparse)  |
-| Thatch           | `#d9a441`             | unchanged                  |
-| River            | `#3fa3c2`             | cracked bed `#b48a62`      |
-| Broadleaf canopy | `#8db53e`             | `#a08a3a`, some trees bare |
-| Path             | `#c9a77a`             | unchanged                  |
-| Stone            | `#9a9b97`             | unchanged                  |
-| Plaster / timber | `#efe3c8` / `#6b4a2e` | unchanged                  |
+| Element          | Normal                              | Drought                    |
+| ---------------- | ----------------------------------- | -------------------------- |
+| Grass            | `#7fae45`                           | `#c99a5e` (ochre)          |
+| Wheat            | `#e8b23a`                           | `#9c7a45` (brown, sparse)  |
+| Thatch           | `#d9a441`                           | unchanged                  |
+| River            | `#6fcfca` at the banks to `#2f8fb0` | cracked bed `#a07a55`      |
+| Broadleaf canopy | `#8db53e`                           | `#a08a3a`, some trees bare |
+| Path             | `#c9a77a`                           | unchanged                  |
+| Stone            | `#9a9b97`                           | unchanged                  |
+| Plaster / timber | `#efe3c8` / `#6b4a2e`               | unchanged                  |
 
 ## Drought must look like the experiment reference
 

@@ -2,6 +2,27 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 35: a better-looking river ✅
+
+**Done** (details in DECISIONS.md; no change to the brief or the engine)
+
+- The river is a smooth curve with sloping sandy banks, boulders, reeds and flowers, and winds on beyond the map. The water has depth, foam and a current that follows its bends; ice at the edges in winter, a patchy bed in a drought.
+- The drawn water no longer covers ground villagers walk on.
+- The map's border is level with the land around it, which closes the hairline gaps there.
+
+**Verified**
+
+- `npm run check`: 164 unit tests (2 new: the drawn river covers its cells and keeps off walkable ground in 40 worlds; it narrows as the water sinks).
+- `npm run test:e2e`: 22 of 22 browser tests, one at a time.
+- GPU time per frame, old and new in turn: village 6.6 → 7.2 ms, side by side 6.4 → 8.0 ms (60 FPS allows 16.7). Loading time unchanged.
+- Pictures in Chrome with the GPU: spring, autumn, winter, a drought and Compare worlds. No page errors.
+
+**Known issues / notes**
+
+- `npm run bench` with the GPU free is still to do. The wait for a free GPU was stopped, so the report is from before the river and the plot fix.
+
+**Next:** births are set aside for now. Open: making buildings pay off early, a villager's diary, a harder Long Dry.
+
 ## 2026-12-22 · Session 34: faster drawing ✅
 
 **Done** (details in DECISIONS.md; no change to the brief or the engine)

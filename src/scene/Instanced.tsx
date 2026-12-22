@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { Color, type InstancedMesh, type Matrix4 } from 'three';
 
 interface Props {
@@ -6,12 +6,15 @@ interface Props {
   colours?: (string | Color)[];
   castShadow?: boolean;
   receiveShadow?: boolean;
+  /** For a parent that shows and hides the whole mesh. */
+  meshRef?: Ref<InstancedMesh | null>;
   children: ReactNode;
 }
 
 /** Static instanced mesh: one draw call for many copies of the same part. */
-export function Instanced({ matrices, colours, castShadow = true, receiveShadow = false, children }: Props) {
+export function Instanced({ matrices, colours, castShadow = true, receiveShadow = false, meshRef, children }: Props) {
   const ref = useRef<InstancedMesh>(null);
+  useImperativeHandle<InstancedMesh | null, InstancedMesh | null>(meshRef, () => ref.current);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;

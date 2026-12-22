@@ -18,6 +18,7 @@ import { FOG } from './palette';
 import { preloadCharacters } from './characters';
 import { preloadModels } from './kit';
 import { GroundInput } from './PlacementPreview';
+import { RiverBanks } from './RiverBanks';
 import { Selection } from './Selection';
 import { Terrain } from './Terrain';
 import { Vegetation } from './Vegetation';
@@ -75,6 +76,7 @@ export function WorldContent({ world }: { world: StaticWorld }) {
     <Suspense fallback={null}>
       <Terrain terrain={world.terrain} seed={world.seed} />
       <Water terrain={world.terrain} seed={world.seed} />
+      <RiverBanks terrain={world.terrain} seed={world.seed} />
       <Bridge terrain={world.terrain} />
       <Tents terrain={world.terrain} />
       <Plots terrain={world.terrain} />
