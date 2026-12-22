@@ -62,6 +62,8 @@ export interface Terrain {
   fields: { cell: number; width: number; depth: number; edges: number[] }[];
   /** The granary's plot near the plaza: marked from the start, built by villagers. */
   granary: Building;
+  /** The campfire, beside the plaza, and the walkable cells close round it to sit on. */
+  campfire: { cell: number; spots: number[] };
   /** Walkable cells next to a tree, reachable from the plaza: where wood can be cut. */
   woodcuts: number[];
 }
@@ -102,12 +104,12 @@ export const ACTIVITY_CODES: Record<Activity, number> = {
   inside: 6,
 };
 /** What a villager carries. */
-export type Carried = 'wood' | 'grain' | 'herbs';
+export type Carried = 'wood' | 'grain' | 'herbs' | 'firewood';
 /** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. */
-export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, herbs: 3 };
+export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, herbs: 3, firewood: 4 };
 export const CARRY_CODE_STEP = 8;
 /** Added to the snapshot activity code while the villager is ill. */
-export const SICK_CODE = 32;
+export const SICK_CODE = 64;
 
 export type Task =
   | { kind: 'idle'; untilTick: number }
@@ -122,16 +124,18 @@ export type Task =
   | { kind: 'rest'; destination: number; resting: boolean }
   /** Cutting wood: walking to a spot by a tree, then cutting until `untilTick` (null while walking). */
   | { kind: 'chop'; destination: number; untilTick: number | null }
+  /** Gathering fallen branches for the campfire: walking to a spot by a tree, then until `untilTick` (null while walking). */
+  | { kind: 'gather'; destination: number; untilTick: number | null }
   /** Harvesting grain: walking to the edge of field `field` (index into World.fields), then reaping until `untilTick`. */
   | { kind: 'harvest'; field: number; destination: number; untilTick: number | null }
-  /** Carrying wood or grain to the granary (`plot` null) or wood to cottage plot `plot`. */
-  | { kind: 'deliver'; destination: number; plot: number | null }
+  /** Carrying wood or grain to the granary, wood to a cottage plot (index into World.plots), or firewood to the campfire. */
+  | { kind: 'deliver'; destination: number; to: 'granary' | 'campfire' | number }
   /** A healer picking herbs: walking to a spot by a tree, then picking until `untilTick` (null while walking). */
   | { kind: 'pickHerbs'; destination: number; untilTick: number | null }
   /** Taking herbs to a sick villager. */
   | { kind: 'treat'; patientId: number; destination: number }
-  /** Going home to stay inside; `inside` once there. */
-  | { kind: 'shelter'; destination: number; inside: boolean; since: number }
+  /** Going home to stay inside, or (`fire`) to sit by the campfire; `inside` once there. */
+  | { kind: 'shelter'; destination: number; inside: boolean; since: number; fire: boolean }
   /** Mending its tent: walking home, then mending until `untilTick` (null while walking). */
   | { kind: 'mend'; destination: number; untilTick: number | null }
   | { kind: 'dead' };
@@ -169,7 +173,7 @@ export type VillagerEvent =
   | { tick: number; kind: 'toldSeason'; neighbourId: number; season: Season }
   | { tick: number; kind: 'died'; cause: DeathCause }
   /** Consecutive deliveries of the same thing are counted in one event. */
-  | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' }
+  | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' | 'campfire' }
   | { tick: number; kind: 'builtGranary' }
   | { tick: number; kind: 'builtCottage'; region: RegionId }
   | { tick: number; kind: 'movedIn'; region: RegionId; built: boolean }
@@ -420,10 +424,19 @@ export const ACTIVITIES = [
   'scout',
   'heal',
   'mend',
+  'gatherWood',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
-export type WorkKind = 'buildCottage' | 'buildGranary' | 'harvest' | 'scout' | 'heal' | 'mend';
-export const WORK_KINDS: readonly WorkKind[] = ['buildCottage', 'buildGranary', 'harvest', 'scout', 'heal', 'mend'];
+export const WORK_KINDS = [
+  'buildCottage',
+  'buildGranary',
+  'harvest',
+  'scout',
+  'heal',
+  'mend',
+  'gatherWood',
+] as const satisfies readonly ActivityKind[];
+export type WorkKind = (typeof WORK_KINDS)[number];
 
 /**
  * How villagers choose activities. The app always uses 'learning'; 'random'
@@ -474,6 +487,9 @@ export interface Beliefs {
   recoverActive: Fact;
   /** Health lost per day of cold spell or storm, by where it was spent. Own and seen. */
   harm: Record<'cold' | 'storm', Record<Place, Fact>>;
+  /** Health lost per day of cold spell and storm, by whether the campfire burned through most of it. Own and seen. */
+  withFire: Record<'cold' | 'storm', Fact>;
+  withoutFire: Record<'cold' | 'storm', Fact>;
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
   sky: {
     since: number;
@@ -516,6 +532,8 @@ export interface Mind {
     start: number;
     end: number | null;
     ticks: Record<Place, number>;
+    /** Ticks of it the campfire burned. */
+    fire: number;
     lost: number;
   } | null;
   /** Random stream for activity choices only. */
@@ -565,6 +583,15 @@ export interface Home {
   condition: number;
   /** A tent is taken down once everyone has moved out. */
   active: boolean;
+}
+
+export interface CampfireState {
+  /** Pieces of firewood on the pile; a burning fire uses up fractions of one. */
+  wood: number;
+  burning: boolean;
+  /** Pieces burnt, and brought by villagers, over the world's life. */
+  burnt: number;
+  brought: number;
 }
 
 export interface PlotState {
@@ -650,6 +677,9 @@ export interface World {
   homes: Home[];
   /** Cottage plots, in Terrain.plots order. */
   plots: PlotState[];
+  campfire: CampfireState;
+  /** There is a campfire. Always on in the app; off only in headless comparisons. */
+  readonly fire: boolean;
   /** Villagers cut wood, build and stock the granary. Always on in the app; off only in headless comparisons. */
   readonly building: boolean;
   /** Practice makes villagers better at work. Always true in the app; false only for headless comparisons. */

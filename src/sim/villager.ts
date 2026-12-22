@@ -6,6 +6,8 @@ import {
   COTTAGE_WOOD,
   GRANARY_WOOD,
   EAT_TICKS,
+  FIRE_WOOD_CAPACITY,
+  FIREWOOD_TICKS,
   ELDER_TRUST,
   SEARCH_MAX_DISTANCE,
   SEARCH_MIN_DISTANCE,
@@ -68,6 +70,7 @@ import {
   type Memory,
   type RegionId,
   type Skill,
+  type Task,
   type Villager,
   type VillagerEvent,
   type World,
@@ -99,7 +102,7 @@ export function record(v: Villager, event: VillagerEvent): void {
 // ── Needs ───────────────────────────────────────────────────────────────────
 
 export function updateNeeds(world: World, v: Villager): void {
-  // Inside, sheltering villagers rest too.
+  // Inside or by the fire, sheltering villagers rest too.
   const resting = (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside);
   if (v.mind.current) v.timeSpent[v.mind.current] += 1;
   const wasStarving = v.hunger >= STARVING_HUNGER;
@@ -259,7 +262,7 @@ export function tellOfSeason(world: World, v: Villager): void {
 }
 
 function isAsleep(v: Villager): boolean {
-  return (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside);
+  return (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside && !v.task.fire);
 }
 
 function forget(v: Villager, patchId: number): void {
@@ -284,7 +287,10 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
     case 'chop':
       return kind === 'buildCottage' || kind === 'buildGranary';
     case 'deliver':
-      return v.task.plot === null ? kind === 'buildGranary' || kind === 'harvest' : kind === 'buildCottage';
+      if (v.task.to === 'campfire') return kind === 'gatherWood';
+      return v.task.to === 'granary' ? kind === 'buildGranary' || kind === 'harvest' : kind === 'buildCottage';
+    case 'gather':
+      return kind === 'gatherWood';
     case 'harvest':
       return kind === 'harvest';
     case 'scout':
@@ -580,8 +586,30 @@ export function startWander(world: World, v: Villager): void {
   setRoute(v, path);
 }
 
-/** Goes home, however far, and stays inside. Rests where it is if home can't be reached. */
+/**
+ * Goes home, however far, and stays inside; in a cold spell, tent dwellers sit
+ * round the campfire instead while it burns and has a free spot. Rests where it
+ * is if home can't be reached.
+ */
 export function startShelter(world: World, v: Villager): void {
+  if (world.campfire.burning && world.sky.kind === 'cold' && homeOf(world, v)?.kind === 'tent') {
+    const taken = new Set<number>();
+    for (const o of world.villagers)
+      if (o.alive && o.id !== v.id && o.task.kind === 'shelter' && o.task.fire) taken.add(o.task.destination);
+    const free = world.terrain.campfire.spots.filter((s) => !taken.has(s));
+    const seat = routeToNearby(world, v, free, 1);
+    if (seat) {
+      v.task = {
+        kind: 'shelter',
+        destination: seat.spot,
+        inside: seat.path.length === 0,
+        since: world.tick,
+        fire: true,
+      };
+      setRoute(v, seat.path);
+      return;
+    }
+  }
   const door = homeDoor(world, v);
   const path = findPath(world.terrain.cells, currentCell(v), door);
   if (!path) {
@@ -589,7 +617,7 @@ export function startShelter(world: World, v: Villager): void {
     setRoute(v, []);
     return;
   }
-  v.task = { kind: 'shelter', destination: door, inside: path.length === 0, since: world.tick };
+  v.task = { kind: 'shelter', destination: door, inside: path.length === 0, since: world.tick, fire: false };
   setRoute(v, path);
 }
 
@@ -638,12 +666,23 @@ function routeToNearby(world: World, v: Villager, spots: readonly number[], coun
   return null;
 }
 
-function startDelivery(world: World, v: Villager, plot: number | null): boolean {
-  const door = plot === null ? world.terrain.granary.door : world.terrain.plots[plot]?.door;
+type DeliverTo = Extract<Task, { kind: 'deliver' }>['to'];
+
+function startDelivery(world: World, v: Villager, to: DeliverTo): boolean {
+  if (to === 'campfire') {
+    // Any side of the fire will do.
+    const route = routeToNearby(world, v, world.terrain.campfire.spots, 1);
+    if (!route) return false;
+    v.task = { kind: 'deliver', destination: route.spot, to };
+    setRoute(v, route.path);
+    if (route.path.length === 0) deliver(world, v);
+    return true;
+  }
+  const door = to === 'granary' ? world.terrain.granary.door : world.terrain.plots[to]?.door;
   if (door === undefined) return false;
   const path = findPath(world.terrain.cells, currentCell(v), door);
   if (!path) return false;
-  v.task = { kind: 'deliver', destination: door, plot };
+  v.task = { kind: 'deliver', destination: door, to };
   setRoute(v, path);
   if (path.length === 0) deliver(world, v);
   return true;
@@ -654,6 +693,20 @@ function startChop(world: World, v: Villager): boolean {
   if (!route) return false;
   const untilTick = route.path.length === 0 ? world.tick + workTicks(v, 'building', CUT_WOOD_TICKS) : null;
   v.task = { kind: 'chop', destination: route.spot, untilTick };
+  setRoute(v, route.path);
+  return true;
+}
+
+/** Fallen branches lie by the trees: it goes to a spot that makes a short way round to the fire. */
+function startGather(world: World, v: Villager): boolean {
+  const here = currentCell(v);
+  const fire = world.terrain.campfire.cell;
+  const way = (c: number) => cellDistance(c, here) + cellDistance(c, fire);
+  const nearest = [...world.terrain.woodcuts].sort((a, b) => way(a) - way(b) || a - b).slice(0, 4);
+  const route = routeToNearby(world, v, nearest, 4);
+  if (!route) return false;
+  const untilTick = route.path.length === 0 ? world.tick + FIREWOOD_TICKS : null;
+  v.task = { kind: 'gather', destination: route.spot, untilTick };
   setRoute(v, route.path);
   return true;
 }
@@ -735,16 +788,19 @@ function startHarvest(world: World, v: Villager): boolean {
 export function startWork(world: World, v: Villager, kind: ActivityKind): void {
   let started = false;
   if (kind === 'buildGranary' || kind === 'buildCottage') {
-    const plot = kind === 'buildGranary' ? null : nextPlot(world);
+    const to = kind === 'buildGranary' ? 'granary' : nextPlot(world);
     if (v.carrying !== null && v.carrying !== 'wood') dropCarried(v);
-    if (v.carrying === 'wood') started = (kind === 'buildGranary' || plot !== null) && startDelivery(world, v, plot);
+    if (v.carrying === 'wood') started = to !== null && startDelivery(world, v, to);
     else started = startChop(world, v);
+  } else if (kind === 'gatherWood') {
+    if (v.carrying !== null && v.carrying !== 'firewood') dropCarried(v);
+    started = v.carrying === 'firewood' ? startDelivery(world, v, 'campfire') : startGather(world, v);
   } else if (kind === 'heal') {
     if (v.carrying !== null && v.carrying !== 'herbs') dropCarried(v);
     started = v.carrying === 'herbs' ? startTreat(world, v) : startPickHerbs(world, v);
   } else if (kind === 'harvest') {
     if (v.carrying !== null && v.carrying !== 'grain') dropCarried(v);
-    started = v.carrying === 'grain' ? startDelivery(world, v, null) : startHarvest(world, v);
+    started = v.carrying === 'grain' ? startDelivery(world, v, 'granary') : startHarvest(world, v);
   }
   if (started) return;
   v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
@@ -764,13 +820,24 @@ function dropCarried(v: Villager): void {
  */
 function deliver(world: World, v: Villager): void {
   if (v.task.kind !== 'deliver') return;
-  const plot = v.task.plot;
+  const to = v.task.to;
   const g = world.granary;
   const site = world.patches[g.patchId] as FoodPatch;
   const item = v.carrying;
   const count = v.carryCount;
   takeBreak(world, v);
-  if (item === 'wood' && plot !== null) {
+  if (to === 'campfire') {
+    if (item !== 'firewood') return;
+    // What doesn't fit on the pile is left behind.
+    const pieces = Math.min(count, FIRE_WOOD_CAPACITY - world.campfire.wood);
+    dropCarried(v);
+    world.campfire.wood += pieces;
+    world.campfire.brought += pieces;
+    recordDelivery(world, v, item, pieces, 'campfire');
+    return;
+  }
+  if (item === 'wood' && to !== 'granary') {
+    const plot = to;
     const site = world.plots[plot];
     if (!site || site.built) return;
     dropCarried(v);
@@ -825,9 +892,10 @@ function recordDelivery(
   v: Villager,
   item: Carried,
   count: number,
-  to: 'granary' | 'cottage' = 'granary',
+  to: 'granary' | 'cottage' | 'campfire' = 'granary',
 ): void {
-  practise(world, v, item === 'wood' ? 'building' : 'farming');
+  // Fetching firewood is nobody's trade.
+  if (to !== 'campfire') practise(world, v, item === 'wood' ? 'building' : 'farming');
   const last = v.events[v.events.length - 1];
   if (last?.kind === 'delivered' && last.item === item && last.to === to) {
     last.count += count;
@@ -871,6 +939,9 @@ function arrive(world: World, v: Villager): void {
       break;
     case 'pickHerbs':
       v.task.untilTick = world.tick + PICK_HERBS_TICKS;
+      break;
+    case 'gather':
+      v.task.untilTick = world.tick + FIREWOOD_TICKS;
       break;
     case 'treat':
       followPatient(world, v);
@@ -978,6 +1049,11 @@ export function finishTimedTasks(world: World, v: Villager): void {
     takeBreak(world, v);
     return;
   }
+  // The fire it sat by went out.
+  if (v.task.kind === 'shelter' && v.task.fire && !world.campfire.burning) {
+    takeBreak(world, v);
+    return;
+  }
   if (v.task.kind === 'mend') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     const home = homeOf(world, v);
@@ -990,6 +1066,13 @@ export function finishTimedTasks(world: World, v: Villager): void {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'herbs';
     v.carryCount = loadOf(1, 'herbs');
+    takeBreak(world, v);
+    return;
+  }
+  if (v.task.kind === 'gather') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    v.carrying = 'firewood';
+    v.carryCount = loadOf(v.traits.strength, 'firewood');
     takeBreak(world, v);
     return;
   }

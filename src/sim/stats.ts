@@ -1,5 +1,5 @@
 import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
-import { COTTAGE_CAPACITY, COTTAGE_WOOD, GRANARY_WOOD, TENT_CAPACITY } from './constants';
+import { COTTAGE_CAPACITY, COTTAGE_WOOD, FIRE_WOOD_CAPACITY, GRANARY_WOOD, TENT_CAPACITY } from './constants';
 import { housedShare } from './homes';
 import { seasonAt, yearDayAt } from './seasons';
 import type { DeathCause, Sky, Season, VillagerRole, Weather, World } from './types';
@@ -25,6 +25,8 @@ export interface WorldStats {
   herbsGiven: number;
   /** The granary, open to everyone. */
   granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
+  /** The campfire: firewood on its pile, and whether it is burning. */
+  campfire: { wood: number; capacity: number; burning: boolean };
   /** Ripe grain in each field (Terrain.fields order). */
   fields: number[];
   /** Cold spells and storms: the sky now, when it changes, and how many have come. */
@@ -69,6 +71,7 @@ export function worldStats(world: World): WorldStats {
       grain: world.patches[world.granary.patchId]?.portions ?? 0,
       capacity: world.patches[world.granary.patchId]?.capacity ?? 0,
     },
+    campfire: { wood: world.campfire.wood, capacity: FIRE_WOOD_CAPACITY, burning: world.campfire.burning },
     fields: world.fields.map((f) => f.grain),
     sky: {
       kind: world.sky.kind,

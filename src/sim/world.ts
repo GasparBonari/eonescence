@@ -23,6 +23,7 @@ import { createChallenge } from './challenge';
 import { yearGrowth } from './food';
 import { createLearning } from './learning';
 import { createMind } from './activity';
+import { createCampfire } from './fire';
 import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
 import { createSkills, createTimeSpent, roleFor } from './skills';
 import { firstDayOf } from './seasons';
@@ -56,6 +57,8 @@ export interface WorldOptions {
   learner?: Learner;
   /** Villagers cut wood, build and stock the granary. Always on in the app; false only for headless comparisons. */
   building?: boolean;
+  /** There is a campfire. Always on in the app; false only for headless comparisons. */
+  fire?: boolean;
   /** Practice makes villagers better at work. Always on in the app; false only for headless comparisons. */
   skills?: boolean;
   /** Each role can only do its own work. Always on in the app; false only for headless comparisons. */
@@ -129,6 +132,8 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     fields: terrain.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
     homes,
     plots: createPlots(terrain),
+    campfire: createCampfire(),
+    fire: options.fire ?? true,
     building: options.building ?? true,
     skills: options.skills ?? true,
     dividedWork: options.dividedWork ?? true,

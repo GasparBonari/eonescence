@@ -384,7 +384,10 @@ export function Villagers() {
       figure.toArray(rig.matrices.array, slot * 16);
 
       hits.current?.setMatrixAt(id, part.multiplyMatrices(figure, HIT_BOX));
-      const log = carrying === CARRY_CODES.wood && down < 0.01 ? part.multiplyMatrices(figure, carry.log) : HIDDEN;
+      const log =
+        (carrying === CARRY_CODES.wood || carrying === CARRY_CODES.firewood) && down < 0.01
+          ? part.multiplyMatrices(figure, carry.log)
+          : HIDDEN;
       for (const mesh of logs.current) mesh.setMatrixAt(id, log);
       // Herbs go in the same sack, smaller and green.
       const herbs = carrying === CARRY_CODES.herbs;

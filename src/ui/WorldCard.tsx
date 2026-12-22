@@ -136,6 +136,14 @@ export function WorldCard() {
       <p className="weather sky" data-testid="sky">
         {skyText(stats.sky.kind, stats.sky.untilTick, tick, stats.season)}
       </p>
+      <p className="stat-row" data-testid="campfire">
+        <span className="stat">
+          Campfire: {Math.floor(stats.campfire.wood)} of {stats.campfire.capacity} firewood
+        </span>
+        <span className="muted">
+          {stats.campfire.burning ? 'burning' : stats.campfire.wood > 0 ? 'ready to light' : 'no wood'}
+        </span>
+      </p>
       <p className="stat-row" data-testid="housing">
         <span className="stat">
           {stats.housed.tent} in tents · {stats.housed.cottage} in cottages

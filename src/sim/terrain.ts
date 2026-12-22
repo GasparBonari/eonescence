@@ -1,5 +1,5 @@
-import { GRID_SIZE, PLOT_COUNT, TENT_COUNT } from './constants';
-import { Cell, cellDistance, cellI, cellIndex, cellJ, inBounds } from './grid';
+import { FIRE_SEAT_RADIUS, GRID_SIZE, PLOT_COUNT, TENT_COUNT } from './constants';
+import { Cell, cellDistance, cellI, cellIndex, cellJ, inBounds, isWalkableType } from './grid';
 import { findPath, reachableFrom } from './pathfinding';
 import { nextFloat, nextInt, type RngState } from './rng';
 import { Region, type Building, type Pitch, type Terrain } from './types';
@@ -29,6 +29,7 @@ export function generateTerrain(rng: RngState): Terrain {
   layPaths(cells, plaza, mill, [...plots, granary], bridge);
   const clusters = plantTrees(cells, plaza, bridge, rng);
   placeRocks(cells, rng);
+  const campfire = placeCampfire(cells, plaza, [mill, granary, ...plots, ...tents]);
   const regions = assignRegions(cells, riverCentre, plaza, mill, bridge, clusters);
   const reachable = reachableFrom(cells, plaza);
   return {
@@ -41,6 +42,7 @@ export function generateTerrain(rng: RngState): Terrain {
     bridge,
     fields: fields.map((f) => ({ ...f, edges: fieldEdges(cells, reachable, f) })),
     granary,
+    campfire: { cell: campfire, spots: fireSpots(cells, reachable, campfire) },
     woodcuts: woodcutCells(cells, reachable),
   };
 }
@@ -67,6 +69,38 @@ function placeGranary(cells: Uint8Array, plaza: number): Building {
   if (!best) throw new Error('No room for the granary');
   fillRect(cells, cellI(best.cell), cellJ(best.cell), 2, 2, Cell.Building);
   return best;
+}
+
+/**
+ * The campfire: the cell nearest the plaza, but not on it, that can be walked
+ * round on every side, so it never blocks a way. No random draws.
+ */
+function placeCampfire(cells: Uint8Array, plaza: number, doors: readonly { door: number }[]): number {
+  const pi = cellI(plaza);
+  const pj = cellJ(plaza);
+  let best = -1;
+  for (let j = pj - 6; j <= pj + 6; j++) {
+    for (let i = pi - 6; i <= pi + 6; i++) {
+      if (!inBounds(i - 1, j - 1) || !inBounds(i + 1, j + 1)) continue;
+      const c = cellIndex(i, j);
+      if (c === plaza || doors.some((d) => d.door === c)) continue;
+      if (best >= 0 && cellDistance(c, plaza) >= cellDistance(best, plaza)) continue;
+      let clear = true;
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) clear &&= isWalkableType(cells[cellIndex(i + di, j + dj)] ?? Cell.Water);
+      if (clear) best = c;
+    }
+  }
+  if (best < 0) throw new Error('No room for the campfire');
+  cells[best] = Cell.Building;
+  return best;
+}
+
+/** Where to sit by the fire: reachable cells close round it. */
+function fireSpots(cells: Uint8Array, reachable: Uint8Array, fire: number): number[] {
+  const spots: number[] = [];
+  for (let c = 0; c < cells.length; c++) if (reachable[c] && cellDistance(c, fire) <= FIRE_SEAT_RADIUS) spots.push(c);
+  return spots;
 }
 
 const SIDES: readonly (readonly [number, number])[] = [

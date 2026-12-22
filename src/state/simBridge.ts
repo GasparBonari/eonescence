@@ -46,12 +46,13 @@ export interface FrameData {
   portions: Float32Array | null;
   droughtLevel: number;
   /**
-   * The granary's logs and whether it stands, ripe grain per field, each
+   * The granary's logs and whether it stands, the campfire, ripe grain per field, each
    * tent's state, each plot's logs and cottage, the sky and the day of the year.
    */
   works: {
     wood: number;
     built: boolean;
+    fire: { wood: number; burning: boolean };
     fields: number[];
     tents: { active: boolean; condition: number }[];
     plots: { wood: number; built: boolean }[];
@@ -92,6 +93,7 @@ function receive(
   target.works = {
     wood: stats.granary.wood,
     built: stats.granary.built,
+    fire: stats.campfire,
     fields: stats.fields,
     tents: stats.tents,
     plots: stats.plots,

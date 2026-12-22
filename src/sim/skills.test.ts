@@ -74,7 +74,7 @@ describe('finishing work', () => {
     v.energy = 60;
     v.mind.current = 'buildCottage';
     v.mind.lastChoice = { tick: world.tick, values: {}, chosen: 'buildCottage', reason: 'learned' };
-    v.task = { kind: 'deliver', destination: world.terrain.plots[0]!.door, plot: 0 };
+    v.task = { kind: 'deliver', destination: world.terrain.plots[0]!.door, to: 0 };
     world.tick += PLAN_HORIZON_TICKS;
     expect(isDecisionPoint(world, v)).toBe(true);
     v.carrying = 'wood';

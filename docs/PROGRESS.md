@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 31: campfire and firewood ✅
+
+**Done** (details in DECISIONS.md, brief revision 21, engine version 22)
+
+- One campfire beside the plaza (`src/sim/fire.ts`). While it burns, everyone within 8 cells stays warm, in the open or in a tent, storms included. It burns only in cold spells and storms, and just after, until the people near it are warm.
+- Anyone can gather fallen branches for it, whatever their role. The pile holds 40 pieces and a day of fire takes 4. They learn what a piece is worth from what bad weather cost with the fire burning and without it, and leave out what others are already fetching.
+- In a cold spell, tent dwellers sit round the fire, awake, instead of going inside.
+- On screen: the fire with a pile that follows the real firewood, a campfire line in the world card, new villager texts and learned facts, a section in How it learns with the measured result.
+- `npm run compare` has a section 12: the same year with and without the campfire.
+
+**Verified**
+
+- Typecheck, lint and 146 unit tests (9 new), the tests with `--maxWorkers=4` (see Session 30).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 20 of 21 in the full run; Compare worlds passes there again. The test that points at a villager in the 3D view found none. Alone it passed 2 of 3, the third running out of its 90 seconds; on the previous commit it passed 3 of 4 and ran out of time once. So it is unreliable without this change too, and still needs fixing.
+- `npm run compare`, 20 worlds, alive with the campfire and without: 41.1 and 38.0 after autumn (better in 15, worse in 3); 35.5 and 34.5 after a year (11 and 7, **within chance**). Deaths from the cold in a year: 3.0 against 4.8.
+- 40 other worlds (`check-1` to `check-40`), used for nothing else: 35.3 against 32.3 after a year (better in 28, worse in 8).
+- `npm run elders`: elders now make a clearer difference, 31.6 alive after two winters against 28.2 without them (better in 15, worse in 5).
+- `npm run balance`: The Long Dry is won 2, 17 and 20 times of 20 without help, with random play and with the sensible plan (was 5, 16, 19).
+- Screenshots of a winter cold spell and an autumn storm at 1440×900 (headless Chrome), no page errors.
+
+**Known issues / notes**
+
+- With a warm camp, villages build about half as many cottages: 5.3 a year instead of 9.7, and 5 of 20 have none after 30 days.
+- More people reach winter, and more of them starve in it. Food is the limit there, not cold.
+- The fire does nothing for those caught far from the camp. A world with no cold at all would keep about 9 more people alive.
+- Elders warn about food only, not about cold.
+- Frame rate at 1080p with the GPU: 60 FPS with the campfire and without it (two runs of 8 seconds each, first day of a world, fire not lit). `npm run bench` was not run, so its 35 to 38 FPS still stands in the report; that run may have been slowed by a hot laptop.
+
+**Next:** births (parents could pass on what they know). Drawing speed and the challenge rework are still open.
+
 ## 2026-12-22 · Session 30: elders and a bigger granary ✅
 
 **Done** (details in DECISIONS.md, brief revision 20, engine version 21)

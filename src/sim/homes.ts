@@ -41,7 +41,7 @@ export function homeDoor(world: World, v: Villager): number {
 /** Inside its home: sheltering there, or resting at its door. */
 export function isInside(world: World, v: Villager): boolean {
   if (!v.alive) return false;
-  if (v.task.kind === 'shelter') return v.task.inside;
+  if (v.task.kind === 'shelter') return v.task.inside && !v.task.fire;
   if (v.task.kind === 'rest') return v.task.resting && cellAt(v.x, v.z) === homeDoor(world, v);
   return false;
 }

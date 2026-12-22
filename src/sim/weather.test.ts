@@ -25,7 +25,7 @@ function inside(world: World, v: Villager): void {
   const door = homeDoor(world, v);
   v.x = cellX(door);
   v.z = cellZ(door);
-  v.task = { kind: 'shelter', destination: door, inside: true, since: world.tick };
+  v.task = { kind: 'shelter', destination: door, inside: true, since: world.tick, fire: false };
   v.path = [];
   v.pathIndex = 0;
 }

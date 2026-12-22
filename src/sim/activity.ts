@@ -1,6 +1,6 @@
 /**
  * What a villager does now: eat, rest, shelter, wander, or work (build, harvest,
- * scout, heal, mend)
+ * scout, heal, mend, gather firewood)
  * (docs/BRIEF.md §3, learning to survive). How each is done is a built-in
  * skill (villager.ts); when to do which comes from what the villager has
  * learned.
@@ -35,6 +35,9 @@ import {
   COTTAGE_WOOD,
   FACT_MEMORY,
   FATIGUE_COST,
+  FIRE_WOOD_CAPACITY,
+  FIRE_WOOD_PER_DAY,
+  FIREWOOD_LOAD,
   FIRST_GUESS_TICKS,
   FOOD_UTILITY_PER_HUNGER,
   GRAIN_HUNGER_RELIEF,
@@ -52,6 +55,7 @@ import {
   REST_AT_HOME_MAX_STEPS,
   REST_UTILITY_PER_FATIGUE,
   RESTED_ENERGY,
+  RULE_FIREWOOD,
   SATED_HUNGER,
   SEASON_DAYS,
   SEEN_WEIGHT,
@@ -99,6 +103,7 @@ import {
 /** How much a villager with this ability (strength, times skill: abilityFor) carries a trip: logs, portions of grain, or doses of herbs (as many for everyone). */
 export function loadOf(ability: number, item: Carried): number {
   if (item === 'herbs') return HERB_DOSES;
+  if (item === 'firewood') return Math.round(FIREWOOD_LOAD * ability);
   if (item === 'wood') return ability >= TWO_LOG_STRENGTH ? 2 : 1;
   return Math.round(HARVEST_BASKET * ability);
 }
@@ -131,9 +136,12 @@ export function createBeliefs(tick: number): Beliefs {
       scout: fact(),
       heal: fact(),
       mend: fact(),
+      gatherWood: fact(),
     },
     helpedPerScout: fact(),
     harm: { cold: places(), storm: places() },
+    withFire: { cold: fact(), storm: fact() },
+    withoutFire: { cold: fact(), storm: fact() },
     sky: { since: tick, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
 }
@@ -286,6 +294,7 @@ export function learnFromSky(world: World, before: Sky): void {
         start: world.tick,
         end: null,
         ticks: { outside: 0, tent: 0, tornTent: 0, cottage: 0 },
+        fire: 0,
         lost: 0,
       };
     } else if (v.mind.spell && v.mind.spell.end === null) {
@@ -307,6 +316,7 @@ export function learnFromWeather(world: World, v: Villager, healthLost: number):
   if (!spell) return;
   spell.lost += healthLost;
   if (spell.end === null) {
+    if (world.campfire.burning) spell.fire += 1;
     spell.ticks[placeOf(world, v)] += 1;
     return;
   }
@@ -317,8 +327,13 @@ export function learnFromWeather(world: World, v: Villager, healthLost: number):
   let place: Place = 'outside';
   for (const p of ['tent', 'tornTent', 'cottage'] as const) if (spell.ticks[p] > spell.ticks[place]) place = p;
   const perDay = spell.lost / days;
-  observe(v.mind.beliefs.harm[spell.kind][place], perDay);
-  forWatchers(world, v, (n) => observe(n.mind.beliefs.harm[spell.kind][place], perDay, seenWeight(n)));
+  const lit = spell.fire * 2 >= spell.end - spell.start;
+  const learn = (b: Beliefs, weight: number) => {
+    observe(b.harm[spell.kind][place], perDay, weight);
+    observe((lit ? b.withFire : b.withoutFire)[spell.kind], perDay, weight);
+  };
+  learn(v.mind.beliefs, 1);
+  forWatchers(world, v, (n) => learn(n.mind.beliefs, seenWeight(n)));
 }
 
 // ── Planning ────────────────────────────────────────────────────────────────
@@ -383,6 +398,25 @@ function grainWorth(world: World, v: Villager): number {
 }
 
 /**
+ * Points a piece of firewood is worth to this villager: the health bad weather
+ * has cost people without a fire, more than with one, for itself and the
+ * others by how much it cares, shared over the wood a day burns. Counts less
+ * once the pile, with what others are fetching, holds what the coming LONG_HORIZON_DAYS should burn.
+ */
+function firewoodWorth(world: World, v: Villager): number {
+  const b = v.mind.beliefs;
+  const rates = skyRates(world, v);
+  const spares = (kind: 'cold' | 'storm') => Math.max(0, known(b.withoutFire[kind]) - known(b.withFire[kind]));
+  const badDays = rates.cold + rates.storms;
+  if (badDays === 0) return 0;
+  const perDay = (rates.cold * spares('cold') + rates.storms * spares('storm')) / badDays;
+  let n = 0;
+  for (const x of world.villagers) if (x.alive) n += 1;
+  const needed = Math.min(1, (badDays * LONG_HORIZON_DAYS * FIRE_WOOD_PER_DAY) / (firewoodComing(world, v) + 1));
+  return (perDay / FIRE_WOOD_PER_DAY) * needed * (1 + care(v) * (n - 1));
+}
+
+/**
  * Ticks an activity is expected to take, by what it has learned. With a load
  * in hand that the activity uses, only the walk to deliver it is left.
  */
@@ -394,7 +428,11 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
   }
   if (usesLoad(world, v, kind)) {
     const door =
-      kind === 'buildCottage' ? world.terrain.plots[nextPlot(world) ?? -1]?.door : world.terrain.granary.door;
+      kind === 'buildCottage'
+        ? world.terrain.plots[nextPlot(world) ?? -1]?.door
+        : kind === 'gatherWood'
+          ? world.terrain.campfire.cell
+          : world.terrain.granary.door;
     if (door !== undefined) return cellDistance(door, cellAt(v.x, v.z)) / STEP_PER_TICK;
   }
   // A meal or a work trip under way has only what is left of its usual length to go (at least a quarter of it).
@@ -517,6 +555,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     const site = world.patches[world.granary.patchId];
     const room = !site ? 0 : site.portions < comingLack(world, v) ? 1 : 1 - site.portions / site.capacity;
     later = grainWorth(world, v) * load('grain') * room;
+  } else if (kind === 'gatherWood') {
+    later =
+      firewoodWorth(world, v) * (v.carrying === 'firewood' ? v.carryCount : loadOf(v.traits.strength, 'firewood'));
   } else if (kind === 'scout') {
     // Knowing where food is saves a trip that comes to nothing. For itself, one more site matters less the more it
     // knows; for others, it counts those it saved from such a trip.
@@ -587,12 +628,28 @@ function harvestPossible(world: World): boolean {
   return Boolean(world.granary.built && site && site.portions < site.capacity);
 }
 
-/** It carries something this activity can still use: wood for a building still going up, grain for a granary with room. */
+/** Firewood on the pile and what others are already fetching. */
+function firewoodComing(world: World, v: Villager): number {
+  let wood = world.campfire.wood;
+  for (const o of world.villagers) {
+    if (!o.alive || o.id === v.id || o.mind.current !== 'gatherWood') continue;
+    wood += o.carrying === 'firewood' ? o.carryCount : loadOf(o.traits.strength, 'firewood');
+  }
+  return wood;
+}
+
+/** The campfire's pile has room. */
+function firewoodFits(world: World): boolean {
+  return world.fire && world.campfire.wood <= FIRE_WOOD_CAPACITY - 1;
+}
+
+/** It carries something this activity can still use: firewood for a pile with room, wood for a building still going up, grain for a granary with room. */
 function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
   if (v.carrying === 'wood') {
     if (kind === 'buildGranary') return !world.granary.built;
     if (kind === 'buildCottage') return nextPlot(world) !== null;
   }
+  if (v.carrying === 'firewood') return kind === 'gatherWood' && firewoodFits(world);
   if (v.carrying === 'herbs') return kind === 'heal' && patientsFor(world, v).length > 0;
   return v.carrying === 'grain' && kind === 'harvest' && harvestPossible(world);
 }
@@ -604,6 +661,8 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (v.hunger >= SATED_HUNGER) valid.push('eat');
   if (v.energy < RESTED_ENERGY || v.sick) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
+  const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
+  if (firewoodFits(world) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
   if (canDo(world, v, 'scout')) valid.push('scout');
   if (
     world.healing &&
@@ -641,13 +700,15 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   scout: 'work',
   heal: 'work',
   mend: 'work',
+  gatherWood: 'work',
 };
 
 /** The work a rule-following villager does, in a fixed order. */
-function ruleJob(v: Villager, valid: readonly ActivityKind[]): ActivityKind | null {
+function ruleJob(world: World, v: Villager, valid: readonly ActivityKind[]): ActivityKind | null {
   if (v.carrying === 'wood')
     return valid.includes('buildGranary') ? 'buildGranary' : valid.includes('buildCottage') ? 'buildCottage' : null;
   if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
+  if (valid.includes('gatherWood') && world.campfire.wood < RULE_FIREWOOD) return 'gatherWood';
   for (const kind of ['heal', 'mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
     if (valid.includes(kind)) return kind;
   return null;
@@ -655,7 +716,7 @@ function ruleJob(v: Villager, valid: readonly ActivityKind[]): ActivityKind | nu
 
 /** Fixed utility scores, as before villagers learned what to do, plus going inside when the weather turns. */
 function ruleChoice(world: World, v: Villager, valid: readonly ActivityKind[], current: ActivityKind | null) {
-  const job = ruleJob(v, valid);
+  const job = ruleJob(world, v, valid);
   // Home as soon as clouds gather: from the far side of the river, the walk takes most of a day.
   const bad = world.sky.kind !== 'clear';
   const scores = {

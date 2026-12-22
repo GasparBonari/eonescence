@@ -9,6 +9,7 @@ import {
   CLOUDS_TICKS,
   COLD_HARM_WARMTH,
   COLD_HEALTH_PER_DAY,
+  FIRE_WARMTH_PER_DAY,
   FIRST_SKY_EVENT_DAY,
   ILLNESS_FELT_COST,
   ILLNESS_PER_CHILL,
@@ -21,6 +22,7 @@ import {
   WARMTH_LOSS_STORM_PER_DAY,
 } from './constants';
 import { learnFromSky, learnFromWeather } from './activity';
+import { byTheFire } from './fire';
 import { catchIllness } from './illness';
 import { exposure, homeOf, isInside } from './homes';
 import { nextFloat, nextInt, type RngState } from './rng';
@@ -114,14 +116,16 @@ export function warmthLossPerDay(world: World): number {
 }
 
 /**
- * One tick of warmth: lost in proportion to exposure, regained otherwise.
+ * One tick of warmth: gained by the campfire, elsewhere lost in proportion to
+ * exposure, and regained when the weather lets it.
  * Below COLD_HARM_WARMTH it costs health, below ILLNESS_WARMTH it makes the
  * villager ill, and what that cost is learned from (learnFromWeather).
  */
 export function updateWarmth(world: World, v: Villager): void {
   const before = v.warmth;
   const loss = (warmthLossPerDay(world) * exposure(world, v)) / TICKS_PER_DAY;
-  if (loss > 0) v.warmth = Math.max(0, v.warmth - loss);
+  if (byTheFire(world, v)) v.warmth = Math.min(100, v.warmth + FIRE_WARMTH_PER_DAY / TICKS_PER_DAY);
+  else if (loss > 0) v.warmth = Math.max(0, v.warmth - loss);
   else v.warmth = Math.min(100, v.warmth + WARMTH_GAIN_PER_DAY / TICKS_PER_DAY);
   if (v.warmth >= COLD_HARM_WARMTH) {
     learnFromWeather(world, v, 0);

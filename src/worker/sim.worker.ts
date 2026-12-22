@@ -90,8 +90,14 @@ function activityOf(w: World, v: Villager): Activity {
   if (v.pathIndex < v.path.length) return 'walking';
   if (v.task.kind === 'eat') return 'eating';
   if (v.task.kind === 'rest' && v.task.resting) return 'resting';
+  // Sitting by the campfire.
+  if (v.task.kind === 'shelter' && v.task.inside) return 'resting';
   if (
-    (v.task.kind === 'chop' || v.task.kind === 'harvest' || v.task.kind === 'mend' || v.task.kind === 'pickHerbs') &&
+    (v.task.kind === 'chop' ||
+      v.task.kind === 'gather' ||
+      v.task.kind === 'harvest' ||
+      v.task.kind === 'mend' ||
+      v.task.kind === 'pickHerbs') &&
     v.task.untilTick != null
   )
     return 'working';

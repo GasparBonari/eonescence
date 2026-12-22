@@ -10,6 +10,8 @@ import {
   BUILDING_HORIZON_DAYS,
   ELDER_COUNT,
   FAILED_TRIP_PENALTY,
+  FIRE_RADIUS,
+  FIRE_WOOD_PER_DAY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
   HIDDEN_UNITS,
@@ -172,15 +174,26 @@ export function HowItLearns() {
         </section>
 
         <section>
+          <h3>The campfire</h3>
+          <p>
+            One fire burns beside the plaza in cold spells and storms, as long as there is firewood on its pile. It
+            keeps everyone within {FIRE_RADIUS} cells warm, in the open or in a tent, and uses {FIRE_WOOD_PER_DAY}{' '}
+            pieces a day. Anyone can gather fallen branches for it, whatever their role. Nobody tells them to: at first
+            they try it out of curiosity, and then they learn what a piece is worth from what bad weather cost people
+            with the fire burning and without it.
+          </p>
+        </section>
+
+        <section>
           <h3>What to do: learned facts and a plan</h3>
           <p>
-            <em>When</em> to eat, rest, get out of the weather, wander, build, harvest or mend is learned too, in a
-            different way. A villager starts knowing nothing about food, weather or work. It learns facts from what
-            happens to it and to neighbours it sees: what a food trip brings and how long it takes, how fast hunger
-            grows and rest restores, how long each job takes, how much health a day of storm or cold spell costs
-            outside, in a tent, in a torn tent or in a cottage, how often storms come, how often food runs short, what
-            an illness costs and how much rest helps. What it sees counts {share(SEEN_WEIGHT)} as much as what happens
-            to it, times its intelligence.
+            <em>When</em> to eat, rest, get out of the weather, wander, build, harvest, gather firewood or mend is
+            learned too, in a different way. A villager starts knowing nothing about food, weather or work. It learns
+            facts from what happens to it and to neighbours it sees: what a food trip brings and how long it takes, how
+            fast hunger grows and rest restores, how long each job takes, how much health a day of storm or cold spell
+            costs outside, in a tent, in a torn tent or in a cottage, how often storms come, how often food runs short,
+            what an illness costs and how much rest helps. What it sees counts {share(SEEN_WEIGHT)} as much as what
+            happens to it, times its intelligence.
           </p>
           <p>
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
@@ -288,6 +301,12 @@ export function HowItLearns() {
               <strong>Seasons</strong>: of 50 villagers, {one(S.year.alive[0])} were alive at the end of spring,{' '}
               {one(S.year.alive[1])} after summer, {one(S.year.alive[2])} after autumn and {one(S.year.alive[3])} after
               winter. In the same worlds kept in summer all year, {one(S.year.alwaysSummer)} were.
+            </li>
+            <li data-testid="campfire-result">
+              <strong>Campfire</strong>: after a year {one(S.campfire.alive)} of 50 were alive with it and{' '}
+              {one(S.campfire.aliveWithout)} without (more in {S.campfire.better} of {S.seeds} worlds, fewer in{' '}
+              {S.campfire.worse}). With a warm camp villagers built fewer cottages: {one(S.campfire.cottages)} instead
+              of {one(S.campfire.cottagesWithout)}.
             </li>
             <li data-testid="elders-result">
               <strong>Elders</strong>: after the first winter {one(E.five.alive[0])} were alive with {ELDER_COUNT}{' '}

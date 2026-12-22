@@ -23,6 +23,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   scout: 'Scout for food',
   heal: 'Heal the sick',
   mend: 'Mend the tent',
+  gatherWood: 'Gather firewood',
 };
 
 const PLACE_WORDS: Record<Place, string> = {
@@ -100,6 +101,17 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
       (p, i) => `${Math.round(b.harm[kind][p].mean)}${i === 0 ? ' health' : ''} ${PLACE_WORDS[p]}`,
     );
     facts.push(`A day of ${kind === 'storm' ? 'storm' : 'cold spell'} costs about ${parts.join(', ')}.`);
+  }
+  for (const kind of ['storm', 'cold'] as const) {
+    const [lit, out] = [b.withFire[kind], b.withoutFire[kind]];
+    if (!has(lit) && !has(out)) continue;
+    const parts = [
+      has(lit) && `${Math.round(lit.mean)} health with the campfire burning`,
+      has(out) && `${Math.round(out.mean)}${has(lit) ? '' : ' health'} without`,
+    ].filter(Boolean);
+    facts.push(
+      `Wherever people were, a day of ${kind === 'storm' ? 'storm' : 'cold spell'} cost about ${parts.join(', ')}.`,
+    );
   }
   const sky = b.sky;
   if (sky.storms + sky.coldSpells + sky.clouds > 0) {

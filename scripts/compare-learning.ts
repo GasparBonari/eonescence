@@ -17,6 +17,9 @@ import {
   ENGINE_VERSION,
   FIELD_CAPACITY,
   FIELD_GRAIN_PER_DAY,
+  FIRE_RADIUS,
+  FIRE_WOOD_CAPACITY,
+  FIRE_WOOD_PER_DAY,
   GRANARY_CAPACITY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
@@ -83,7 +86,7 @@ import {
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
 /** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2. */
-const RUNS_PER_SEED = 31;
+const RUNS_PER_SEED = 32;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -431,16 +434,21 @@ const roleRuns = SEEDS.map((seed) => ({
   ...(Object.fromEntries(ROLE_VARIANTS.map(([k, , o]) => [k, roleRun(seed, o)])) as Record<RoleVariant, RoleRun>),
 }));
 
-// Section 11: a year of seasons, against a year that stays in the middle of summer.
+// Sections 11 and 12: a year of seasons, against a year that stays in the middle of summer, and one without a campfire.
 interface YearRun {
   /** At the end of each season. */
   alive: number[];
   grain: number[];
   deaths: Record<DeathCause, number>[];
+  /** Over the year: cottages built, firewood brought, days of bad weather and how many of them the fire burned. */
+  cottages: number;
+  firewood: number;
+  badDays: number;
+  litDays: number;
 }
-function yearRun(seed: string, endlessSummer: boolean): YearRun {
-  const world = createWorld(seed);
-  const run: YearRun = { alive: [], grain: [], deaths: [] };
+function yearRun(seed: string, { endlessSummer = false, fire = true } = {}): YearRun {
+  const world = createWorld(seed, { fire });
+  const run: YearRun = { alive: [], grain: [], deaths: [], cottages: 0, firewood: 0, badDays: 0, litDays: 0 };
   while (run.alive.length < SEASONS.length) {
     const start = world.tick;
     while (world.tick < start + SEASON_DAYS * TICKS_PER_DAY) {
@@ -448,6 +456,9 @@ function yearRun(seed: string, endlessSummer: boolean): YearRun {
         (world as { firstYearDay: number }).firstYearDay =
           firstDayOf('summer') + SEASON_DAYS / 2 + YEAR_DAYS - world.tick / TICKS_PER_DAY;
       step(world);
+      if (world.sky.kind !== 'cold' && world.sky.kind !== 'storm') continue;
+      run.badDays += 1 / TICKS_PER_DAY;
+      if (world.campfire.burning) run.litDays += 1 / TICKS_PER_DAY;
     }
     const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
     for (const d of world.deaths) if (d.tick >= start) deaths[d.cause] += 1;
@@ -455,9 +466,16 @@ function yearRun(seed: string, endlessSummer: boolean): YearRun {
     run.grain.push(world.patches[world.granary.patchId]?.portions ?? 0);
     run.deaths.push(deaths);
   }
+  run.cottages = world.plots.filter((p) => p.built).length;
+  run.firewood = world.campfire.brought;
   return run;
 }
-const yearRuns = SEEDS.map((seed) => ({ seed, seasons: yearRun(seed, false), summer: yearRun(seed, true) }));
+const yearRuns = SEEDS.map((seed) => ({
+  seed,
+  seasons: yearRun(seed),
+  summer: yearRun(seed, { endlessSummer: true }),
+  noFire: yearRun(seed, { fire: false }),
+}));
 
 const activityRuns = SEEDS.map((seed) => ({
   seed,
@@ -842,7 +860,7 @@ out();
 out('## 8. What to do: learned facts and a plan');
 out();
 out(
-  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, scout, heal the sick, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
+  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, scout, heal the sick, gather firewood, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
 );
 out();
 out(
@@ -1010,6 +1028,51 @@ for (const r of yearRuns) out(`| ${r.seed} | ${r.seasons.alive.join(' / ')} | ${
 out();
 out('</details>');
 out();
+out('## 12. The campfire');
+out();
+out(
+  `One fire beside the plaza, fed from a pile of up to ${FIRE_WOOD_CAPACITY} pieces of firewood that anyone can fetch. It burns ${FIRE_WOOD_PER_DAY} pieces a day in cold spells and storms, and keeps everyone within ${FIRE_RADIUS} cells warm, in the open or in a tent. Villagers learn what a piece is worth from what bad weather cost with the fire burning and without it. The same year of seasons as section 11, against the same worlds without a campfire.`,
+);
+out();
+out('| End of | Alive, with the campfire | Alive, without | Difference, per seed | Seeds better / same / worse |');
+out('|---|---|---|---|---|');
+const fireDiffs = (i: number) => yearRuns.map((r) => (r.seasons.alive[i] ?? 0) - (r.noFire.alive[i] ?? 0));
+SEASONS.forEach((season, i) => {
+  const d = fireDiffs(i);
+  const n = (f: (x: number) => boolean) => d.filter(f).length;
+  const at = (key: 'seasons' | 'noFire') =>
+    meanSd(
+      yearRuns.map((r) => r[key].alive[i] ?? 0),
+      (x) => x.toFixed(1),
+    );
+  out(
+    `| ${season} (day ${(i + 1) * SEASON_DAYS}) | ${at('seasons')} | ${at('noFire')} | ${mean(d) >= 0 ? '+' : '−'}${Math.abs(mean(d)).toFixed(1)} ± ${sd(d).toFixed(1)} | ${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)} |`,
+  );
+});
+out();
+const fireMean = (key: 'seasons' | 'noFire', f: (r: YearRun) => number) =>
+  mean(yearRuns.map((r) => f(r[key]))).toFixed(1);
+const yearDeaths = (key: 'seasons' | 'noFire') =>
+  (['starvation', 'sickness', 'cold'] as const)
+    .map((c) => fireMean(key, (r) => r.deaths.reduce((t, d) => t + d[c], 0)))
+    .join(' / ');
+out('| Over the year, per run | With the campfire | Without |');
+out('|---|---|---|');
+out(`| Died of starvation / sickness / cold | ${yearDeaths('seasons')} | ${yearDeaths('noFire')} |`);
+out(`| Cottages built | ${fireMean('seasons', (r) => r.cottages)} | ${fireMean('noFire', (r) => r.cottages)} |`);
+out(`| Pieces of firewood brought | ${fireMean('seasons', (r) => r.firewood)} | – |`);
+out(
+  `| Days of cold or storm the fire burned | ${fireMean('seasons', (r) => r.litDays)} of ${fireMean('seasons', (r) => r.badDays)} | – |`,
+);
+out();
+out(`<details><summary>Every seed: alive at the end of each season, with / without the campfire</summary>`);
+out();
+out(`| Seed | With (${SEASONS.join(' / ')}) | Without |`);
+out('|---|---|---|');
+for (const r of yearRuns) out(`| ${r.seed} | ${r.seasons.alive.join(' / ')} | ${r.noFire.alive.join(' / ')} |`);
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -1068,6 +1131,15 @@ const summary = {
     aliveUntreated: round(mean(roleRuns.map((r) => r.untreated.alive)), 1),
     better: healed.filter((x) => x > 0).length,
     worse: healed.filter((x) => x < 0).length,
+  },
+  campfire: {
+    /** Alive after a year, with it and without, and on how many seeds it did better or worse. */
+    alive: round(mean(yearRuns.map((r) => r.seasons.alive[3] ?? 0)), 1),
+    aliveWithout: round(mean(yearRuns.map((r) => r.noFire.alive[3] ?? 0)), 1),
+    better: fireDiffs(3).filter((x) => x > 0).length,
+    worse: fireDiffs(3).filter((x) => x < 0).length,
+    cottages: round(mean(yearRuns.map((r) => r.seasons.cottages)), 1),
+    cottagesWithout: round(mean(yearRuns.map((r) => r.noFire.cottages)), 1),
   },
   year: {
     days: YEAR_DAYS,

@@ -23,6 +23,7 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
   // The granary starts unbuilt: villagers cut the wood for it.
   await expect(page.getByTestId('granary')).toContainText(/Granary: \d+ of 20 logs|Granary: \d+ of 120 grain/);
+  await expect(page.getByTestId('campfire')).toContainText(/Campfire: \d+ of 40 firewood/);
   // There is one way into each view: the tabs, named as the views are.
   await expect(page.getByRole('navigation', { name: 'Views' })).toHaveText('WorldVillagersCompare worlds');
   await expect(page.getByRole('button', { name: 'Compare worlds' })).toHaveCount(1);
@@ -376,6 +377,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   // Learning from neighbours is part of how villagers learn, with what it adds measured.
   await expect(dialog).toContainText('They notice good meals and illness alike.');
   await expect(dialog.getByTestId('seasons-result')).toContainText(/\d+\.\d after winter/);
+  await expect(dialog.getByTestId('campfire-result')).toContainText(/\d+\.\d of 50 were alive with it/);
   await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with healers at work/);
   await expect(dialog.getByTestId('social-learning-result')).toContainText(

@@ -5,7 +5,7 @@
 import type { Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 21;
+export const ENGINE_VERSION = 22;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -191,6 +191,24 @@ export const COLD_HARM_WARMTH = 30;
 export const COLD_HEALTH_PER_DAY = 40;
 /** How much of a tent a day of storm tears. */
 export const TENT_STORM_DAMAGE_PER_DAY = 0.3;
+
+// ── Campfire and firewood ───────────────────────────────────────────────────
+/** Pieces of firewood (fallen branches) an armful holds at strength 1, and how long gathering one takes beside the trees. */
+export const FIREWOOD_LOAD = 3;
+export const FIREWOOD_TICKS = TICKS_PER_DAY / 4;
+/** The pile holds this many pieces. */
+export const FIRE_WOOD_CAPACITY = 40;
+/** Pieces the fire burns in a day. It is lit only in bad weather and just after. */
+export const FIRE_WOOD_PER_DAY = 4;
+/** The burning fire keeps everyone within this distance (cells) warm, in the open or in a tent: most of the camp. */
+export const FIRE_RADIUS = 8;
+export const FIRE_WARMTH_PER_DAY = 240;
+/** After bad weather it burns on until everyone near it is at least this warm. */
+export const FIRE_NEEDED_WARMTH = 80;
+/** Around the fire, where people sit: walkable cells within this distance. */
+export const FIRE_SEAT_RADIUS = 2.5;
+/** Rules baseline: brings firewood while the pile is lower than this. */
+export const RULE_FIREWOOD = 8;
 
 // ── Sickness (0–100) ────────────────────────────────────────────────────────
 export const ILLNESS_PER_PORTION = 20;
