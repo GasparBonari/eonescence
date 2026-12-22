@@ -16,6 +16,9 @@ export interface WorldStats {
   meanHunger: number;
   /** Living villagers in each role. */
   roles: Record<VillagerRole, number>;
+  /** Living villagers who are ill now, and doses of herbs given so far. */
+  sick: number;
+  herbsGiven: number;
   /** The granary, open to everyone. */
   granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
   /** Ripe grain in each field (Terrain.fields order). */
@@ -33,7 +36,7 @@ export interface WorldStats {
 export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
   const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
-  const roles: Record<VillagerRole, number> = { builder: 0, farmer: 0, forager: 0 };
+  const roles: Record<VillagerRole, number> = { builder: 0, farmer: 0, forager: 0, healer: 0 };
   for (const v of living) roles[v.role] += 1;
   const residents = world.homes.map(() => 0);
   for (const v of living) residents[v.home] = (residents[v.home] ?? 0) + 1;
@@ -50,6 +53,8 @@ export function worldStats(world: World): WorldStats {
     losses,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
     roles,
+    sick: living.filter((v) => v.sick).length,
+    herbsGiven: world.illness.doses,
     granary: {
       built: world.granary.built,
       wood: world.granary.wood,

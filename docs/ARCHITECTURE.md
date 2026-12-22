@@ -32,6 +32,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | `weather.ts`     | Cold spells and storms (`advanceWeather`, `advanceSky`, the Storm command), warmth by place                                                                                                                                      |
 | `homes.ts`       | Tents and cottage plots: who lives where, tearing and mending, building, moving in, taking down empty tents                                                                                                                      |
 | `skills.ts`      | Roles: `roleFor` (from traits), `ROLE_WORK` and `canDo` (which work a role allows). Practice: `practise` on each delivery, `abilityFor` (strength times skill)                                                                   |
+| `illness.ts`     | Sickness: catching it (`catchIllness`), its cost and recovery each tick (`updateIllness`), herbs (`giveHerbs`)                                                                                                                   |
 | `learning.ts`    | Per-villager learned values: choice (ε-greedy or random policy), pending choices, reward, update                                                                                                                                 |
 | `experiments.ts` | Headless only: equal-access and drought test setups, `runDays` with a choice recorder                                                                                                                                            |
 | `food.ts`        | Regrowth (with drought multipliers by role), the effect of eating, food counts                                                                                                                                                   |
@@ -131,7 +132,15 @@ Every villager has `traits` (curiosity, stamina, sociability, restfulness, stren
 
 ## Roles
 
-`Villager.role` is set once by `roleFor(traits)` when a villager is made, with no randomness drawn. `validActivities` drops work `canDo` refuses, so the plan never weighs it. `scout` (`startScout`) is the foragers' work; `tellNeighbours` passes a forager's memory of food sites to awake neighbours in range, adds a `told` event when it changes what they know, and counts who it helped, which is how the forager learns what scouting is worth (`helpedPerScout`). `world.dividedWork`, `world.news` and `world.skills` are false only in headless comparisons.
+`Villager.role` is set once by `roleFor(traits)` when a villager is made, with no randomness drawn. `validActivities` drops work `canDo` refuses, so the plan never weighs it. `scout` (`startScout`) is the foragers' work; `tellNeighbours` passes a forager's memory of food sites to awake neighbours in range, adds a `told` event when it changes what they know, and counts who it helped, which is how the forager learns what scouting is worth (`helpedPerScout`). `world.dividedWork`, `world.news`, `world.healing` and `world.skills` are false only in headless comparisons.
+
+## Sickness
+
+`Villager.sick` is null while well, otherwise `{ level, caught, healthLost, since, cause }`. `eat` and `updateWarmth` call `catchIllness`; `updateNeeds` calls `updateIllness` before starvation and cold, so those are named as the cause of death when they apply too. When the level reaches 0, `learnFromIllness` teaches the villager and awake neighbours in sight the health it cost per point (`illnessCost`). `recoverResting` and `recoverActive` are learned tick by tick. `planFor` counts what is left of an illness a day ahead at that cost, so resting while ill gains value once its worth is known.
+
+The harm of an illness comes after the meal that caused it is scored, so `resolveChoice` counts the points caught at `ILLNESS_FELT_COST`; health lost to an illness is not counted again.
+
+Healers' work is the `heal` activity: `pickHerbs` beside a tree, then `treat`, which follows a patient that moves (`followPatient`). `patientsFor` lists everyone ill enough whom no other healer is going to. `world.healing` is false only in headless comparisons. The snapshot's activity code gains `SICK_CODE` for the ill, which the scene draws pale.
 
 ## The Long Dry
 

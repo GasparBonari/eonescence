@@ -47,6 +47,14 @@ import {
   ROLE_WORK,
   SKILL_BONUS,
   SKILL_RATE,
+  HARDY_SICKNESS_CHANCE,
+  HERB_CURE,
+  ILLNESS_HEALTH_PER_DAY,
+  ILLNESS_PER_CHILL,
+  ILLNESS_PER_PORTION,
+  ILLNESS_RECOVERY_PER_DAY,
+  ILLNESS_REST_RECOVERY_PER_DAY,
+  ILLNESS_WARMTH,
   type VillagerRole,
   applyCommand,
   createWorld,
@@ -57,6 +65,7 @@ import {
   type Place,
   type Traits,
   type World,
+  type WorldOptions,
 } from '../src/sim';
 import {
   CONTROLLED_CAPACITY,
@@ -68,8 +77,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 4. */
-const RUNS_PER_SEED = 28;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them). */
+const RUNS_PER_SEED = 29;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -343,11 +352,37 @@ interface RoleRun {
   cottages: number;
   granary: boolean;
   stored: number;
+  /** Villager-ticks: alive, ill, and ill while its activity was resting; illnesses begun, and those from the cold. */
+  lived: number;
+  ill: number;
+  illResting: number;
+  illnesses: number;
+  fromCold: number;
+  doses: number;
+  deaths: number;
   roles: Record<VillagerRole, { n: number; alive: number; work: number; lived: number; done: number; helped: number }>;
 }
-function roleRun(seed: string, options: { dividedWork?: boolean; news?: boolean; skills?: boolean }): RoleRun {
+function roleRun(seed: string, options: WorldOptions): RoleRun {
   const world = createWorld(seed, options);
-  while (world.tick < CONTROLLED_DAYS * TICKS_PER_DAY) step(world);
+  const t = { lived: 0, ill: 0, illResting: 0, illnesses: 0, fromCold: 0 };
+  const wasIll = new Set<number>();
+  while (world.tick < CONTROLLED_DAYS * TICKS_PER_DAY) {
+    step(world);
+    for (const v of world.villagers) {
+      if (!v.alive) continue;
+      t.lived += 1;
+      if (!v.sick) {
+        wasIll.delete(v.id);
+        continue;
+      }
+      t.ill += 1;
+      if (v.mind.current === 'rest') t.illResting += 1;
+      if (wasIll.has(v.id)) continue;
+      wasIll.add(v.id);
+      t.illnesses += 1;
+      if (v.sick.cause === 'cold') t.fromCold += 1;
+    }
+  }
   const roles = Object.fromEntries(
     ROLES.map((r) => [r, { n: 0, alive: 0, work: 0, lived: 0, done: 0, helped: 0 }]),
   ) as RoleRun['roles'];
@@ -358,7 +393,13 @@ function roleRun(seed: string, options: { dividedWork?: boolean; news?: boolean;
     for (const a of ACTIVITIES) g.lived += v.timeSpent[a];
     for (const a of ROLE_WORK[v.role]) g.work += v.timeSpent[a];
     g.done +=
-      v.role === 'builder' ? v.skills.building.loads : v.role === 'farmer' ? v.skills.farming.loads : v.mind.newsTold;
+      v.role === 'builder'
+        ? v.skills.building.loads
+        : v.role === 'farmer'
+          ? v.skills.farming.loads
+          : v.role === 'healer'
+            ? v.skills.healing.loads
+            : v.mind.newsTold;
     g.helped += v.mind.helped;
   }
   return {
@@ -366,6 +407,9 @@ function roleRun(seed: string, options: { dividedWork?: boolean; news?: boolean;
     cottages: world.plots.filter((p) => p.built).length,
     granary: world.granary.built,
     stored: world.granary.stored,
+    ...t,
+    doses: world.illness.doses,
+    deaths: world.deaths.filter((d) => d.cause === 'sickness').length,
     roles,
   };
 }
@@ -373,6 +417,7 @@ const ROLE_VARIANTS = [
   ['played', 'Work divided by role (as played)', {}],
   ['everyone', 'Everyone can do everything', { dividedWork: false }],
   ['silent', 'Foragers tell nobody', { news: false }],
+  ['untreated', 'Healers treat nobody', { healing: false }],
   ['unpractised', 'No skill from practice', { skills: false }],
 ] as const;
 type RoleVariant = (typeof ROLE_VARIANTS)[number][0];
@@ -764,7 +809,7 @@ out();
 out('## 8. What to do: learned facts and a plan');
 out();
 out(
-  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
+  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, scout, heal the sick, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
 );
 out();
 out(
@@ -827,7 +872,7 @@ out();
 out('## 9. Roles');
 out();
 out(
-  `Each villager has a role for life from its traits: builder (strength and stamina) cuts wood and builds, farmer (sociability and little need for rest) harvests, forager (curiosity and intelligence) scouts and tells awake neighbours which bushes they know are empty or full again, or where food is if they know of none. Nobody can do another role's work; everyone finds food, rests, shelters and mends its own tent. When to work is each villager's own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill multiplies strength by ${1 + SKILL_BONUS}. The other rows each switch one thing off for this comparison only. Normal weather, 30 days, no interventions.`,
+  `Each villager has a role for life from its traits: builder (strength and stamina) cuts wood and builds, farmer (sociability and little need for rest) harvests, forager (curiosity and intelligence) scouts and tells awake neighbours which bushes they know are empty or full again, or where food is if they know of none, healer (sociability and intelligence) picks herbs and takes them to the sick. Nobody can do another role's work; everyone finds food, rests, shelters and mends its own tent. When to work is each villager's own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill multiplies strength (for healers, what their herbs do) by ${1 + SKILL_BONUS}. The other rows each switch one thing off for this comparison only. Normal weather, 30 days, no interventions.`,
 );
 out();
 out(
@@ -862,11 +907,42 @@ for (const role of ROLES) {
       ? `${each(t.done)} loads of wood`
       : role === 'farmer'
         ? `${each(t.done)} loads of grain`
-        : `passed on news ${each(t.done)} times, ${each(t.helped)} of them to a neighbour heading for an empty bush or knowing of no food`;
+        : role === 'healer'
+          ? `${each(t.done)} doses of herbs given`
+          : `passed on news ${each(t.done)} times, ${each(t.helped)} of them to a neighbour heading for an empty bush or knowing of no food`;
   out(
     `| ${role} | ${(t.n / SEEDS.length).toFixed(1)} | ${pct(t.alive / t.n)} (n = ${t.n}) | ${pct(t.work / t.lived)} | ${did} |`,
   );
 }
+out();
+out('## 10. Sickness');
+out();
+out(
+  `A portion of the hardy berry makes a villager ill ${pct(HARDY_SICKNESS_CHANCE)} of the time (${ILLNESS_PER_PORTION} points of 100), and so does cooling below warmth ${ILLNESS_WARMTH} (${ILLNESS_PER_CHILL} points). At 100 points an illness costs ${ILLNESS_HEALTH_PER_DAY} health a day, less in proportion below, and no health comes back until it is over. It falls ${ILLNESS_RECOVERY_PER_DAY} points a day, ${ILLNESS_REST_RECOVERY_PER_DAY} while resting, and ${HERB_CURE} at once with a dose of herbs. The same runs as section 9: as played, against healers who treat nobody.`,
+);
+out();
+out(
+  '| Village | Survivors | Died of sickness (all seeds) | Illnesses per run | From the cold | Share of life spent ill | Resting while ill | Doses of herbs per run |',
+);
+out('|---|---|---|---|---|---|---|---|');
+for (const [key, label] of [
+  ['played', 'Healers at work (as played)'],
+  ['untreated', 'Healers treat nobody'],
+] as const) {
+  const runs = roleRuns.map((r) => r[key]);
+  const sum = (f: (r: RoleRun) => number) => runs.reduce((n, r) => n + f(r), 0);
+  out(
+    `| ${label} | ${meanSd(
+      runs.map((r) => r.alive),
+      (x) => x.toFixed(1),
+    )} | ${sum((r) => r.deaths)} | ${mean(runs.map((r) => r.illnesses)).toFixed(0)} | ${pct(sum((r) => r.fromCold) / sum((r) => r.illnesses))} | ${pct(sum((r) => r.ill) / sum((r) => r.lived))} | ${pct(sum((r) => r.illResting) / sum((r) => r.ill))} | ${mean(runs.map((r) => r.doses)).toFixed(0)} |`,
+  );
+}
+const healed = roleRuns.map((r) => r.played.alive - r.untreated.alive);
+out();
+out(
+  `Survivors with healers at work minus without, per seed: ${meanSd(healed, (x) => num(x, 1))}; better on ${healed.filter((x) => x > 0).length}, the same on ${healed.filter((x) => x === 0).length}, worse on ${healed.filter((x) => x < 0).length} of ${SEEDS.length}.`,
+);
 out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
@@ -920,6 +996,12 @@ const summary = {
       VillagerRole,
       number
     >,
+  },
+  sickness: {
+    ill: round(roleRuns.reduce((n, r) => n + r.played.ill, 0) / roleRuns.reduce((n, r) => n + r.played.lived, 0), 3),
+    aliveUntreated: round(mean(roleRuns.map((r) => r.untreated.alive)), 1),
+    better: healed.filter((x) => x > 0).length,
+    worse: healed.filter((x) => x < 0).length,
   },
   seeds: SEEDS.length,
   days: CONTROLLED_DAYS,

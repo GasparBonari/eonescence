@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { isDecisionPoint, nextPatient, planFor, validActivities } from './activity';
+import {
+  COLD_HARM_WARMTH,
+  HEAL_FROM,
+  HERB_CURE,
+  HERB_DOSES,
+  ILLNESS_HEALTH_PER_DAY,
+  ILLNESS_PER_CHILL,
+  ILLNESS_REST_RECOVERY_PER_DAY,
+  ILLNESS_WARMTH,
+  SKILL_BONUS,
+  TICKS_PER_DAY,
+} from './constants';
+import { catchIllness, giveHerbs, updateIllness } from './illness';
+import { step } from './step';
+import type { Villager, World } from './types';
+import { startWork } from './villager';
+import { updateWarmth } from './weather';
+import { createWorld } from './world';
+
+const run = (world: World, v: Villager, ticks: number, resting: boolean) => {
+  for (let t = 0; t < ticks && v.sick; t++, world.tick++) updateIllness(world, v, resting);
+};
+
+/** A healer and one other villager, alone in the village. */
+function pair() {
+  const world = createWorld('riverbend');
+  const healer = world.villagers.find((v) => v.role === 'healer')!;
+  const patient = world.villagers.find((v) => v.role === 'builder')!;
+  for (const v of world.villagers) if (v !== healer && v !== patient) v.alive = false;
+  for (const v of [healer, patient]) {
+    v.hunger = 10;
+    v.energy = 100;
+    v.task = { kind: 'idle', untilTick: 0 };
+  }
+  return { world, healer, patient };
+}
+
+describe('an illness', () => {
+  it('lasts for days, costs health all the while, and goes sooner with rest', () => {
+    const outcome = (resting: boolean) => {
+      const world = createWorld('riverbend');
+      const v = world.villagers[0]!;
+      catchIllness(world, v, 40, 'food');
+      run(world, v, 30 * TICKS_PER_DAY, resting);
+      expect(v.sick).toBeNull();
+      expect(v.events.at(-1)?.kind).toBe('recovered');
+      return { days: world.tick / TICKS_PER_DAY, lost: 100 - v.health };
+    };
+    const rested = outcome(true);
+    const active = outcome(false);
+    expect(rested.days).toBeCloseTo(40 / ILLNESS_REST_RECOVERY_PER_DAY, 1);
+    expect(active.days).toBeGreaterThan(rested.days * 2);
+    expect(rested.lost).toBeGreaterThan(3);
+    expect(active.lost).toBeGreaterThan(rested.lost * 2);
+  });
+
+  it('keeps health from coming back until it is over', () => {
+    const { world, patient } = pair();
+    patient.health = 50;
+    catchIllness(world, patient, 60, 'food');
+    for (let t = 0; t < TICKS_PER_DAY; t++) step(world);
+    expect(patient.sick).not.toBeNull();
+    expect(patient.health).toBeLessThan(50);
+    patient.sick = null;
+    patient.hunger = 10;
+    const before = patient.health;
+    for (let t = 0; t < TICKS_PER_DAY / 2; t++) step(world);
+    expect(patient.health).toBeGreaterThan(before);
+  });
+
+  it('can kill, and is then named as the cause', () => {
+    const { world, patient } = pair();
+    patient.health = 0.01;
+    catchIllness(world, patient, 100, 'food');
+    step(world);
+    expect(patient.alive).toBe(false);
+    expect(world.deaths).toEqual([{ id: patient.id, tick: 0, cause: 'sickness' }]);
+  });
+
+  it('comes once from nearly freezing, not from every tick of cold', () => {
+    const world = createWorld('riverbend');
+    const v = world.villagers[0]!;
+    world.sky.kind = 'storm';
+    v.warmth = COLD_HARM_WARMTH;
+    let ticks = 0;
+    while (v.warmth >= ILLNESS_WARMTH && ticks++ < 1000) {
+      expect(v.sick).toBeNull();
+      updateWarmth(world, v);
+    }
+    for (let t = 0; t < 10; t++) updateWarmth(world, v);
+    expect(v.sick).toMatchObject({ level: ILLNESS_PER_CHILL, caught: ILLNESS_PER_CHILL, cause: 'cold' });
+    expect(v.events.filter((e) => e.kind === 'caughtCold')).toHaveLength(1);
+  });
+
+  it('teaches the ill, and neighbours who see them recover, what it costs', () => {
+    const { world, healer, patient } = pair();
+    healer.x = patient.x;
+    healer.z = patient.z;
+    catchIllness(world, patient, 40, 'food');
+    run(world, patient, 30 * TICKS_PER_DAY, true);
+    const b = patient.mind.beliefs;
+    expect(b.illnessCost.mean).toBeCloseTo(
+      (40 / ILLNESS_REST_RECOVERY_PER_DAY / 2) * (ILLNESS_HEALTH_PER_DAY / 100),
+      1,
+    );
+    expect(healer.mind.beliefs.illnessCost.mean).toBeCloseTo(b.illnessCost.mean);
+    expect(b.recoverResting.mean * TICKS_PER_DAY).toBeCloseTo(ILLNESS_REST_RECOVERY_PER_DAY);
+    expect(b.recoverActive.count).toBe(0);
+  });
+
+  it('makes rest worth more in the plan only once it has learned that rest helps', () => {
+    const { world, patient } = pair();
+    const edge = () => planFor(world, patient, 'rest').needs - planFor(world, patient, 'wander').needs;
+    catchIllness(world, patient, 60, 'food');
+    expect(validActivities(world, patient)).toContain('rest');
+    const before = edge();
+    const b = patient.mind.beliefs;
+    b.illnessCost = { mean: 0.3, count: 1 };
+    b.recoverResting = { mean: 20 / TICKS_PER_DAY, count: 5 };
+    b.recoverActive = { mean: 8 / TICKS_PER_DAY, count: 5 };
+    expect(edge()).toBeGreaterThan(before);
+  });
+});
+
+describe('healers', () => {
+  it('pick herbs, take them to the sick and make them better', () => {
+    const { world, healer, patient } = pair();
+    catchIllness(world, patient, 60, 'food');
+    healer.mind.beliefs.illnessCost = { mean: 0.5, count: 5 };
+    healer.mind.current = 'heal';
+    healer.mind.lastChoice = { tick: 0, values: {}, chosen: 'heal', reason: 'learned' };
+    startWork(world, healer, 'heal');
+    expect(healer.task.kind).toBe('pickHerbs');
+    let treated = false;
+    for (let t = 0; t < 10 * TICKS_PER_DAY && !treated; t++) {
+      step(world);
+      treated = patient.events.some((e) => e.kind === 'tookHerbs' && e.healerId === healer.id);
+    }
+    expect(treated).toBe(true);
+    expect(healer.events.some((e) => e.kind === 'gaveHerbs' && e.patientId === patient.id)).toBe(true);
+    expect(healer.skills.healing.loads).toBeGreaterThan(0);
+    expect(world.illness.doses).toBeGreaterThan(0);
+  });
+
+  it('one dose takes HERB_CURE points away, more with practice, and is used up', () => {
+    const { world, healer, patient } = pair();
+    catchIllness(world, patient, 100, 'food');
+    healer.carrying = 'herbs';
+    healer.carryCount = HERB_DOSES;
+    giveHerbs(world, healer, patient);
+    expect(patient.sick?.level).toBeCloseTo(100 - HERB_CURE);
+    expect(healer.carryCount).toBe(HERB_DOSES - 1);
+    healer.skills.healing.level = 1;
+    patient.sick!.level = 100;
+    giveHerbs(world, healer, patient);
+    expect(patient.sick?.level).toBeCloseTo(100 - HERB_CURE * (1 + SKILL_BONUS));
+    giveHerbs(world, healer, patient);
+    expect(healer.carrying).toBeNull();
+    giveHerbs(world, healer, patient);
+    expect(world.illness.doses).toBe(HERB_DOSES);
+  });
+
+  it('have work only when someone is ill enough that no other healer is going to', () => {
+    const { world, healer, patient } = pair();
+    expect(validActivities(world, healer)).not.toContain('heal');
+    catchIllness(world, patient, HEAL_FROM - 1, 'food');
+    expect(validActivities(world, healer)).not.toContain('heal');
+    catchIllness(world, patient, 30, 'food');
+    expect(validActivities(world, healer)).toContain('heal');
+    expect(validActivities(world, patient)).not.toContain('heal');
+    const second = world.villagers.find((v) => v.role === 'healer' && v !== healer)!;
+    second.alive = true;
+    second.task = { kind: 'treat', patientId: patient.id, destination: 0 };
+    expect(nextPatient(world, healer)).toBeNull();
+  });
+
+  it('with herbs in hand, see it through before thinking again', () => {
+    const { world, healer, patient } = pair();
+    catchIllness(world, patient, 60, 'food');
+    healer.carrying = 'herbs';
+    healer.carryCount = 1;
+    healer.mind.current = 'heal';
+    healer.mind.lastChoice = { tick: world.tick - 2 * TICKS_PER_DAY, values: {}, chosen: 'heal', reason: 'learned' };
+    healer.task = { kind: 'treat', patientId: patient.id, destination: 0 };
+    expect(isDecisionPoint(world, healer)).toBe(false);
+  });
+
+  it('do nothing for the sick only in a headless comparison', () => {
+    const world = createWorld('riverbend', { healing: false });
+    for (let t = 0; t < 12 * TICKS_PER_DAY; t++) step(world);
+    expect(world.illness.doses).toBe(0);
+    for (const v of world.villagers) expect(v.timeSpent.heal).toBe(0);
+  });
+});

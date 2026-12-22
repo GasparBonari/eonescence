@@ -15,7 +15,9 @@ export function RoleSection({ info, detail }: { info: VillagerInfo; detail: Vill
       ? { time: timeSpent.buildCottage + timeSpent.buildGranary, level: skills.building.level }
       : role === 'farmer'
         ? { time: timeSpent.harvest, level: skills.farming.level }
-        : { time: timeSpent.scout, level: 0 };
+        : role === 'healer'
+          ? { time: timeSpent.heal, level: skills.healing.level }
+          : { time: timeSpent.scout, level: 0 };
   return (
     <section aria-label="Role" className="role">
       <h3>Role</h3>
@@ -27,6 +29,7 @@ export function RoleSection({ info, detail }: { info: VillagerInfo; detail: Vill
         <li>
           {role === 'builder' && `Delivered ${count(skills.building.loads, 'load', 'loads')} of wood.`}
           {role === 'farmer' && `Delivered ${count(skills.farming.loads, 'load', 'loads')} of grain.`}
+          {role === 'healer' && `Gave herbs to the sick ${count(skills.healing.loads, 'time', 'times')}.`}
           {role === 'forager' &&
             `Passed on news about food ${count(news.told, 'time', 'times')}; ${news.helped} of them reached a neighbour heading for an empty bush or knowing of no food.`}
         </li>
@@ -35,7 +38,11 @@ export function RoleSection({ info, detail }: { info: VillagerInfo; detail: Vill
           {share(timeSpent.rest + timeSpent.shelter)} resting or sheltering.
         </li>
         {work.level > 0 && (
-          <li>Practice makes it work as if {(1 + SKILL_BONUS * work.level).toFixed(1)}× as strong.</li>
+          <li>
+            {role === 'healer'
+              ? `Practice makes its herbs work ${(1 + SKILL_BONUS * work.level).toFixed(1)}× as well.`
+              : `Practice makes it work as if ${(1 + SKILL_BONUS * work.level).toFixed(1)}× as strong.`}
+          </li>
         )}
       </ul>
     </section>

@@ -149,16 +149,20 @@ test('villagers can be pointed at and clicked in the 3D view, with the mouse ove
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
 
-  // Sweep the village until a villager is under the pointer.
+  // Where a villager is on screen: its name tag while selected. Then nobody is selected, and the pointer looks below it.
+  await page.getByRole('button', { name: 'Meet a villager' }).click();
+  await page.waitForTimeout(3000);
+  const box = await page.locator('.name-tag.selected').boundingBox();
+  if (!box) throw new Error('The selected villager has no name tag');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.name-tag:visible')).toHaveCount(0);
   let found: { x: number; y: number } | null = null;
-  sweep: for (let y = 200; y < 800; y += 14)
-    for (let x = 400; x < 1200; x += 14) {
-      await page.mouse.move(x, y);
-      if ((await page.locator('body').getAttribute('style'))?.includes('cursor: pointer')) {
-        found = { x, y };
-        break sweep;
-      }
-    }
+  const x = box.x + box.width / 2;
+  for (let y = box.y + box.height + 4; y < box.y + box.height + 90 && !found; y += 6) {
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(100);
+    if ((await page.locator('body').getAttribute('style'))?.includes('cursor: pointer')) found = { x, y };
+  }
   expect(found).not.toBeNull();
   const tag = page.locator('.name-tag:visible');
   await expect(tag).toHaveCount(1);
@@ -357,6 +361,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('granary-result')).toContainText(/\d+\.\d with the granary, \d+\.\d without/);
   // Learning from neighbours is part of how villagers learn, with what it adds measured.
   await expect(dialog).toContainText('They notice good meals and illness alike.');
+  await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with healers at work/);
   await expect(dialog.getByTestId('social-learning-result')).toContainText(
     /Harmful choices: \d+\.\d% on days 1–5 with neighbours \(\d+\.\d% without\)/,
   );
@@ -431,7 +436,8 @@ test('food can be dropped and villagers chosen with the keyboard alone', async (
   }
   await expect(announcement).toContainText('press Enter to drop');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('food')).toContainText('12 dropped');
+  // Someone may eat from it before this looks.
+  await expect(page.getByTestId('food')).toContainText(/\d+ dropped/);
 
   await page.getByRole('button', { name: 'Select' }).click();
   await page.getByRole('button', { name: 'Villagers' }).click();

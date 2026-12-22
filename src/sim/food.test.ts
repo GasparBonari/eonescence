@@ -3,7 +3,7 @@ import { applyCommand } from './commands';
 import { PATCH_REGROWTH_PER_DAY, TICKS_PER_DAY } from './constants';
 import { regrowPatches } from './food';
 import { cellX, cellZ } from './grid';
-import type { BerryColour, World } from './types';
+import type { BerryColour, Illness, World } from './types';
 import { resolveClaims } from './villager';
 import { createWorld } from './world';
 
@@ -58,14 +58,14 @@ describe('food', () => {
     expect(failed).toHaveLength(1);
   });
 
-  it('makes only the hardy berry harmful', () => {
+  it('makes villagers ill from the hardy berry only', () => {
     const world = createWorld('beta');
     const hardy: BerryColour = world.roles.amber === 'hardy' ? 'amber' : 'violet';
-    let healthLost = { hardy: 0, nourishing: 0 };
+    let caught = { hardy: 0, nourishing: 0 };
     for (const patch of world.patches.filter((p) => p.kind !== 'drop')) {
       const v = world.villagers[5]!;
       for (let k = 0; k < 10; k++) {
-        v.health = 100;
+        v.sick = null;
         v.hunger = 80;
         patch.portions = 1;
         v.x = cellX(patch.cell);
@@ -74,10 +74,10 @@ describe('food', () => {
         v.path = [];
         resolveClaims(world);
         const key = patch.kind === hardy ? 'hardy' : 'nourishing';
-        healthLost = { ...healthLost, [key]: healthLost[key] + (100 - v.health) };
+        caught = { ...caught, [key]: caught[key] + ((v.sick as Illness | null)?.level ?? 0) };
       }
     }
-    expect(healthLost.nourishing).toBe(0);
-    expect(healthLost.hardy).toBeGreaterThan(0);
+    expect(caught.nourishing).toBe(0);
+    expect(caught.hardy).toBeGreaterThan(0);
   });
 });

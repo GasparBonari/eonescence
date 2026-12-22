@@ -102,10 +102,12 @@ export const ACTIVITY_CODES: Record<Activity, number> = {
   inside: 6,
 };
 /** What a villager carries. */
-export type Carried = 'wood' | 'grain';
+export type Carried = 'wood' | 'grain' | 'herbs';
 /** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. */
-export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2 };
+export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, herbs: 3 };
 export const CARRY_CODE_STEP = 8;
+/** Added to the snapshot activity code while the villager is ill. */
+export const SICK_CODE = 32;
 
 export type Task =
   | { kind: 'idle'; untilTick: number }
@@ -124,6 +126,10 @@ export type Task =
   | { kind: 'harvest'; field: number; destination: number; untilTick: number | null }
   /** Carrying wood or grain to the granary (`plot` null) or wood to cottage plot `plot`. */
   | { kind: 'deliver'; destination: number; plot: number | null }
+  /** A healer picking herbs: walking to a spot by a tree, then picking until `untilTick` (null while walking). */
+  | { kind: 'pickHerbs'; destination: number; untilTick: number | null }
+  /** Taking herbs to a sick villager. */
+  | { kind: 'treat'; patientId: number; destination: number }
   /** Going home to stay inside; `inside` once there. */
   | { kind: 'shelter'; destination: number; inside: boolean; since: number }
   /** Mending its tent: walking home, then mending until `untilTick` (null while walking). */
@@ -144,7 +150,8 @@ export type VillagerEvent =
       food: FoodKind;
       region: RegionId;
       hungerRelief: number;
-      healthLost: number;
+      /** Points of illness it brought on. */
+      illness: number;
       /** Taken from the granary rather than a bush. */
       stored?: boolean;
     }
@@ -167,7 +174,25 @@ export type VillagerEvent =
   /** Warmth fell low enough to cost health, in a cold spell or a storm, and where it was. */
   | { tick: number; kind: 'cold'; storm: boolean; where: 'outside' | 'tent' | 'cottage' }
   | { tick: number; kind: 'mended' }
+  | { tick: number; kind: 'caughtCold' }
+  | { tick: number; kind: 'recovered'; days: number }
+  | { tick: number; kind: 'gaveHerbs'; patientId: number }
+  | { tick: number; kind: 'tookHerbs'; healerId: number }
   | { tick: number; kind: 'tentDamaged' };
+
+export type IllnessCause = 'food' | 'cold';
+
+/** An illness in progress. */
+export interface Illness {
+  /** 0–100: how ill it is now. */
+  level: number;
+  /** Points caught, and health lost to it, since it fell ill. */
+  caught: number;
+  healthLost: number;
+  since: number;
+  /** What it first fell ill from. */
+  cause: IllnessCause;
+}
 
 export type DeathCause = 'starvation' | 'sickness' | 'cold';
 
@@ -204,13 +229,13 @@ export const TRAIT_KEYS: readonly (keyof Traits)[] = [
   'intelligence',
 ];
 
-/** Work a villager gets better at by doing it. building: cutting and carrying wood. farming: reaping and carrying grain. */
-export const SKILLS = ['building', 'farming'] as const;
+/** Work a villager gets better at by doing it. building: cutting and carrying wood. farming: reaping and carrying grain. healing: how much its herbs help. */
+export const SKILLS = ['building', 'farming', 'healing'] as const;
 export type Skill = (typeof SKILLS)[number];
-/** level: 0 (no practice) to 1. loads: how many it has delivered. */
+/** level: 0 (no practice) to 1. loads: how many it has delivered (doses of herbs given, for healing). */
 export type Skills = Record<Skill, { level: number; loads: number }>;
 /** Set for life by a villager's traits (roleFor): which work it can do (ROLE_WORK). */
-export const ROLES = ['builder', 'farmer', 'forager'] as const;
+export const ROLES = ['builder', 'farmer', 'forager', 'healer'] as const;
 export type VillagerRole = (typeof ROLES)[number];
 
 export interface Villager {
@@ -233,6 +258,8 @@ export interface Villager {
   health: number;
   /** 100 is warm. Falls outside in cold spells and storms, and in a tent in a storm; below COLD_HARM_WARMTH it costs health. */
   warmth: number;
+  /** Null while well. */
+  sick: Illness | null;
   alive: boolean;
   task: Task;
   /** Remaining route as cell indices; the villager walks to path[pathIndex] next. */
@@ -322,13 +349,13 @@ export interface ForageDecision {
 export interface PendingChoice {
   decision: ForageDecision;
   startHunger: number;
-  /** Health lost to sickness or starvation since the decision. */
+  /** Health lost to starvation since the decision. */
   healthLost: number;
   /** Portions eaten since the decision. */
   portions: number;
   /** What was eaten, if anything: a choice's meal comes from one patch. */
   food: FoodKind | null;
-  /** Health lost to sickness from the food itself (not starvation), which neighbours can see. */
+  /** Points of illness from the food itself, which neighbours can see. */
   sickness: number;
 }
 
@@ -346,7 +373,7 @@ export interface LearningUpdate {
   startHunger: number;
   hungerReduced: number;
   healthLost: number;
-  /** Health lost to sickness from the food itself (not starvation). */
+  /** Points of illness from the food itself. */
   sickness: number;
   portions: number;
   reward: number;
@@ -387,11 +414,12 @@ export const ACTIVITIES = [
   'buildGranary',
   'harvest',
   'scout',
+  'heal',
   'mend',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
-export type WorkKind = 'buildCottage' | 'buildGranary' | 'harvest' | 'scout' | 'mend';
-export const WORK_KINDS: readonly WorkKind[] = ['buildCottage', 'buildGranary', 'harvest', 'scout', 'mend'];
+export type WorkKind = 'buildCottage' | 'buildGranary' | 'harvest' | 'scout' | 'heal' | 'mend';
+export const WORK_KINDS: readonly WorkKind[] = ['buildCottage', 'buildGranary', 'harvest', 'scout', 'heal', 'mend'];
 
 /**
  * How villagers choose activities. The app always uses 'learning'; 'random'
@@ -416,7 +444,7 @@ export interface Fact {
 
 /** What a villager has learned about the world from its own experience and what it saw. */
 export interface Beliefs {
-  /** Per food trip: hunger relieved (0 when it failed), how long it took, health lost to sickness. Own and seen. */
+  /** Per food trip: hunger relieved (0 when it failed), how long it took, points of illness it brought on. Own and seen. */
   mealRelief: Fact;
   mealTicks: Fact;
   mealSickness: Fact;
@@ -430,6 +458,11 @@ export interface Beliefs {
   workTicks: Record<WorkKind, Fact>;
   /** Foragers: neighbours saved a trip for nothing, per scouting trip. Own. */
   helpedPerScout: Fact;
+  /** Health lost to an illness per point caught. Own, and seen when a neighbour recovers. */
+  illnessCost: Fact;
+  /** Points an illness falls per tick, resting and up and about. Own. */
+  recoverResting: Fact;
+  recoverActive: Fact;
   /** Health lost per day of cold spell or storm, by where it was spent. Own and seen. */
   harm: Record<'cold' | 'storm', Record<Place, Fact>>;
   /** What it has seen of the sky since it arrived. */
@@ -461,7 +494,7 @@ export interface Mind {
    * its length says nothing about a whole trip).
    */
   started: { kind: ActivityKind; tick: number; relief: number; sickness: number; loaded: boolean } | null;
-  /** The cold spell or storm being measured: ticks spent in each place, and health lost to cold. */
+  /** The cold spell or storm being measured: ticks spent in each place, and health lost to cold (illness it brought on counted at ILLNESS_FELT_COST). */
   spell: {
     kind: 'cold' | 'storm';
     start: number;
@@ -604,6 +637,10 @@ export interface World {
   readonly dividedWork: boolean;
   /** Foragers pass on news about food. Always true in the app; false only for headless comparisons. */
   readonly news: boolean;
+  /** Healers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
+  readonly healing: boolean;
+  /** Doses of herbs given over the world's life. */
+  illness: { doses: number };
   streams: {
     /** Seeded order for resolving competing claims on food. */
     claims: RngState;

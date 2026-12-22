@@ -80,7 +80,10 @@ describe('wood and the granary', () => {
     stepDays(world, 4);
     expect(world.granary.wood).toBe(0);
     expect(
-      world.villagers.every((v) => v.carrying === null && v.task.kind !== 'chop' && v.task.kind !== 'deliver'),
+      // Healers still carry herbs.
+      world.villagers.every(
+        (v) => v.carrying !== 'wood' && v.carrying !== 'grain' && v.task.kind !== 'chop' && v.task.kind !== 'deliver',
+      ),
     ).toBe(true);
   });
 

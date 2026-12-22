@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GRID_SIZE, LEARNING_RATE, SOCIAL_LEARNING_RATE, SOCIAL_NOTICE_RADIUS, TICKS_PER_DAY } from './constants';
+import {
+  GRID_SIZE,
+  ILLNESS_FELT_COST,
+  LEARNING_RATE,
+  SOCIAL_LEARNING_RATE,
+  SOCIAL_NOTICE_RADIUS,
+  TICKS_PER_DAY,
+} from './constants';
 import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { cellAt, cellI, cellIndex, cellJ, cellX, cellZ } from './grid';
 import { beginChoice, choiceReward, noteHealthLost, noteMeal, resolveChoice } from './learning';
@@ -28,7 +35,7 @@ function scene(options: WorldOptions = {}) {
   return { world, eater, near, far, hardy: hardyColour(world) };
 }
 
-/** The eater chooses `action`, eats `portions` of `food` losing `sickness` health each, then the meal ends. */
+/** The eater chooses `action`, eats `portions` of `food` catching `sickness` points of illness each, then the meal ends. */
 function meal(
   world: World,
   eater: Villager,
@@ -36,7 +43,7 @@ function meal(
   {
     action = food as ForageAction,
     portions = 2,
-    sickness = 8,
+    sickness = 20,
     starvation = 0,
     valid = ['amber', 'violet', 'explore'] as ForageAction[],
   } = {},
@@ -56,7 +63,6 @@ function meal(
   noteHealthLost(eater, starvation);
   for (let k = 0; k < portions; k++) {
     eater.hunger -= 10;
-    noteHealthLost(eater, sickness);
     noteMeal(eater, food, sickness);
   }
   return resolveChoice(world, eater, 'ate');
@@ -66,7 +72,7 @@ describe('social learning', () => {
   it('moves a nearby, awake villager’s value for that berry at half the rate, once per meal', () => {
     const { world, eater, near, far, hardy } = scene();
     const own = meal(world, eater, hardy, { portions: 3 });
-    const reward = choiceReward(50, 20, 24, false);
+    const reward = choiceReward(50, 20, 60 * ILLNESS_FELT_COST, false);
     expect(own?.reward).toBeCloseTo(reward);
     expect(eater.learning.values.low[hardy]).toBeCloseTo(LEARNING_RATE * eater.traits.intelligence * reward);
 

@@ -24,7 +24,11 @@ describe('skills', () => {
     v.traits.intelligence = 1.2;
     atPlotWithWood(world, v);
     startWork(world, v, 'buildCottage');
-    expect(v.skills).toEqual({ building: { level: SKILL_RATE * 1.2, loads: 1 }, farming: { level: 0, loads: 0 } });
+    expect(v.skills).toEqual({
+      building: { level: SKILL_RATE * 1.2, loads: 1 },
+      farming: { level: 0, loads: 0 },
+      healing: { level: 0, loads: 0 },
+    });
     expect(abilityFor(v, 'building')).toBeCloseTo(1 + SKILL_BONUS * SKILL_RATE * 1.2);
     expect(abilityFor(v, 'farming')).toBe(1);
     for (let k = 0; k < 50; k++) practise(world, v, 'building');
@@ -101,15 +105,16 @@ describe('roles', () => {
     expect(roleFor({ ...average, restfulness: 0.7 })).toBe('farmer');
     expect(roleFor({ ...average, curiosity: 1.3 })).toBe('forager');
     expect(roleFor({ ...average, intelligence: 1.3 })).toBe('forager');
+    expect(roleFor({ ...average, sociability: 1.3, intelligence: 1.3 })).toBe('healer');
     expect(roleFor(average)).toBe('builder');
   });
 
-  it('every village has all three, and nobody ever does the work of another role', () => {
+  it('every village has all four, and nobody ever does the work of another role', () => {
     for (const policy of ['learning', 'random'] as const) {
       const world = createWorld('riverbend', { activityPolicy: policy });
-      for (const r of ROLES) expect(world.villagers.filter((v) => v.role === r).length).toBeGreaterThan(5);
+      for (const r of ROLES) expect(world.villagers.filter((v) => v.role === r).length).toBeGreaterThan(3);
       for (let t = 0; t < 12 * TICKS_PER_DAY; t++) step(world);
-      const worked = { builder: 0, farmer: 0, forager: 0 };
+      const worked = { builder: 0, farmer: 0, forager: 0, healer: 0 };
       for (const v of world.villagers) {
         for (const r of ROLES)
           for (const kind of ROLE_WORK[r]) {
@@ -120,6 +125,7 @@ describe('roles', () => {
       }
       expect(worked.builder).toBeGreaterThan(0);
       expect(worked.forager).toBeGreaterThan(0);
+      expect(worked.healer).toBeGreaterThan(0);
     }
   });
 

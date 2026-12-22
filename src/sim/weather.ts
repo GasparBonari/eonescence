@@ -11,6 +11,9 @@ import {
   COLD_HEALTH_PER_DAY,
   COLD_SPELL_TICKS,
   FIRST_SKY_EVENT_DAY,
+  ILLNESS_FELT_COST,
+  ILLNESS_PER_CHILL,
+  ILLNESS_WARMTH,
   RECENT_EVENTS,
   SKY_GAP_MAX_DAYS,
   SKY_GAP_MIN_DAYS,
@@ -22,7 +25,8 @@ import {
   WARMTH_LOSS_COLD_PER_DAY,
   WARMTH_LOSS_STORM_PER_DAY,
 } from './constants';
-import { learnFromSky } from './activity';
+import { learnFromSky, learnFromWeather } from './activity';
+import { catchIllness } from './illness';
 import { exposure, homeOf, isInside } from './homes';
 import { nextFloat, nextInt, type RngState } from './rng';
 import type { SkyState, Villager, VillagerEvent, World } from './types';
@@ -110,24 +114,29 @@ export function warmthLossPerDay(world: World): number {
 
 /**
  * One tick of warmth: lost in proportion to exposure, regained otherwise.
- * Below COLD_HARM_WARMTH it costs health. Returns the health lost.
+ * Below COLD_HARM_WARMTH it costs health, below ILLNESS_WARMTH it makes the
+ * villager ill, and what that cost is learned from (learnFromWeather).
  */
-export function updateWarmth(world: World, v: Villager): number {
-  const wasHarmed = v.warmth < COLD_HARM_WARMTH;
+export function updateWarmth(world: World, v: Villager): void {
+  const before = v.warmth;
   const loss = (warmthLossPerDay(world) * exposure(world, v)) / TICKS_PER_DAY;
   if (loss > 0) v.warmth = Math.max(0, v.warmth - loss);
   else v.warmth = Math.min(100, v.warmth + WARMTH_GAIN_PER_DAY / TICKS_PER_DAY);
-  if (v.warmth >= COLD_HARM_WARMTH) return 0;
-  if (!wasHarmed) {
+  if (v.warmth >= COLD_HARM_WARMTH) {
+    learnFromWeather(world, v, 0);
+    return;
+  }
+  if (before >= COLD_HARM_WARMTH) {
     const home = homeOf(world, v);
     const where = !isInside(world, v) ? 'outside' : home?.kind === 'cottage' ? 'cottage' : 'tent';
     record(v, { tick: world.tick, kind: 'cold', storm: world.sky.kind === 'storm', where });
   }
-  const lost = Math.min(
-    v.health,
-    ((COLD_HARM_WARMTH - v.warmth) / COLD_HARM_WARMTH) * (COLD_HEALTH_PER_DAY / TICKS_PER_DAY),
-  );
+  const chill = (COLD_HARM_WARMTH - v.warmth) / COLD_HARM_WARMTH;
+  const lost = Math.min(v.health, chill * (COLD_HEALTH_PER_DAY / TICKS_PER_DAY));
   v.health -= lost;
+  v.healthLost += lost;
   v.lastHarm = 'cold';
-  return lost;
+  const frozen = before >= ILLNESS_WARMTH && v.warmth < ILLNESS_WARMTH;
+  const illness = frozen ? catchIllness(world, v, ILLNESS_PER_CHILL, 'cold') : 0;
+  learnFromWeather(world, v, lost + ILLNESS_FELT_COST * illness);
 }

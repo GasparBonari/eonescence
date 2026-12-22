@@ -11,7 +11,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { ACTIVITY_CODES, CARRY_CODES, CARRY_CODE_STEP } from '../sim';
+import { ACTIVITY_CODES, CARRY_CODES, CARRY_CODE_STEP, SICK_CODE } from '../sim';
 import type { VillagerInfo } from '../worker/protocol';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
@@ -32,6 +32,10 @@ const part = new Matrix4();
 const rotation = new Quaternion();
 const euler = new Euler();
 const position = new Vector3();
+const skin = new Color();
+const SICKLY = new Color('#a9c98a');
+const WHEAT_COLOUR = new Color(WHEAT);
+const HERB_COLOUR = new Color('#6fae4e');
 /** Stockier and a little taller than the model, so villagers read at the usual zoom. */
 const BUILD = new Vector3(1.3, 1.2, 1.3);
 const NO_VILLAGERS: never[] = [];
@@ -173,6 +177,21 @@ function createRig(character: Character, ids: number[], villagers: readonly Vill
   return { character, meshes, matrices, frames };
 }
 
+function paint(mesh: InstancedMesh, index: number, colour: Color): void {
+  mesh.setColorAt(index, colour);
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+}
+
+/** The ill look pale and greenish; everyone else their own colour. */
+function paintSkin(rig: Rig, slot: number, id: number, sick: boolean): void {
+  const at = rig.character.parts.findIndex((p) => p.name === 'skin');
+  const mesh = rig.meshes[at];
+  if (!mesh) return;
+  skin.set(SKIN[(id * 7) % SKIN.length] ?? '#f1c7a0');
+  if (sick) skin.lerp(SICKLY, 0.7);
+  paint(mesh, slot, skin);
+}
+
 /** Sends this frame's matrices and animation frames to the GPU. */
 function uploadRig(rig: Rig): void {
   rig.matrices.needsUpdate = true;
@@ -191,6 +210,11 @@ function carryMatrices(log: Kit, sack: Kit) {
       new Vector3(0, 0.5, -0.22),
       new Quaternion(),
       new Vector3(0.3 / sack.size.x, 0.34 / sack.size.y, 0.24 / sack.size.z),
+    ),
+    herbs: new Matrix4().compose(
+      new Vector3(0, 0.5, -0.2),
+      new Quaternion(),
+      new Vector3(0.22 / sack.size.x, 0.24 / sack.size.y, 0.18 / sack.size.z),
     ),
     // A short log stood on end under the seat.
     stool: new Matrix4()
@@ -222,6 +246,8 @@ export function Villagers() {
   // Per-frame scratch state lives in refs: the frame loop mutates it.
   const motion = useRef<Motion | null>(null);
   const point = useRef({ x: 0, z: 0 });
+  /** What is painted now, for these meshes: who looks ill, and whose sack is green with herbs (2: not painted yet). */
+  const painted = useRef<{ rigs: unknown; sick: Uint8Array; herbs: Uint8Array } | null>(null);
 
   const rigs = useMemo(() => {
     const ids: number[][] = [[], []];
@@ -260,6 +286,13 @@ export function Villagers() {
     if (motion.current?.heading.length !== villagers.length)
       motion.current = resizeMotion(motion.current, villagers.length);
     const m = motion.current;
+    if (painted.current?.rigs !== rigs)
+      painted.current = {
+        rigs,
+        sick: new Uint8Array(villagers.length),
+        herbs: new Uint8Array(villagers.length).fill(2),
+      };
+    const look = painted.current;
     const animate = !reducedMotion && !paused;
     // Ease factors for this frame; reduced motion snaps straight to the target pose.
     const turn = reducedMotion ? 1 : 1 - Math.exp(-delta * TURN_RATE);
@@ -272,7 +305,13 @@ export function Villagers() {
       if (!rig) continue;
       const { clips } = rig.character;
       const { x, z } = interpolatedPosition(id, point.current, frames);
-      const code = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
+      const raw = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
+      const sick = raw >= SICK_CODE;
+      const code = raw % SICK_CODE;
+      if (look.sick[id] !== (sick ? 1 : 0)) {
+        look.sick[id] = sick ? 1 : 0;
+        paintSkin(rig, slot, id, sick);
+      }
       const activity = code % CARRY_CODE_STEP;
       const carrying = Math.floor(code / CARRY_CODE_STEP);
       let target = m.targetHeading[id] ?? 0;
@@ -345,8 +384,17 @@ export function Villagers() {
       hits.current?.setMatrixAt(id, part.multiplyMatrices(figure, HIT_BOX));
       const log = carrying === CARRY_CODES.wood && down < 0.01 ? part.multiplyMatrices(figure, carry.log) : HIDDEN;
       for (const mesh of logs.current) mesh.setMatrixAt(id, log);
-      const sack = carrying === CARRY_CODES.grain && down < 0.01 ? part.multiplyMatrices(figure, carry.sack) : HIDDEN;
+      // Herbs go in the same sack, smaller and green.
+      const herbs = carrying === CARRY_CODES.herbs;
+      const sack =
+        (carrying === CARRY_CODES.grain || herbs) && down < 0.01
+          ? part.multiplyMatrices(figure, herbs ? carry.herbs : carry.sack)
+          : HIDDEN;
       for (const mesh of sacks.current) mesh.setMatrixAt(id, sack);
+      if (look.herbs[id] !== (herbs ? 1 : 0)) {
+        look.herbs[id] = herbs ? 1 : 0;
+        for (const mesh of sacks.current) paint(mesh, id, herbs ? HERB_COLOUR : WHEAT_COLOUR);
+      }
       const stool = rest > 0.5 && down < 0.01 ? part.multiplyMatrices(figure, carry.stool) : HIDDEN;
       for (const mesh of stools.current) mesh.setMatrixAt(id, stool);
     }
@@ -434,7 +482,7 @@ export function Villagers() {
           castShadow
           frustumCulled={false}
         >
-          <meshStandardMaterial color={WHEAT} flatShading roughness={1} />
+          <meshStandardMaterial flatShading roughness={1} />
         </instancedMesh>
       ))}
     </group>

@@ -45,7 +45,12 @@ export function dayOf(tick: number): number {
   return Math.floor(tick / TICKS_PER_DAY) + 1;
 }
 
-export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terrain): string {
+export function taskText(
+  v: VillagerDetail,
+  patches: PatchInfo[],
+  terrain: Terrain,
+  nameOf: (id: number) => string = () => 'a neighbour',
+): string {
   const task = v.task;
   switch (task.kind) {
     case 'dead':
@@ -62,7 +67,14 @@ export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terra
     }
     case 'explore':
       return `Looking for food ${placePhrase(terrain, task.destination)}`;
+    case 'pickHerbs':
+      return task.untilTick === null
+        ? `Walking to pick herbs ${placePhrase(terrain, task.destination)}`
+        : `Picking herbs ${placePhrase(terrain, task.destination)}`;
+    case 'treat':
+      return `Taking herbs to ${nameOf(task.patientId)}`;
     case 'rest':
+      if (v.sick) return task.resting ? 'Resting to get well' : 'Walking home to rest, ill';
       return task.resting ? 'Resting' : 'Walking home to rest';
     case 'wander':
       return `Strolling ${placePhrase(terrain, task.destination)}`;
@@ -88,11 +100,15 @@ export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terra
 }
 
 /** Event text. `nameOf` turns a villager id into a name, for events about neighbours. */
-export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () => 'a neighbour'): string {
+export function eventText(
+  e: VillagerEvent,
+  nameOf: (id: number) => string = () => 'a neighbour',
+  ownId: number | null = null,
+): string {
   const where = 'region' in e ? REGIONS[e.region].phrase : '';
   switch (e.kind) {
     case 'ate': {
-      const ill = e.healthLost > 0 ? `, then felt ill (health −${Math.round(e.healthLost)})` : '';
+      const ill = e.illness > 0 ? `, and fell ill (sickness +${Math.round(e.illness)})` : '';
       const from = e.stored ? 'from the granary' : where;
       return `Ate ${foodName(e.food)} ${from} (hunger −${Math.round(e.hungerRelief)})${ill}`;
     }
@@ -134,6 +150,14 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
         e.where === 'outside' ? 'out in' : e.where === 'tent' ? 'in its tent during' : 'in its cottage during';
       return `Got dangerously cold ${place} ${weather}`;
     }
+    case 'caughtCold':
+      return 'Fell ill from the cold';
+    case 'recovered':
+      return `Got well again after ${e.days < 0.95 ? 'less than a day' : plural(Math.round(e.days), 'day', 'days')}`;
+    case 'gaveHerbs':
+      return `Gave herbs to ${nameOf(e.patientId)}`;
+    case 'tookHerbs':
+      return e.healerId === ownId ? 'Took its own herbs' : `Was given herbs by ${nameOf(e.healerId)}`;
     case 'mended':
       return 'Mended its tent';
     case 'tentDamaged':
@@ -143,17 +167,24 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
 
 // ── Roles ───────────────────────────────────────────────────────────────────
 
-export const ROLE_NAMES: Record<VillagerRole, string> = { builder: 'Builder', farmer: 'Farmer', forager: 'Forager' };
+export const ROLE_NAMES: Record<VillagerRole, string> = {
+  builder: 'Builder',
+  farmer: 'Farmer',
+  forager: 'Forager',
+  healer: 'Healer',
+};
 /** The traits that make a role (roleFit), and the work only it can do (ROLE_WORK). */
 export const ROLE_TRAITS: Record<VillagerRole, string> = {
   builder: 'strength and stamina',
   farmer: 'sociability and little need for rest',
   forager: 'curiosity and intelligence',
+  healer: 'sociability and intelligence',
 };
 export const ROLE_JOBS: Record<VillagerRole, string> = {
   builder: 'cut wood and build',
   farmer: 'harvest grain for the granary',
   forager: 'scout for food and tell others which bushes are empty or full',
+  healer: 'pick herbs and treat the sick',
 };
 
 // ── Learning ────────────────────────────────────────────────────────────────
@@ -327,7 +358,7 @@ export function updateText(
   nameOf: (id: number) => string = () => 'a neighbour',
 ): { headline: string; detail: string } {
   const headline = `${ACTION_LABELS[u.action]}: ${signed(u.before)} → ${signed(u.after)}`;
-  const measured = `${hungerChange(u.hungerReduced)}${u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : ''}, reward ${signed(u.reward)}`;
+  const measured = `${hungerChange(u.hungerReduced)}${u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : ''}${u.sickness > 0 ? `, sickness +${Math.round(u.sickness)}` : ''}, reward ${signed(u.reward)}`;
   const portions = plural(u.portions, 'portion', 'portions');
   if (u.source === 'neighbour') {
     const who = u.neighbourId === null ? 'a neighbour' : nameOf(u.neighbourId);
@@ -389,6 +420,8 @@ export function challengeWeatherText(tick: number, challenge: ChallengeState): s
 }
 
 export function lossesText(losses: Record<DeathCause, number>): string {
-  const parts = (['starvation', 'sickness'] as const).filter((c) => losses[c] > 0).map((c) => `${losses[c]} to ${c}`);
+  const parts = (['starvation', 'sickness', 'cold'] as const)
+    .filter((c) => losses[c] > 0)
+    .map((c) => `${losses[c]} to ${c}`);
   return parts.length ? parts.join(', ') : 'none';
 }

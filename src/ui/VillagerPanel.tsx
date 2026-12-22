@@ -98,7 +98,7 @@ export function VillagerPanel() {
       {detail && (
         <>
           <p className="task" data-testid="task">
-            {taskText(detail, patches, world.terrain)}
+            {taskText(detail, patches, world.terrain, nameOf)}
           </p>
           {!detail.alive && (
             <button type="button" className="primary small meet-another" onClick={meetVillager}>
@@ -111,6 +111,16 @@ export function VillagerPanel() {
               <Need label="Energy" value={detail.energy} />
               <Need label="Health" value={detail.health} />
               <Need label="Warmth" value={detail.warmth} />
+              {detail.sick && (
+                <>
+                  <Need label="Sickness" value={detail.sick.level} invert />
+                  <p className="fine-print" data-testid="sick">
+                    Ill since day {dayOf(detail.sick.since)},{' '}
+                    {detail.sick.cause === 'food' ? 'from bad berries' : 'from the cold'}. It loses health until it is
+                    well. Rest and a healer&apos;s herbs help.
+                  </p>
+                </>
+              )}
               {homeText && <p className="fine-print home-line">{homeText}</p>}
             </section>
           )}
@@ -128,7 +138,7 @@ export function VillagerPanel() {
                   .slice(0, 5)
                   .map((e, i) => (
                     <li key={`${e.tick}-${i}`}>
-                      <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e, nameOf)}
+                      <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e, nameOf, info.id)}
                     </li>
                   ))}
               </ol>

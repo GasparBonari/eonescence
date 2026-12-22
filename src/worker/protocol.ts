@@ -1,5 +1,6 @@
 /** Typed messages between the main thread and the simulation worker. */
 import type {
+  Illness,
   Skills,
   VillagerRole,
   BerryColour,
@@ -98,6 +99,8 @@ export interface VillagerDetail {
   /** Remaining route, as cells. */
   route: number[];
   warmth: number;
+  /** Null while well. */
+  sick: Illness | null;
   /** Its home, and whether the weather reaches it where it is now. */
   home: { kind: 'tent' | 'cottage'; condition: number } | null;
   place: Place;
@@ -143,7 +146,7 @@ export interface BranchFrame {
   stats: WorldStats;
 }
 
-/** Floats per villager in `positions`: x, z, activity code. Indexed by villager id. */
+/** Floats per villager in `positions`: x, z, activity code (plus what it carries and whether it is ill). Indexed by villager id. */
 export const SNAPSHOT_STRIDE = 3;
 
 /** Worker → main thread. */

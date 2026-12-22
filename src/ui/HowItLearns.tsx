@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
+  HERB_CURE,
+  ILLNESS_FELT_COST,
+  ILLNESS_RECOVERY_PER_DAY,
+  ILLNESS_REST_RECOVERY_PER_DAY,
   ACTIVITY_RANDOM_TRY_CHANCE,
   BUILDING_HORIZON_DAYS,
   FAILED_TRIP_PENALTY,
@@ -137,6 +141,12 @@ export function HowItLearns() {
             {GRANARY_OPEN_HUNGER}+) and when they last saw or heard of grain in it; grain is learned from like any meal,
             but neighbours do not watch it being eaten.
           </p>
+          <p>
+            Bad berries, and getting nearly frozen, make a villager ill. An illness lasts: it costs health every day and
+            none comes back until the villager is well. It fades by about {ILLNESS_RECOVERY_PER_DAY} of 100 points a
+            day, by {ILLNESS_REST_RECOVERY_PER_DAY} while resting, and by {HERB_CURE} at once with a healer&apos;s
+            herbs. It does not spread from one villager to another.
+          </p>
         </section>
 
         <section>
@@ -146,8 +156,9 @@ export function HowItLearns() {
             different way. A villager starts knowing nothing about food, weather or work. It learns facts from what
             happens to it and to neighbours it sees: what a food trip brings and how long it takes, how fast hunger
             grows and rest restores, how long each job takes, how much health a day of storm or cold spell costs
-            outside, in a tent, in a torn tent or in a cottage, how often storms come, and how often food runs short.
-            What it sees counts {share(SEEN_WEIGHT)} as much as what happens to it, times its intelligence.
+            outside, in a tent, in a torn tent or in a cottage, how often storms come, how often food runs short, what
+            an illness costs and how much rest helps. What it sees counts {share(SEEN_WEIGHT)} as much as what happens
+            to it, times its intelligence.
           </p>
           <p>
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
@@ -162,16 +173,19 @@ export function HowItLearns() {
             it is worth is learned. The villager panel shows the plan behind each choice and the facts behind the plan.
           </p>
           <p>
-            Practice makes a villager better: each load of wood or grain it delivers closes {share(SKILL_RATE)} of the
-            way left to a full skill, times its intelligence, and a full skill makes it work as if {1 + SKILL_BONUS}× as
-            strong. Its plan counts its own loads, so it comes to value its work more.
+            Practice makes a villager better: each load of wood or grain, or dose of herbs, it delivers closes{' '}
+            {share(SKILL_RATE)} of the way left to a full skill, times its intelligence, and a full skill makes it work
+            as if {1 + SKILL_BONUS}× as strong (or its herbs work that much better). Its plan counts its own loads, so
+            it comes to value its work more.
           </p>
           <p>
             Each villager has a role for life, set by its traits, not learned: builders (strength and stamina) cut wood
-            and build, farmers (sociability and little need for rest) harvest, and foragers (curiosity and intelligence)
+            and build, farmers (sociability and little need for rest) harvest, foragers (curiosity and intelligence)
             scout for food and tell awake neighbours which bushes they know are empty or full again, or where food is if
-            they know of none. Nobody can do another role&apos;s work. <em>When</em> to do its own is still its choice,
-            from its plan. Everyone finds its own food, rests, shelters and mends its own tent.
+            they know of none, and healers (sociability and intelligence) pick herbs beside the trees and take them to
+            the sick. Word of who is ill reaches every healer. Nobody can do another role&apos;s work. <em>When</em> to
+            do its own is still its choice, from its plan. Everyone finds its own food, rests, shelters and mends its
+            own tent.
           </p>
           <p>
             Instincts, labelled as such: a starving villager (hunger {INSTINCT_HUNGER}+) looks for food and an exhausted
@@ -187,7 +201,8 @@ export function HowItLearns() {
             scores the outcome from its own needs:
           </p>
           <p className="formula">
-            reward = hunger cost before − hunger cost after − {weight(REWARD_PER_HEALTH_LOST)}health lost
+            reward = hunger cost before − hunger cost after − {weight(REWARD_PER_HEALTH_LOST)}health lost −{' '}
+            {ILLNESS_FELT_COST} × sickness caught
             <br />
             hunger cost = {REWARD_PER_HUNGER_REDUCED} a point,{' '}
             {REWARD_PER_HUNGER_REDUCED + REWARD_PER_URGENT_HUNGER_REDUCED} a point above {URGENT_HUNGER}
@@ -239,7 +254,13 @@ export function HowItLearns() {
               <strong>Roles</strong>: {one(S.roles.alive)} of 50 survived with work divided by role,{' '}
               {one(S.roles.aliveEveryone)} when everyone could do everything, and {one(S.roles.aliveSilent)} when
               foragers told nobody what they knew. Of builders {share(S.roles.survived.builder)} survived, of farmers{' '}
-              {share(S.roles.survived.farmer)} and of foragers {share(S.roles.survived.forager)}.
+              {share(S.roles.survived.farmer)}, of foragers {share(S.roles.survived.forager)} and of healers{' '}
+              {share(S.roles.survived.healer)}.
+            </li>
+            <li data-testid="sickness-result">
+              <strong>Sickness</strong>: villagers were ill {share(S.sickness.ill)} of the time. {one(S.roles.alive)} of
+              50 survived with healers at work, {one(S.sickness.aliveUntreated)} without (more in {S.sickness.better} of{' '}
+              {S.seeds} worlds, fewer in {S.sickness.worse}).
             </li>
             <li data-testid="activity-result">
               <strong>What to do</strong>, with storms and cold spells: villagers planning from learned facts kept{' '}
@@ -355,8 +376,8 @@ export function HowItLearns() {
               </li>
             )}
             <li>
-              Villagers learn from what they eat and from the meals they see neighbours eat. They never tell each other
-              anything.
+              Villagers learn from what happens to them and to neighbours they see. The only thing they tell each other
+              is foragers&apos; news of food.
             </li>
             <li>
               Each network learns from a few dozen trips and the meals it sees in a lifetime, so its values are noisy.

@@ -4,14 +4,14 @@ import {
   GRAIN_HUNGER_RELIEF,
   DROUGHT_REGROWTH_HARDY,
   DROUGHT_REGROWTH_NOURISHING,
-  HARDY_HEALTH_LOSS,
   HARDY_HUNGER_RELIEF,
   HARDY_SICKNESS_CHANCE,
+  ILLNESS_PER_PORTION,
   NOURISHING_HUNGER_RELIEF,
   PATCH_REGROWTH_PER_DAY,
   TICKS_PER_DAY,
 } from './constants';
-import { noteHealthLost } from './learning';
+import { catchIllness } from './illness';
 import { nextFloat } from './rng';
 import type { BerryColour, BerryRole, FoodKind, Villager, World } from './types';
 
@@ -58,20 +58,18 @@ export function regrowPatches(world: World): void {
 }
 
 /**
- * Applies one portion's effect to a villager. The hardy berry sickens on a
+ * Applies one portion's effect to a villager. The hardy berry makes it ill on a
  * seeded fraction of portions. Returns what actually changed.
  */
-export function eat(world: World, villager: Villager, kind: FoodKind): { hungerRelief: number; healthLost: number } {
+export function eat(world: World, villager: Villager, kind: FoodKind): { hungerRelief: number; illness: number } {
   const role = roleOf(world, kind);
-  const full = kind === 'grain' ? GRAIN_HUNGER_RELIEF : role === 'nourishing' ? NOURISHING_HUNGER_RELIEF : HARDY_HUNGER_RELIEF;
+  const full =
+    kind === 'grain' ? GRAIN_HUNGER_RELIEF : role === 'nourishing' ? NOURISHING_HUNGER_RELIEF : HARDY_HUNGER_RELIEF;
   const relief = Math.min(villager.hunger, full);
   const sick = role === 'hardy' && nextFloat(villager.rng) < HARDY_SICKNESS_CHANCE;
-  const healthLost = sick ? Math.min(villager.health, HARDY_HEALTH_LOSS) : 0;
   villager.hunger -= relief;
-  villager.health -= healthLost;
-  noteHealthLost(villager, healthLost);
-  if (sick) villager.lastHarm = 'sickness';
-  return { hungerRelief: relief, healthLost };
+  const illness = sick ? catchIllness(world, villager, ILLNESS_PER_PORTION, 'food') : 0;
+  return { hungerRelief: relief, illness };
 }
 
 /** On the map: bushes and drops. The granary's stock is counted apart (WorldStats.granary). */

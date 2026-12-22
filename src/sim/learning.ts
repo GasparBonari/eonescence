@@ -7,6 +7,7 @@
  * for. Which berry is harmful is never an input: it is learned from meals, and,
  * with social learning on, from seeing neighbours fall ill after theirs.
  */
+import { ILLNESS_FELT_COST } from './constants';
 import {
   FAILED_TRIP_PENALTY,
   HIDDEN_UNITS,
@@ -164,16 +165,16 @@ export function noteHealthLost(v: Villager, amount: number): void {
   if (v.learning.pending) v.learning.pending.healthLost += amount;
 }
 
-/** Records one portion eaten. */
-export function noteMeal(v: Villager, food: FoodKind, healthLost: number): void {
+/** Records one portion eaten, and the points of illness it brought on. */
+export function noteMeal(v: Villager, food: FoodKind, illness: number): void {
   if (v.learning.pending) {
     v.learning.pending.portions += 1;
     v.learning.pending.food = food;
-    v.learning.pending.sickness += healthLost;
+    v.learning.pending.sickness += illness;
   }
   if (food === 'drop' || food === 'grain') return;
   v.learning.eaten[food].portions += 1;
-  if (healthLost > 0) v.learning.eaten[food].ill += 1;
+  if (illness > 0) v.learning.eaten[food].ill += 1;
 }
 
 /**
@@ -189,7 +190,9 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
   if (outcome !== 'died') noteFoodOutcome(v, outcome === 'failed');
   const { band, action } = pending.decision;
   const hungerReduced = pending.startHunger - v.hunger;
-  const reward = choiceReward(pending.startHunger, v.hunger, pending.healthLost, outcome === 'failed');
+  // An illness costs health for days; the meal that brought it on is judged at once, by how ill it made the villager.
+  const harm = pending.healthLost + ILLNESS_FELT_COST * pending.sickness;
+  const reward = choiceReward(pending.startHunger, v.hunger, harm, outcome === 'failed');
   const seen = {
     tick: world.tick,
     band,

@@ -2,6 +2,34 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 28: sickness that lasts, and healers ✅
+
+**Done** (details in DECISIONS.md, brief revision 18, engine version 19)
+
+- Sickness (`src/sim/illness.ts`): bad berries and nearly freezing make a villager ill for days. It loses health and regains none until it is well. Rest speeds recovery; herbs cut the illness at once. What an illness costs and how much rest helps are learned.
+- Healer, a fourth role (sociability and intelligence): picks herbs beside trees and takes them to the sick, better with practice.
+- The villager panel shows the sickness, its cause and since when; the world card counts the ill; the ill look pale in the scene and healers carry a green sack. How it learns explains it with the measured result.
+- Section 10 of `npm run compare`: sickness, with and without healers.
+- Corrected: How it learns said villagers never tell each other anything, and the end screen left out deaths from cold.
+- Two browser tests fixed. The hover-and-click test finds a villager by its name tag instead of sweeping the screen; with the original bug put back, it still fails. The keyboard test no longer fails when someone eats from the drop before it looks.
+
+**Verified**
+
+- `npm run check`: 125 unit tests.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 21 of 21 in one full run (4.0 minutes, load average about 10).
+- `npm run compare`: 45.7 ± 3.6 alive (was 46.1), rules 42.3, random 32.4. Without healers 44.1.
+- `npm run balance` at 40: 1, 16 and 19 of 20 (was 1, 17, 20).
+- Screenshots of a sick villager's and a healer's panel at 1440×900, and a healer's at 390×844 (headless Chrome), no page errors.
+
+**Known issues / notes**
+
+- Fewer builders, so fewer cottages: 2.3 a run (was 3.8). Builders still survive least (85.5%).
+- 59% of illnesses come from the cold, and villagers still stay outside in 81% of storm time.
+- The Long Dry's goal stays at 40 until the user decides.
+- `npm run bench` still due.
+
+**Next:** get villagers out of storms (measure first how much illness and how many builders' deaths storms cause), or The Long Dry's goal.
+
 ## 2026-12-22 · Session 27: every villager has a role, and only its role's work ✅
 
 **Done** (details in DECISIONS.md, brief revision 17, engine version 18)

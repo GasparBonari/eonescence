@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAILED_TRIP_PENALTY, LEARNING_RATE, SEARCH_TICKS, TICKS_PER_DAY } from './constants';
+import { FAILED_TRIP_PENALTY, ILLNESS_FELT_COST, LEARNING_RATE, SEARCH_TICKS, TICKS_PER_DAY } from './constants';
 import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds } from './grid';
 import { beginChoice, chooseAction, choiceReward, hungerCost, networkValues } from './learning';
@@ -112,7 +112,8 @@ describe('learning', () => {
     const u = meals[0]!;
     expect(u.outcome).toBe('ate');
     expect(u.portions).toBeGreaterThan(1);
-    expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, u.healthLost, false));
+    const harm = u.healthLost + ILLNESS_FELT_COST * u.sickness;
+    expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, harm, false));
     expect(u.after).toBeCloseTo(u.before + LEARNING_RATE * v.traits.intelligence * (u.reward - u.before));
     expect(v.learning.values.high.amber).toBeCloseTo(u.after);
     expect(v.learning.tries.high.amber).toBe(1);

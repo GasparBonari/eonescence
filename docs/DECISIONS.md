@@ -2,6 +2,33 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-22 · Sickness that lasts, and healers (brief revision 18, engine version 19)
+
+The user's choices: a new healer role gathers the herbs, and sickness comes from bad berries and cold.
+
+| Decision                                                                                                                                                                          | Reason                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An illness has a level (0–100). While ill a villager loses health in proportion (25 a day at 100) and regains none. The level falls 8 a day, 20 while resting.                    | Resting has to be worth it, and falling ill twice has to be worse than twice as bad.                                                                                                                        |
+| A bad portion adds 20 points instead of taking 8 health at once.                                                                                                                  | One portion costs about as much as before if the villager rests or keeps going (2.5 to 6 health); eating several in a row now costs far more.                                                               |
+| Cooling below warmth 10 adds 25 points, once each time. Direct harm from cold falls from 60 to 40 health a day.                                                                   | A first version added illness on every tick of cold: about 200 tiny illnesses a run, which taught villagers that being ill costs nothing. With the direct harm left at 60, deaths from cold nearly tripled. |
+| **Healer** (sociability + intelligence) is a fourth role. It picks 3 doses of herbs beside a tree and takes them to the ill; a dose takes away 40 points, up to 60 with practice. | The user's choice. It shares each of its traits with another role, so healers are the fewest (about 9 of 50), and builders, farmers and foragers all lose some.                                             |
+| Word of who is ill reaches every healer. Healers treat anyone at 10 points or more, nearest first, one healer to a patient.                                                       | Simple, and said in How it learns. Herbs don't run out and there is no contagion, for now.                                                                                                                  |
+| What an illness costs, and how much rest helps, are learned facts, from own illnesses and from neighbours seen getting well. The plan uses them for resting, eating and healing.  | Same as every other fact: nobody is told.                                                                                                                                                                   |
+| A meal or cold spell that makes a villager ill is judged at once, at 0.4 health a point.                                                                                          | The harm comes days later, after the choice is scored. 20 points at 0.4 is the 8 health it used to be, so the food lesson stays the same size.                                                              |
+
+**Tuning** (32 dev worlds, alive of 50; 46.2 before sickness): direct cold harm at 60 gave 41.9, at 40 gave 45.3, at 30 gave 45.8. Kept 40: cold still matters, and healers make the clearest difference there (+1.1). Five doses a trip instead of three (45.4) and faster rest (45.8) changed little and were left out.
+
+**Results** (`npm run compare`, 20 other seeds, sections 9 and 10):
+
+- 45.7 ± 3.6 alive (46.1 before), rules 42.3 (44.5), random 32.4 (35.0). Better than the rules on 14 of 20, worse on 3.
+- **Healers save lives:** 44.1 without them (+1.6 ± 2.8; better on 12, worse on 4). Deaths from sickness over all seeds: 17 against 33.
+- Villagers are ill 16% of their lives, 129 illnesses a run, 59% of them from the cold. They rest for 45% of the time they are ill.
+- **Building slows again:** 2.3 cottages (3.8 before), as there are fewer builders. Builders still survive least (85.5%; farmers 93.8%, foragers 94.9%, healers 93.3%).
+- In The Long Dry's weather, learners do slightly worse than random food choosers (33.2 against 34.3; better on 7, worse on 11), within chance.
+- `npm run balance` at 40: 1, 16 and 19 of 20 (before 1, 17, 20). Sickness didn't make the challenge much harder.
+
+Also corrected: How it learns said villagers never tell each other anything (untrue since foragers pass on news), and the end screen left deaths from cold out of its list.
+
 ## 2026-12-22 · Every villager has a role, and only its role's work (brief revision 17, engine version 18)
 
 The user asked that not everyone can do every activity: each villager has a role based on its features. This reverses the direction agreed on 2026-12-21 and kept in revision 16 (roles emerge, never assigned). The user also chose the forager's job (scout and share news) and that everyone may eat from the granary.

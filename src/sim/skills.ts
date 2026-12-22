@@ -5,7 +5,7 @@
  * Every load it delivers makes it better at that work: it cuts or reaps faster
  * and carries more, so its plan comes to value that work more.
  */
-import { SKILL_BONUS, SKILL_RATE } from './constants';
+import { HERB_CURE, SKILL_BONUS, SKILL_RATE } from './constants';
 import {
   ACTIVITIES,
   ROLES,
@@ -19,7 +19,7 @@ import {
 } from './types';
 
 export function createSkills(): Skills {
-  return { building: { level: 0, loads: 0 }, farming: { level: 0, loads: 0 } };
+  return { building: { level: 0, loads: 0 }, farming: { level: 0, loads: 0 }, healing: { level: 0, loads: 0 } };
 }
 
 export function createTimeSpent(): Record<ActivityKind, number> {
@@ -29,6 +29,11 @@ export function createTimeSpent(): Record<ActivityKind, number> {
 /** Strength as it counts for this work: up to 1 + SKILL_BONUS times as much with practice. */
 export function abilityFor(v: Villager, skill: Skill): number {
   return v.traits.strength * (1 + SKILL_BONUS * v.skills[skill].level);
+}
+
+/** Points of illness one dose of this healer's herbs takes away: more with practice. */
+export function herbCure(healer: Villager): number {
+  return HERB_CURE * (1 + SKILL_BONUS * healer.skills.healing.level);
 }
 
 /** One load delivered. Closes SKILL_RATE × intelligence of the way that is left to a full skill. */
@@ -43,19 +48,21 @@ export const ROLE_WORK: Readonly<Record<VillagerRole, readonly ActivityKind[]>> 
   builder: ['buildCottage', 'buildGranary'],
   farmer: ['harvest'],
   forager: ['scout'],
+  healer: ['heal'],
 };
 
 /**
- * How well a villager's traits suit each role. Two traits each, every trait in
- * one role only, so with traits drawn alike each role gets about a third of the
- * village. Builder: strength and stamina. Farmer: sociability and being up and
- * about (low restfulness). Forager: curiosity and intelligence.
+ * How well a villager's traits suit each role, two traits each. Builder:
+ * strength and stamina. Farmer: sociability and being up and about (low
+ * restfulness). Forager: curiosity and intelligence. Healer: sociability and
+ * intelligence, each shared with another role, so healers are the fewest.
  */
 export function roleFit(t: Traits): Record<VillagerRole, number> {
   return {
     builder: t.strength + t.stamina,
     farmer: t.sociability + (2 - t.restfulness),
     forager: t.curiosity + t.intelligence,
+    healer: t.sociability + t.intelligence,
   };
 }
 

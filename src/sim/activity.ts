@@ -1,5 +1,6 @@
 /**
- * What a villager does now: eat, rest, shelter, wander, build, harvest or mend
+ * What a villager does now: eat, rest, shelter, wander, or work (build, harvest,
+ * scout, heal, mend)
  * (docs/BRIEF.md §3, learning to survive). How each is done is a built-in
  * skill (villager.ts); when to do which comes from what the villager has
  * learned.
@@ -40,6 +41,8 @@ import {
   GRANARY_CAPACITY,
   GRANARY_WOOD,
   HARM_TAIL_TICKS,
+  HEAL_FROM,
+  HERB_DOSES,
   HARVEST_BASKET,
   HEALTH_VALUE,
   INSTINCT_ENERGY,
@@ -70,7 +73,7 @@ import { cellAt, cellDistance } from './grid';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
 import { hungerCost } from './learning';
 import { deriveRng, nextFloat, nextInt } from './rng';
-import { abilityFor, canDo } from './skills';
+import { abilityFor, canDo, herbCure } from './skills';
 import {
   WORK_KINDS,
   type ActivityChoice,
@@ -88,8 +91,9 @@ import {
   type World,
 } from './types';
 
-/** How much a villager with this ability (strength, times skill: abilityFor) carries a trip: logs, or portions of grain. */
+/** How much a villager with this ability (strength, times skill: abilityFor) carries a trip: logs, portions of grain, or doses of herbs (as many for everyone). */
 export function loadOf(ability: number, item: Carried): number {
+  if (item === 'herbs') return HERB_DOSES;
   if (item === 'wood') return ability >= TWO_LOG_STRENGTH ? 2 : 1;
   return Math.round(HARVEST_BASKET * ability);
 }
@@ -107,11 +111,21 @@ export function createBeliefs(tick: number): Beliefs {
     mealRelief: fact(),
     mealTicks: fact(),
     mealSickness: fact(),
+    illnessCost: fact(),
+    recoverResting: fact(),
+    recoverActive: fact(),
     foodShortage: fact(),
     hungerPerTick: fact(),
     restPerTick: fact(),
     activePerTick: fact(),
-    workTicks: { buildCottage: fact(), buildGranary: fact(), harvest: fact(), scout: fact(), mend: fact() },
+    workTicks: {
+      buildCottage: fact(),
+      buildGranary: fact(),
+      harvest: fact(),
+      scout: fact(),
+      heal: fact(),
+      mend: fact(),
+    },
     helpedPerScout: fact(),
     harm: { cold: places(), storm: places() },
     sky: { since: tick, storms: 0, coldSpells: 0, clouds: 0, cloudsThenStorm: 0 },
@@ -172,7 +186,7 @@ export function learnFromTick(v: Villager, hungerChange: number, energyChange: n
   else if (!resting && v.energy > 0) observe(b.activePerTick, -energyChange);
 }
 
-/** Food eaten (and health lost to sickness from it) during the activity in progress. */
+/** Food eaten (and points of illness it brought on) during the activity in progress. */
 export function noteMealEaten(v: Villager, relief: number, sickness: number): void {
   const started = v.mind.started;
   if (!started || started.kind !== 'eat') return;
@@ -194,6 +208,14 @@ function forWatchers(world: World, v: Villager, fn: (n: Villager) => void): void
     if (cellDistance(cellAt(n.x, n.z), here) > SOCIAL_NOTICE_RADIUS * n.traits.sociability) continue;
     fn(n);
   }
+}
+
+/** It got over an illness: how much health it cost per point caught, for itself and whoever sees it well again. */
+export function learnFromIllness(world: World, v: Villager): void {
+  if (!v.sick || v.sick.caught <= 0) return;
+  const cost = v.sick.healthLost / v.sick.caught;
+  observe(v.mind.beliefs.illnessCost, cost);
+  forWatchers(world, v, (n) => observe(n.mind.beliefs.illnessCost, cost, seenWeight(n)));
 }
 
 /**
@@ -330,6 +352,10 @@ function grainWorth(world: World, v: Villager): number {
  */
 function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: number): number {
   const b = v.mind.beliefs;
+  if (kind === 'heal' && usesLoad(world, v, kind)) {
+    const next = nextPatient(world, v);
+    return next ? cellDistance(cellAt(next.x, next.z), cellAt(v.x, v.z)) / STEP_PER_TICK : 0;
+  }
   if (usesLoad(world, v, kind)) {
     const door =
       kind === 'buildCottage' ? world.terrain.plots[nextPlot(world) ?? -1]?.door : world.terrain.granary.door;
@@ -345,6 +371,8 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
     case 'rest': {
       const rate = known(b.restPerTick);
       const walk = walkHome <= REST_AT_HOME_TICKS ? walkHome : 0;
+      // Ill, it stays resting until it is well: a day, as far as the plan looks.
+      if (v.sick) return PLAN_HORIZON_TICKS;
       return rate > 0 ? walk + (RESTED_ENERGY - v.energy) / rate : PLAN_HORIZON_TICKS;
     }
     case 'shelter':
@@ -386,8 +414,11 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   const hunger = v.hunger + hungerRate * H - relief;
   const energy = clamp100(v.energy + known(b.restPerTick) * restTicks - known(b.activePerTick) * (H - restTicks));
 
-  // Health: sickness, the weather now or the storm clouds promise, and starving.
-  let health = v.health - (kind === 'eat' ? known(b.mealSickness) : 0);
+  // Health: illness, the weather now or the storm clouds promise, and starving.
+  // What is left of its illness a day from now, and what the meal may add, will cost it what a point usually has.
+  const recovered = known(b.recoverResting) * restTicks + known(b.recoverActive) * (H - restTicks);
+  const ill = Math.max(0, (v.sick?.level ?? 0) - recovered) + (kind === 'eat' ? known(b.mealSickness) : 0);
+  let health = v.health - known(b.illnessCost) * ill;
   const sky = world.sky;
   let weather: 'cold' | 'storm' | null = null;
   let from = 0;
@@ -458,6 +489,14 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     const trip = known(b.foodShortage) * known(b.mealRelief) * 0.5;
     later = trip * (1 / (1 + sites) + care(v) * known(b.helpedPerScout));
   }
+  if (kind === 'heal') {
+    // The illness its herbs would take away, the most ill first, at what a point has been seen to cost.
+    const levels = patientsFor(world, v)
+      .map((p) => ({ points: Math.min(p.sick?.level ?? 0, herbCure(v)), share: p.id === v.id ? 1 : care(v) }))
+      .sort((x, y) => y.points * y.share - x.points * x.share)
+      .slice(0, load('herbs'));
+    later = known(b.illnessCost) * levels.reduce((sum, p) => sum + p.points * p.share, 0);
+  }
   return { needs, later };
 }
 
@@ -482,6 +521,30 @@ export function freeGrain(world: World, field: number, v: Villager): number {
   return grain;
 }
 
+/**
+ * Everyone ill enough to need herbs that no other healer is on the way to, in
+ * id order, itself included. Word of who is ill gets round the village.
+ */
+export function patientsFor(world: World, v: Villager): Villager[] {
+  const taken = new Set<number>();
+  for (const o of world.villagers) if (o.alive && o.id !== v.id && o.task.kind === 'treat') taken.add(o.task.patientId);
+  return world.villagers.filter((p) => p.alive && (p.sick?.level ?? 0) >= HEAL_FROM && !taken.has(p.id));
+}
+
+/** The nearest of them. */
+export function nextPatient(world: World, v: Villager): Villager | null {
+  const here = cellAt(v.x, v.z);
+  let best: Villager | null = null;
+  let distance = Infinity;
+  for (const p of patientsFor(world, v)) {
+    const d = cellDistance(cellAt(p.x, p.z), here);
+    if (d >= distance) continue;
+    best = p;
+    distance = d;
+  }
+  return best;
+}
+
 /** The granary has room for grain. */
 function harvestPossible(world: World): boolean {
   const site = world.patches[world.granary.patchId];
@@ -494,6 +557,7 @@ function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
     if (kind === 'buildGranary') return !world.granary.built;
     if (kind === 'buildCottage') return nextPlot(world) !== null;
   }
+  if (v.carrying === 'herbs') return kind === 'heal' && patientsFor(world, v).length > 0;
   return v.carrying === 'grain' && kind === 'harvest' && harvestPossible(world);
 }
 
@@ -502,9 +566,16 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   // It can't eat when full, rest when rested, or shelter from weather that isn't there.
   const valid: ActivityKind[] = ['wander'];
   if (v.hunger >= SATED_HUNGER) valid.push('eat');
-  if (v.energy < RESTED_ENERGY) valid.push('rest');
+  if (v.energy < RESTED_ENERGY || v.sick) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
   if (canDo(world, v, 'scout')) valid.push('scout');
+  if (
+    world.healing &&
+    canDo(world, v, 'heal') &&
+    (v.carrying === 'herbs' || world.terrain.woodcuts.length > 0) &&
+    patientsFor(world, v).length > 0
+  )
+    valid.push('heal');
   if (world.building) {
     const canCut = v.carrying === 'wood' || world.terrain.woodcuts.length > 0;
     if (canCut && canDo(world, v, 'buildCottage') && nextPlot(world) !== null) valid.push('buildCottage');
@@ -532,6 +603,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   buildGranary: 'work',
   harvest: 'work',
   scout: 'work',
+  heal: 'work',
   mend: 'work',
 };
 
@@ -540,7 +612,7 @@ function ruleJob(v: Villager, valid: readonly ActivityKind[]): ActivityKind | nu
   if (v.carrying === 'wood')
     return valid.includes('buildGranary') ? 'buildGranary' : valid.includes('buildCottage') ? 'buildCottage' : null;
   if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
-  for (const kind of ['mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
+  for (const kind of ['heal', 'mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
     if (valid.includes(kind)) return kind;
   return null;
 }
@@ -552,7 +624,7 @@ function ruleChoice(world: World, v: Villager, valid: readonly ActivityKind[], c
   const bad = world.sky.kind !== 'clear';
   const scores = {
     food: v.hunger * FOOD_UTILITY_PER_HUNGER,
-    rest: (100 - v.energy) * REST_UTILITY_PER_FATIGUE * v.traits.restfulness,
+    rest: (100 - v.energy) * REST_UTILITY_PER_FATIGUE * v.traits.restfulness + (v.sick?.level ?? 0),
     shelter: bad ? SHELTER_UTILITY : 0,
     wander: WANDER_UTILITY,
     work: job ? WORK_UTILITY : 0,

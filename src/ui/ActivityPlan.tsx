@@ -19,6 +19,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   buildGranary: 'Build the granary',
   harvest: 'Harvest grain',
   scout: 'Scout for food',
+  heal: 'Heal the sick',
   mend: 'Mend the tent',
 };
 
@@ -58,11 +59,21 @@ function learnedFacts(b: Beliefs, tick: number): string[] {
     const days = b.mealTicks.mean / TICKS_PER_DAY;
     facts.push(
       `A food trip takes away about ${Math.round(b.mealRelief.mean)} hunger and takes about ${days.toFixed(1)} ${days === 1 ? 'day' : 'days'}` +
-        (b.mealSickness.mean >= 0.5 ? `, with about ${b.mealSickness.mean.toFixed(1)} health lost to sickness.` : '.'),
+        (b.mealSickness.mean >= 0.5 ? `, and brings on about ${b.mealSickness.mean.toFixed(1)} points of sickness.` : '.'),
     );
   }
   if (has(b.foodShortage))
     facts.push(`Food was gone or not found on ${Math.round(b.foodShortage.mean * 100)}% of its food choices.`);
+  if (has(b.illnessCost))
+    facts.push(`An illness costs about ${(b.illnessCost.mean * 10).toFixed(1)} health for every 10 points of sickness.`);
+  if (has(b.recoverResting) || has(b.recoverActive)) {
+    const perDay = (f: Fact) => Math.round(f.mean * TICKS_PER_DAY);
+    const parts = [
+      has(b.recoverResting) && `${perDay(b.recoverResting)} a day resting`,
+      has(b.recoverActive) && `${perDay(b.recoverActive)} up and about`,
+    ].filter(Boolean);
+    facts.push(`When it is ill, its sickness falls by about ${parts.join(' and ')}.`);
+  }
   for (const kind of ['storm', 'cold'] as const) {
     const known = (Object.keys(PLACE_WORDS) as Place[]).filter((p) => has(b.harm[kind][p]));
     if (known.length === 0) continue;

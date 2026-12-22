@@ -1,0 +1,80 @@
+/**
+ * Sickness (docs/BRIEF.md §3, learning to survive). The hardy berry and
+ * dangerous cold make a villager ill. An illness has a level (0–100) and
+ * lasts: while ill it loses health in proportion to the level and recovers
+ * none. The level falls slowly while it is up and about, faster while it
+ * rests, and at once when a healer gives it herbs. There is no contagion.
+ *
+ * What an illness costs and how much rest helps are facts villagers learn,
+ * from their own illnesses and from neighbours they see get over theirs.
+ */
+import { learnFromIllness, observe } from './activity';
+import {
+  ILLNESS_HEALTH_PER_DAY,
+  ILLNESS_RECOVERY_PER_DAY,
+  ILLNESS_REST_RECOVERY_PER_DAY,
+  RECENT_EVENTS,
+  TICKS_PER_DAY,
+} from './constants';
+import { herbCure, practise } from './skills';
+import type { IllnessCause, Villager, VillagerEvent, World } from './types';
+
+function record(v: Villager, event: VillagerEvent): void {
+  v.events.push(event);
+  if (v.events.length > RECENT_EVENTS) v.events.shift();
+}
+
+/** Makes a villager ill, or more ill, by `points`. Returns the points added (the level stops at 100). */
+export function catchIllness(world: World, v: Villager, points: number, cause: IllnessCause): number {
+  const added = Math.min(points, 100 - (v.sick?.level ?? 0));
+  if (added <= 0) return 0;
+  if (v.sick) {
+    v.sick.level += added;
+    v.sick.caught += added;
+    return added;
+  }
+  v.sick = { level: added, caught: added, healthLost: 0, since: world.tick, cause };
+  // Falling ill from food is part of the meal's own event.
+  if (cause === 'cold') record(v, { tick: world.tick, kind: 'caughtCold' });
+  return added;
+}
+
+/** One tick of being ill: health lost, and the level falling. */
+export function updateIllness(world: World, v: Villager, resting: boolean): void {
+  const sick = v.sick;
+  if (!sick) return;
+  const lost = Math.min(v.health, ((sick.level / 100) * ILLNESS_HEALTH_PER_DAY) / TICKS_PER_DAY);
+  v.health -= lost;
+  v.healthLost += lost;
+  sick.healthLost += lost;
+  v.lastHarm = 'sickness';
+  const recovery = (resting ? ILLNESS_REST_RECOVERY_PER_DAY : ILLNESS_RECOVERY_PER_DAY) / TICKS_PER_DAY;
+  const b = v.mind.beliefs;
+  observe(resting ? b.recoverResting : b.recoverActive, recovery);
+  lower(world, v, recovery);
+}
+
+function lower(world: World, v: Villager, points: number): void {
+  if (!v.sick) return;
+  v.sick.level -= points;
+  if (v.sick.level > 1e-9) return;
+  learnFromIllness(world, v);
+  record(v, { tick: world.tick, kind: 'recovered', days: (world.tick - v.sick.since) / TICKS_PER_DAY });
+  v.sick = null;
+}
+
+/** A healer gives one dose of its herbs to a sick villager, or takes it itself. */
+export function giveHerbs(world: World, healer: Villager, patient: Villager): void {
+  if (healer.carrying !== 'herbs' || !patient.sick) return;
+  healer.carryCount -= 1;
+  if (healer.carryCount <= 0) {
+    healer.carrying = null;
+    healer.carryCount = 0;
+  }
+  const points = Math.min(patient.sick.level, herbCure(healer));
+  practise(world, healer, 'healing');
+  world.illness.doses += 1;
+  if (patient.id !== healer.id) record(healer, { tick: world.tick, kind: 'gaveHerbs', patientId: patient.id });
+  record(patient, { tick: world.tick, kind: 'tookHerbs', healerId: healer.id });
+  lower(world, patient, points);
+}

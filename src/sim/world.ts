@@ -58,6 +58,8 @@ export interface WorldOptions {
   dividedWork?: boolean;
   /** Foragers tell neighbours what they know about food. Always on in the app; false only for headless comparisons. */
   news?: boolean;
+  /** Healers treat the sick. Always on in the app; false only for headless comparisons. */
+  healing?: boolean;
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
   activityPolicy?: ActivityPolicy;
   /** Start The Long Dry instead of the sandbox. */
@@ -122,6 +124,8 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     skills: options.skills ?? true,
     dividedWork: options.dividedWork ?? true,
     news: options.news ?? true,
+    healing: options.healing ?? true,
+    illness: { doses: 0 },
     streams: { claims: deriveRng(seed, 'claims'), sky },
   };
 }
@@ -234,6 +238,7 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       energy: nextRange(gen, 60, 100),
       health: 100,
       warmth: 100,
+      sick: null,
       alive: true,
       task: { kind: 'idle', untilTick: nextInt(gen, 20) },
       path: [],
@@ -296,6 +301,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     energy: 80,
     health: 100,
     warmth: 100,
+    sick: null,
     alive: true,
     task: { kind: 'idle', untilTick: world.tick },
     path: [],

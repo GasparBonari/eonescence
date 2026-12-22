@@ -3,6 +3,7 @@ import {
   CHALLENGE_SURVIVORS_NEEDED,
   ENGINE_VERSION,
   MAX_CREATED_VILLAGERS,
+  ROLES,
   TICKS_PER_DAY,
   type Sky,
 } from '../sim';
@@ -83,13 +84,16 @@ export function WorldCard() {
         <span className="stat" data-testid="population">
           <PeopleIcon /> {stats.alive} people
         </span>
+        {stats.sick > 0 && (
+          <span className="muted" data-testid="sick-count">
+            {stats.sick} ill
+          </span>
+        )}
         {lost > 0 && <span className="muted">{lost} lost</span>}
       </p>
       <p className="stat-row" data-testid="roles">
         <span className="muted">
-          {stats.roles.builder} {stats.roles.builder === 1 ? 'builder' : 'builders'} · {stats.roles.farmer}{' '}
-          {stats.roles.farmer === 1 ? 'farmer' : 'farmers'} · {stats.roles.forager}{' '}
-          {stats.roles.forager === 1 ? 'forager' : 'foragers'}
+          {ROLES.map((r) => `${stats.roles[r]}\u00a0${r}${stats.roles[r] === 1 ? '' : 's'}`).join(' · ')}
         </span>
       </p>
       <p className="stat-row" data-testid="food">

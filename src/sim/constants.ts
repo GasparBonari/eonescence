@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 18;
+export const ENGINE_VERSION = 19;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -68,7 +68,7 @@ export const PATCH_CAPACITY = 8;
 export const PATCH_REGROWTH_PER_DAY = 1.3;
 export const NOURISHING_HUNGER_RELIEF = 35;
 export const HARDY_HUNGER_RELIEF = 25;
-export const HARDY_HEALTH_LOSS = 8;
+/** Chance that a portion of the hardy berry makes a villager ill, by ILLNESS_PER_PORTION points. */
 export const HARDY_SICKNESS_CHANCE = 0.7;
 /** Regrowth multipliers during drought, by berry role. */
 export const DROUGHT_REGROWTH_NOURISHING = 0.2;
@@ -157,9 +157,31 @@ export const WARMTH_GAIN_PER_DAY = 60;
 export const TENT_STORM_PROTECTION = 0.35;
 /** Below this warmth, health falls: up to COLD_HEALTH_PER_DAY at warmth 0. */
 export const COLD_HARM_WARMTH = 30;
-export const COLD_HEALTH_PER_DAY = 60;
+export const COLD_HEALTH_PER_DAY = 40;
 /** How much of a tent a day of storm tears. */
 export const TENT_STORM_DAMAGE_PER_DAY = 0.3;
+
+// ── Sickness (0–100) ────────────────────────────────────────────────────────
+export const ILLNESS_PER_PORTION = 20;
+/** Cooling below this warmth makes a villager ill, once each time it gets that cold: most of a storm in the open. */
+export const ILLNESS_WARMTH = 10;
+export const ILLNESS_PER_CHILL = 25;
+/** Health lost a day at level 100, in proportion below. No health comes back while ill. */
+export const ILLNESS_HEALTH_PER_DAY = 25;
+/** Points an illness falls a day, up and about and resting. */
+export const ILLNESS_RECOVERY_PER_DAY = 8;
+export const ILLNESS_REST_RECOVERY_PER_DAY = 20;
+/** Felt cost of falling ill, in health a point: how a meal or a cold spell that made it ill is judged at once. */
+export const ILLNESS_FELT_COST = 0.4;
+/** Points one dose of herbs takes away; up to 1 + SKILL_BONUS times as many with practice. */
+export const HERB_CURE = 40;
+/** Doses picked a trip, and how long picking takes beside a tree. */
+export const HERB_DOSES = 3;
+export const PICK_HERBS_TICKS = TICKS_PER_DAY / 4;
+/** Healers go to anyone at least this ill. */
+export const HEAL_FROM = 10;
+/** A healer this close (cells) can give herbs. */
+export const HEAL_REACH = 1.5;
 
 // ── What to do: learned facts and a plan (docs/BRIEF.md §3, learning to survive)
 /** The plan looks this far ahead for needs. */

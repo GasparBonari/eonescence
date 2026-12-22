@@ -19,7 +19,9 @@ import {
   PERCEPTION_RADIUS,
   RECENT_EVENTS,
   RECHECK_AFTER_TICKS,
+  HEAL_REACH,
   MEND_TICKS,
+  PICK_HERBS_TICKS,
   RECOVERY_MAX_HUNGER,
   REST_AT_HOME_MAX_STEPS,
   RESTED_ENERGY,
@@ -37,13 +39,14 @@ import {
   freeGrain,
   isDecisionPoint,
   learnFromTick,
-  learnFromWeather,
   loadOf,
+  nextPatient,
   noteMealEaten,
 } from './activity';
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
 import { eat } from './food';
+import { giveHerbs, updateIllness } from './illness';
 import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { findPath } from './pathfinding';
@@ -104,19 +107,19 @@ export function updateNeeds(world: World, v: Villager): void {
   v.energy = clamp100(v.energy + energyChange / TICKS_PER_DAY);
   learnFromTick(v, v.hunger - hungerBefore, v.energy - energyBefore, resting);
 
+  // Before the rest, so that starving or freezing while ill is named as the cause of death.
+  updateIllness(world, v, resting);
   if (v.hunger >= STARVING_HUNGER) {
     if (!wasStarving) record(v, { tick: world.tick, kind: 'starving' });
     const lost = Math.min(v.health, STARVATION_HEALTH_PER_DAY / TICKS_PER_DAY);
     v.health -= lost;
     noteHealthLost(v, lost);
     v.lastHarm = 'starvation';
-  } else if (v.hunger < RECOVERY_MAX_HUNGER) {
+  } else if (v.hunger < RECOVERY_MAX_HUNGER && !v.sick) {
     v.health = clamp100(v.health + HEALTH_RECOVERY_PER_DAY / TICKS_PER_DAY);
   }
   // Cold harm counts toward the villager's total, not toward what it chose to eat.
-  const cold = updateWarmth(world, v);
-  v.healthLost += cold;
-  learnFromWeather(world, v, cold);
+  updateWarmth(world, v);
   if (v.health <= 0) die(world, v);
 }
 
@@ -259,6 +262,9 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
       return kind === 'scout';
     case 'mend':
       return kind === 'mend';
+    case 'pickHerbs':
+    case 'treat':
+      return kind === 'heal';
     default:
       return false;
   }
@@ -301,6 +307,10 @@ export function decide(world: World, v: Villager): void {
   }
 
   // Carrying on: the task already serves the activity.
+  if (v.task.kind === 'treat' && kind === 'heal') {
+    followPatient(world, v);
+    return;
+  }
   if (taskBelongsTo(v, kind)) return;
   if (kind === 'wander' && v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
 
@@ -618,6 +628,57 @@ function startChop(world: World, v: Villager): boolean {
   return true;
 }
 
+/** Herbs grow beside the trees, where wood is cut. */
+function startPickHerbs(world: World, v: Villager): boolean {
+  const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
+  if (!route) return false;
+  const untilTick = route.path.length === 0 ? world.tick + PICK_HERBS_TICKS : null;
+  v.task = { kind: 'pickHerbs', destination: route.spot, untilTick };
+  setRoute(v, route.path);
+  return true;
+}
+
+/** Takes its herbs to the nearest villager who needs them. */
+function startTreat(world: World, v: Villager): boolean {
+  const patient = nextPatient(world, v);
+  if (!patient) return false;
+  const destination = currentCell(patient);
+  const path = findPath(world.terrain.cells, currentCell(v), destination);
+  if (!path) return false;
+  v.task = { kind: 'treat', patientId: patient.id, destination };
+  setRoute(v, path);
+  if (cellDistance(destination, currentCell(v)) <= HEAL_REACH) treat(world, v, patient);
+  return true;
+}
+
+function treat(world: World, v: Villager, patient: Villager): void {
+  takeBreak(world, v);
+  giveHerbs(world, v, patient);
+}
+
+/** On the way to a patient: gives the herbs once close, follows if it moved, and stops if it no longer needs them. */
+function followPatient(world: World, v: Villager): void {
+  if (v.task.kind !== 'treat') return;
+  const patient = world.villagers[v.task.patientId];
+  if (!patient?.alive || !patient.sick) {
+    takeBreak(world, v);
+    return;
+  }
+  const there = currentCell(patient);
+  if (cellDistance(there, currentCell(v)) <= HEAL_REACH) {
+    treat(world, v, patient);
+    return;
+  }
+  if (there === v.task.destination && isWalking(v)) return;
+  const path = findPath(world.terrain.cells, currentCell(v), there);
+  if (!path) {
+    takeBreak(world, v);
+    return;
+  }
+  v.task.destination = there;
+  setRoute(v, path);
+}
+
 /** The nearest field with ripe grain. */
 function startHarvest(world: World, v: Villager): boolean {
   const here = currentCell(v);
@@ -645,11 +706,14 @@ export function startWork(world: World, v: Villager, kind: ActivityKind): void {
   let started = false;
   if (kind === 'buildGranary' || kind === 'buildCottage') {
     const plot = kind === 'buildGranary' ? null : nextPlot(world);
-    if (v.carrying === 'grain') dropCarried(v);
+    if (v.carrying !== null && v.carrying !== 'wood') dropCarried(v);
     if (v.carrying === 'wood') started = (kind === 'buildGranary' || plot !== null) && startDelivery(world, v, plot);
     else started = startChop(world, v);
+  } else if (kind === 'heal') {
+    if (v.carrying !== null && v.carrying !== 'herbs') dropCarried(v);
+    started = v.carrying === 'herbs' ? startTreat(world, v) : startPickHerbs(world, v);
   } else if (kind === 'harvest') {
-    if (v.carrying === 'wood') dropCarried(v);
+    if (v.carrying !== null && v.carrying !== 'grain') dropCarried(v);
     started = v.carrying === 'grain' ? startDelivery(world, v, null) : startHarvest(world, v);
   }
   if (started) return;
@@ -775,6 +839,12 @@ function arrive(world: World, v: Villager): void {
     case 'mend':
       v.task.untilTick = world.tick + MEND_TICKS;
       break;
+    case 'pickHerbs':
+      v.task.untilTick = world.tick + PICK_HERBS_TICKS;
+      break;
+    case 'treat':
+      followPatient(world, v);
+      break;
     case 'chop':
       v.task.untilTick = world.tick + workTicks(v, 'building', CUT_WOOD_TICKS);
       break;
@@ -835,8 +905,8 @@ export function resolveClaims(world: World): void {
       if (patch.kind === 'granary') world.granary.eaten += 1;
       const food = patch.kind === 'granary' ? 'grain' : patch.kind;
       const effect = eat(world, v, food);
-      noteMeal(v, food, effect.healthLost);
-      noteMealEaten(v, effect.hungerRelief, effect.healthLost);
+      noteMeal(v, food, effect.illness);
+      noteMealEaten(v, effect.hungerRelief, effect.illness);
       record(v, {
         tick: world.tick,
         kind: 'ate',
@@ -847,7 +917,6 @@ export function resolveClaims(world: World): void {
       });
       remember(world, v, patch);
       v.task = { kind: 'eat', patchId: patch.id, untilTick: world.tick + EAT_TICKS };
-      if (v.health <= 0) die(world, v);
     } else {
       // Someone else took the last portion. Mid-meal, what was eaten still counts.
       if (v.task.secondHelping) {
@@ -868,9 +937,9 @@ export function resolveClaims(world: World): void {
  * claims another portion from the same food (through resolveClaims next tick).
  */
 export function finishTimedTasks(world: World, v: Villager): void {
-  // Rested, or the bad weather over: the activity is done.
+  // Rested (and well), or the bad weather over: the activity is done.
   if (
-    (v.task.kind === 'rest' && v.task.resting && v.energy >= RESTED_ENERGY) ||
+    (v.task.kind === 'rest' && v.task.resting && v.energy >= RESTED_ENERGY && !v.sick) ||
     (v.task.kind === 'shelter' &&
       v.task.inside &&
       world.sky.kind === 'clear' &&
@@ -884,6 +953,13 @@ export function finishTimedTasks(world: World, v: Villager): void {
     const home = homeOf(world, v);
     if (home?.kind === 'tent') home.condition = 1;
     record(v, { tick: world.tick, kind: 'mended' });
+    takeBreak(world, v);
+    return;
+  }
+  if (v.task.kind === 'pickHerbs') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    v.carrying = 'herbs';
+    v.carryCount = loadOf(1, 'herbs');
     takeBreak(world, v);
     return;
   }

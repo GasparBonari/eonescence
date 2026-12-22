@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 17 · 2026-12-22. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 18 · 2026-12-22. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -66,7 +66,7 @@ Start with two visually distinct berry types, **amber** and **violet**. One is n
 | Property | Nourishing berry | Hardy berry |
 |---|---|---|
 | Hunger reduced per portion | 35 | 25 |
-| Health effect | None | −8 health on 70% of portions, otherwise none |
+| Health effect | None | Makes the villager ill on 70% of portions (20 points of sickness; revision 18, before that −8 health at once) |
 | Regrowth during drought | 20% of normal | 80% of normal |
 
 The hardy berry sickens most of the time, not every time, so preferences form over several meals rather than one bite. During a drought nourishing food becomes scarce while the hardy berry stays plentiful. A villager who learned to avoid it must then weigh sickness against hunger. This is what connects the drought, the visitor's food drops and the learning: well-placed drops decide whether villagers must eat what they learned to avoid.
@@ -103,7 +103,7 @@ The learner is a **contextual bandit** whose values come from a **small neural n
 | Network | One hidden layer of 8 ReLU units, one output per action: the value of that action, in reward points. Hidden weights start small and random from the villager's own seeded stream; output weights start at zero, so every value starts at exactly 0. Plain arrays in the world state; only +, × and max, so it stays deterministic. |
 | Actions | Seek amber, seek violet or explore. Mask berry choices that are neither reachable nor remembered. Explore is always valid. Built so further actions (gathering, building) can be added as outputs. |
 | Choice | With probability 0.1 explore among valid choices, otherwise choose the highest value. Break ties with the agent's seeded random stream. |
-| Reward | Measured from the villager's needs between decision and resolution: hunger cost removed − 1 × health lost, from sickness and starvation alike. Hunger costs 0.2 a point, and 1 a point above 50, where health stops recovering. A failed trip adds −1. Apply once, on resolution. |
+| Reward | Measured from the villager's needs between decision and resolution: hunger cost removed − 1 × health lost to starvation − 0.4 × points of sickness caught (revision 18: sickness costs its health over days, so it is judged when caught). Hunger costs 0.2 a point, and 1 a point above 50, where health stops recovering. A failed trip adds −1. Apply once, on resolution. |
 | Update | One step of stochastic gradient descent on (value − reward)², for the action taken, from the senses at the moment of choosing: rate 0.1 for its own meals, 0.05 for a neighbour's meal seen (trained on the neighbour's senses and reward). |
 
 Explain every value from real numbers: with the hidden units that are active, a value is exactly a baseline plus one part per sense, and the inspector shows the largest parts.
@@ -126,7 +126,7 @@ Until revision 13 villagers learned one thing, where to go for food, and fixed r
 | Instincts | A small set of hard instincts stays as a safety net while learning, for example starving → eat and collapsing → sleep. The interface labels them as instinct, never as learned. Everything else is learned. |
 | A plan that grows | The plan scores one option at a time ("how good would doing X be now?") from the facts that bear on it, so a new activity needs the facts it depends on and what it does to needs, not a new learner. |
 | Materials and buildings | A shared village stockpile, not personal inventories. The world offers building plots (shelter, granary, fire pit); villagers learn whether contributing pays. A store is shared by the whole village: anyone hungry may eat from the granary, whoever built or filled it (revision 17). Choosing where to build may come later. |
-| Roles | Every villager has a role for life from its traits, and only that role can do its work (revision 17; until then roles emerged and were never assigned). **Builders** (strength, stamina) cut wood and build; **farmers** (sociability, little need for rest) harvest; **foragers** (curiosity, intelligence) scout for food and tell awake neighbours which bushes they know are empty or full again, or where food is if they know of none. Everyone finds food, rests, shelters and mends its own tent. When to do its work stays each villager's own plan. Practice makes builders and farmers better at their work (revision 16). The panel shows the role, why it fits and what the villager has done with it. |
+| Roles | Every villager has a role for life from its traits, and only that role can do its work (revision 17; until then roles emerged and were never assigned). **Builders** (strength, stamina) cut wood and build; **farmers** (sociability, little need for rest) harvest; **foragers** (curiosity, intelligence) scout for food and tell awake neighbours which bushes they know are empty or full again, or where food is if they know of none; **healers** (sociability, intelligence; revision 18) pick herbs and treat the sick. Everyone finds food, rests, shelters and mends its own tent. When to do its work stays each villager's own plan. Practice makes builders, farmers and healers better at their work (revision 16). The panel shows the role, why it fits and what the villager has done with it. |
 | New challenges | Each one adds a **need**, a **threat** to it and a **remedy** villagers can learn. Threats must really hurt and remedies really help, or there is nothing to learn. |
 | Honesty | Every learned behaviour is measured in the headless comparison against random choice and against a simple rule, and reported as it comes out, failures included. If villagers don't learn something, tune the world so the lesson is learnable and report that; never fake it. The panel explains each choice from real numbers ("chose to gather wood; in the last storm she lost 18 health in the open"). |
 
@@ -143,6 +143,8 @@ Until revision 13 villagers learned one thing, where to go for food, and fixed r
 | Models | Our own low-poly tent (no external asset); cottages use the existing cottage models. |
 
 Proved headless in section 8 of the learning comparison report: learning villagers against random and rule-based ones, with cottages built, deaths by cause and time outside during storms. The Long Dry was rebalanced (goal back to 40). Results and tuning are in DECISIONS.md, 2026-12-21.
+
+**Second slice — sickness (built in revision 18).** A **threat** to health that lasts, with two **remedies**. Bad berries and nearly freezing make a villager ill, on a scale of 0 to 100. While ill it loses health in proportion and regains none. The level falls slowly, faster with rest, and at once with herbs, which only healers can pick and give. It does not spread. What an illness costs and how much rest helps are learned. Measured with and without healers in section 10 of the learning comparison report. Left for later: contagion, and herbs that run out.
 
 **Inspect example** — “Mira's hunger is high. No nourishing berries are within reach or memory. Violet made her ill in 3 of her last 4 meals, but her network values violet at +0.8 against −2.1 for exploring, mostly from her hunger (+1.9). She chose violet. Afterwards: violet, +0.8 → +1.3.” Generate this from real events and scores. Show exploration explicitly when it occurs. Let visitors see the old and new value after an update. This first version learns food preferences. Trade, friendships and settlement building require further mechanics.
 

@@ -6,6 +6,7 @@ import {
   ACTIVITY_CODES,
   CARRY_CODES,
   CARRY_CODE_STEP,
+  SICK_CODE,
   EXPERIMENT_TICKS,
   FORAGE_ACTIONS,
   TICKS_PER_DAY,
@@ -89,7 +90,10 @@ function activityOf(w: World, v: Villager): Activity {
   if (v.pathIndex < v.path.length) return 'walking';
   if (v.task.kind === 'eat') return 'eating';
   if (v.task.kind === 'rest' && v.task.resting) return 'resting';
-  if ((v.task.kind === 'chop' || v.task.kind === 'harvest' || v.task.kind === 'mend') && v.task.untilTick != null)
+  if (
+    (v.task.kind === 'chop' || v.task.kind === 'harvest' || v.task.kind === 'mend' || v.task.kind === 'pickHerbs') &&
+    v.task.untilTick != null
+  )
     return 'working';
   return 'standing';
 }
@@ -124,6 +128,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     task: v.task,
     route: v.path.slice(v.pathIndex),
     warmth: v.warmth,
+    sick: v.sick,
     home: home ? { kind: home.kind, condition: home.condition } : null,
     place: placeOf(w, v),
     skills: v.skills,
@@ -160,7 +165,10 @@ function packPositions(w: World): Float32Array {
     const o = v.id * SNAPSHOT_STRIDE;
     positions[o] = v.x;
     positions[o + 1] = v.z;
-    positions[o + 2] = ACTIVITY_CODES[activityOf(w, v)] + (v.carrying ? CARRY_CODE_STEP * CARRY_CODES[v.carrying] : 0);
+    positions[o + 2] =
+      ACTIVITY_CODES[activityOf(w, v)] +
+      (v.carrying ? CARRY_CODE_STEP * CARRY_CODES[v.carrying] : 0) +
+      (v.alive && v.sick ? SICK_CODE : 0);
   }
   return positions;
 }
