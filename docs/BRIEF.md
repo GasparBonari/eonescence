@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 19 · 2026-12-22. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 20 · 2026-12-22. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -79,7 +79,7 @@ The first material, the first crop and the first working building. The player ne
 |---|---|
 | Granary site | Each world has one plot near the plaza, marked from the start. The granary needs 20 logs. |
 | Work | A fourth goal next to food, rest and wander, scored by a fixed utility (40, above wandering's 35) whenever there is work a villager can do. Fed, rested villagers work instead of strolling, and keep at it like any other goal. |
-| Which work | Fixed order: deliver what it carries; cut wood while the granary is unbuilt; once built, harvest ripe grain while the granary has room (40 grain). |
+| Which work | Fixed order: deliver what it carries; cut wood while the granary is unbuilt; once built, harvest ripe grain while the granary has room (120 grain; 40 until revision 20). |
 | Cutting wood | Walk to a free spot next to a tree, cut for half a day, carry one log to the plot. Trees are not used up. |
 | Grain | The wheat fields start ripe (12 grain each) and ripen 2 more a day each, up to 12; nothing ripens in a drought. Grain is not eaten in the field: a villager harvests up to 4 at a time and carries them to the granary. |
 | Eating from the granary | A new learned option next to amber, violet and explore. Anyone may eat from it (revision 17; contributors only from revision 14 to 16). It is valid when a villager is hungry (60+) and last saw, or heard of, grain in the granary, so the store is kept for need. Grain is nourishing and relieves 30 hunger, between the hardy berry (25) and the nourishing one (35). An empty granary is not rechecked until the villager sees grain in it again. Two new senses: how near the granary is and whether it had grain when last seen. |
@@ -146,7 +146,7 @@ Proved headless in section 8 of the learning comparison report: learning village
 
 **Second slice — sickness (built in revision 18).** A **threat** to health that lasts, with two **remedies**. Bad berries and nearly freezing make a villager ill, on a scale of 0 to 100. While ill it loses health in proportion and regains none. The level falls slowly, faster with rest, and at once with herbs, which only healers can pick and give. It does not spread. What an illness costs and how much rest helps are learned. Measured with and without healers in section 10 of the learning comparison report. Left for later: contagion, and herbs that run out.
 
-**Third slice — seasons (first step built in revision 19).** Spring, summer, autumn and winter last 30 days each, starting in spring. Each sets how fast berries and grain grow, how often storms come and how long a cold spell lasts; winter is the **threat**: half the berries, no grain, cold for days. It should be hard but survivable. Villagers are not told that winter is coming. The Long Dry is played entirely in summer. Measured over a year in section 11 of the learning comparison report. Next steps, in order: a bigger granary and learning to prepare for winter; firewood and a campfire; births.
+**Third slice — seasons (first step built in revision 19).** Spring, summer, autumn and winter last 30 days each, starting in spring. Each sets how fast berries and grain grow, how often storms come and how long a cold spell lasts; winter is the **threat**: half the berries, no grain, cold for days. It should be hard but survivable. Villagers see how much food grows in each season and remember it. **Second step (revision 20):** a few settlers are elders who remember a year lived before and warn their neighbours when a leaner season is coming; the others learn it by living through one. Who knows a lean season is coming values stored grain more. The granary holds 120 portions. The Long Dry is played entirely in summer. Measured over a year in section 11 of the learning comparison report. Elders are measured against none, and against everyone remembering, in reports/elders.md. Next steps, in order: firewood and a campfire; births.
 
 **Inspect example** — “Mira's hunger is high. No nourishing berries are within reach or memory. Violet made her ill in 3 of her last 4 meals, but her network values violet at +0.8 against −2.1 for exploring, mostly from her hunger (+1.9). She chose violet. Afterwards: violet, +0.8 → +1.3.” Generate this from real events and scores. Show exploration explicitly when it occurs. Let visitors see the old and new value after an update. This first version learns food preferences. Trade, friendships and settlement building require further mechanics.
 

@@ -2,6 +2,34 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 30: elders and a bigger granary ✅
+
+**Done** (details in DECISIONS.md, brief revision 20, engine version 21)
+
+- Every villager sees each day how much food is growing and remembers it by season. Whoever knows a leaner season is coming counts stored grain as worth more.
+- Five of the 50 settlers are elders, with grey hair. They arrive remembering a year. In summer and autumn they warn the neighbours near them, who believe it halfway.
+- The granary holds 120 portions (was 40), with up to 12 sacks at its door.
+- The villager panel says who is an elder and what each villager knows of the seasons, and lists the warning among its events. How it learns explains elders with the measured result.
+- `npm run elders`: no elders, five, or everyone remembering, over two years ([report](reports/elders.md)).
+
+**Verified**
+
+- Typecheck, lint and 137 unit tests (6 new) pass, the tests with `npx vitest run --maxWorkers=4`. With all cores, as `npm run check` runs them, 5 tests timed out at their 5-second limit: the laptop was hot and had slowed its processor to about 1.2 GHz. The previous commit's suite failed the same way at that moment.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 20 of 21 passed in the full run. The Compare worlds test failed: it allowed the village 60 ticks and saw 100. The village does wait (a 12-second stay moved it no more than a 2-second one), but the buttons take 10 to 13 seconds to respond in software 3D here, as they did before this session. The test now measures the time spent outside the comparison instead of assuming it; it then passed 3 of 3 alone. The full run was not repeated after that.
+- `npm run elders`: with elders the granary holds 83 portions as the first winter begins, against 49 without. Alive after it: 33.4 against 32.5 (better in 11 worlds, worse in 7). After the second: 29.4 against 27.9 (12 and 6). **Within chance.** Everyone remembering does no better than five elders.
+- `npm run compare`: 33.4 alive after a year (was 29.0). After 30 days: 46.1 (was 46.9). Builders survive less than before: 84.2% (was 87.5%).
+- `npm run balance`: The Long Dry got easier: 5, 16 and 19 of 20 wins without help, with random play and with the sensible plan (was 1, 16, 19).
+- Screenshots of an elder, a warned villager and a village with its granary, on days 61 and 86 (autumn), at 1440×900 (headless Chrome), no page errors. These are villages that lived to that day.
+
+**Known issues / notes**
+
+- Most of the gain comes from the bigger granary, not from the warning.
+- Without elders a village learns by itself: it stores 49 portions before its first winter and 105 before its second.
+- Grain is left at the end of winter while a few still starve, so reaching the store is now a limit.
+- The Long Dry is too easy: 5 of 20 now win by doing nothing. The user decided to update or replace it later (ROADMAP, Rework the challenge); the goal stays at 40 until then.
+
+**Next:** firewood and a campfire, then births (parents could pass on what they know). Drawing speed is still open.
+
 ## 2026-12-22 · Session 29: seasons ✅
 
 **Done** (details in DECISIONS.md, brief revision 19, engine version 20)

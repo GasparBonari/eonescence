@@ -136,6 +136,8 @@ export function eventText(
       return e.empty
         ? `Heard from ${nameOf(e.neighbourId)} that ${e.food === 'granary' ? 'the granary is empty' : `the ${foodName(e.food)} ${where} are gone`}`
         : `Heard from ${nameOf(e.neighbourId)} that ${e.food === 'granary' ? 'the granary has grain' : e.food === 'drop' ? `there is a food drop ${where}` : `there are ${foodName(e.food)} ${where}`}`;
+    case 'toldSeason':
+      return `Heard from ${nameOf(e.neighbourId)}, an elder, that less food grows in ${e.season}`;
     case 'delivered':
       return e.item === 'wood'
         ? `Brought ${plural(e.count, 'log', 'logs')} to ${e.to === 'cottage' ? 'a cottage plot' : 'the granary'}`

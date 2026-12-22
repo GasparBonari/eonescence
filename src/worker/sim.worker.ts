@@ -98,8 +98,8 @@ function activityOf(w: World, v: Villager): Activity {
   return 'standing';
 }
 
-function villagerInfo({ id, name, clothing, hair, traits, role, created }: Villager): VillagerInfo {
-  return { id, name, clothing, hair, traits: { ...traits }, role, created };
+function villagerInfo({ id, name, clothing, hair, traits, role, created, elder }: Villager): VillagerInfo {
+  return { id, name, clothing, hair, traits: { ...traits }, role, created, elder };
 }
 
 function patchInfo(w: World, id: number): PatchInfo {

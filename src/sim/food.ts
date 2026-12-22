@@ -9,12 +9,13 @@ import {
   ILLNESS_PER_PORTION,
   NOURISHING_HUNGER_RELIEF,
   PATCH_REGROWTH_PER_DAY,
+  SEASON_RULES,
   TICKS_PER_DAY,
 } from './constants';
 import { catchIllness } from './illness';
 import { nextFloat } from './rng';
 import { seasonRules } from './seasons';
-import type { BerryColour, BerryRole, FoodKind, Villager, World } from './types';
+import type { BerryColour, BerryRole, FoodKind, Season, Villager, World } from './types';
 
 /** Food drops and grain are always nourishing. */
 export function roleOf(world: World, kind: FoodKind): BerryRole {
@@ -43,6 +44,22 @@ export function regrowthMultiplier(world: World, colour: BerryColour): number {
   const { berries } = seasonRules(world);
   if (world.weather === 'normal') return berries;
   return berries * (world.roles[colour] === 'nourishing' ? DROUGHT_REGROWTH_NOURISHING : DROUGHT_REGROWTH_HARDY);
+}
+
+/** Portions of food growing a day on every bush and field with room for it. */
+export function foodGrowth(world: World): number {
+  let portions = world.weather === 'drought' ? 0 : world.fields.length * FIELD_GRAIN_PER_DAY * seasonRules(world).grain;
+  for (const patch of world.patches)
+    if (patch.kind === 'amber' || patch.kind === 'violet')
+      portions += PATCH_REGROWTH_PER_DAY * regrowthMultiplier(world, patch.kind);
+  return portions;
+}
+
+/** The same in each season of a normal year, for `bushes` bushes and `fields` fields: what elders remember. */
+export function yearGrowth(bushes: number, fields: number): Record<Season, number> {
+  const of = (s: Season) =>
+    bushes * PATCH_REGROWTH_PER_DAY * SEASON_RULES[s].berries + fields * FIELD_GRAIN_PER_DAY * SEASON_RULES[s].grain;
+  return { spring: of('spring'), summer: of('summer'), autumn: of('autumn'), winter: of('winter') };
 }
 
 export function regrowPatches(world: World): void {

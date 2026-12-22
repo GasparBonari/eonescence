@@ -53,6 +53,7 @@ import {
   REST_UTILITY_PER_FATIGUE,
   RESTED_ENERGY,
   SATED_HUNGER,
+  SEASON_DAYS,
   SEEN_WEIGHT,
   SHELTER_UTILITY,
   SOCIAL_NOTICE_RADIUS,
@@ -70,11 +71,14 @@ import {
   WORK_UTILITY,
 } from './constants';
 import { cellAt, cellDistance } from './grid';
+import { foodGrowth } from './food';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
 import { hungerCost } from './learning';
 import { deriveRng, nextFloat, nextInt } from './rng';
+import { comingSeason, seasonOf } from './seasons';
 import { abilityFor, canDo, herbCure } from './skills';
 import {
+  SEASONS,
   WORK_KINDS,
   type ActivityChoice,
   type ActivityKind,
@@ -83,6 +87,7 @@ import {
   type Carried,
   type Fact,
   type Mind,
+  type Season,
   type Place,
   type PlanValue,
   type Sky,
@@ -115,6 +120,7 @@ export function createBeliefs(tick: number): Beliefs {
     recoverResting: fact(),
     recoverActive: fact(),
     foodShortage: fact(),
+    seasonGrowth: { spring: fact(), summer: fact(), autumn: fact(), winter: fact() },
     hungerPerTick: fact(),
     restPerTick: fact(),
     activePerTick: fact(),
@@ -132,11 +138,18 @@ export function createBeliefs(tick: number): Beliefs {
   };
 }
 
-export function createMind(seed: string, id: number, tick = 0): Mind {
+/** An elder's beliefs: like anyone's, but it remembers how much food grows in each season, as firmly as one lived through. */
+function createElderBeliefs(tick: number, growth: Record<Season, number>): Beliefs {
+  const b = createBeliefs(tick);
+  for (const season of SEASONS) b.seasonGrowth[season] = { count: FACT_MEMORY, mean: growth[season] };
+  return b;
+}
+
+export function createMind(seed: string, id: number, tick = 0, remembered?: Record<Season, number>): Mind {
   return {
     current: null,
     lastChoice: null,
-    beliefs: createBeliefs(tick),
+    beliefs: remembered ? createElderBeliefs(tick, remembered) : createBeliefs(tick),
     started: null,
     spell: null,
     rng: deriveRng(seed, `activities/${id}`),
@@ -197,6 +210,13 @@ export function noteMealEaten(v: Villager, relief: number, sickness: number): vo
 /** A food choice resolved: it came to nothing, or it didn't. */
 export function noteFoodOutcome(v: Villager, failed: boolean): void {
   observe(v.mind.beliefs.foodShortage, failed ? 1 : 0);
+}
+
+/** Once a day everyone sees how much food is growing, whatever the season and the rain make of it. */
+export function learnFromDay(world: World): void {
+  if (world.tick % TICKS_PER_DAY !== 0) return;
+  const growth = foodGrowth(world);
+  for (const v of world.villagers) if (v.alive) observe(v.mind.beliefs.seasonGrowth[seasonOf(world)], growth);
 }
 
 /** Awake villagers outside within sight of `v` (SOCIAL_NOTICE_RADIUS × their sociability), in id order. */
@@ -338,6 +358,14 @@ function care(v: Villager): number {
   return VILLAGE_SHARE * v.traits.sociability;
 }
 
+/** Portions the village will lack over the coming season against one like the present, by what it knows: 0 if it knows nothing of it. */
+function comingLack(world: World, v: Villager): number {
+  const growth = v.mind.beliefs.seasonGrowth;
+  const coming = growth[comingSeason(world)];
+  if (coming.count === 0) return 0;
+  return Math.max(0, known(growth[seasonOf(world)]) - coming.mean) * SEASON_DAYS;
+}
+
 /**
  * Points one portion of stored grain is worth to this villager: hunger
  * relieved when food runs short. The granary feeds everyone, so its own share
@@ -346,7 +374,10 @@ function care(v: Villager): number {
 function grainWorth(world: World, v: Villager): number {
   let n = 0;
   for (const x of world.villagers) if (x.alive) n += 1;
-  const shortage = known(v.mind.beliefs.foodShortage);
+  const usual = known(v.mind.beliefs.foodShortage);
+  // Grain keeps, so it also counts what the coming season will lack, if it knows of one.
+  const now = known(v.mind.beliefs.seasonGrowth[seasonOf(world)]);
+  const shortage = now > 0 ? 1 - (1 - usual) * (1 - comingLack(world, v) / (now * SEASON_DAYS)) : usual;
   // Hunger costs 0.2–1 point a point; grain is eaten by the hungry, so about halfway.
   return GRAIN_HUNGER_RELIEF * 0.5 * shortage * ((1 + care(v) * (n - 1)) / n);
 }
@@ -482,9 +513,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   } else if (kind === 'buildGranary') {
     later = (grainWorth(world, v) * GRANARY_CAPACITY * load('wood')) / GRANARY_WOOD;
   } else if (kind === 'harvest') {
-    // The fuller the granary, the less another portion is likely to be eaten.
+    // The fuller the granary, the less another portion is likely to be eaten, unless a lean season will need it all.
     const site = world.patches[world.granary.patchId];
-    const room = site ? 1 - site.portions / site.capacity : 0;
+    const room = !site ? 0 : site.portions < comingLack(world, v) ? 1 : 1 - site.portions / site.capacity;
     later = grainWorth(world, v) * load('grain') * room;
   } else if (kind === 'scout') {
     // Knowing where food is saves a trip that comes to nothing. For itself, one more site matters less the more it

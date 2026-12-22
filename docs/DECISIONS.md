@@ -2,6 +2,22 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-22 · Elders and a bigger granary (brief revision 20, engine version 21)
+
+The user's choice: some settlers remember winter and tell the others, rather than everyone knowing or nobody.
+
+| Decision                                                                                                                                                                                                                    | Reason                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What a villager knows of a season is **how much food grows in it a day**, seen daily, told or remembered.                                                                                                                   | Measured first: failed food trips are as common in autumn (56%) as in winter (57%), and hunger per villager looks milder in a deadly winter because fewer are left. Growth tells the seasons apart (24, 22, 17 and 9 portions a day) and says why to store. |
+| Stored grain is worth more when the coming season is known to grow less: food is taken to be missing more often in proportion, and a full granary no longer counts as enough while it holds less than what will be lacking. | The plan's own rule, fed with one more fact. It looks one season ahead.                                                                                                                                                                                     |
+| 5 elders of 50, drawn from their own random stream. They remember a normal year of this place.                                                                                                                              | "A few". It is given to them, and the panel and How it learns say so.                                                                                                                                                                                       |
+| They warn only of a season growing less than 90% of the present one, and only who knows nothing of it. The listener moves halfway from what it sees now.                                                                    | One warning is enough; living through the season then takes over.                                                                                                                                                                                           |
+| Granary 40 → 120 portions, for the same 20 logs.                                                                                                                                                                            | 40 fed the village for about four days. On 16 dev worlds with elders, 80, 120 and 160 left 31.9, 31.5 and 30.8 alive after winter: no real difference. 120 leaves room for what elders make villages store.                                                 |
+
+**Dev worlds** (alive after the first winter): 16 worlds, 30.8 with no elders, 31.5 with five, 33.2 if everyone remembers; 24 other worlds, 30.8, 32.5, 31.9. The report's 20 seeds give 32.5, 33.4, 33.3. Always in the elders' favour, never beyond chance.
+
+**The Long Dry** has elders and the bigger granary too. It is easier without help (5 of 20 wins, was 1). The goal stays at 40 until the user decides.
+
 ## 2026-12-22 · Seasons (brief revision 19, engine version 20)
 
 The user's choices: seasons that last many days, 30 each, built in steps (calendar first; then a bigger granary and preparing for winter; firewood; births).

@@ -3,6 +3,7 @@ import {
   FIELD_CAPACITY,
   GRANARY_CAPACITY,
   DECISION_INTERVAL_TICKS,
+  ELDER_COUNT,
   ENGINE_VERSION,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
@@ -19,6 +20,7 @@ import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
 import { createChallenge } from './challenge';
+import { yearGrowth } from './food';
 import { createLearning } from './learning';
 import { createMind } from './activity';
 import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
@@ -64,6 +66,8 @@ export interface WorldOptions {
   healing?: boolean;
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
   activityPolicy?: ActivityPolicy;
+  /** How many settlers are elders. ELDER_COUNT in the app; other numbers only for headless comparisons. */
+  elders?: number;
   /** Start The Long Dry instead of the sandbox. It is played in summer. */
   challenge?: boolean;
   /** The season day 1 begins. Spring in the sandbox; headless comparisons of The Long Dry's weather start in summer. */
@@ -82,7 +86,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   } as const;
   const patches = placePatches(terrain, gen);
   const homes = createHomes(terrain);
-  const villagers = createVillagers(seed, terrain, patches, gen);
+  const villagers = createVillagers(seed, terrain, patches, gen, options.elders ?? ELDER_COUNT);
   // The granary's food site comes after the berry bushes; inactive until built.
   const granaryPatch = patches.length;
   patches.push({
@@ -193,7 +197,13 @@ function randomWalkableNear(terrain: Terrain, centre: number, radius: number, rn
   return centre;
 }
 
-function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], gen: RngState): Villager[] {
+function createVillagers(
+  seed: string,
+  terrain: Terrain,
+  patches: FoodPatch[],
+  gen: RngState,
+  elders: number,
+): Villager[] {
   const villagers: Villager[] = [];
   // Stamina, sociability and restfulness have their own stream, so adding them left the world's layout as it was.
   const traits = deriveRng(seed, 'traits');
@@ -201,6 +211,9 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
   const abilities = deriveRng(seed, 'abilities');
   // Sites each settler scouted on the way in: their own stream, so the rest of the world is drawn as before.
   const scouting = deriveRng(seed, 'scouting');
+  // Who is an elder: their own stream too. They remember years like the ones here.
+  const remembered = yearGrowth(patches.length, terrain.fields.length);
+  const elderIds = pickElders(deriveRng(seed, 'elders'), elders);
   for (let id = 0; id < VILLAGER_COUNT; id++) {
     const home = startingTent(id, terrain);
     const door = terrain.tents[home]?.door ?? terrain.plaza;
@@ -236,6 +249,7 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       traits: own,
       role: roleFor(own),
       created: false,
+      elder: elderIds.has(id),
       home,
       x: cellX(start),
       z: cellZ(start),
@@ -256,13 +270,22 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       lastHarm: null,
       healthLost: 0,
       learning: createLearning(seed, id),
-      mind: createMind(seed, id),
+      mind: createMind(seed, id, 0, elderIds.has(id) ? remembered : undefined),
       skills: createSkills(),
       timeSpent: createTimeSpent(),
       rng: deriveRng(seed, `agent/${id}`),
     });
   }
   return villagers;
+}
+
+function pickElders(rng: RngState, count: number): Set<number> {
+  const ids = Array.from({ length: VILLAGER_COUNT }, (_, id) => id);
+  const elders = new Set<number>();
+  while (elders.size < Math.min(count, VILLAGER_COUNT)) {
+    for (const id of ids.splice(nextInt(rng, ids.length), 1)) elders.add(id);
+  }
+  return elders;
 }
 
 /** Sites a resident knows on arrival: near its home door, or within sight of where it starts. */
@@ -299,6 +322,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     traits: { ...traits },
     role: roleFor(traits),
     created: true,
+    elder: false,
     home,
     x: cellX(start),
     z: cellZ(start),

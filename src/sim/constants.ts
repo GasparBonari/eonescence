@@ -5,7 +5,7 @@
 import type { Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 20;
+export const ENGINE_VERSION = 21;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -43,6 +43,14 @@ export const SEASON_RULES: Record<
   autumn: { berries: 0.6, grain: 1.5, gapDays: [2, 5], stormChance: 0.5, coldDays: [1, 1], coldLoss: 80 },
   winter: { berries: 0.5, grain: 0, gapDays: [3, 5], stormChance: 0.2, coldDays: [2, 3], coldLoss: 35 },
 };
+
+// ── Elders ──────────────────────────────────────────────────────────────────
+/** Settlers who have lived through a year before and remember how much food grows in each season. */
+export const ELDER_COUNT = 5;
+/** How far a villager moves from what it sees growing now toward what an elder tells it of the coming season. */
+export const ELDER_TRUST = 0.5;
+/** Elders warn of a season that grows less than this share of the present one's food. */
+export const LEAN_SEASON = 0.9;
 
 // ── Map ─────────────────────────────────────────────────────────────────────
 /** The map is GRID_SIZE × GRID_SIZE cells of one world unit, centred on the origin. */
@@ -133,7 +141,7 @@ export const SOCIAL_LEARNING_RATE = 0.1;
 
 // ── Wood and the granary (docs/BRIEF.md §3) ──────────────────────────────────
 export const GRANARY_WOOD = 20;
-export const GRANARY_CAPACITY = 40;
+export const GRANARY_CAPACITY = 120;
 /** Grain in each field: ripe at the start, it grows back in normal weather and not at all in a drought. */
 export const FIELD_CAPACITY = 12;
 export const FIELD_GRAIN_PER_DAY = 2;

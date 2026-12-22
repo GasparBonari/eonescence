@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { ELDERS_SUMMARY as E } from '../generated/eldersSummary';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
   HERB_CURE,
@@ -7,6 +8,7 @@ import {
   ILLNESS_REST_RECOVERY_PER_DAY,
   ACTIVITY_RANDOM_TRY_CHANCE,
   BUILDING_HORIZON_DAYS,
+  ELDER_COUNT,
   FAILED_TRIP_PENALTY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
@@ -158,8 +160,14 @@ export function HowItLearns() {
             {share(SEASON_RULES.spring.berries)} in spring, {share(SEASON_RULES.autumn.berries)} in autumn and{' '}
             {share(SEASON_RULES.winter.berries)} in winter. Grain grows best in autumn and not at all in winter, when
             cold spells last {SEASON_RULES.winter.coldDays[0]} to {SEASON_RULES.winter.coldDays[1]} days instead of one.
-            Nobody tells the villagers which season it is or that winter is coming, and they don&apos;t prepare for it:
-            they only learn from the food and weather they live through. The Long Dry is played entirely in summer.
+            The Long Dry is played entirely in summer.
+          </p>
+          <p>
+            Villagers are not told what a season does. Each day they see how much food is growing, and remember it by
+            season. {ELDER_COUNT} of the settlers are elders, with grey hair: the game gives them the memory of a year
+            lived before. When the season to come grows clearly less food than this one, elders tell the neighbours near
+            them, who believe it about halfway. Whoever knows a leaner season is coming counts stored grain as worth
+            more. Villagers without that warning only find out by living through a winter.
           </p>
         </section>
 
@@ -280,6 +288,13 @@ export function HowItLearns() {
               <strong>Seasons</strong>: of 50 villagers, {one(S.year.alive[0])} were alive at the end of spring,{' '}
               {one(S.year.alive[1])} after summer, {one(S.year.alive[2])} after autumn and {one(S.year.alive[3])} after
               winter. In the same worlds kept in summer all year, {one(S.year.alwaysSummer)} were.
+            </li>
+            <li data-testid="elders-result">
+              <strong>Elders</strong>: after the first winter {one(E.five.alive[0])} were alive with {ELDER_COUNT}{' '}
+              elders, {one(E.none.alive[0])} with none and {one(E.all.alive[0])} if everyone remembered; after the
+              second, {one(E.five.alive[1])}, {one(E.none.alive[1])} and {one(E.all.alive[1])}. The granary held{' '}
+              {Math.round(E.five.grain[0])} portions of grain when the first winter began, against{' '}
+              {Math.round(E.none.grain[0])} without elders.
             </li>
             <li data-testid="activity-result">
               <strong>What to do</strong>, with storms and cold spells: villagers planning from learned facts kept{' '}

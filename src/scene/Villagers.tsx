@@ -19,7 +19,7 @@ import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
 import { partMaterials, useCharacter, type Character, type Clip } from './characters';
 import { useKit, type Kit } from './kit';
-import { CLOTHING, HAIR, SKIN, WHEAT, WOOD } from './palette';
+import { CLOTHING, ELDER_HAIR, HAIR, SKIN, WHEAT, WOOD } from './palette';
 import { interpolatedPosition } from './positions';
 
 /** Pointer travel in pixels above which a release counts as a drag, not a click. */
@@ -166,7 +166,9 @@ function createRig(character: Character, ids: number[], villagers: readonly Vill
           p.name === 'shirt'
             ? (CLOTHING[v?.clothing ?? 0] ?? '#888888')
             : p.name === 'hair'
-              ? (HAIR[v?.hair ?? 0] ?? '#3b2a1e')
+              ? v?.elder
+                ? ELDER_HAIR
+                : (HAIR[v?.hair ?? 0] ?? '#3b2a1e')
               : (SKIN[(id * 7) % SKIN.length] ?? '#f1c7a0');
         mesh.setColorAt(slot, c.set(value));
       });

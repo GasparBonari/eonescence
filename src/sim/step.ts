@@ -1,6 +1,7 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
 import { DROUGHT_TRANSITION_TICKS } from './constants';
 import { growFields, regrowPatches } from './food';
+import { learnFromDay } from './activity';
 import type { World } from './types';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 import { advanceSky } from './weather';
@@ -15,6 +16,7 @@ export function step(world: World): void {
   updateChallengeWeather(world);
   advanceWeather(world);
   advanceSky(world);
+  learnFromDay(world);
   regrowPatches(world);
   growFields(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);

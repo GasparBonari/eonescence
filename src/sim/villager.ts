@@ -6,6 +6,7 @@ import {
   COTTAGE_WOOD,
   GRANARY_WOOD,
   EAT_TICKS,
+  ELDER_TRUST,
   SEARCH_MAX_DISTANCE,
   SEARCH_MIN_DISTANCE,
   SEARCH_TICKS,
@@ -15,6 +16,7 @@ import {
   GRID_SIZE,
   HEALTH_RECOVERY_PER_DAY,
   HUNGER_PER_DAY,
+  LEAN_SEASON,
   MEMORY_SIZE,
   PERCEPTION_RADIUS,
   RECENT_EVENTS,
@@ -26,6 +28,7 @@ import {
   REST_AT_HOME_MAX_STEPS,
   RESTED_ENERGY,
   SATED_HUNGER,
+  SEEN_WEIGHT,
   SHELTER_MIN_TICKS,
   SOCIAL_NOTICE_RADIUS,
   STARVATION_HEALTH_PER_DAY,
@@ -38,10 +41,12 @@ import {
   chooseActivity,
   freeGrain,
   isDecisionPoint,
+  known,
   learnFromTick,
   loadOf,
   nextPatient,
   noteMealEaten,
+  observe,
 } from './activity';
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
@@ -51,6 +56,7 @@ import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolve
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
+import { comingSeason, seasonOf } from './seasons';
 import { abilityFor, canDo, practise } from './skills';
 import {
   Region,
@@ -229,6 +235,29 @@ export function tellNeighbours(world: World, v: Villager): void {
   }
 }
 
+/**
+ * An elder warns awake neighbours when it remembers the coming season growing
+ * clearly less food than this one. Who knows nothing of that season yet believes
+ * it part of the way (ELDER_TRUST) from what it sees growing now.
+ */
+export function tellOfSeason(world: World, v: Villager): void {
+  if (isAsleep(v)) return;
+  const now = seasonOf(world);
+  const season = comingSeason(world);
+  const remembered = v.mind.beliefs.seasonGrowth;
+  if (known(remembered[season]) >= known(remembered[now]) * LEAN_SEASON) return;
+  const here = currentCell(v);
+  for (const n of world.villagers) {
+    if (n.id === v.id || !n.alive || isAsleep(n)) continue;
+    const growth = n.mind.beliefs.seasonGrowth;
+    if (growth[season].count > 0) continue;
+    if (cellDistance(currentCell(n), here) > SOCIAL_NOTICE_RADIUS * v.traits.sociability) continue;
+    const seen = known(growth[now], known(remembered[now]));
+    observe(growth[season], seen + ELDER_TRUST * (known(remembered[season]) - seen), SEEN_WEIGHT);
+    record(n, { tick: world.tick, kind: 'toldSeason', neighbourId: v.id, season });
+  }
+}
+
 function isAsleep(v: Villager): boolean {
   return (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside);
 }
@@ -279,6 +308,7 @@ export function decide(world: World, v: Villager): void {
   v.nextDecisionTick = world.tick + DECISION_INTERVAL_TICKS;
   perceive(world, v);
   if (world.news && canDo(world, v, 'scout')) tellNeighbours(world, v);
+  if (v.elder) tellOfSeason(world, v);
   if (v.task.kind === 'eat') return;
   const kind = isDecisionPoint(world, v) ? chooseActivity(world, v).chosen : v.mind.current;
   if (kind === null) return;

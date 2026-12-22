@@ -165,6 +165,8 @@ export type VillagerEvent =
   | { tick: number; kind: 'sawIll'; neighbourId: number; food: BerryColour; region: RegionId }
   /** A forager told it that a food site has food, or that one it counted on is empty. */
   | { tick: number; kind: 'told'; neighbourId: number; food: PatchKind; region: RegionId; empty: boolean }
+  /** An elder told it that less food grows in the season to come. */
+  | { tick: number; kind: 'toldSeason'; neighbourId: number; season: Season }
   | { tick: number; kind: 'died'; cause: DeathCause }
   /** Consecutive deliveries of the same thing are counted in one event. */
   | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' }
@@ -249,6 +251,8 @@ export interface Villager {
   readonly role: VillagerRole;
   /** Added by the player (Create a villager) rather than generated with the world. */
   readonly created: boolean;
+  /** Arrived having lived through a year before: remembers how much food grows in each season, and tells neighbours. */
+  readonly elder: boolean;
   /** Index into World.homes: a tent at first, a cottage once it moves into one. */
   home: number;
   x: number;
@@ -450,6 +454,11 @@ export interface Beliefs {
   mealSickness: Fact;
   /** Share of its food choices that came to nothing. Own. */
   foodShortage: Fact;
+  /**
+   * Portions of food that grow a day in each season: seen each day it lives through, told by an elder, or remembered
+   * by one. It knows nothing of a season without observations.
+   */
+  seasonGrowth: Record<Season, Fact>;
   /** Per tick: hunger gained, energy gained resting, energy spent up and about. Own. */
   hungerPerTick: Fact;
   restPerTick: Fact;

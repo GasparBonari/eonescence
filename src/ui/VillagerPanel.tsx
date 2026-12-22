@@ -84,6 +84,12 @@ export function VillagerPanel() {
       <p className="personality" data-testid="personality">
         {personalityText(info.traits)}
       </p>
+      {info.elder && (
+        <p className="fine-print" data-testid="elder">
+          An elder: arrived having lived through a year before. It remembers how much food each season grows, and warns
+          neighbours when a leaner one is coming.
+        </p>
+      )}
       {/* Keyboard and screen reader route to every villager, not just the one under the pointer. */}
       <label className="villager-picker">
         <span>Show</span>
@@ -125,7 +131,7 @@ export function VillagerPanel() {
             </section>
           )}
           <RoleSection info={info} detail={detail} />
-          {detail.alive && <ActivityPlan name={info.name} detail={detail} tick={tick} />}
+          {detail.alive && <ActivityPlan name={info.name} elder={info.elder} detail={detail} tick={tick} />}
           <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
           <section aria-label="Recent events">
             <h3>Recent events</h3>

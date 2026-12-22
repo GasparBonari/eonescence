@@ -68,6 +68,8 @@ export interface VillagerInfo {
   role: VillagerRole;
   /** Added by the player (Create a villager). */
   created: boolean;
+  /** Remembers a year lived elsewhere (Villager.elder). */
+  elder: boolean;
 }
 
 export interface PatchInfo {

@@ -22,7 +22,7 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
   // The granary starts unbuilt: villagers cut the wood for it.
-  await expect(page.getByTestId('granary')).toContainText(/Granary: \d+ of 20 logs|Granary: \d+ of 40 grain/);
+  await expect(page.getByTestId('granary')).toContainText(/Granary: \d+ of 20 logs|Granary: \d+ of 120 grain/);
   // There is one way into each view: the tabs, named as the views are.
   await expect(page.getByRole('navigation', { name: 'Views' })).toHaveText('WorldVillagersCompare worlds');
   await expect(page.getByRole('button', { name: 'Compare worlds' })).toHaveCount(1);
@@ -303,8 +303,10 @@ test('comparing worlds runs both branches while the village waits', async ({ pag
   await expect.poll(() => currentTick(page)).toBeGreaterThan(20);
 
   const before = await currentTick(page);
+  const clicked = Date.now();
   await page.getByRole('button', { name: 'Compare worlds' }).click();
   await expect(page.getByTestId('branch-b')).toContainText('Drought');
+  const opened = Date.now();
   const progress = page.getByRole('progressbar', { name: 'Days run' });
   await expect
     .poll(async () => Number(await progress.getAttribute('aria-valuenow')), { timeout: 20_000 })
@@ -322,10 +324,16 @@ test('comparing worlds runs both branches while the village waits', async ({ pag
   await expect(page.getByTestId('branch-b')).toContainText('Random choices');
   await expect(panel).toContainText('in B they pick at random from now on');
 
+  const leaving = Date.now();
   await page.getByRole('button', { name: 'Back to the world' }).click();
   await expect(page.getByTestId('day')).toBeVisible();
-  // At 4× the village would have gone 180+ ticks further had it kept running.
-  expect((await currentTick(page)) - before).toBeLessThan(60);
+  const moved = (await currentTick(page)) - before;
+  // The village may only move while the comparison is closed: 40 ticks a second at 4×. Buttons can
+  // take seconds to respond in software 3D, so that time is measured rather than assumed.
+  const insideSeconds = (leaving - opened) / 1000;
+  const outsideSeconds = (Date.now() - clicked) / 1000 - insideSeconds;
+  expect(insideSeconds).toBeGreaterThan(2);
+  expect(moved).toBeLessThan(outsideSeconds * 40 + 40);
 });
 
 test('a simulation failure shows a restart screen with the error', async ({ page }) => {
@@ -368,6 +376,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   // Learning from neighbours is part of how villagers learn, with what it adds measured.
   await expect(dialog).toContainText('They notice good meals and illness alike.');
   await expect(dialog.getByTestId('seasons-result')).toContainText(/\d+\.\d after winter/);
+  await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with healers at work/);
   await expect(dialog.getByTestId('social-learning-result')).toContainText(
     /Harmful choices: \d+\.\d% on days 1–5 with neighbours \(\d+\.\d% without\)/,

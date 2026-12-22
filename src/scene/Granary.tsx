@@ -12,7 +12,7 @@ import { placement } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 /** Sacks drawn in front of the door when the granary is full. */
-const SACKS = 8;
+const SACKS = 12;
 /** Share of the logs delivered at which each stage of the building appears. */
 const STAGES = { stilts: 0.3, floor: 0.6, frame: 0.85 } as const;
 
@@ -58,7 +58,7 @@ export function Granary({ terrain }: { terrain: Terrain }) {
         ),
       );
     }
-    // Sacks about 0.4 cells across and 0.32 tall (the model is a flat pouch), two rows of four.
+    // Sacks about 0.4 cells across and 0.32 tall (the model is a flat pouch), rows of four.
     const k = fitScale(sack.size, 0.4);
     const ky = 0.32 / sack.size.y;
     const sackMatrices: Matrix4[] = [];

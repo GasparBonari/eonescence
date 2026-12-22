@@ -6,6 +6,8 @@ import {
   type Beliefs,
   type Fact,
   type Place,
+  SEASONS,
+  type Season,
 } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import { dayOf } from './describe';
@@ -53,19 +55,36 @@ const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`
 const has = (f: Fact) => f.count > 0;
 
 /** What it has learned, one sentence per fact it has observed. Nothing it hasn't. */
-function learnedFacts(b: Beliefs, tick: number): string[] {
+function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
   const facts: string[] = [];
   if (has(b.mealRelief)) {
     const days = b.mealTicks.mean / TICKS_PER_DAY;
     facts.push(
       `A food trip takes away about ${Math.round(b.mealRelief.mean)} hunger and takes about ${days.toFixed(1)} ${days === 1 ? 'day' : 'days'}` +
-        (b.mealSickness.mean >= 0.5 ? `, and brings on about ${b.mealSickness.mean.toFixed(1)} points of sickness.` : '.'),
+        (b.mealSickness.mean >= 0.5
+          ? `, and brings on about ${b.mealSickness.mean.toFixed(1)} points of sickness.`
+          : '.'),
     );
   }
   if (has(b.foodShortage))
     facts.push(`Food was gone or not found on ${Math.round(b.foodShortage.mean * 100)}% of its food choices.`);
+  // Under one observation, it has only been told.
+  const seasons = SEASONS.filter((s) => has(b.seasonGrowth[s]));
+  const lived = seasons.filter((s) => b.seasonGrowth[s].count >= 1);
+  const growth = (s: Season) => `${Math.round(b.seasonGrowth[s].mean)} in ${s}`;
+  if (lived.length > 0)
+    facts.push(
+      `Portions of food that grow around the village in a day, as it ${elder ? 'remembers or has seen' : 'has seen'}: about ${lived.map(growth).join(', ')}.`,
+    );
+  for (const s of seasons)
+    if (!lived.includes(s))
+      facts.push(
+        `An elder told it that ${s} grows less. It expects about ${Math.round(b.seasonGrowth[s].mean)} a day.`,
+      );
   if (has(b.illnessCost))
-    facts.push(`An illness costs about ${(b.illnessCost.mean * 10).toFixed(1)} health for every 10 points of sickness.`);
+    facts.push(
+      `An illness costs about ${(b.illnessCost.mean * 10).toFixed(1)} health for every 10 points of sickness.`,
+    );
   if (has(b.recoverResting) || has(b.recoverActive)) {
     const perDay = (f: Fact) => Math.round(f.mean * TICKS_PER_DAY);
     const parts = [
@@ -77,7 +96,9 @@ function learnedFacts(b: Beliefs, tick: number): string[] {
   for (const kind of ['storm', 'cold'] as const) {
     const known = (Object.keys(PLACE_WORDS) as Place[]).filter((p) => has(b.harm[kind][p]));
     if (known.length === 0) continue;
-    const parts = known.map((p, i) => `${Math.round(b.harm[kind][p].mean)}${i === 0 ? ' health' : ''} ${PLACE_WORDS[p]}`);
+    const parts = known.map(
+      (p, i) => `${Math.round(b.harm[kind][p].mean)}${i === 0 ? ' health' : ''} ${PLACE_WORDS[p]}`,
+    );
     facts.push(`A day of ${kind === 'storm' ? 'storm' : 'cold spell'} costs about ${parts.join(', ')}.`);
   }
   const sky = b.sky;
@@ -96,9 +117,19 @@ function learnedFacts(b: Beliefs, tick: number): string[] {
  * each option then (from its learned facts), and the facts themselves. All
  * from simulation state.
  */
-export function ActivityPlan({ name, detail, tick }: { name: string; detail: VillagerDetail; tick: number }) {
+export function ActivityPlan({
+  name,
+  elder,
+  detail,
+  tick,
+}: {
+  name: string;
+  elder: boolean;
+  detail: VillagerDetail;
+  tick: number;
+}) {
   const choice = detail.mind.lastChoice;
-  const facts = learnedFacts(detail.mind.beliefs, tick);
+  const facts = learnedFacts(detail.mind.beliefs, tick, elder);
   const options = choice ? ACTIVITIES.filter((k) => choice.values[k]) : [];
   return (
     <section aria-label="Why it is doing this" className="activity-plan">
