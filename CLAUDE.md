@@ -15,7 +15,7 @@ Browser village simulator (Vite, React 19, strict TypeScript, React Three Fiber,
 - `npm run compare`: headless learning vs random comparison; regenerates `docs/reports/learning-comparison.md`. Rerun after any rule or tuning change and report the numbers as they come out.
 - `npm run bench`: builds, then measures FPS and ticks per second in Chrome with the GPU; regenerates `docs/reports/performance.md`. Report the numbers as they come out.
 - `npm run elders`: whether elders who remember winter help, over two years; regenerates `docs/reports/elders.md`. Rerun like `compare`.
-- `npm run balance`: The Long Dry balance over 20 seeds; regenerates `docs/reports/long-dry-balance.md`. Rerun after any rule or tuning change, like `compare`.
+- `npm run balance` and `npm run balance:winter`: The Long Dry and The Long Winter balance over 20 seeds; regenerate `docs/reports/long-dry-balance.md` and `docs/reports/long-winter-balance.md`. Rerun after any rule or tuning change, like `compare`.
 
 ## Rules
 

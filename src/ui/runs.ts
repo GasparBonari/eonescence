@@ -2,12 +2,13 @@
  * World of the day, share links and result ranking. Pure, so it is unit
  * tested; the browser's date and URL are passed in.
  *
- * A share link carries a seed and the player's interventions in The Long Dry.
+ * A share link carries a challenge, a seed and the player's interventions.
  * The engine is deterministic, so replaying them on the same seed reproduces
  * the run exactly, as long as the rules haven't changed (`v`, the engine
  * version, says which rules made it).
  */
-import type { LoggedCommand } from '../sim';
+import type { ChallengeKind, LoggedCommand } from '../sim';
+import { CHALLENGE_TEXT, challengeFromMode } from './challenges';
 
 const DAILY_PREFIX = 'day-';
 
@@ -42,8 +43,9 @@ export function dailyLabel(seed: string): string | null {
 }
 
 // ── Run codec ───────────────────────────────────────────────────────────────
-// A food drop is `f<tick>.<cell>`, a rain burst `r<tick>`, numbers in base 36,
-// joined with `-`. Only The Long Dry's own interventions are encoded.
+// A food drop is `f<tick>.<cell>`, a rain burst `r<tick>`, a thaw `t<tick>`,
+// numbers in base 36, joined with `-`. Only the challenges' own interventions
+// are encoded.
 
 /** Encodes a challenge's intervention log; null if it holds anything a challenge can't. */
 export function encodeRun(log: readonly LoggedCommand[]): string | null {
@@ -51,6 +53,7 @@ export function encodeRun(log: readonly LoggedCommand[]): string | null {
   for (const { tick, command } of log) {
     if (command.type === 'placeFood') parts.push(`f${tick.toString(36)}.${command.cell.toString(36)}`);
     else if (command.type === 'rainBurst') parts.push(`r${tick.toString(36)}`);
+    else if (command.type === 'thaw') parts.push(`t${tick.toString(36)}`);
     else return null;
   }
   return parts.join('-');
@@ -71,8 +74,8 @@ export function decodeRun(text: string): LoggedCommand[] | null {
       const cell = base36(cellText);
       if (!Number.isSafeInteger(cell)) return null;
       log.push({ tick, command: { type: 'placeFood', cell } });
-    } else if (kind === 'r' && cellText === undefined) {
-      log.push({ tick, command: { type: 'rainBurst' } });
+    } else if ((kind === 'r' || kind === 't') && cellText === undefined) {
+      log.push({ tick, command: { type: kind === 'r' ? 'rainBurst' : 'thaw' } });
     } else {
       return null;
     }
@@ -82,6 +85,7 @@ export function decodeRun(text: string): LoggedCommand[] | null {
 }
 
 export interface SharedRun {
+  challenge: ChallengeKind;
   seed: string;
   log: LoggedCommand[];
   /** Engine version that made the run. */
@@ -89,8 +93,8 @@ export interface SharedRun {
 }
 
 /** The address that replays a run. `base` is the page address without a query. */
-export function shareUrl(base: string, seed: string, run: string, version: number): string {
-  const params = new URLSearchParams({ seed, mode: 'challenge', run, v: String(version) });
+export function shareUrl(base: string, challenge: ChallengeKind, seed: string, run: string, version: number): string {
+  const params = new URLSearchParams({ seed, mode: CHALLENGE_TEXT[challenge].mode, run, v: String(version) });
   return `${base}?${params.toString()}`;
 }
 
@@ -99,22 +103,24 @@ export function sharedRunFrom(search: string): SharedRun | null {
   const params = new URLSearchParams(search);
   const run = params.get('run');
   const seed = params.get('seed')?.trim();
-  if (run === null || !seed || params.get('mode') !== 'challenge') return null;
+  const challenge = challengeFromMode(params.get('mode'));
+  if (run === null || !seed || !challenge) return null;
   const log = decodeRun(run);
   const version = Number(params.get('v'));
   if (!log || !Number.isInteger(version)) return null;
-  return { seed, log, version };
+  return { challenge, seed, log, version };
 }
 
 // ── Results ─────────────────────────────────────────────────────────────────
 
-/** How one game of The Long Dry ended. */
+/** How one game of a challenge ended. */
 export interface RunResult {
+  challenge: ChallengeKind;
   seed: string;
   won: boolean;
   /** Villagers alive when it ended. */
   alive: number;
-  /** The day it ended (30 if won). */
+  /** The day it ended (the challenge's last if won). */
   endDay: number;
   /** The encoded interventions, so a best can be shared and replayed. */
   run: string;

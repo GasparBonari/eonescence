@@ -45,7 +45,7 @@ function Village() {
     const shared = sharedRunFrom(window.location.search);
     if (shared) {
       useAppStore.setState({ watching: { seed: shared.seed, version: shared.version }, promptDismissed: true });
-      return startSimulation(shared.seed, 'challenge', shared.log);
+      return startSimulation(shared.seed, shared.challenge, shared.log);
     }
     const { seed, mode } = worldFromUrl(DEFAULT_SEED);
     return startSimulation(seed, mode);

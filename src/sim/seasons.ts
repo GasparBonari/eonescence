@@ -3,7 +3,15 @@
  * does to food and sky is in SEASON_RULES. Villagers are not told which season
  * it is or what comes next: they only live through its food and weather.
  */
-import { SEASON_DAYS, SEASON_RULES, TICKS_PER_DAY, YEAR_DAYS } from './constants';
+import {
+  CHALLENGES,
+  LONG_WINTER,
+  SEASON_DAYS,
+  SEASON_RULES,
+  type SeasonRules,
+  TICKS_PER_DAY,
+  YEAR_DAYS,
+} from './constants';
 import { SEASONS, type Season, type World } from './types';
 
 /** The day of the year (0-based, may be fractional) a world starting on `firstYearDay` has reached at a tick. */
@@ -29,6 +37,23 @@ export function firstDayOf(season: Season): number {
   return SEASONS.indexOf(season) * SEASON_DAYS;
 }
 
-export function seasonRules(world: World) {
-  return SEASON_RULES[seasonOf(world)];
+/** A thaw is under way: The Long Winter's burst. */
+export function isThawing(world: World): boolean {
+  return world.challenge?.kind === 'winter' && world.challenge.burstUntilTick !== null;
+}
+
+/** How far a thaw shows on the land, 0–1: it comes and goes over half a day. */
+export function thawLevel(world: World): number {
+  if (!isThawing(world)) return 0;
+  const left = (world.challenge?.burstUntilTick ?? 0) - world.tick;
+  const since = CHALLENGES.winter.burstDays * TICKS_PER_DAY - left;
+  return Math.max(0, Math.min(1, since / (TICKS_PER_DAY / 2), left / (TICKS_PER_DAY / 2)));
+}
+
+/** What the season does now. The Long Winter has a harder winter, and its thaws are a few days of spring. */
+export function seasonRules(world: World): SeasonRules {
+  if (isThawing(world)) return SEASON_RULES.spring;
+  const season = seasonOf(world);
+  const rules = SEASON_RULES[season];
+  return season === 'winter' && world.challenge?.kind === 'winter' ? { ...rules, ...LONG_WINTER } : rules;
 }

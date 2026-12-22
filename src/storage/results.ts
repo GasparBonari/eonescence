@@ -1,5 +1,5 @@
 /**
- * Personal bests in The Long Dry: the best result for each world played, kept
+ * Personal bests: the best result for each challenge and world played, kept
  * in this browser only. Nothing is sent anywhere; a best travels only as a
  * share link that replays it.
  */
@@ -36,7 +36,12 @@ function isResult(x: unknown): x is RunResult {
 export async function loadBests(): Promise<RunResult[]> {
   try {
     const stored: unknown = await transaction('readonly', (store) => store.get(KEY));
-    return Array.isArray(stored) ? stored.filter(isResult).sort((a, b) => b.at - a.at) : [];
+    if (!Array.isArray(stored)) return [];
+    // Results from before there were two challenges are The Long Dry's.
+    return stored
+      .filter(isResult)
+      .map((r) => ({ ...r, challenge: r.challenge ?? 'longDry' }))
+      .sort((a, b) => b.at - a.at);
   } catch {
     return [];
   }
@@ -45,9 +50,10 @@ export async function loadBests(): Promise<RunResult[]> {
 /** Records a finished game and returns how it compares with the best for its world. */
 export async function recordResult(result: RunResult): Promise<Recorded> {
   const bests = await loadBests();
-  const previous = bests.find((b) => b.seed === result.seed) ?? null;
+  const sameWorld = (b: RunResult) => b.seed === result.seed && b.challenge === result.challenge;
+  const previous = bests.find(sameWorld) ?? null;
   const best = previous && !isBetter(result, previous) ? { ...previous, at: result.at } : result;
-  const kept = [best, ...bests.filter((b) => b.seed !== result.seed)].slice(0, MAX_WORLDS);
+  const kept = [best, ...bests.filter((b) => !sameWorld(b))].slice(0, MAX_WORLDS);
   try {
     await transaction('readwrite', (store) => store.put(kept, KEY));
   } catch {

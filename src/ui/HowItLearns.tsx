@@ -4,6 +4,7 @@ import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
   HERB_CURE,
   ILLNESS_FELT_COST,
+  LONG_WINTER,
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
   ACTIVITY_RANDOM_TRY_CHANCE,
@@ -167,7 +168,8 @@ export function HowItLearns() {
             cold spells last {SEASON_RULES.winter.coldDays[0]} to {SEASON_RULES.winter.coldDays[1]} days instead of one.
             Even on a clear winter day, anyone outside slowly cools to a warmth of {SEASON_RULES.winter.clearWarmth} of
             100, and gets warm again only at home, fastest in a cottage, or by the campfire. The Long Dry is played
-            entirely in summer.
+            entirely in summer. The Long Winter runs from the first day of autumn to the end of a harder winter, when
+            berries grow at {share(LONG_WINTER.berries)}.
           </p>
           <p>
             Villagers are not told what a season does. Each day they see how much food is growing, and remember it by

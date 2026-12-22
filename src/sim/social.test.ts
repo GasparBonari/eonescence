@@ -90,7 +90,7 @@ describe('social learning', () => {
 
   it('is on by default, and off only for the random baseline or a headless comparison', () => {
     expect(createWorld('riverbend').socialLearning).toBe(true);
-    expect(createWorld('riverbend', { challenge: true }).socialLearning).toBe(true);
+    expect(createWorld('riverbend', { challenge: 'longDry' }).socialLearning).toBe(true);
     for (const options of [{ policy: 'random' as const }, { socialLearning: false }]) {
       const { world, eater, near, hardy } = scene(options);
       meal(world, eater, hardy);

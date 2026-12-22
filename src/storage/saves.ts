@@ -3,7 +3,7 @@
  * data, so it stores as-is: learned values, pending choices, random streams and
  * challenge progress included). Works in the worker and on the main thread.
  */
-import { ENGINE_VERSION, type World } from '../sim';
+import { ENGINE_VERSION, type ChallengeState, type World } from '../sim';
 
 const DB_NAME = 'eonescence';
 const STORE = 'saves';
@@ -84,5 +84,16 @@ export async function loadWorld(): Promise<LoadResult> {
   if (record.engineVersion !== ENGINE_VERSION || record.world?.engineVersion !== ENGINE_VERSION) {
     return { kind: 'incompatible', engineVersion: record.engineVersion };
   }
-  return { kind: 'loaded', world: record.world };
+  return { kind: 'loaded', world: withChallengeKind(record.world) };
+}
+
+/** A challenge saved before there were two of them is The Long Dry, with its rain under older names. */
+function withChallengeKind(world: World): World {
+  const c = world.challenge as (ChallengeState & { rainBurstsLeft?: number; rainUntilTick?: number | null }) | null;
+  if (!c || c.kind) return world;
+  const { rainBurstsLeft = 0, rainUntilTick = null, ...rest } = c;
+  return {
+    ...world,
+    challenge: { ...rest, kind: 'longDry', burstsLeft: rainBurstsLeft, burstUntilTick: rainUntilTick },
+  };
 }

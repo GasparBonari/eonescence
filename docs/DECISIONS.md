@@ -2,6 +2,26 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-22 · The Long Winter, a second challenge (brief revision 23, engine version unchanged at 23)
+
+The user's choice: a winter challenge beside The Long Dry, which stays as it is, and no births for now.
+
+| Decision                                                                             | Reason                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Starts on the first day of **autumn** and lasts 60 days.                             | The village needs the autumn to build and fill the granary. Starting half-way through autumn left 24 of 50 alive against 28.                                                                                                                                                               |
+| The player's tools are **food drops and thaws**.                                     | Measured on 16 worlds: three drops +4.1 alive, two thaws of three days +6.6. Free firewood (−1.1), curing the seriously ill (0.0) and taking the cold away for two days (+0.5) made no difference, so they would be buttons that do nothing.                                               |
+| A thaw is **two days of spring**: spring's growth, no chill, no cold spell or storm. | The Long Dry's rain, for winter. Three days instead of two won no more worlds.                                                                                                                                                                                                             |
+| Berries grow at **25%** in its winter (sandbox: 50%) and the goal is **30**.         | With the sandbox's winter the goal had to be 34, and the plan lost 4 of 20 worlds in autumn, before winter came. With a harder winter and a lower goal, winter decides.                                                                                                                    |
+| The plan thaws on days 33 and 45 and drops food on days 20, 38 and 52.               | Early help counts most. A dozen other timings came out about the same, so it wasn't tuned further.                                                                                                                                                                                         |
+| **The engine version stays at 23.**                                                  | The sandbox and The Long Dry are unchanged: 3 sandbox runs of 100 days and 8 Long Dry runs end in identical worlds before and after, and its balance report has the same results. So share links and personal bests stay valid. A Long Dry saved before this loads with its state renamed. |
+| The world of the day stays The Long Dry.                                             | Changing it would change what everyone on a date plays.                                                                                                                                                                                                                                    |
+
+**Balance,** 24 development worlds (`dw-`): doing nothing wins 0, random play 11, the plan 19. The report's 20 worlds (`winter-`): 0, 5 and 12. The report's worlds showed the autumn problem of the first version; nothing was tuned on them after that.
+
+**What counts in it** (the plan on the 24 development worlds, wins): as played 19; without building 3, without the campfire 10, without healers 13, without elders 15. With drops alone 0, with thaws alone 7.
+
+**Browser tests:** checks now wait up to 15 seconds instead of Playwright's default 5. In software 3D the page often needs more than 5 to show the village, which failed 3 or 4 of 21 tests a run on this and the previous version.
+
 ## 2026-12-22 · Winter warmth and serious sickness (brief revision 22, engine version 23)
 
 The user's choices: winter should chill people unless they go home or gather by the fire, and sickness should need a healer. Agreed beforehand in softer forms: warmth falls slowly, and only serious illness needs herbs.

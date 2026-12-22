@@ -87,6 +87,12 @@ function moveSky(world: World): void {
     sky.storms += 1;
     return;
   }
+  clearSky(world);
+}
+
+/** The bad weather is over; the next comes after a gap. */
+function clearSky(world: World): void {
+  const { sky } = world;
   if (sky.kind === 'storm') {
     for (const v of world.villagers) {
       const home = homeOf(world, v);
@@ -95,6 +101,16 @@ function moveSky(world: World): void {
   }
   sky.kind = 'clear';
   sky.nextEventTick = world.tick + gapTicks(world);
+}
+
+/** Ends any cold spell, clouds or storm now, and lets none begin before a tick: what a thaw does. */
+export function holdSkyClear(world: World, untilTick: number): void {
+  const before = world.sky.kind;
+  if (before !== 'clear') {
+    clearSky(world);
+    learnFromSky(world, before);
+  }
+  world.sky.nextEventTick = Math.max(world.sky.nextEventTick, untilTick);
 }
 
 /** The Storm tool: clouds gather now, and the storm follows CLOUDS_TICKS later. */

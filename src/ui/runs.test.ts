@@ -26,13 +26,33 @@ describe('share links', () => {
   it('round-trips a run through a URL', () => {
     const run = encodeRun(log);
     expect(run).toBe('rgo-fp0.ya-f15o.7');
-    const url = shareUrl('https://example.org/', 'day-2026-12-20', run!, 12);
-    expect(sharedRunFrom(new URL(url).search)).toEqual({ seed: 'day-2026-12-20', log, version: 12 });
+    const url = shareUrl('https://example.org/', 'longDry', 'day-2026-12-20', run!, 12);
+    expect(url).toContain('mode=challenge');
+    expect(sharedRunFrom(new URL(url).search)).toEqual({
+      challenge: 'longDry',
+      seed: 'day-2026-12-20',
+      log,
+      version: 12,
+    });
   });
 
   it('encodes a run with no interventions as empty, and replays it as nothing', () => {
     expect(encodeRun([])).toBe('');
-    expect(sharedRunFrom('?seed=x&mode=challenge&run=&v=1')).toEqual({ seed: 'x', log: [], version: 1 });
+    expect(sharedRunFrom('?seed=x&mode=challenge&run=&v=1')).toEqual({
+      challenge: 'longDry',
+      seed: 'x',
+      log: [],
+      version: 1,
+    });
+  });
+
+  it('round-trips a run of The Long Winter, with its thaws', () => {
+    const winter: LoggedCommand[] = [
+      { tick: 1900, command: { type: 'thaw' } },
+      { tick: 2000, command: { type: 'placeFood', cell: 7 } },
+    ];
+    const url = shareUrl('https://example.org/', 'winter', 'x', encodeRun(winter)!, 23);
+    expect(sharedRunFrom(new URL(url).search)).toEqual({ challenge: 'winter', seed: 'x', log: winter, version: 23 });
   });
 
   it('refuses what a challenge cannot contain and anything malformed', () => {
@@ -45,6 +65,7 @@ describe('share links', () => {
 
 describe('results', () => {
   const r = (won: boolean, alive: number, endDay: number): RunResult => ({
+    challenge: 'longDry',
     seed: 's',
     won,
     alive,

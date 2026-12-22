@@ -57,7 +57,7 @@ describe('the sky', () => {
     const dry = createWorld('riverbend');
     applyCommand(dry, { type: 'setWeather', weather: 'drought' });
     expect(applyCommand(dry, { type: 'storm' })).toEqual({ ok: false, problem: 'stormInDrought' });
-    const challenge = createWorld('riverbend', { challenge: true });
+    const challenge = createWorld('riverbend', { challenge: 'longDry' });
     expect(applyCommand(challenge, { type: 'storm' })).toEqual({ ok: false, problem: 'sandboxOnly' });
   });
 

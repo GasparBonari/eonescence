@@ -1,53 +1,50 @@
 /**
- * The Long Dry: keep at least CHALLENGE_SURVIVORS_NEEDED villagers alive
- * through day 30, all of it in summer. Drought runs from the start of day 6 through day 24. The player has three food drops
- * and two rain bursts, each restoring normal regrowth for two days.
+ * The challenges: keep enough villagers alive to the last day, with a few food
+ * drops and a few bursts of kinder weather. Their numbers are in CHALLENGES.
+ *
+ * - The Long Dry (longDry): 30 summer days with a drought from day 6 through
+ *   day 24. A burst is rain: two days of normal regrowth.
+ * - The Long Winter (winter): from the first day of autumn to the last of
+ *   winter. A burst is a thaw: two days of spring in the middle of winter.
  */
-import {
-  CHALLENGE_DAYS,
-  CHALLENGE_DROPS,
-  CHALLENGE_DROUGHT_FIRST_DAY,
-  CHALLENGE_DROUGHT_LAST_DAY,
-  CHALLENGE_RAIN_BURSTS,
-  CHALLENGE_SURVIVORS_NEEDED,
-  RAIN_BURST_TICKS,
-  TICKS_PER_DAY,
-} from './constants';
-import type { ChallengeState, Weather, World } from './types';
+import { CHALLENGES, CHALLENGE_DROUGHT_FIRST_DAY, CHALLENGE_DROUGHT_LAST_DAY, TICKS_PER_DAY } from './constants';
+import type { ChallengeKind, ChallengeState, Weather, World } from './types';
+import { holdSkyClear } from './weather';
 
-export function createChallenge(): ChallengeState {
-  return {
-    dropsLeft: CHALLENGE_DROPS,
-    rainBurstsLeft: CHALLENGE_RAIN_BURSTS,
-    rainUntilTick: null,
-    status: 'playing',
-    endTick: null,
-  };
+export function createChallenge(kind: ChallengeKind): ChallengeState {
+  const { drops, bursts } = CHALLENGES[kind];
+  return { kind, dropsLeft: drops, burstsLeft: bursts, burstUntilTick: null, status: 'playing', endTick: null };
 }
 
 export const DROUGHT_START_TICK = (CHALLENGE_DROUGHT_FIRST_DAY - 1) * TICKS_PER_DAY;
 export const DROUGHT_END_TICK = CHALLENGE_DROUGHT_LAST_DAY * TICKS_PER_DAY;
-export const CHALLENGE_END_TICK = CHALLENGE_DAYS * TICKS_PER_DAY;
 
-/** The scheduled weather at a tick, before rain bursts. */
+/** The tick a challenge is won at, with enough villagers alive. */
+export function challengeEndTick(kind: ChallengeKind): number {
+  return CHALLENGES[kind].days * TICKS_PER_DAY;
+}
+
+/** The Long Dry's scheduled weather at a tick, before rain bursts. */
 export function scheduledWeather(tick: number): Weather {
   return tick >= DROUGHT_START_TICK && tick < DROUGHT_END_TICK ? 'drought' : 'normal';
 }
 
-/** Sets the weather from the schedule and any rain burst in progress. Runs at the start of each tick. */
+/** Ends a burst whose time is up and, in The Long Dry, sets the weather from the schedule. Runs at the start of each tick. */
 export function updateChallengeWeather(world: World): void {
   const c = world.challenge;
   if (!c) return;
-  if (c.rainUntilTick !== null && world.tick >= c.rainUntilTick) c.rainUntilTick = null;
-  world.weather = c.rainUntilTick !== null ? 'normal' : scheduledWeather(world.tick);
+  if (c.burstUntilTick !== null && world.tick >= c.burstUntilTick) c.burstUntilTick = null;
+  if (c.kind === 'longDry') world.weather = c.burstUntilTick !== null ? 'normal' : scheduledWeather(world.tick);
 }
 
-export function startRainBurst(world: World): void {
+/** Uses up a burst: rain in The Long Dry, a thaw in The Long Winter. */
+export function startBurst(world: World): void {
   const c = world.challenge;
   if (!c) return;
-  c.rainBurstsLeft -= 1;
-  c.rainUntilTick = world.tick + RAIN_BURST_TICKS;
-  world.weather = 'normal';
+  c.burstsLeft -= 1;
+  c.burstUntilTick = world.tick + CHALLENGES[c.kind].burstDays * TICKS_PER_DAY;
+  if (c.kind === 'longDry') world.weather = 'normal';
+  else holdSkyClear(world, c.burstUntilTick);
 }
 
 function alive(world: World): number {
@@ -56,14 +53,14 @@ function alive(world: World): number {
   return n;
 }
 
-/** Ends the challenge as soon as it is lost, or once day 30 is over. Runs at the end of each tick. */
+/** Ends the challenge as soon as it is lost, or once its last day is over. Runs at the end of each tick. */
 export function checkChallengeEnd(world: World): void {
   const c = world.challenge;
   if (!c || c.status !== 'playing') return;
-  if (alive(world) < CHALLENGE_SURVIVORS_NEEDED) {
+  if (alive(world) < CHALLENGES[c.kind].survivorsNeeded) {
     c.status = 'lost';
     c.endTick = world.tick;
-  } else if (world.tick >= CHALLENGE_END_TICK) {
+  } else if (world.tick >= challengeEndTick(c.kind)) {
     c.status = 'won';
     c.endTick = world.tick;
   }

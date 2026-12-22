@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    // Tests that play whole runs take 3–5 s when the computer is busy, near Vitest's default of 5 s.
+    testTimeout: 15_000,
   },
 });

@@ -6,7 +6,8 @@ import {
   TRAIT_MIN,
   VILLAGER_NAME_MAX_LENGTH,
 } from './constants';
-import { startRainBurst } from './challenge';
+import { startBurst } from './challenge';
+import { seasonOf } from './seasons';
 import { startStorm } from './weather';
 import { Cell, cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
@@ -24,6 +25,9 @@ export type CommandProblem =
   | 'noDropsLeft'
   | 'noRainLeft'
   | 'notInDrought'
+  | 'noThawsLeft'
+  | 'notInWinter'
+  | 'thawing'
   | 'challengeOnly'
   | 'notInChallenge'
   | 'sandboxOnly'
@@ -51,9 +55,12 @@ export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   noDropsLeft: 'No food drops left.',
   noRainLeft: 'No rain bursts left.',
   notInDrought: 'It is raining already.',
-  challengeOnly: 'Rain bursts belong to The Long Dry.',
+  noThawsLeft: 'No thaws left.',
+  notInWinter: 'There is nothing to thaw before winter.',
+  thawing: 'It is thawing already.',
+  challengeOnly: 'That belongs to a challenge.',
   notInChallenge: 'The weather follows the challenge schedule.',
-  sandboxOnly: 'The Long Dry keeps the rules it was balanced with.',
+  sandboxOnly: 'A challenge keeps the rules it was balanced with.',
   challengeOver: 'The challenge is over.',
   watchingRun: 'This is a shared run: play the world yourself to make changes.',
   nameMissing: 'Give your villager a name.',
@@ -131,7 +138,7 @@ export type CommandResult = { ok: true } | { ok: false; problem: CommandProblem 
 function challengeProblem(world: World, command: WorldCommand): CommandProblem | null {
   const c = world.challenge;
   if (!c) {
-    if (command.type === 'rainBurst') return 'challengeOnly';
+    if (command.type === 'rainBurst' || command.type === 'thaw') return 'challengeOnly';
     if (command.type === 'storm') {
       if (world.weather === 'drought') return 'stormInDrought';
       if (world.sky.kind === 'clouds' || world.sky.kind === 'storm') return 'stormComing';
@@ -147,17 +154,23 @@ function challengeProblem(world: World, command: WorldCommand): CommandProblem |
     case 'addVillager':
     case 'storm':
       return 'sandboxOnly';
+    case 'thaw':
+      if (c.kind !== 'winter') return 'challengeOnly';
+      if (c.burstsLeft <= 0) return 'noThawsLeft';
+      if (seasonOf(world) !== 'winter') return 'notInWinter';
+      return c.burstUntilTick === null ? null : 'thawing';
     case 'rainBurst':
-      if (c.rainBurstsLeft <= 0) return 'noRainLeft';
+      if (c.kind !== 'longDry') return 'challengeOnly';
+      if (c.burstsLeft <= 0) return 'noRainLeft';
       return world.weather === 'drought' ? null : 'notInDrought';
   }
 }
 
 /**
  * Applies a command now, between ticks, and logs it with the current tick so
- * the run can be replayed exactly. Rejected commands aren't logged. In The
- * Long Dry, drops and rain bursts use up charges and the weather follows the
- * schedule.
+ * the run can be replayed exactly. Rejected commands aren't logged. In a
+ * challenge, drops, rain bursts and thaws use up charges, and the weather is
+ * the challenge's own.
  */
 export function applyCommand(world: World, command: WorldCommand): CommandResult {
   const refused = challengeProblem(world, command);
@@ -191,7 +204,8 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
       world.weather = command.weather;
       break;
     case 'rainBurst':
-      startRainBurst(world);
+    case 'thaw':
+      startBurst(world);
       break;
     case 'storm':
       startStorm(world);

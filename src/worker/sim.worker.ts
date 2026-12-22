@@ -223,11 +223,7 @@ async function init(seed: string, mode: WorldMode, resume: boolean, log?: Logged
   if (resume) {
     const saved = await loadWorld();
     if (token !== initToken) return; // a newer init arrived meanwhile
-    if (
-      saved.kind === 'loaded' &&
-      saved.world.seed === seed &&
-      (saved.world.challenge !== null) === (mode === 'challenge')
-    ) {
+    if (saved.kind === 'loaded' && saved.world.seed === seed && (saved.world.challenge?.kind ?? 'sandbox') === mode) {
       next = saved.world;
     } else if (saved.kind === 'incompatible') {
       post({ type: 'notice', text: NOTICES.incompatible });
@@ -237,7 +233,7 @@ async function init(seed: string, mode: WorldMode, resume: boolean, log?: Logged
     }
   }
   const resumed = next !== null;
-  const w = next ?? createWorld(seed, { challenge: mode === 'challenge' });
+  const w = next ?? createWorld(seed, mode === 'sandbox' ? {} : { challenge: mode });
   world = w;
   pendingTicks = 0;
   lastSentTick = -1;
@@ -247,7 +243,7 @@ async function init(seed: string, mode: WorldMode, resume: boolean, log?: Logged
     resumed,
     world: {
       seed: w.seed,
-      mode: w.challenge ? 'challenge' : 'sandbox',
+      mode: w.challenge?.kind ?? 'sandbox',
       terrain: w.terrain,
       villagers: w.villagers.map(villagerInfo),
       patches: w.patches.map((p) => patchInfo(w, p.id)),

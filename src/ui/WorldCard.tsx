@@ -1,33 +1,24 @@
-import {
-  CHALLENGE_DAYS,
-  CHALLENGE_SURVIVORS_NEEDED,
-  ENGINE_VERSION,
-  MAX_CREATED_VILLAGERS,
-  ROLES,
-  SEASON_DAYS,
-  TICKS_PER_DAY,
-  type Season,
-  type Sky,
-} from '../sim';
+import { CHALLENGES, ENGINE_VERSION, MAX_CREATED_VILLAGERS, ROLES, SEASON_DAYS, TICKS_PER_DAY, type Sky } from '../sim';
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
 import { challengeWeatherText, dayOf, SEASON_NAMES, seasonText } from './describe';
+import { CHALLENGE_KINDS, CHALLENGE_TEXT } from './challenges';
 import { PeopleIcon } from './icons';
 import { dailyLabel, dailySeed, resultText } from './runs';
 import { randomSeed } from './seeds';
 
 /** The sky now, and for how long. */
-function skyText(kind: Sky, untilTick: number, tick: number, season: Season): string {
+function skyText(kind: Sky, untilTick: number, tick: number, wintry: boolean): string {
   const left = Math.max(0, (untilTick - tick) / TICKS_PER_DAY);
   const days = `${left.toFixed(1)} ${left > 1.05 ? 'days' : 'day'}`;
   switch (kind) {
     case 'clear':
-      return season === 'winter' ? 'Clear skies · chilly outside' : 'Clear skies';
+      return wintry ? 'Clear skies · chilly outside' : 'Clear skies';
     case 'clouds':
       return `Storm clouds gathering · a storm in ${days}`;
     case 'storm':
-      return `${season === 'winter' ? 'Snowstorm' : 'Storm'} · ${days} left · tents tear, and anyone outside gets cold`;
+      return `${wintry ? 'Snowstorm' : 'Storm'} · ${days} left · tents tear, and anyone outside gets cold`;
     case 'cold':
       return `Cold spell · ${days} left · warmer inside`;
   }
@@ -51,7 +42,8 @@ export function WorldCard() {
   const bests = useAppStore((s) => s.bests);
   if (!stats || !world) return null;
   const daily = dailyLabel(world.seed);
-  const best = bests.find((b) => b.seed === world.seed);
+  const best = bests.find((b) => b.seed === world.seed && b.challenge === challenge?.kind);
+  const rules = challenge && CHALLENGES[challenge.kind];
   const yours = world.villagers.filter((v) => v.created);
   const { food, regrowth } = stats;
   const lost = stats.total - stats.alive;
@@ -60,7 +52,7 @@ export function WorldCard() {
 
   return (
     <section className="world-card panel" aria-label="Riverbend status">
-      <h2>{challenge ? 'The Long Dry' : 'Riverbend'}</h2>
+      <h2>{challenge ? CHALLENGE_TEXT[challenge.kind].name : 'Riverbend'}</h2>
       {challenge && (daily || watching) && (
         <p className="run-kind" data-testid="run-kind">
           {[watching && 'Watching a shared run', daily && `World of the day · ${daily}`].filter(Boolean).join(' · ')}
@@ -74,11 +66,11 @@ export function WorldCard() {
           Your best here: {resultText(best)}.
         </p>
       )}
-      {challenge && (
+      {rules && (
         <p className="goal" data-testid="goal">
-          Keep {CHALLENGE_SURVIVORS_NEEDED} of {stats.total} alive through day {CHALLENGE_DAYS}.{' '}
+          Keep {rules.survivorsNeeded} of {stats.total} alive through day {rules.days}.{' '}
           <span className="muted">
-            Day {Math.min(dayOf(tick), CHALLENGE_DAYS)} of {CHALLENGE_DAYS}
+            Day {Math.min(dayOf(tick), rules.days)} of {rules.days}
           </span>
         </p>
       )}
@@ -120,10 +112,10 @@ export function WorldCard() {
         </span>
         <span className="muted fields-ripe">{stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields</span>
       </p>
-      {!challenge && (
+      {challenge?.kind !== 'longDry' && (
         <p className="weather" data-testid="season">
           {SEASON_NAMES[stats.season]}, day {Math.floor(stats.yearDay % SEASON_DAYS) + 1} of {SEASON_DAYS} ·{' '}
-          {seasonText(stats.season)}
+          {seasonText(stats.seasonGrowth)}
         </p>
       )}
       <p className={drought ? 'weather drought' : 'weather'} data-testid="weather">
@@ -134,7 +126,7 @@ export function WorldCard() {
             : 'Normal rainfall'}
       </p>
       <p className="weather sky" data-testid="sky">
-        {skyText(stats.sky.kind, stats.sky.untilTick, tick, stats.season)}
+        {skyText(stats.sky.kind, stats.sky.untilTick, tick, stats.season === 'winter' && stats.thaw === 0)}
       </p>
       <p className="stat-row" data-testid="campfire">
         <span className="stat">
@@ -182,7 +174,7 @@ export function WorldCard() {
             <button
               type="button"
               className={watching ? 'primary small' : 'link'}
-              onClick={() => startWorld(world.seed, 'challenge')}
+              onClick={() => startWorld(world.seed, challenge.kind)}
             >
               {watching ? 'Play this world yourself' : 'Restart'}
             </button>
@@ -192,10 +184,17 @@ export function WorldCard() {
           </>
         ) : (
           <>
-            <button type="button" className="primary small" onClick={() => startWorld(world.seed, 'challenge')}>
-              Play The Long Dry
-            </button>
-            <button type="button" className="link" onClick={() => startWorld(dailySeed(new Date()), 'challenge')}>
+            {CHALLENGE_KINDS.map((kind) => (
+              <button key={kind} type="button" className="primary small" onClick={() => startWorld(world.seed, kind)}>
+                Play {CHALLENGE_TEXT[kind].name}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="link"
+              title="The Long Dry on a world everyone shares today"
+              onClick={() => startWorld(dailySeed(new Date()), 'longDry')}
+            >
               World of the day
             </button>
             {yours.length < MAX_CREATED_VILLAGERS && (

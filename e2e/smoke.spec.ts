@@ -283,6 +283,21 @@ test('The Long Dry shows its goal and counts down the food drops', async ({ page
   await expect(tools.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('The Long Winter shows its goal, runs from autumn and keeps its thaws for winter', async ({ page }) => {
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Play The Long Winter' }).click();
+  await expect(page.getByTestId('goal')).toContainText('Keep 30 of 50 alive through day 60');
+  await expect(page).toHaveURL(/mode=winter/);
+  await expect(page.getByTestId('season')).toContainText('Autumn, day 1 of 30');
+  await expect(page.getByTestId('weather')).toHaveText('Winter from day 31');
+  const thaw = page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: /Thaw/ });
+  await expect(thaw).toContainText('2 left');
+  await expect(thaw).toBeDisabled(); // nothing to thaw in autumn
+  // The address opens the same challenge again.
+  await page.reload();
+  await expect(page.getByTestId('goal')).toContainText('Keep 30 of 50');
+});
+
 test('reloading resumes the saved world instead of starting over', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();

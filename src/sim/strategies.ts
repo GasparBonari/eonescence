@@ -1,16 +1,16 @@
 /**
- * Scripted players for The Long Dry, used by the balance runner
- * (scripts/balance-long-dry.ts) and tests. Headless only. Each strategy is
+ * Scripted players for the challenges, used by the balance runner
+ * (scripts/balance.ts) and tests. Headless only. Each strategy is
  * called before every tick and may issue commands, exactly like a player.
  */
 import { DROUGHT_END_TICK, DROUGHT_START_TICK, isOver } from './challenge';
 import { applyCommand, placementProblem } from './commands';
-import { FOOD_DROP_NOTICE_RADIUS, TICKS_PER_DAY } from './constants';
+import { CHALLENGES, FOOD_DROP_NOTICE_RADIUS, SEASON_DAYS, TICKS_PER_DAY } from './constants';
 import { cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextInt } from './rng';
 import { step } from './step';
-import type { LoggedCommand, World } from './types';
+import type { ChallengeKind, LoggedCommand, World, WorldCommand } from './types';
 import { currentCell } from './villager';
 import { createWorld } from './world';
 
@@ -54,23 +54,19 @@ const day = (d: number) => (d - 1) * TICKS_PER_DAY;
 /** Does nothing. */
 export const noInterventions: StrategyInfo = {
   name: 'No interventions',
-  description: 'Never drops food or calls rain.',
+  description: 'Never drops food or changes the weather.',
   create: () => () => {},
 };
 
-/**
- * Uses every charge at a random tick during the drought, on a random valid
- * cell anywhere on the map. Seeded by the world seed.
- */
-export const randomPlay: StrategyInfo = {
-  name: 'Random play',
-  description:
-    'Each of the 3 drops and 2 rain bursts happens at a random tick during the drought (days 6–24); drops land on a random valid cell.',
-  create: (seed) => {
+/** Uses every charge at a random tick of a span, on a random valid cell anywhere on the map. Seeded by the world seed. */
+const randomly =
+  (kind: ChallengeKind, burst: WorldCommand, dropSpan: [number, number], burstSpan: [number, number]) =>
+  (seed: string): Strategy => {
     const rng = deriveRng(seed, 'strategy/random');
-    const span = DROUGHT_END_TICK - DROUGHT_START_TICK;
-    const drops = [0, 1, 2].map(() => DROUGHT_START_TICK + nextInt(rng, span)).sort((a, b) => a - b);
-    const rains = [0, 1].map(() => DROUGHT_START_TICK + nextInt(rng, span)).sort((a, b) => a - b);
+    const ticks = (count: number, [from, to]: [number, number]) =>
+      Array.from({ length: count }, () => from + nextInt(rng, to - from)).sort((a, b) => a - b);
+    const drops = ticks(CHALLENGES[kind].drops, dropSpan);
+    const bursts = ticks(CHALLENGES[kind].bursts, burstSpan);
     return (world) => {
       while (drops.length && (drops[0] ?? Infinity) <= world.tick) {
         const cells = validDropCells(world);
@@ -79,11 +75,22 @@ export const randomPlay: StrategyInfo = {
         drops.shift();
       }
       // A burst already in progress refuses the next one: try again each tick until it lands.
-      if (rains.length && (rains[0] ?? Infinity) <= world.tick) {
-        if (applyCommand(world, { type: 'rainBurst' }).ok) rains.shift();
+      if (bursts.length && (bursts[0] ?? Infinity) <= world.tick) {
+        if (applyCommand(world, burst).ok) bursts.shift();
       }
     };
-  },
+  };
+
+export const randomPlay: StrategyInfo = {
+  name: 'Random play',
+  description:
+    'Each of the 3 drops and 2 rain bursts happens at a random tick during the drought (days 6–24); drops land on a random valid cell.',
+  create: randomly(
+    'longDry',
+    { type: 'rainBurst' },
+    [DROUGHT_START_TICK, DROUGHT_END_TICK],
+    [DROUGHT_START_TICK, DROUGHT_END_TICK],
+  ),
 };
 
 /**
@@ -100,20 +107,48 @@ export const SENSIBLE_PLAN = {
 export const sensiblePlan: StrategyInfo = {
   name: 'Sensible plan',
   description: `Rain bursts at the start of days ${SENSIBLE_PLAN.rainDays.join(' and ')}. Food drops at the start of days ${SENSIBLE_PLAN.dropDays.join(', ')}, each on the valid cell that the most villagers with hunger 50 or more would notice.`,
-  create: () => {
-    const rains = SENSIBLE_PLAN.rainDays.map(day);
-    const drops = SENSIBLE_PLAN.dropDays.map(day);
-    return (world) => {
-      if (rains.includes(world.tick)) applyCommand(world, { type: 'rainBurst' });
-      if (drops.includes(world.tick)) {
-        const cell = busiestHungryCell(world);
-        if (cell !== null) applyCommand(world, { type: 'placeFood', cell });
-      }
-    };
-  },
+  create: () => planned({ type: 'rainBurst' }, SENSIBLE_PLAN.rainDays, SENSIBLE_PLAN.dropDays),
 };
 
-export const STRATEGIES: StrategyInfo[] = [noInterventions, randomPlay, sensiblePlan];
+/** Bursts at the start of some days, and food at the start of others where the most hungry villagers will see it. */
+export function planned(burst: WorldCommand, burstDays: readonly number[], dropDays: readonly number[]): Strategy {
+  const bursts = burstDays.map(day);
+  const drops = dropDays.map(day);
+  return (world) => {
+    if (bursts.includes(world.tick)) applyCommand(world, burst);
+    if (drops.includes(world.tick)) {
+      const cell = busiestHungryCell(world);
+      if (cell !== null) applyCommand(world, { type: 'placeFood', cell });
+    }
+  };
+}
+
+const WINTER_START_TICK = SEASON_DAYS * TICKS_PER_DAY;
+const WINTER_END_TICK = CHALLENGES.winter.days * TICKS_PER_DAY;
+
+export const winterRandomPlay: StrategyInfo = {
+  name: 'Random play',
+  description:
+    'Each of the 3 drops happens at a random tick of the 60 days, on a random valid cell, and each of the 2 thaws at a random tick of winter.',
+  create: randomly('winter', { type: 'thaw' }, [0, WINTER_END_TICK], [WINTER_START_TICK, WINTER_END_TICK]),
+};
+
+/** Timing chosen on development seeds (`hw-1` …), not on the reported ones. */
+export const WINTER_PLAN = {
+  thawDays: [33, 45],
+  dropDays: [20, 38, 52],
+};
+
+export const winterPlan: StrategyInfo = {
+  name: 'Sensible plan',
+  description: `Thaws at the start of days ${WINTER_PLAN.thawDays.join(' and ')}. Food drops at the start of days ${WINTER_PLAN.dropDays.join(', ')}, each on the valid cell that the most villagers with hunger 50 or more would notice.`,
+  create: () => planned({ type: 'thaw' }, WINTER_PLAN.thawDays, WINTER_PLAN.dropDays),
+};
+
+export const STRATEGIES: Record<ChallengeKind, StrategyInfo[]> = {
+  longDry: [noInterventions, randomPlay, sensiblePlan],
+  winter: [noInterventions, winterRandomPlay, winterPlan],
+};
 
 export interface ChallengeRun {
   seed: string;
@@ -123,9 +158,9 @@ export interface ChallengeRun {
   interventions: LoggedCommand[];
 }
 
-/** Plays The Long Dry for a seed with a strategy until it ends. */
-export function playChallenge(seed: string, strategy: StrategyInfo): ChallengeRun {
-  const world = createWorld(seed, { challenge: true });
+/** Plays a challenge for a seed with a strategy until it ends. */
+export function playChallenge(kind: ChallengeKind, seed: string, strategy: StrategyInfo): ChallengeRun {
+  const world = createWorld(seed, { challenge: kind });
   const act = strategy.create(seed);
   while (!isOver(world)) {
     act(world);

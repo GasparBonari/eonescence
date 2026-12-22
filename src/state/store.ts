@@ -29,6 +29,7 @@ import {
   type WorldMode,
 } from '../worker/protocol';
 import type { Recorded } from '../storage/results';
+import { CHALLENGE_TEXT } from '../ui/challenges';
 import { encodeRun, shareUrl, type RunResult, type SharedRun } from '../ui/runs';
 import { frames, initWorld, sendCommand, sendWorldCommand } from './simBridge';
 
@@ -66,7 +67,7 @@ interface AppState {
   promptDismissed: boolean;
   /** A shared run being watched (its interventions replay; the player's are off), or null when playing. */
   watching: { seed: string; version: number } | null;
-  /** The game of The Long Dry that just ended here, compared with the best for its world. */
+  /** The challenge game that just ended here, compared with the best for its world. */
   lastResult: Recorded | null;
   /** Personal bests per world, most recently played first. */
   bests: RunResult[];
@@ -114,12 +115,13 @@ interface AppState {
   setPlacementCell: (cell: number | null) => void;
   placeFood: (cell: number) => void;
   setWeather: (weather: Weather) => void;
-  rainBurst: () => void;
+  /** Uses a rain burst or a thaw, whichever the challenge has. */
+  burst: () => void;
   /** Sandbox only: clouds now, a storm a day later. */
   storm: () => void;
   showToast: (text: string) => void;
   dismissPrompt: () => void;
-  /** Watches a shared run of The Long Dry: its seed, with its interventions replayed. */
+  /** Watches a shared run of a challenge: its seed, with its interventions replayed. */
   watchRun: (run: SharedRun) => void;
 }
 
@@ -202,7 +204,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       interventions: [],
       view: 'world',
       experiment: null,
-      promptDismissed: mode === 'challenge' || get().promptDismissed,
+      promptDismissed: mode !== 'sandbox' || get().promptDismissed,
       watching: null,
       lastResult: null,
     });
@@ -211,19 +213,25 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (get().paused) get().setPaused(false);
     const url = new URL(window.location.href);
     url.searchParams.set('seed', seed);
-    if (mode === 'challenge') url.searchParams.set('mode', 'challenge');
-    else url.searchParams.delete('mode');
+    if (mode === 'sandbox') url.searchParams.delete('mode');
+    else url.searchParams.set('mode', CHALLENGE_TEXT[mode].mode);
     url.searchParams.delete('run');
     url.searchParams.delete('v');
     window.history.replaceState(null, '', url);
   },
   watchRun: (run) => {
-    get().startWorld(run.seed, 'challenge', run.log);
+    get().startWorld(run.seed, run.challenge, run.log);
     set({ watching: { seed: run.seed, version: run.version } });
     window.history.replaceState(
       null,
       '',
-      shareUrl(window.location.origin + window.location.pathname, run.seed, encodeRun(run.log) ?? '', run.version),
+      shareUrl(
+        window.location.origin + window.location.pathname,
+        run.challenge,
+        run.seed,
+        encodeRun(run.log) ?? '',
+        run.version,
+      ),
     );
   },
   setPaused: (paused) => {
@@ -280,8 +288,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setWeather: (weather) => {
     void sendWorldCommand({ type: 'setWeather', weather });
   },
-  rainBurst: () => {
-    void sendWorldCommand({ type: 'rainBurst' }).then((result) => {
+  burst: () => {
+    const { challenge } = get();
+    if (!challenge) return;
+    void sendWorldCommand(CHALLENGE_TEXT[challenge.kind].burst.command).then((result) => {
       if (!result.ok) get().showToast(COMMAND_MESSAGES[result.problem]);
     });
   },

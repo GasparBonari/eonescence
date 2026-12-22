@@ -607,19 +607,26 @@ export interface PlotState {
 export type WorldCommand =
   | { type: 'placeFood'; cell: number }
   | { type: 'setWeather'; weather: Weather }
-  /** Challenge only: normal regrowth for two days. */
+  /** The Long Dry only: normal regrowth for two days. */
   | { type: 'rainBurst' }
+  /** The Long Winter only: two days of spring. */
+  | { type: 'thaw' }
   /** Sandbox only: clouds gather now and a storm follows a day later. */
   | { type: 'storm' }
   /** Sandbox only: a villager made by the player joins at the plaza. */
   | { type: 'addVillager'; name: string; traits: Traits; looks?: Looks };
 
-/** Progress through The Long Dry. */
+/** The Long Dry, and The Long Winter. */
+export type ChallengeKind = 'longDry' | 'winter';
+
+/** Progress through a challenge. */
 export interface ChallengeState {
+  kind: ChallengeKind;
   dropsLeft: number;
-  rainBurstsLeft: number;
-  /** While a rain burst lasts, the tick it ends; otherwise null. */
-  rainUntilTick: number | null;
+  /** Rain bursts in The Long Dry, thaws in The Long Winter. */
+  burstsLeft: number;
+  /** While a burst lasts, the tick it ends; otherwise null. */
+  burstUntilTick: number | null;
   status: 'playing' | 'won' | 'lost';
   /** The tick the challenge ended at. */
   endTick: number | null;

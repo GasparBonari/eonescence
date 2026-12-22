@@ -10,6 +10,8 @@ const channel = process.env.PLAYWRIGHT_CHANNEL;
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,
+  // Software 3D takes longer than the default 5 seconds to show the village.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: 'http://localhost:4173',
     viewport: { width: 1440, height: 900 },

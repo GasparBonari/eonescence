@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './commands';
-import { CHALLENGE_DAYS, SEASON_DAYS, SEASON_RULES, TICKS_PER_DAY, YEAR_DAYS } from './constants';
+import { CHALLENGES, SEASON_DAYS, SEASON_RULES, TICKS_PER_DAY, YEAR_DAYS } from './constants';
 import { growFields, regrowthMultiplier } from './food';
 import { firstDayOf, seasonAt, seasonOf, yearDayAt } from './seasons';
 import { step } from './step';
@@ -38,8 +38,8 @@ describe('the calendar', () => {
 
   it('starts the sandbox in spring and plays all of The Long Dry in summer', () => {
     expect(seasonOf(createWorld('riverbend'))).toBe('spring');
-    const dry = createWorld('riverbend', { challenge: true });
-    for (dry.tick = 0; dry.tick < CHALLENGE_DAYS * TICKS_PER_DAY; dry.tick += TICKS_PER_DAY)
+    const dry = createWorld('riverbend', { challenge: 'longDry' });
+    for (dry.tick = 0; dry.tick < CHALLENGES.longDry.days * TICKS_PER_DAY; dry.tick += TICKS_PER_DAY)
       expect(seasonOf(dry)).toBe('summer');
   });
 });

@@ -2,6 +2,31 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 33: The Long Winter ✅
+
+**Done** (details in DECISIONS.md, brief revision 23, engine version still 23)
+
+- A second challenge: keep 30 of 50 alive from the first day of autumn to the end of a hard winter, with 3 food drops and 2 thaws (two days of spring each).
+- The challenge engine takes a `kind`; both challenges' numbers are in `CHALLENGES`. The Long Dry plays exactly as before.
+- On screen: a second button in the world card, the Thaw tool, the season line, a thaw that melts most of the snow, the end screen, share links (`mode=winter`) and personal bests per challenge.
+- `npm run balance:winter` writes `docs/reports/long-winter-balance.md`; the script is now `scripts/balance.ts`.
+- `seasons.test.ts` and the other tests use the new names.
+
+**Verified**
+
+- `npm run check`: 162 unit tests (9 new), on all cores. Two earlier runs with `--maxWorkers=4` failed one test, "can be won and lost through play". Its message wasn't kept, but it passes alone in 0.9 s and took 3.1 s in a busy full run, so most likely it hit Vitest's 5-second limit. The limit is now 15 seconds (`vite.config.ts`).
+- The sandbox and The Long Dry end in identical worlds before and after (3 and 8 runs); `npm run balance` gives the same results: 0, 15 and 18 of 20.
+- `npm run balance:winter`: 0, 5 and 12 of 20.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e -- --workers=1`: 22 of 22 (1 new), once checks wait up to 15 seconds. The run before that failed 4, all still showing "Preparing Riverbend…" after Playwright's default 5.
+- In Chrome with the GPU at 1440×900: winter before and during a thaw, the win screen with its share link, an old Long Dry save resumed with its rain burst still going, and the world card on a phone. No page errors.
+
+**Known issues / notes**
+
+- `npm run compare` and `npm run elders` were not rerun: the rules they measure haven't changed.
+- 8 of the report's 20 winters are lost even by the sensible plan. A player who reacts to what happens may do better; that isn't measured.
+
+**Next:** births are set aside for now. Open: drawing speed, making buildings pay off early, a villager's diary, a harder Long Dry.
+
 ## 2026-12-22 · Session 32: winter warmth and serious sickness ✅
 
 **Done** (details in DECISIONS.md, brief revision 22, engine version 23)

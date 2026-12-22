@@ -5,6 +5,7 @@ import type {
   VillagerRole,
   BerryColour,
   BranchSample,
+  ChallengeKind,
   ChallengeState,
   ExperimentScenario,
   LoggedCommand,
@@ -30,7 +31,7 @@ import type {
 } from '../sim';
 
 export const SPEEDS = [1, 2, 4] as const;
-export type WorldMode = 'sandbox' | 'challenge';
+export type WorldMode = 'sandbox' | ChallengeKind;
 export type Speed = (typeof SPEEDS)[number];
 
 /** Main thread → worker. */

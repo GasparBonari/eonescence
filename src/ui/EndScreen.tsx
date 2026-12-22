@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { CHALLENGE_DROPS, CHALLENGE_RAIN_BURSTS, CHALLENGE_SURVIVORS_NEEDED, ENGINE_VERSION } from '../sim';
+import { CHALLENGES, ENGINE_VERSION } from '../sim';
 import { useAppStore } from '../state/store';
+import { CHALLENGE_TEXT } from './challenges';
 import { dayOf, interventionText, lossesText } from './describe';
 import { dailyLabel, decodeRun, encodeRun, resultText, shareUrl } from './runs';
 import { randomSeed } from './seeds';
@@ -36,7 +37,7 @@ function ShareRun({ url }: { url: string }) {
   );
 }
 
-/** The Long Dry's outcome, built from the world's final state and its intervention log. */
+/** A challenge's outcome, built from the world's final state and its intervention log. */
 export function EndScreen() {
   const challenge = useAppStore((s) => s.challenge);
   const stats = useAppStore((s) => s.stats);
@@ -47,11 +48,15 @@ export function EndScreen() {
   const lastResult = useAppStore((s) => s.lastResult);
   const watchRun = useAppStore((s) => s.watchRun);
   if (!challenge || challenge.status === 'playing' || !stats || !world) return null;
+  const { kind } = challenge;
+  const rules = CHALLENGES[kind];
+  const text = CHALLENGE_TEXT[kind];
   const won = challenge.status === 'won';
   const endDay = dayOf((challenge.endTick ?? 1) - 1);
   const daily = dailyLabel(world.seed);
   const run = encodeRun(interventions);
-  const recorded = !watching && lastResult?.result.seed === world.seed ? lastResult : null;
+  const recorded =
+    !watching && lastResult?.result.seed === world.seed && lastResult.result.challenge === kind ? lastResult : null;
   const bestLog = recorded ? decodeRun(recorded.best.run) : null;
   const bestIsThis = recorded?.best === recorded?.result;
 
@@ -64,7 +69,7 @@ export function EndScreen() {
           </p>
         )}
         <h2 id="end-title">
-          {won ? 'Riverbend made it through The Long Dry' : `Riverbend fell below ${CHALLENGE_SURVIVORS_NEEDED}`}
+          {won ? `Riverbend made it through ${text.name}` : `Riverbend fell below ${rules.survivorsNeeded}`}
         </h2>
         <p className="outcome" data-testid="outcome">
           {won
@@ -86,8 +91,8 @@ export function EndScreen() {
           <dd>{lossesText(stats.losses)}</dd>
           <dt>Supplies used</dt>
           <dd>
-            Food drops {CHALLENGE_DROPS - challenge.dropsLeft} of {CHALLENGE_DROPS}, rain bursts{' '}
-            {CHALLENGE_RAIN_BURSTS - challenge.rainBurstsLeft} of {CHALLENGE_RAIN_BURSTS}
+            Food drops {rules.drops - challenge.dropsLeft} of {rules.drops}, {text.burst.plural}{' '}
+            {rules.bursts - challenge.burstsLeft} of {rules.bursts}
           </dd>
         </dl>
         <h3>{watching ? 'Their interventions' : 'Your interventions'}</h3>
@@ -100,21 +105,23 @@ export function EndScreen() {
             ))}
           </ol>
         )}
-        {!watching && run !== null && <ShareRun url={shareUrl(pageAddress(), world.seed, run, ENGINE_VERSION)} />}
+        {!watching && run !== null && <ShareRun url={shareUrl(pageAddress(), kind, world.seed, run, ENGINE_VERSION)} />}
         <div className="end-actions">
           {/* The dialog takes focus, so keyboard users land on its first action. */}
-          <button type="button" className="primary" autoFocus onClick={() => startWorld(world.seed, 'challenge')}>
+          <button type="button" className="primary" autoFocus onClick={() => startWorld(world.seed, kind)}>
             {watching ? 'Play this world yourself' : 'Retry this world'}
           </button>
           {recorded && !bestIsThis && bestLog && recorded.best.version === ENGINE_VERSION && (
             <button
               type="button"
-              onClick={() => watchRun({ seed: world.seed, log: bestLog, version: recorded.best.version })}
+              onClick={() =>
+                watchRun({ challenge: kind, seed: world.seed, log: bestLog, version: recorded.best.version })
+              }
             >
               Watch your best
             </button>
           )}
-          <button type="button" onClick={() => startWorld(randomSeed(), 'challenge')}>
+          <button type="button" onClick={() => startWorld(randomSeed(), kind)}>
             New world
           </button>
           <button type="button" className="link" onClick={() => startWorld(world.seed, 'sandbox')}>

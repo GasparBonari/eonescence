@@ -1,7 +1,7 @@
 import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, FIRE_WOOD_CAPACITY, GRANARY_WOOD, TENT_CAPACITY } from './constants';
 import { housedShare } from './homes';
-import { seasonAt, yearDayAt } from './seasons';
+import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
 import type { DeathCause, Sky, Season, VillagerRole, Weather, World } from './types';
 
 export interface WorldStats {
@@ -12,6 +12,10 @@ export interface WorldStats {
   /** The season, and the day of the year it is (0-based, with the time of day as a fraction). */
   season: Season;
   yearDay: number;
+  /** How fast berries and grain grow now for the time of year, against a normal summer's. */
+  seasonGrowth: { berries: number; grain: number };
+  /** How far a thaw shows on the land, 0–1 (The Long Winter only). */
+  thaw: number;
   /** Current regrowth as a fraction of a normal summer's, per berry colour. */
   regrowth: { amber: number; violet: number };
   /** Deaths so far, by cause. */
@@ -58,6 +62,8 @@ export function worldStats(world: World): WorldStats {
     weather: world.weather,
     season: seasonAt(yearDay),
     yearDay,
+    seasonGrowth: { berries: seasonRules(world).berries, grain: seasonRules(world).grain },
+    thaw: thawLevel(world),
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,

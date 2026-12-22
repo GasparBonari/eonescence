@@ -6,7 +6,7 @@ Rules: 50 villagers, drought from the start of day 6 through day 24, 3 food drop
 
 ## Strategies
 
-- **No interventions**: Never drops food or calls rain.
+- **No interventions**: Never drops food or changes the weather.
 - **Random play**: Each of the 3 drops and 2 rain bursts happens at a random tick during the drought (days 6–24); drops land on a random valid cell.
 - **Sensible plan**: Rain bursts at the start of days 9 and 15. Food drops at the start of days 17, 20, 23, each on the valid cell that the most villagers with hunger 50 or more would notice.
 

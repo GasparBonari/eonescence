@@ -70,6 +70,6 @@ jobs:
 
 ## After publishing
 
-- Open the site in a private window: it should start straight into Riverbend, and `?mode=challenge` should open The Long Dry.
+- Open the site in a private window: it should start straight into Riverbend, `?mode=challenge` should open The Long Dry and `?mode=winter` The Long Winter.
 - Reload after a minute: the world resumes from the autosave.
 - Raising `ENGINE_VERSION` (src/sim/constants.ts) makes existing saves incompatible. Visitors then get a fresh world and a notice saying why.

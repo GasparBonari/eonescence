@@ -79,7 +79,7 @@ export function Weather({ seed }: { seed: string }) {
     const mood = MOODS[sky];
     const s = state.current;
     const step = Math.min(1, Math.min(delta, 0.1) / FADE_SECONDS);
-    const season = seasonLook(frames.works?.yearDay ?? 0);
+    const season = seasonLook(frames.works?.yearDay ?? 0, frames.works?.thaw);
     const winter = frames.works?.winter ?? false;
     snowUniform.value = season.snow;
     s.light += (mood.light * season.light - s.light) * step;

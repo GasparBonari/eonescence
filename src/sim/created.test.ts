@@ -84,7 +84,7 @@ describe('creating a villager', () => {
     expect(tryAdd('One too many')).toEqual({ ok: false, problem: 'villagerLimit' });
     expect(tryAdd('newcomer 0')).toEqual({ ok: false, problem: 'nameTaken' });
 
-    const challenge = createWorld('riverbend', { challenge: true });
+    const challenge = createWorld('riverbend', { challenge: 'longDry' });
     expect(applyCommand(challenge, { type: 'addVillager', name: 'Ottilie', traits: AVERAGE })).toEqual({
       ok: false,
       problem: 'sandboxOnly',

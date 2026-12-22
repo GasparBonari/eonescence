@@ -3,6 +3,8 @@
  * recorded events; nothing here invents a villager's reasoning.
  */
 import {
+  CHALLENGES,
+  challengeEndTick,
   DROUGHT_END_TICK,
   DROUGHT_START_TICK,
   FORAGE_ACTIONS,
@@ -21,12 +23,13 @@ import {
   type RegionId,
   type Sense,
   SENSES,
-  SEASON_RULES,
+  SEASON_DAYS,
   type Season,
   type Terrain,
   type Traits,
   type ValueParts,
   type ValueTable,
+  type WorldStats,
   type VillagerEvent,
   type VillagerRole,
 } from '../sim';
@@ -401,7 +404,7 @@ export function updateText(
   return { headline, detail: `${what} (${measured}).` };
 }
 
-// ── The Long Dry ────────────────────────────────────────────────────────────
+// ── The challenges ────────────────────────────────────────────────────────────
 
 /** One intervention, e.g. "Day 12 · Food drop in the village". */
 export function interventionText(entry: LoggedCommand, terrain: Terrain): string {
@@ -411,6 +414,8 @@ export function interventionText(entry: LoggedCommand, terrain: Terrain): string
       return `${when} · Food drop ${placePhrase(terrain, entry.command.cell)}`;
     case 'rainBurst':
       return `${when} · Rain burst`;
+    case 'thaw':
+      return `${when} · Thaw`;
     case 'setWeather':
       return `${when} · ${entry.command.weather === 'drought' ? 'Drought' : 'Rain'}`;
     case 'addVillager':
@@ -420,12 +425,19 @@ export function interventionText(entry: LoggedCommand, terrain: Terrain): string
   }
 }
 
-/** The challenge's weather in words, from the schedule and any rain burst. */
+/** The challenge's weather in words, from the schedule and any rain burst or thaw. */
 export function challengeWeatherText(tick: number, challenge: ChallengeState): string {
-  if (challenge.rainUntilTick !== null && tick < challenge.rainUntilTick) {
-    const days = (challenge.rainUntilTick - tick) / TICKS_PER_DAY;
-    return `Rain burst · full regrowth for ${days.toFixed(1)} more ${days > 1.05 ? 'days' : 'day'}`;
+  const winter = challenge.kind === 'winter';
+  if (challenge.burstUntilTick !== null && tick < challenge.burstUntilTick) {
+    const days = (challenge.burstUntilTick - tick) / TICKS_PER_DAY;
+    const left = `${days.toFixed(1)} more ${days > 1.05 ? 'days' : 'day'}`;
+    return winter ? `Thaw · like spring for ${left}` : `Rain burst · full regrowth for ${left}`;
   }
+  if (winter && tick >= challengeEndTick('winter')) return 'Spring has come';
+  if (winter)
+    return tick < SEASON_DAYS * TICKS_PER_DAY
+      ? `Winter from day ${SEASON_DAYS + 1}`
+      : `Winter until the end of day ${CHALLENGES.winter.days}`;
   if (tick < DROUGHT_START_TICK) return `Normal rainfall · drought from day ${dayOf(DROUGHT_START_TICK)}`;
   if (tick < DROUGHT_END_TICK) return `Drought until the end of day ${dayOf(DROUGHT_END_TICK - 1)}`;
   return 'The rain is back · full regrowth';
@@ -445,9 +457,8 @@ export const SEASON_NAMES: Record<Season, string> = {
   winter: 'Winter',
 };
 
-/** What a season does to food, from its rules: growth against a normal summer's. */
-export function seasonText(season: Season): string {
-  const { berries, grain } = SEASON_RULES[season];
+/** What the time of year does to food: growth against a normal summer's. */
+export function seasonText({ berries, grain }: WorldStats['seasonGrowth']): string {
   const rate = (x: number) => `${Math.round(x * 100)}%`;
   if (berries === 1 && grain === 1) return 'berries and grain grow at the full rate';
   return `berries grow at ${rate(berries)} of the summer rate, ${grain === 0 ? 'grain not at all' : `grain at ${rate(grain)}`}`;

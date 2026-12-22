@@ -1,5 +1,6 @@
 import {
   BERRY_PATCH_COUNT,
+  CHALLENGES,
   FIELD_CAPACITY,
   GRANARY_CAPACITY,
   DECISION_INTERVAL_TICKS,
@@ -32,6 +33,7 @@ import {
   Region,
   type BerryColour,
   type ActivityPolicy,
+  type ChallengeKind,
   type ChoicePolicy,
   type Learner,
   type FoodPatch,
@@ -71,9 +73,9 @@ export interface WorldOptions {
   activityPolicy?: ActivityPolicy;
   /** How many settlers are elders. ELDER_COUNT in the app; other numbers only for headless comparisons. */
   elders?: number;
-  /** Start The Long Dry instead of the sandbox. It is played in summer. */
-  challenge?: boolean;
-  /** The season day 1 begins. Spring in the sandbox; headless comparisons of The Long Dry's weather start in summer. */
+  /** Start a challenge instead of the sandbox. */
+  challenge?: ChallengeKind;
+  /** The season day 1 begins. Spring in the sandbox, the challenge's own in a challenge; headless comparisons of The Long Dry's weather start in summer. */
   startSeason?: Season;
 }
 
@@ -113,14 +115,16 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     learner: options.learner ?? 'network',
     activityPolicy: options.activityPolicy ?? 'learning',
     weather: 'normal',
-    firstYearDay: firstDayOf(options.startSeason ?? (options.challenge ? 'summer' : 'spring')),
+    firstYearDay: firstDayOf(
+      options.startSeason ?? (options.challenge ? CHALLENGES[options.challenge].startSeason : 'spring'),
+    ),
     sky: createSky(sky),
     droughtLevel: 0,
     patches,
     villagers,
     deaths: [],
     commandLog: [],
-    challenge: options.challenge ? createChallenge() : null,
+    challenge: options.challenge ? createChallenge(options.challenge) : null,
     granary: {
       patchId: granaryPatch,
       wood: 0,

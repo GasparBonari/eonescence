@@ -2,7 +2,7 @@
  * Tuning values. Starting points from docs/BRIEF.md; record every change and
  * its reason in docs/DECISIONS.md.
  */
-import type { Season } from './types';
+import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
 export const ENGINE_VERSION = 23;
@@ -19,6 +19,15 @@ export const DECISION_INTERVAL_TICKS = 5;
 /** Days in a season. A year is four: spring, summer, autumn, winter. */
 export const SEASON_DAYS = 30;
 export const YEAR_DAYS = 4 * SEASON_DAYS;
+export interface SeasonRules {
+  berries: number;
+  grain: number;
+  gapDays: [number, number];
+  stormChance: number;
+  coldDays: [number, number];
+  coldLoss: number;
+  clearWarmth: number;
+}
 /**
  * What each season does. Berries and grain: growth as a share of the rates
  * below (a drought multiplies on top). Sky: clear days between one cold spell
@@ -28,18 +37,7 @@ export const YEAR_DAYS = 4 * SEASON_DAYS;
  * can stay outside under a clear or cloudy sky. Summer is the reference:
  * The Long Dry is played in it.
  */
-export const SEASON_RULES: Record<
-  Season,
-  {
-    berries: number;
-    grain: number;
-    gapDays: [number, number];
-    stormChance: number;
-    coldDays: [number, number];
-    coldLoss: number;
-    clearWarmth: number;
-  }
-> = {
+export const SEASON_RULES: Record<Season, SeasonRules> = {
   spring: {
     berries: 1.2,
     grain: 0.5,
@@ -318,16 +316,28 @@ export const TRAIT_MAX = 1.5;
 export const GENERATED_TRAIT_MIN = 0.6;
 export const GENERATED_TRAIT_MAX = 1.4;
 
-// ── The Long Dry (challenge) ────────────────────────────────────────────────
-export const CHALLENGE_DAYS = 30;
-/** Brief: 40. Raised to 43, then 45, as droughts got easier; back to 40 when the settlers' camp and storms made them harder (docs/DECISIONS.md). */
-export const CHALLENGE_SURVIVORS_NEEDED = 40;
+// ── Challenges ──────────────────────────────────────────────────────────────
+export interface ChallengeRules {
+  /** The season day 1 begins, and how many days it lasts. */
+  startSeason: Season;
+  days: number;
+  /** Lost as soon as fewer are alive. */
+  survivorsNeeded: number;
+  drops: number;
+  /** Rain bursts or thaws, and how long each lasts. */
+  bursts: number;
+  burstDays: number;
+}
+export const CHALLENGES: Record<ChallengeKind, ChallengeRules> = {
+  // Survivors: 40 in the brief. Raised to 43, then 45, as droughts got easier; back to 40 when the settlers' camp and
+  // storms made them harder (docs/DECISIONS.md).
+  longDry: { startSeason: 'summer', days: 30, survivorsNeeded: 40, drops: 3, bursts: 2, burstDays: 2 },
+  winter: { startSeason: 'autumn', days: 2 * SEASON_DAYS, survivorsNeeded: 30, drops: 3, bursts: 2, burstDays: 2 },
+};
+/** Berries in The Long Winter's winter, as a share of a summer's: fewer than in a sandbox winter. */
+export const LONG_WINTER = { berries: 0.25 };
 export const CHALLENGE_DROUGHT_FIRST_DAY = 6;
 export const CHALLENGE_DROUGHT_LAST_DAY = 24;
-export const CHALLENGE_DROPS = 3;
-export const CHALLENGE_RAIN_BURSTS = 2;
-/** A rain burst restores normal regrowth for this long. */
-export const RAIN_BURST_TICKS = 2 * TICKS_PER_DAY;
 
 // ── Weather visuals ─────────────────────────────────────────────────────────
 /** Ticks for the visible drought level to go fully from 0 to 1 (regrowth changes at once). */

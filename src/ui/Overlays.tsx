@@ -1,19 +1,21 @@
 import { useEffect } from 'react';
 import { useAppStore } from '../state/store';
+import { CHALLENGE_TEXT } from './challenges';
 
 /** The opening nudge: one suggestion, dismissable, no tutorial. */
 export function OpeningPrompt() {
   const dismissed = useAppStore((s) => s.promptDismissed);
   const selectedId = useAppStore((s) => s.selectedId);
   const dismiss = useAppStore((s) => s.dismissPrompt);
-  const challenge = useAppStore((s) => s.challenge !== null);
+  const challenge = useAppStore((s) => s.challenge?.kind ?? null);
   const over = useAppStore((s) => s.challenge !== null && s.challenge.status !== 'playing');
   const ready = useAppStore((s) => s.world !== null);
   if (dismissed || over || selectedId !== null) return null;
   return (
     <div className="opening-prompt panel" role="status">
       <p>
-        {challenge ? 'The drought comes on day 6.' : 'Try a drought.'} <strong>Can the village still find food?</strong>
+        {challenge ? CHALLENGE_TEXT[challenge].prompt : 'Try a drought.'}{' '}
+        <strong>Can the village still find food?</strong>
       </p>
       {!challenge && (
         <button

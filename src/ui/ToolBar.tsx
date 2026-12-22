@@ -1,5 +1,6 @@
 import { COMMAND_MESSAGES } from '../sim';
 import { placementProblemAt, useAppStore } from '../state/store';
+import { CHALLENGE_TEXT } from './challenges';
 import { placePhrase } from './describe';
 import { FoodIcon, PointerIcon, RainIcon, StormIcon, SunIcon } from './icons';
 
@@ -13,9 +14,12 @@ export function ToolBar() {
   const challenge = useAppStore((s) => s.challenge);
   const setTool = useAppStore((s) => s.setTool);
   const setWeather = useAppStore((s) => s.setWeather);
-  const rainBurst = useAppStore((s) => s.rainBurst);
+  const burst = useAppStore((s) => s.burst);
   const storm = useAppStore((s) => s.storm);
   const sky = useAppStore((s) => s.stats?.sky.kind ?? 'clear');
+  const winter = useAppStore((s) => s.stats?.season === 'winter');
+  // Rain ends a drought, and a thaw a winter; not while the last one still lasts.
+  const burstReady = challenge?.kind === 'winter' ? winter && challenge.burstUntilTick === null : weather === 'drought';
   const over = challenge !== null && challenge.status !== 'playing';
   const dropsLeft = challenge?.dropsLeft ?? Infinity;
   const world = useAppStore((s) => s.world);
@@ -51,13 +55,13 @@ export function ToolBar() {
       {challenge ? (
         <button
           type="button"
-          disabled={over || challenge.rainBurstsLeft <= 0 || weather !== 'drought'}
-          onClick={rainBurst}
-          title={weather === 'drought' ? 'Two days of normal regrowth' : 'Rain bursts work during the drought'}
+          disabled={over || challenge.burstsLeft <= 0 || !burstReady}
+          onClick={burst}
+          title={burstReady ? CHALLENGE_TEXT[challenge.kind].burst.ready : CHALLENGE_TEXT[challenge.kind].burst.notYet}
         >
-          <RainIcon />
-          <span>Rain burst</span>
-          <Uses left={challenge.rainBurstsLeft} />
+          {challenge.kind === 'winter' ? <SunIcon /> : <RainIcon />}
+          <span>{CHALLENGE_TEXT[challenge.kind].burst.label}</span>
+          <Uses left={challenge.burstsLeft} />
         </button>
       ) : (
         <>

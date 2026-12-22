@@ -6,13 +6,16 @@ export function randomSeed(): string {
   return `${word}-${Math.floor(Math.random() * 9000 + 1000)}`;
 }
 
-export type { WorldMode } from '../worker/protocol';
+import type { WorldMode } from '../worker/protocol';
+import { challengeFromMode } from './challenges';
 
-/** Seed and mode from the URL (?seed=…&mode=challenge). */
-export function worldFromUrl(defaultSeed: string): { seed: string; mode: 'sandbox' | 'challenge' } {
+export type { WorldMode };
+
+/** Seed and mode from the URL (?seed=…&mode=challenge, or mode=winter). */
+export function worldFromUrl(defaultSeed: string): { seed: string; mode: WorldMode } {
   const params = new URLSearchParams(window.location.search);
   return {
     seed: params.get('seed')?.trim() || defaultSeed,
-    mode: params.get('mode') === 'challenge' ? 'challenge' : 'sandbox',
+    mode: challengeFromMode(params.get('mode')) ?? 'sandbox',
   };
 }

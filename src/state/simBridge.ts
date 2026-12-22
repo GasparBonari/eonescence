@@ -15,7 +15,7 @@ import type { Command, WorkerMessage, WorldMode } from '../worker/protocol';
 import { useAppStore } from './store';
 
 /**
- * Records a game of The Long Dry as a result the moment it ends while being
+ * Records a game of a challenge as a result the moment it ends while being
  * played here: not a watched shared run, and not a save that was already over.
  */
 function noteChallengeEnd(before: ChallengeState | null, message: Extract<WorkerMessage, { type: 'snapshot' }>): void {
@@ -25,6 +25,7 @@ function noteChallengeEnd(before: ChallengeState | null, message: Extract<Worker
   const run = encodeRun(message.interventions);
   if (watching || !world || run === null) return;
   const result: RunResult = {
+    challenge: after.kind,
     seed: world.seed,
     won: after.status === 'won',
     alive: message.stats.alive,
@@ -59,6 +60,8 @@ export interface FrameData {
     sky: Sky;
     yearDay: number;
     winter: boolean;
+    /** How far a thaw shows on the land, 0–1. */
+    thaw: number;
   } | null;
 }
 
@@ -100,6 +103,7 @@ function receive(
     sky: stats.sky.kind,
     yearDay: stats.yearDay,
     winter: stats.season === 'winter',
+    thaw: stats.thaw,
   };
 }
 

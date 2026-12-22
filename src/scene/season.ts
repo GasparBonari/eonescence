@@ -21,6 +21,9 @@ const LOOKS: Record<Season, Look> = {
 const TURN_DAYS = 3;
 /** Steps of a turn: scenery is repainted once a step. */
 const TURN_STEPS = 24;
+/** A thaw goes this far towards spring, in this many steps: some snow stays. */
+const THAW_SHARE = 0.75;
+const THAW_STEPS = 8;
 
 export interface SeasonLook {
   /** Changes whenever the look does, so scenery repaints only then. */
@@ -47,13 +50,17 @@ function lookOf(season: Season): Omit<SeasonLook, 'key'> {
 
 let last: SeasonLook | null = null;
 
-/** The look of a day of the year. Repeated calls for the same look return the same object. */
-export function seasonLook(yearDay: number): SeasonLook {
+/**
+ * The look of a day of the year, turned towards spring by a thaw (0–1).
+ * Repeated calls for the same look return the same object.
+ */
+export function seasonLook(yearDay: number, thaw = 0): SeasonLook {
   const season = seasonAt(yearDay);
   const next = SEASONS[(SEASONS.indexOf(season) + 1) % SEASONS.length] ?? 'spring';
   const turned = Math.max(0, ((yearDay % SEASON_DAYS) - (SEASON_DAYS - TURN_DAYS)) / TURN_DAYS);
   const t = Math.round(turned * TURN_STEPS) / TURN_STEPS;
-  const key = `${season}:${t}`;
+  const w = Math.round(thaw * THAW_STEPS) / THAW_STEPS;
+  const key = `${season}:${t}:${w}`;
   if (last?.key === key) return last;
   const a = lookOf(season);
   const b = lookOf(next);
@@ -66,6 +73,12 @@ export function seasonLook(yearDay: number): SeasonLook {
     light: a.light + (b.light - a.light) * t,
     snow: a.snow + (b.snow - a.snow) * t,
   };
+  if (w > 0) {
+    const spring = lookOf('spring');
+    for (const k of ['leaf', 'grass', 'haze', 'sun'] as const) last[k].lerp(spring[k], w * THAW_SHARE);
+    last.light += (spring.light - last.light) * w * THAW_SHARE;
+    last.snow *= 1 - w * THAW_SHARE;
+  }
   return last;
 }
 

@@ -124,7 +124,7 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
 
   useFrame(() => {
     const level = frames.droughtLevel;
-    const season = seasonLook(frames.works?.yearDay ?? 0);
+    const season = seasonLook(frames.works?.yearDay ?? 0, frames.works?.thaw);
     if (Math.abs(level - applied.current) < 0.01 && season.key === appliedSeason.current) return;
     applied.current = level;
     appliedSeason.current = season.key;

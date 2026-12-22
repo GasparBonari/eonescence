@@ -62,7 +62,7 @@ describe('experiment branches', () => {
   });
 
   it('forks a challenge world into plain sandbox branches', () => {
-    const source = createWorld('alpha', { challenge: true });
+    const source = createWorld('alpha', { challenge: 'longDry' });
     const b = forkBranch(source, 'drought');
     expect(b.challenge).toBeNull();
     run(b, TICKS_PER_DAY);
