@@ -2,9 +2,10 @@
  * Tuning values. Starting points from docs/BRIEF.md; record every change and
  * its reason in docs/DECISIONS.md.
  */
+import type { Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 19;
+export const ENGINE_VERSION = 20;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -13,6 +14,35 @@ export const TICKS_PER_SECOND = 10;
 export const TICKS_PER_DAY = 6 * TICKS_PER_SECOND;
 /** Villagers reconsider goals about twice per simulated second, staggered by id. */
 export const DECISION_INTERVAL_TICKS = 5;
+
+// ── Seasons ─────────────────────────────────────────────────────────────────
+/** Days in a season. A year is four: spring, summer, autumn, winter. */
+export const SEASON_DAYS = 30;
+export const YEAR_DAYS = 4 * SEASON_DAYS;
+/**
+ * What each season does. Berries and grain: growth as a share of the rates
+ * below (a drought multiplies on top). Sky: clear days between one cold spell
+ * or storm and the next (uniform), the chance that the next is a storm, how many
+ * days a cold spell lasts, and the warmth it takes a day (a winter's is slower
+ * but longer: who turns for home at once can make it). Summer is the reference:
+ * The Long Dry is played in it.
+ */
+export const SEASON_RULES: Record<
+  Season,
+  {
+    berries: number;
+    grain: number;
+    gapDays: [number, number];
+    stormChance: number;
+    coldDays: [number, number];
+    coldLoss: number;
+  }
+> = {
+  spring: { berries: 1.2, grain: 0.5, gapDays: [3, 6], stormChance: 0.4, coldDays: [1, 1], coldLoss: 80 },
+  summer: { berries: 1, grain: 1, gapDays: [3, 6], stormChance: 0.4, coldDays: [1, 1], coldLoss: 80 },
+  autumn: { berries: 0.6, grain: 1.5, gapDays: [2, 5], stormChance: 0.5, coldDays: [1, 1], coldLoss: 80 },
+  winter: { berries: 0.5, grain: 0, gapDays: [3, 5], stormChance: 0.2, coldDays: [2, 3], coldLoss: 35 },
+};
 
 // ── Map ─────────────────────────────────────────────────────────────────────
 /** The map is GRID_SIZE × GRID_SIZE cells of one world unit, centred on the origin. */
@@ -138,18 +168,11 @@ export const MEND_TICKS = TICKS_PER_DAY / 2;
 // ── Weather: cold spells and storms ─────────────────────────────────────────
 /** The first cold spell or storm comes no earlier than this. */
 export const FIRST_SKY_EVENT_DAY = 2;
-/** Clear days between one cold spell or storm and the next: uniform between these. */
-export const SKY_GAP_MIN_DAYS = 3;
-export const SKY_GAP_MAX_DAYS = 6;
-/** Chance that the next event is a storm rather than a cold spell. No storms come in a drought: a storm then is a cold spell. */
-export const STORM_CHANCE = 0.4;
 /** Clouds gather this long before a storm: the warning villagers and the player can see. */
 export const CLOUDS_TICKS = TICKS_PER_DAY;
 export const STORM_TICKS = TICKS_PER_DAY;
-export const COLD_SPELL_TICKS = TICKS_PER_DAY;
 
 // ── Warmth (0–100) ──────────────────────────────────────────────────────────
-export const WARMTH_LOSS_COLD_PER_DAY = 80;
 export const WARMTH_LOSS_STORM_PER_DAY = 120;
 /** Warmth comes back whenever a villager isn't losing it. */
 export const WARMTH_GAIN_PER_DAY = 60;

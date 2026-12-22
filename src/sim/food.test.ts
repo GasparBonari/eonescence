@@ -23,16 +23,16 @@ function regrownOver(world: World, colour: BerryColour): number {
 
 describe('food', () => {
   it('drought cuts actual regrowth to 20% for the nourishing berry and 80% for the hardy one', () => {
-    const normal = createWorld('riverbend');
+    const normal = createWorld('riverbend', { startSeason: 'summer' });
     const nourishing: BerryColour = normal.roles.amber === 'nourishing' ? 'amber' : 'violet';
     const hardy: BerryColour = nourishing === 'amber' ? 'violet' : 'amber';
     const expected = DAYS * PATCH_REGROWTH_PER_DAY;
     expect(regrownOver(normal, nourishing)).toBeCloseTo(expected, 0);
 
-    const dry = createWorld('riverbend');
+    const dry = createWorld('riverbend', { startSeason: 'summer' });
     applyCommand(dry, { type: 'setWeather', weather: 'drought' });
     expect(regrownOver(dry, nourishing)).toBeCloseTo(expected * 0.2, 0);
-    const dry2 = createWorld('riverbend');
+    const dry2 = createWorld('riverbend', { startSeason: 'summer' });
     applyCommand(dry2, { type: 'setWeather', weather: 'drought' });
     expect(regrownOver(dry2, hardy)).toBeCloseTo(expected * 0.8, 0);
   });

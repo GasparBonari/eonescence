@@ -13,6 +13,7 @@ import {
 } from './constants';
 import { catchIllness } from './illness';
 import { nextFloat } from './rng';
+import { seasonRules } from './seasons';
 import type { BerryColour, BerryRole, FoodKind, Villager, World } from './types';
 
 /** Food drops and grain are always nourishing. */
@@ -20,15 +21,16 @@ export function roleOf(world: World, kind: FoodKind): BerryRole {
   return kind === 'drop' || kind === 'grain' ? 'nourishing' : world.roles[kind];
 }
 
-/** Grain ripens in normal weather (and during a rain burst); in a drought fields don't grow. */
+/** Grain ripens in normal weather (and during a rain burst), at the season's rate; in a drought fields don't grow. */
 export function growFields(world: World): void {
   if (world.weather === 'drought') return;
+  const { grain } = seasonRules(world);
   for (const field of world.fields) {
     if (field.grain >= FIELD_CAPACITY) {
       field.growth = 0;
       continue;
     }
-    field.growth += FIELD_GRAIN_PER_DAY / TICKS_PER_DAY;
+    field.growth += (FIELD_GRAIN_PER_DAY * grain) / TICKS_PER_DAY;
     if (field.growth >= 1) {
       field.grain += 1;
       field.growth -= 1;
@@ -36,10 +38,11 @@ export function growFields(world: World): void {
   }
 }
 
-/** Current regrowth as a fraction of normal, for one berry colour. */
+/** Current regrowth as a fraction of a normal summer's, for one berry colour: the season's, times the drought's. */
 export function regrowthMultiplier(world: World, colour: BerryColour): number {
-  if (world.weather === 'normal') return 1;
-  return world.roles[colour] === 'nourishing' ? DROUGHT_REGROWTH_NOURISHING : DROUGHT_REGROWTH_HARDY;
+  const { berries } = seasonRules(world);
+  if (world.weather === 'normal') return berries;
+  return berries * (world.roles[colour] === 'nourishing' ? DROUGHT_REGROWTH_NOURISHING : DROUGHT_REGROWTH_HARDY);
 }
 
 export function regrowPatches(world: World): void {

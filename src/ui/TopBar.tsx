@@ -1,5 +1,6 @@
 import { selectDay, useAppStore } from '../state/store';
 import { SPEEDS, type Speed } from '../worker/protocol';
+import { SEASON_NAMES } from './describe';
 import { LogoIcon, PauseIcon, PlayIcon } from './icons';
 
 export function TopBar() {
@@ -86,12 +87,14 @@ function Tabs() {
 function DayCounter() {
   const day = useAppStore(selectDay);
   const tick = useAppStore((s) => s.tick);
+  const season = useAppStore((s) => s.stats?.season);
   // The experiment panel shows the experiment's own day; the main world's would only confuse.
   const experiment = useAppStore((s) => s.view === 'experiment');
   if (experiment) return null;
   return (
     <span className="day" data-testid="day" data-tick={tick}>
       Day {day}
+      {season && <span className="season"> · {SEASON_NAMES[season]}</span>}
     </span>
   );
 }

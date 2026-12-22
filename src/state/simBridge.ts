@@ -47,7 +47,7 @@ export interface FrameData {
   droughtLevel: number;
   /**
    * The granary's logs and whether it stands, ripe grain per field, each
-   * tent's state, each plot's logs and cottage, and the sky; changes a few times a day.
+   * tent's state, each plot's logs and cottage, the sky and the day of the year.
    */
   works: {
     wood: number;
@@ -56,6 +56,8 @@ export interface FrameData {
     tents: { active: boolean; condition: number }[];
     plots: { wood: number; built: boolean }[];
     sky: Sky;
+    yearDay: number;
+    winter: boolean;
   } | null;
 }
 
@@ -94,6 +96,8 @@ function receive(
     tents: stats.tents,
     plots: stats.plots,
     sky: stats.sky.kind,
+    yearDay: stats.yearDay,
+    winter: stats.season === 'winter',
   };
 }
 

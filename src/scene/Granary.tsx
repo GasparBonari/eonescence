@@ -7,6 +7,7 @@ import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { fitScale, KitInstances, setInstances } from './KitInstances';
 import { SOIL, STONE, TIMBER, WHEAT, WOOD } from './palette';
+import { snowy } from './season';
 import { placement } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
@@ -63,7 +64,11 @@ export function Granary({ terrain }: { terrain: Terrain }) {
     const sackMatrices: Matrix4[] = [];
     for (let i = 0; i < SACKS; i++)
       sackMatrices.push(placement(cx - 0.75 + (i % 4) * 0.5, Math.floor(i / 4) * 0.26, cz + 1.35, i, k, ky, k));
-    return { logMatrices, sackMatrices, hidden: { logs: logMatrices.map(() => HIDDEN), sacks: sackMatrices.map(() => HIDDEN) } };
+    return {
+      logMatrices,
+      sackMatrices,
+      hidden: { logs: logMatrices.map(() => HIDDEN), sacks: sackMatrices.map(() => HIDDEN) },
+    };
   }, [cx, cz, log, sack]);
   const onLogMesh = useCallback((index: number, mesh: InstancedMesh) => {
     logs.current[index] = mesh;
@@ -109,7 +114,7 @@ export function Granary({ terrain }: { terrain: Terrain }) {
         {/* The plot, marked from the start. */}
         <mesh position-y={0.02} receiveShadow>
           <boxGeometry args={[1.9, 0.03, 1.9]} />
-          <meshStandardMaterial color={SOIL} roughness={1} />
+          <meshStandardMaterial color={SOIL} roughness={1} onBeforeCompile={snowy} />
         </mesh>
         <group ref={stilts} visible={false}>
           {corners.map(([x, z]) => (

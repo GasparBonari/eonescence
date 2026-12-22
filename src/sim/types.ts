@@ -465,8 +465,15 @@ export interface Beliefs {
   recoverActive: Fact;
   /** Health lost per day of cold spell or storm, by where it was spent. Own and seen. */
   harm: Record<'cold' | 'storm', Record<Place, Fact>>;
-  /** What it has seen of the sky since it arrived. */
-  sky: { since: number; storms: number; coldSpells: number; clouds: number; cloudsThenStorm: number };
+  /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
+  sky: {
+    since: number;
+    storms: number;
+    coldSpells: number;
+    coldDays: number;
+    clouds: number;
+    cloudsThenStorm: number;
+  };
 }
 
 /** What the plan expects of one activity, in points: from needs over the next day, and from longer-term payoffs. */
@@ -523,6 +530,9 @@ export interface Mind {
 // ── World ───────────────────────────────────────────────────────────────────
 
 export type Weather = 'normal' | 'drought';
+
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
+export type Season = (typeof SEASONS)[number];
 
 /** The sky, apart from the drought: clear, a cold spell, clouds gathering before a storm, or the storm. */
 export type Sky = 'clear' | 'cold' | 'clouds' | 'storm';
@@ -615,6 +625,8 @@ export interface World {
   /** How villagers choose what to do. The app always uses 'learning'. */
   readonly activityPolicy: ActivityPolicy;
   weather: Weather;
+  /** The day of the year (0-based) day 1 falls on: 0 is the first day of spring. */
+  readonly firstYearDay: number;
   sky: SkyState;
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */
   droughtLevel: number;

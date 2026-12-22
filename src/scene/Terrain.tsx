@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, type Mesh, type MeshStandardMat
 import { Cell, GRID_SIZE, MAP_HALF_SIZE, cellIndex, inBounds, nextFloat, type Terrain as TerrainData } from '../sim';
 import { useFrames } from './frameSource';
 import { GRASS, GRASS_DARK, GRASS_DRY, PATH, PATH_DRY, RIVERBED_DRY, RIVERBED_WET, SOIL } from './palette';
+import { seasonLook, SNOW, snowy } from './season';
 import { decorRng } from './util';
 
 const BED_DEPTH = -0.45;
@@ -64,17 +65,26 @@ function cellColours(type: number, wetBed: boolean): [string, string] {
   }
 }
 
+/** Share of the season's snow that settles on a cell: less where people tread, none in the river. */
+function snowShare(type: number): number {
+  if (type === Cell.Water || type === Cell.Bridge) return 0;
+  if (type === Cell.Path) return 0.5;
+  return type === Cell.Field ? 0.7 : 1;
+}
+
 /**
  * Faceted ground: two triangles per cell, flat-shaded, coloured by cell type.
- * Drought blends every vertex colour toward its dry variant.
+ * Drought blends every vertex colour toward its dry variant; the season tints
+ * the grass, and snow settles on the ground.
  */
 export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string }) {
   const frames = useFrames();
   const meshRef = useRef<Mesh>(null);
   const skirtMaterials = useRef<Record<string, MeshStandardMaterial | null>>({});
   const applied = useRef(-1);
+  const appliedSeason = useRef('');
 
-  const { geometry, wet, dry } = useMemo(() => {
+  const { geometry, wet, dry, types } = useMemo(() => {
     const { cells } = terrain;
     const heights = cornerHeights(cells, seed);
     const rng = decorRng(seed, 'ground-colour');
@@ -83,6 +93,7 @@ export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string 
     const positions = new Float32Array(vertexCount * 3);
     const wetColours = new Float32Array(vertexCount * 3);
     const dryColours = new Float32Array(vertexCount * 3);
+    const types = new Uint8Array(vertexCount);
     const a = new Color();
     const b = new Color();
     let v = 0;
@@ -106,6 +117,7 @@ export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string 
           positions.set([x, y, z], v * 3);
           wetColours.set([a.r, a.g, a.b], v * 3);
           dryColours.set([b.r, b.g, b.b], v * 3);
+          types[v] = type;
           v++;
         }
       }
@@ -114,18 +126,32 @@ export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string 
     geometry.setAttribute('position', new BufferAttribute(positions, 3));
     geometry.setAttribute('color', new BufferAttribute(wetColours.slice(), 3));
     geometry.computeVertexNormals();
-    return { geometry, wet: wetColours, dry: dryColours };
+    return { geometry, wet: wetColours, dry: dryColours, types };
   }, [terrain, seed]);
 
   useFrame(() => {
     const level = frames.droughtLevel;
-    if (Math.abs(level - applied.current) < 0.01) return;
+    const season = seasonLook(frames.works?.yearDay ?? 0);
+    if (Math.abs(level - applied.current) < 0.01 && season.key === appliedSeason.current) return;
     applied.current = level;
+    appliedSeason.current = season.key;
     const colour = geometry.getAttribute('color') as BufferAttribute;
     const out = colour.array as Float32Array;
-    for (let k = 0; k < out.length; k++) out[k] = (wet[k] ?? 0) + ((dry[k] ?? 0) - (wet[k] ?? 0)) * level;
+    const tint = season.grass.toArray();
+    const snow = SNOW.toArray();
+    for (let v = 0; v < types.length; v++) {
+      const type = types[v] ?? Cell.Grass;
+      const grass = type !== Cell.Path && type !== Cell.Field && type !== Cell.Water;
+      const white = season.snow * snowShare(type);
+      for (let c = 0; c < 3; c++) {
+        const k = v * 3 + c;
+        const bare = ((wet[k] ?? 0) + ((dry[k] ?? 0) - (wet[k] ?? 0)) * level) * (grass ? (tint[c] ?? 1) : 1);
+        out[k] = bare + ((snow[c] ?? 1) - bare) * white;
+      }
+    }
     colour.needsUpdate = true;
-    for (const m of Object.values(skirtMaterials.current)) m?.color.set(GRASS_DARK).lerp(new Color(GRASS_DRY), level);
+    for (const m of Object.values(skirtMaterials.current))
+      m?.color.set(GRASS_DARK).lerp(new Color(GRASS_DRY), level).multiply(season.grass);
   });
 
   return (
@@ -143,6 +169,7 @@ export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string 
             }}
             color={GRASS_DARK}
             roughness={1}
+            onBeforeCompile={snowy}
           />
         </mesh>
       ))}

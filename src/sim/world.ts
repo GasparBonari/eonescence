@@ -23,6 +23,7 @@ import { createLearning } from './learning';
 import { createMind } from './activity';
 import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
 import { createSkills, createTimeSpent, roleFor } from './skills';
+import { firstDayOf } from './seasons';
 import { createSky } from './weather';
 import {
   Region,
@@ -33,6 +34,7 @@ import {
   type FoodPatch,
   type Memory,
   type RegionId,
+  type Season,
   type Terrain,
   type Looks,
   type Traits,
@@ -62,8 +64,10 @@ export interface WorldOptions {
   healing?: boolean;
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
   activityPolicy?: ActivityPolicy;
-  /** Start The Long Dry instead of the sandbox. */
+  /** Start The Long Dry instead of the sandbox. It is played in summer. */
   challenge?: boolean;
+  /** The season day 1 begins. Spring in the sandbox; headless comparisons of The Long Dry's weather start in summer. */
+  startSeason?: Season;
 }
 
 /** Creates the initial world for a seed. The same seed always gives the same world. */
@@ -102,6 +106,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     learner: options.learner ?? 'network',
     activityPolicy: options.activityPolicy ?? 'learning',
     weather: 'normal',
+    firstYearDay: firstDayOf(options.startSeason ?? (options.challenge ? 'summer' : 'spring')),
     sky: createSky(sky),
     droughtLevel: 0,
     patches,

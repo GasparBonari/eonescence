@@ -4,19 +4,21 @@ import {
   ENGINE_VERSION,
   MAX_CREATED_VILLAGERS,
   ROLES,
+  SEASON_DAYS,
   TICKS_PER_DAY,
+  type Season,
   type Sky,
 } from '../sim';
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
-import { challengeWeatherText, dayOf } from './describe';
+import { challengeWeatherText, dayOf, SEASON_NAMES, seasonText } from './describe';
 import { PeopleIcon } from './icons';
 import { dailyLabel, dailySeed, resultText } from './runs';
 import { randomSeed } from './seeds';
 
 /** The sky now, and for how long. */
-function skyText(kind: Sky, untilTick: number, tick: number): string {
+function skyText(kind: Sky, untilTick: number, tick: number, season: Season): string {
   const left = Math.max(0, (untilTick - tick) / TICKS_PER_DAY);
   const days = `${left.toFixed(1)} ${left > 1.05 ? 'days' : 'day'}`;
   switch (kind) {
@@ -25,7 +27,7 @@ function skyText(kind: Sky, untilTick: number, tick: number): string {
     case 'clouds':
       return `Storm clouds gathering · a storm in ${days}`;
     case 'storm':
-      return `Storm · ${days} left · tents tear, and anyone outside gets cold`;
+      return `${season === 'winter' ? 'Snowstorm' : 'Storm'} · ${days} left · tents tear, and anyone outside gets cold`;
     case 'cold':
       return `Cold spell · ${days} left · warmer inside`;
   }
@@ -118,15 +120,21 @@ export function WorldCard() {
         </span>
         <span className="muted fields-ripe">{stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields</span>
       </p>
+      {!challenge && (
+        <p className="weather" data-testid="season">
+          {SEASON_NAMES[stats.season]}, day {Math.floor(stats.yearDay % SEASON_DAYS) + 1} of {SEASON_DAYS} ·{' '}
+          {seasonText(stats.season)}
+        </p>
+      )}
       <p className={drought ? 'weather drought' : 'weather'} data-testid="weather">
         {challenge
           ? `${challengeWeatherText(tick, challenge)}${drought ? ` · ${regrowthText}` : ''}`
           : drought
             ? `Drought · ${regrowthText}`
-            : 'Normal rainfall · full regrowth'}
+            : 'Normal rainfall'}
       </p>
       <p className="weather sky" data-testid="sky">
-        {skyText(stats.sky.kind, stats.sky.untilTick, tick)}
+        {skyText(stats.sky.kind, stats.sky.untilTick, tick, stats.season)}
       </p>
       <p className="stat-row" data-testid="housing">
         <span className="stat">

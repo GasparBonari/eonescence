@@ -21,6 +21,8 @@ import {
   type RegionId,
   type Sense,
   SENSES,
+  SEASON_RULES,
+  type Season,
   type Terrain,
   type Traits,
   type ValueParts,
@@ -424,4 +426,19 @@ export function lossesText(losses: Record<DeathCause, number>): string {
     .filter((c) => losses[c] > 0)
     .map((c) => `${losses[c]} to ${c}`);
   return parts.length ? parts.join(', ') : 'none';
+}
+
+export const SEASON_NAMES: Record<Season, string> = {
+  spring: 'Spring',
+  summer: 'Summer',
+  autumn: 'Autumn',
+  winter: 'Winter',
+};
+
+/** What a season does to food, from its rules: growth against a normal summer's. */
+export function seasonText(season: Season): string {
+  const { berries, grain } = SEASON_RULES[season];
+  const rate = (x: number) => `${Math.round(x * 100)}%`;
+  if (berries === 1 && grain === 1) return 'berries and grain grow at the full rate';
+  return `berries grow at ${rate(berries)} of the summer rate, ${grain === 0 ? 'grain not at all' : `grain at ${rate(grain)}`}`;
 }

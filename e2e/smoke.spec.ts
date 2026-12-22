@@ -63,10 +63,14 @@ test('a seed in the URL changes the world', async ({ page }) => {
 
 test('drought changes regrowth immediately, and rain restores it', async ({ page }) => {
   await page.goto('/');
+  // The sandbox starts in spring; what the season does to food is said beside it.
+  await expect(page.getByTestId('day')).toContainText('Spring');
+  await expect(page.getByTestId('season')).toContainText('berries grow at 120% of the summer rate');
   await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
   await page.getByRole('button', { name: 'Drought', exact: true }).click();
   await expect(page.getByTestId('weather')).toHaveText(
-    /Drought · regrowth (amber 20%, violet 80%|amber 80%, violet 20%)/,
+    // 20% and 80% of a spring's growth.
+    /Drought · regrowth (amber 24%, violet 96%|amber 96%, violet 24%)/,
   );
   await page.getByRole('button', { name: 'Rain' }).click();
   await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
@@ -191,6 +195,7 @@ test("a villager's learned preferences show a real decision and the value it cha
 });
 
 test('a created villager joins with the chosen traits, labelled and selected', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
   await expect(page.getByTestId('population')).toHaveText(/50 people/);
@@ -215,12 +220,13 @@ test('a created villager joins with the chosen traits, labelled and selected', a
 
   await expect(dialog).toBeHidden();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
+  // First: later events push it off the list.
+  await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
   await expect(panel.getByRole('region', { name: 'Role' })).toContainText('Only a builder can cut wood and build');
   await panel.getByText("Ottilie's traits").click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
-  await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('population')).toHaveText(/51 people/);
   // A created villager stays labelled when it isn't selected: it is yours.
@@ -361,6 +367,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('granary-result')).toContainText(/\d+\.\d with the granary, \d+\.\d without/);
   // Learning from neighbours is part of how villagers learn, with what it adds measured.
   await expect(dialog).toContainText('They notice good meals and illness alike.');
+  await expect(dialog.getByTestId('seasons-result')).toContainText(/\d+\.\d after winter/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with healers at work/);
   await expect(dialog.getByTestId('social-learning-result')).toContainText(
     /Harmful choices: \d+\.\d% on days 1–5 with neighbours \(\d+\.\d% without\)/,

@@ -7,6 +7,7 @@ import { Instanced } from './Instanced';
 import { useKit, type ModelName } from './kit';
 import { fitScale, KitInstances } from './KitInstances';
 import { CANOPY, DROUGHT_CANOPY_TINT, GRASS_DARK, PINE, STONE, TRUNK } from './palette';
+import { seasonLook, snowy } from './season';
 import { decorRng, placement } from './util';
 
 interface TreeSpot {
@@ -44,7 +45,7 @@ const ROCKS = ['rock-a', 'rock-b', 'rock-c'] as const;
 /** Tree heights in cells, per unit of a spot's scale. */
 const BROADLEAF_HEIGHT = 2.1;
 const PINE_HEIGHT = 2.2;
-/** Leaf materials, coloured per tree and tinted in a drought. */
+/** Leaf materials, coloured per tree and tinted by the season and in a drought. */
 const LEAVES = ['Green', 'DarkGreen'];
 const BARK = { Brown: TRUNK, Wood: TRUNK };
 
@@ -110,6 +111,7 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
   }, [terrain, seed, treeA, treeB, birch, pine, rockA, rockB, rockC]);
 
   const applied = useRef(-1);
+  const appliedSeason = useRef('');
   const leafRef = useMemo(
     () => (key: string) => (material: string, value: MeshStandardMaterial | null) => {
       if (!LEAVES.includes(material)) return;
@@ -122,11 +124,17 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
 
   useFrame(() => {
     const level = frames.droughtLevel;
-    if (Math.abs(level - applied.current) < 0.01) return;
+    const season = seasonLook(frames.works?.yearDay ?? 0);
+    if (Math.abs(level - applied.current) < 0.01 && season.key === appliedSeason.current) return;
     applied.current = level;
+    appliedSeason.current = season.key;
     const tint = new Color('#ffffff').lerp(new Color(DROUGHT_CANOPY_TINT), level);
-    for (const m of leafMaterials.current.values()) m.color.copy(tint);
-    hillMaterial.current?.color.set(GRASS_DARK).lerp(new Color('#b98f5a'), level);
+    for (const [key, m] of leafMaterials.current) {
+      m.color.copy(tint);
+      // Pines keep their green all year.
+      if (!key.startsWith('pine/')) m.color.multiply(season.leaf);
+    }
+    hillMaterial.current?.color.set(GRASS_DARK).lerp(new Color('#b98f5a'), level).multiply(season.grass);
   });
 
   return (
@@ -156,7 +164,7 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
       ))}
       <Instanced matrices={parts.hills} castShadow={false} receiveShadow>
         <icosahedronGeometry args={[1, 1]} />
-        <meshStandardMaterial ref={hillMaterial} color={GRASS_DARK} flatShading roughness={1} />
+        <meshStandardMaterial ref={hillMaterial} color={GRASS_DARK} flatShading roughness={1} onBeforeCompile={snowy} />
       </Instanced>
     </group>
   );

@@ -633,6 +633,10 @@ button.link.small {
 
 /* ── Phones: bottom sheet ────────────────────────────────────────────────── */
 @media (max-width: 720px) {
+  /* No room beside the day; the world card says it. */
+  .day .season {
+    display: none;
+  }
   .brand h1 {
     font-size: 1.05rem;
   }

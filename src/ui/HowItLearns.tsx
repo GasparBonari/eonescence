@@ -19,6 +19,8 @@ import {
   SKILL_BONUS,
   SKILL_RATE,
   SENSES,
+  SEASON_DAYS,
+  SEASON_RULES,
   SOCIAL_NOTICE_RADIUS,
   RANDOM_TRY_CHANCE,
   REWARD_PER_HEALTH_LOST,
@@ -150,6 +152,18 @@ export function HowItLearns() {
         </section>
 
         <section>
+          <h3>Seasons</h3>
+          <p>
+            A season lasts {SEASON_DAYS} days, and the village starts in spring. Compared with summer, berries grow at{' '}
+            {share(SEASON_RULES.spring.berries)} in spring, {share(SEASON_RULES.autumn.berries)} in autumn and{' '}
+            {share(SEASON_RULES.winter.berries)} in winter. Grain grows best in autumn and not at all in winter, when
+            cold spells last {SEASON_RULES.winter.coldDays[0]} to {SEASON_RULES.winter.coldDays[1]} days instead of one.
+            Nobody tells the villagers which season it is or that winter is coming, and they don&apos;t prepare for it:
+            they only learn from the food and weather they live through. The Long Dry is played entirely in summer.
+          </p>
+        </section>
+
+        <section>
           <h3>What to do: learned facts and a plan</h3>
           <p>
             <em>When</em> to eat, rest, get out of the weather, wander, build, harvest or mend is learned too, in a
@@ -261,6 +275,11 @@ export function HowItLearns() {
               <strong>Sickness</strong>: villagers were ill {share(S.sickness.ill)} of the time. {one(S.roles.alive)} of
               50 survived with healers at work, {one(S.sickness.aliveUntreated)} without (more in {S.sickness.better} of{' '}
               {S.seeds} worlds, fewer in {S.sickness.worse}).
+            </li>
+            <li data-testid="seasons-result">
+              <strong>Seasons</strong>: of 50 villagers, {one(S.year.alive[0])} were alive at the end of spring,{' '}
+              {one(S.year.alive[1])} after summer, {one(S.year.alive[2])} after autumn and {one(S.year.alive[3])} after
+              winter. In the same worlds kept in summer all year, {one(S.year.alwaysSummer)} were.
             </li>
             <li data-testid="activity-result">
               <strong>What to do</strong>, with storms and cold spells: villagers planning from learned facts kept{' '}

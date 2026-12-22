@@ -88,7 +88,7 @@ describe('wood and the granary', () => {
   });
 
   it('grows grain in normal weather and not in a drought', () => {
-    const world = createWorld('riverbend', { building: false });
+    const world = createWorld('riverbend', { building: false, startSeason: 'summer' });
     for (const f of world.fields) f.grain = 0;
     stepDays(world, 2);
     expect(world.fields.every((f) => f.grain >= 3 && f.grain <= FIELD_CAPACITY)).toBe(true);

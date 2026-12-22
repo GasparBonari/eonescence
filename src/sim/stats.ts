@@ -1,14 +1,18 @@
 import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, GRANARY_WOOD, TENT_CAPACITY } from './constants';
 import { housedShare } from './homes';
-import type { DeathCause, Sky, VillagerRole, Weather, World } from './types';
+import { seasonAt, yearDayAt } from './seasons';
+import type { DeathCause, Sky, Season, VillagerRole, Weather, World } from './types';
 
 export interface WorldStats {
   alive: number;
   total: number;
   food: FoodCounts;
   weather: Weather;
-  /** Current regrowth as a fraction of normal, per berry colour. */
+  /** The season, and the day of the year it is (0-based, with the time of day as a fraction). */
+  season: Season;
+  yearDay: number;
+  /** Current regrowth as a fraction of a normal summer's, per berry colour. */
   regrowth: { amber: number; violet: number };
   /** Deaths so far, by cause. */
   losses: Record<DeathCause, number>;
@@ -44,11 +48,14 @@ export function worldStats(world: World): WorldStats {
   const cottageHome = (plot: number) => world.homes.findIndex((h) => h.kind === 'cottage' && h.site === plot);
   const inCottages = living.filter((v) => world.homes[v.home]?.kind === 'cottage').length;
   for (const d of world.deaths) losses[d.cause] += 1;
+  const yearDay = yearDayAt(world.tick, world.firstYearDay);
   return {
     alive: living.length,
     total: world.villagers.length,
     food: edibleCounts(world),
     weather: world.weather,
+    season: seasonAt(yearDay),
+    yearDay,
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,

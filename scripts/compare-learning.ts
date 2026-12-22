@@ -36,6 +36,11 @@ import {
   LONG_HORIZON_DAYS,
   PLACES,
   SHELTER_UTILITY,
+  SEASON_DAYS,
+  SEASON_RULES,
+  SEASONS,
+  YEAR_DAYS,
+  firstDayOf,
   WORK_UTILITY,
   placeOf,
   step,
@@ -77,8 +82,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them). */
-const RUNS_PER_SEED = 29;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2. */
+const RUNS_PER_SEED = 31;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -145,7 +150,7 @@ function survival(
   socialLearning = true,
   learner: Learner = 'network',
 ): number {
-  const world = createWorld(seed, { policy, socialLearning, learner });
+  const world = createWorld(seed, { policy, socialLearning, learner, startSeason: longDry ? 'summer' : 'spring' });
   runDays(world, 30, undefined, longDry ? LONG_DRY_WEATHER : {});
   if (policy === 'learning' && socialLearning && learner === 'network')
     traitOutcomes[longDry ? 'longDry' : 'normal'].push(
@@ -273,7 +278,7 @@ interface GranaryRun {
 
 function granaryRun(seed: string, key: GranaryWeather, building: boolean): GranaryRun {
   const { schedule, droughtDay } = GRANARY_WEATHERS[key];
-  const world = createWorld(seed, { building });
+  const world = createWorld(seed, { building, startSeason: key === 'longDry' ? 'summer' : 'spring' });
   let atDrought: number | null = null;
   const withNote: Record<number, (w: World) => void> = { ...schedule };
   if (droughtDay !== null) {
@@ -425,6 +430,34 @@ const roleRuns = SEEDS.map((seed) => ({
   seed,
   ...(Object.fromEntries(ROLE_VARIANTS.map(([k, , o]) => [k, roleRun(seed, o)])) as Record<RoleVariant, RoleRun>),
 }));
+
+// Section 11: a year of seasons, against a year that stays in the middle of summer.
+interface YearRun {
+  /** At the end of each season. */
+  alive: number[];
+  grain: number[];
+  deaths: Record<DeathCause, number>[];
+}
+function yearRun(seed: string, endlessSummer: boolean): YearRun {
+  const world = createWorld(seed);
+  const run: YearRun = { alive: [], grain: [], deaths: [] };
+  while (run.alive.length < SEASONS.length) {
+    const start = world.tick;
+    while (world.tick < start + SEASON_DAYS * TICKS_PER_DAY) {
+      if (endlessSummer)
+        (world as { firstYearDay: number }).firstYearDay =
+          firstDayOf('summer') + SEASON_DAYS / 2 + YEAR_DAYS - world.tick / TICKS_PER_DAY;
+      step(world);
+    }
+    const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
+    for (const d of world.deaths) if (d.tick >= start) deaths[d.cause] += 1;
+    run.alive.push(alive(world));
+    run.grain.push(world.patches[world.granary.patchId]?.portions ?? 0);
+    run.deaths.push(deaths);
+  }
+  return run;
+}
+const yearRuns = SEEDS.map((seed) => ({ seed, seasons: yearRun(seed, false), summer: yearRun(seed, true) }));
 
 const activityRuns = SEEDS.map((seed) => ({
   seed,
@@ -944,6 +977,39 @@ out(
   `Survivors with healers at work minus without, per seed: ${meanSd(healed, (x) => num(x, 1))}; better on ${healed.filter((x) => x > 0).length}, the same on ${healed.filter((x) => x === 0).length}, worse on ${healed.filter((x) => x < 0).length} of ${SEEDS.length}.`,
 );
 out();
+out('## 11. A year of seasons');
+out();
+out(
+  `Seasons last ${SEASON_DAYS} days, starting in spring; villagers are not told which it is or what comes next. Food grows at a share of summer's rate (${SEASONS.map((s) => `${s}: berries ${pct(SEASON_RULES[s].berries)}, grain ${pct(SEASON_RULES[s].grain)}`).join('; ')}); in winter cold spells last ${SEASON_RULES.winter.coldDays.join('–')} days instead of one. ${YEAR_DAYS} days as played, against the same worlds kept in the middle of summer. Nobody is born, so a village can only shrink. The other sections run ${CONTROLLED_DAYS} days: in spring, or in summer where the weather is The Long Dry's.`,
+);
+out();
+out(
+  '| End of | Alive, with seasons | Alive, always summer | Died that season: starvation / sickness / cold (per run) | Always summer | Grain in the granary |',
+);
+out('|---|---|---|---|---|---|');
+SEASONS.forEach((season, i) => {
+  const at = (key: 'seasons' | 'summer') =>
+    meanSd(
+      yearRuns.map((r) => r[key].alive[i] ?? 0),
+      (x) => x.toFixed(1),
+    );
+  const died = (key: 'seasons' | 'summer') =>
+    (['starvation', 'sickness', 'cold'] as const)
+      .map((c) => mean(yearRuns.map((r) => r[key].deaths[i]?.[c] ?? 0)).toFixed(1))
+      .join(' / ');
+  out(
+    `| ${season} (day ${(i + 1) * SEASON_DAYS}) | ${at('seasons')} | ${at('summer')} | ${died('seasons')} | ${died('summer')} | ${mean(yearRuns.map((r) => r.seasons.grain[i] ?? 0)).toFixed(1)} |`,
+  );
+});
+out();
+out('<details><summary>Every seed: alive at the end of each season</summary>');
+out();
+out(`| Seed | With seasons (${SEASONS.join(' / ')}) | Always summer |`);
+out('|---|---|---|');
+for (const r of yearRuns) out(`| ${r.seed} | ${r.seasons.alive.join(' / ')} | ${r.summer.alive.join(' / ')} |`);
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -1002,6 +1068,12 @@ const summary = {
     aliveUntreated: round(mean(roleRuns.map((r) => r.untreated.alive)), 1),
     better: healed.filter((x) => x > 0).length,
     worse: healed.filter((x) => x < 0).length,
+  },
+  year: {
+    days: YEAR_DAYS,
+    /** Alive at the end of spring, summer, autumn and winter. */
+    alive: SEASONS.map((_, i) => round(mean(yearRuns.map((r) => r.seasons.alive[i] ?? 0)), 1)),
+    alwaysSummer: round(mean(yearRuns.map((r) => r.summer.alive[3] ?? 0)), 1),
   },
   seeds: SEEDS.length,
   days: CONTROLLED_DAYS,

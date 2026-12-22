@@ -128,7 +128,7 @@ export function createBeliefs(tick: number): Beliefs {
     },
     helpedPerScout: fact(),
     harm: { cold: places(), storm: places() },
-    sky: { since: tick, storms: 0, coldSpells: 0, clouds: 0, cloudsThenStorm: 0 },
+    sky: { since: tick, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
 }
 
@@ -252,7 +252,10 @@ export function learnFromSky(world: World, before: Sky): void {
     if (!v.alive) continue;
     const sky = v.mind.beliefs.sky;
     if (kind === 'clouds') sky.clouds += 1;
-    if (kind === 'cold') sky.coldSpells += 1;
+    if (kind === 'cold') {
+      sky.coldSpells += 1;
+      sky.coldDays += 1;
+    }
     if (kind === 'storm') {
       sky.storms += 1;
       if (before === 'clouds') sky.cloudsThenStorm += 1;
@@ -267,6 +270,8 @@ export function learnFromSky(world: World, before: Sky): void {
       };
     } else if (v.mind.spell && v.mind.spell.end === null) {
       v.mind.spell.end = world.tick;
+      // It counted as one day when it began; now its length is known.
+      if (v.mind.spell.kind === 'cold') sky.coldDays += (world.tick - v.mind.spell.start) / TICKS_PER_DAY - 1;
     }
   }
 }
@@ -309,14 +314,14 @@ const clamp100 = (x: number) => (x < 0 ? 0 : x > 100 ? 100 : x);
 const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 
 /**
- * Storms and cold spells a day, from what it has seen of the sky. Until it has
+ * Storms, and days of cold spell, per day, from what it has seen of the sky. Until it has
  * watched the sky for LONG_HORIZON_DAYS, it expects as many in the next
  * LONG_HORIZON_DAYS as it has seen so far.
  */
 function skyRates(world: World, v: Villager): { storms: number; cold: number } {
   const sky = v.mind.beliefs.sky;
   const days = Math.max(LONG_HORIZON_DAYS, (world.tick - sky.since) / TICKS_PER_DAY);
-  return { storms: sky.storms / days, cold: sky.coldSpells / days };
+  return { storms: sky.storms / days, cold: sky.coldDays / days };
 }
 
 /** Health a resident is spared over LONG_HORIZON_DAYS by living in `to` rather than `from`, by what it has learned. */
@@ -324,7 +329,7 @@ function spared(world: World, v: Villager, from: Place, to: Place, days = LONG_H
   const harm = v.mind.beliefs.harm;
   const rates = skyRates(world, v);
   const diff = (kind: 'cold' | 'storm') => Math.max(0, known(harm[kind][from]) - known(harm[kind][to]));
-  // A storm or cold spell lasts about a day.
+  // Harm is learned per day; a storm lasts one.
   return days * (rates.storms * diff('storm') + rates.cold * diff('cold'));
 }
 

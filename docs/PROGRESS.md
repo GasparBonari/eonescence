@@ -2,6 +2,35 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 29: seasons ✅
+
+**Done** (details in DECISIONS.md, brief revision 19, engine version 20)
+
+- A calendar (`src/sim/seasons.ts`): spring, summer, autumn and winter, 30 days each, spring first. `SEASON_DAYS` sets the length and `SEASON_RULES` holds what each season does to berries, grain, storms and cold spells.
+- Winter: berries at half the summer rate, no grain, cold spells of 2 to 3 days that take warmth more slowly. Nobody tells the villagers it is coming.
+- The Long Dry is played entirely in summer, and summer keeps the old rates.
+- The scene follows the year: autumn leaves, snow on whatever faces up (ground, roofs, tents, trees), trodden paths, snow falling instead of rain, the season's light and haze. The last 3 days of a season turn into the next. Compare worlds shows it in both halves.
+- The top bar names the season; the world card gives its day and what it does to food. How it learns explains seasons with the measured result.
+- Section 11 of `npm run compare`: a year of seasons against the same worlds kept in summer.
+
+**Verified**
+
+- `npm run check`: 131 unit tests (6 new).
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 20 of 21 in the full run (5.8 minutes, load average about 10). The other, creating a villager, takes about as long as its 30-second limit, on the previous commit too (failed 2 of 3 there). It now has 60 seconds, like the test before it, and checks the joining event first; it then passed 3 of 3 on its own.
+- The Long Dry is unchanged: 8 challenge worlds match the previous engine tick for tick, and `npm run balance` gives the same 1, 16 and 19 of 20.
+- `npm run compare`, alive of 50 at the end of spring, summer, autumn and winter: 46.9, 43.4, 38.5, 29.0. Always summer: 45.7, 42.9, 41.5, 40.8. After 30 days (now in spring): learners 46.9 ± 3.0, rules 44.8, random 34.0.
+- Screenshots of every season, a snowstorm, the turn from autumn to winter and a winter comparison at 1440×900, and winter at 390×844 (headless Chrome), no page errors. They show an early world with its calendar moved on, not a village that lived through the year.
+
+**Known issues / notes**
+
+- Starvation is the main cause of death in winter (5.8 a run, cold 2.6). The granary holds 15 grain when winter starts and 1.5 when it ends.
+- Winter berries are at 50%, more than the "almost none" first planned: lower than that, too many starve while the granary is this small.
+- Nobody is born, so a village only shrinks: about 26 of 50 after two years.
+- Villagers stay outside in 78% of storm time.
+- `npm run bench`: 35 to 38 FPS with lows of 30, not the 60 measured on 2026-12-19. Seasons are not the cause: the previous commit gives 34 to 37 on the same machine, and leaving out the snow shader changes nothing. The new 3D models (044f81c) are: 54 to 58 just before them, 36 to 37 with them. The bench measures spring, so not falling snow.
+
+**Next:** make the models cheaper to draw. A bigger granary, and villagers who learn to prepare for winter. Then firewood and a campfire, then births.
+
 ## 2026-12-22 · Session 28: sickness that lasts, and healers ✅
 
 **Done** (details in DECISIONS.md, brief revision 18, engine version 19)

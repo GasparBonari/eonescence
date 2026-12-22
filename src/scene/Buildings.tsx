@@ -7,6 +7,7 @@ import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { Instanced } from './Instanced';
 import { bake, useModel, type KitPart } from './kit';
 import { PLASTER, THATCH, TIMBER } from './palette';
+import { snowy } from './season';
 import { placement } from './util';
 
 /** Centre of a 2×2 footprint whose top-left cell is `cell`. */
@@ -35,7 +36,12 @@ function useMillParts() {
 function Parts({ parts }: { parts: KitPart[] }) {
   return parts.map((p) => (
     <mesh key={p.material} geometry={p.geometry} castShadow receiveShadow>
-      <meshStandardMaterial color={MILL_COLOURS[p.material] ?? p.colour} flatShading roughness={0.9} />
+      <meshStandardMaterial
+        color={MILL_COLOURS[p.material] ?? p.colour}
+        flatShading
+        roughness={0.9}
+        onBeforeCompile={snowy}
+      />
     </mesh>
   ));
 }
@@ -80,7 +86,7 @@ export function Bridge({ terrain }: { terrain: Terrain }) {
     <group>
       <mesh position={[(x0 + x1) / 2, 0.08, z]} castShadow receiveShadow>
         <boxGeometry args={[length, 0.14, 1.2]} />
-        <meshStandardMaterial color="#9a6e44" flatShading />
+        <meshStandardMaterial color="#9a6e44" flatShading onBeforeCompile={snowy} />
       </mesh>
       {[-0.55, 0.55].map((side) => (
         <mesh key={side} position={[(x0 + x1) / 2, 0.52, z + side]} castShadow>

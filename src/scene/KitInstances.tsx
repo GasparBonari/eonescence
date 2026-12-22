@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, type InstancedMesh, type Matrix4, type MeshStandardMaterial } from 'three';
 import { useKit, type KitPart, type ModelName } from './kit';
+import { snowy } from './season';
 
 export interface KitInstancesProps {
   model: ModelName;
@@ -74,6 +75,7 @@ function PartInstances({
         color={colour}
         flatShading
         roughness={0.9}
+        onBeforeCompile={snowy}
       />
     </instancedMesh>
   );

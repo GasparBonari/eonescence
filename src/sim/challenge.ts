@@ -1,6 +1,6 @@
 /**
- * The Long Dry: keep at least 45 of 50 villagers alive through day 30. Drought
- * runs from the start of day 6 through day 24. The player has three food drops
+ * The Long Dry: keep at least CHALLENGE_SURVIVORS_NEEDED villagers alive
+ * through day 30, all of it in summer. Drought runs from the start of day 6 through day 24. The player has three food drops
  * and two rain bursts, each restoring normal regrowth for two days.
  */
 import {

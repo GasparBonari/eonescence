@@ -15,6 +15,7 @@ import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
 import { PLASTER, SOIL, THATCH, TIMBER, WOOD } from './palette';
+import { snowy } from './season';
 import { placement } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
@@ -81,7 +82,7 @@ export function Tents({ terrain }: { terrain: Terrain }) {
             castShadow
             receiveShadow
           >
-            <meshStandardMaterial color={CANVAS} flatShading roughness={1} />
+            <meshStandardMaterial color={CANVAS} flatShading roughness={1} onBeforeCompile={snowy} />
           </mesh>
           {/* The flap: a dark opening on the south face. */}
           <mesh position={[0, 0.2, 0.505]}>
@@ -201,7 +202,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
           <group key={b.cell} position={[cx, 0, cz]}>
             <mesh position-y={0.015} receiveShadow>
               <boxGeometry args={[1.9, 0.02, 1.9]} />
-              <meshStandardMaterial color={SOIL} roughness={1} />
+              <meshStandardMaterial color={SOIL} roughness={1} onBeforeCompile={snowy} />
             </mesh>
             <group
               ref={(g) => {

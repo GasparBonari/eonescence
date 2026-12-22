@@ -38,6 +38,7 @@ export { known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing
 export { abilityFor, canDo, herbCure, roleFit, roleFor, ROLE_WORK } from './skills';
 export { homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
 export { warmthLossPerDay } from './weather';
+export { firstDayOf, seasonAt, seasonOf, yearDayAt } from './seasons';
 export { choiceReward, hungerBand, hungerCost, networkValues, valueParts } from './learning';
 export type { Network } from './network';
 export { CHALLENGE_END_TICK, DROUGHT_END_TICK, DROUGHT_START_TICK, isOver, scheduledWeather } from './challenge';

@@ -1,38 +1,35 @@
 /**
  * Cold spells and storms, and the warmth they cost (docs/BRIEF.md §3, learning
  * to survive). They come on a seeded schedule from the world's `sky` stream:
- * a clear gap of SKY_GAP_MIN_DAYS–SKY_GAP_MAX_DAYS, then a cold spell, or
- * clouds for a day followed by a storm. No storm comes in a drought. The
- * drought (food regrowth) is separate and unchanged.
+ * a clear gap, then a cold spell, or clouds for a day followed by a storm. How
+ * far apart, how likely a storm and how long a cold spell lasts depend on the
+ * season (SEASON_RULES). No storm comes in a drought: a cold spell comes instead.
  */
 import {
   CLOUDS_TICKS,
   COLD_HARM_WARMTH,
   COLD_HEALTH_PER_DAY,
-  COLD_SPELL_TICKS,
   FIRST_SKY_EVENT_DAY,
   ILLNESS_FELT_COST,
   ILLNESS_PER_CHILL,
   ILLNESS_WARMTH,
   RECENT_EVENTS,
-  SKY_GAP_MAX_DAYS,
-  SKY_GAP_MIN_DAYS,
-  STORM_CHANCE,
   STORM_TICKS,
   TENT_STORM_DAMAGE_PER_DAY,
   TICKS_PER_DAY,
   WARMTH_GAIN_PER_DAY,
-  WARMTH_LOSS_COLD_PER_DAY,
   WARMTH_LOSS_STORM_PER_DAY,
 } from './constants';
 import { learnFromSky, learnFromWeather } from './activity';
 import { catchIllness } from './illness';
 import { exposure, homeOf, isInside } from './homes';
 import { nextFloat, nextInt, type RngState } from './rng';
+import { seasonRules } from './seasons';
 import type { SkyState, Villager, VillagerEvent, World } from './types';
 
-function gapTicks(rng: RngState): number {
-  return SKY_GAP_MIN_DAYS * TICKS_PER_DAY + nextInt(rng, (SKY_GAP_MAX_DAYS - SKY_GAP_MIN_DAYS) * TICKS_PER_DAY + 1);
+function gapTicks(world: World): number {
+  const [min, max] = seasonRules(world).gapDays;
+  return min * TICKS_PER_DAY + nextInt(world.streams.sky, (max - min) * TICKS_PER_DAY + 1);
 }
 
 export function createSky(rng: RngState): SkyState {
@@ -45,8 +42,7 @@ export function createSky(rng: RngState): SkyState {
   };
 }
 
-/** Advances the sky by one tick, and tears tents in a storm. Runs at the start of each tick. */
-/** Moves the sky on a tick; when it changes, every villager sees it. */
+/** Moves the sky on a tick, tearing tents in a storm; when it changes, every villager sees it. Runs at the start of each tick. */
 export function advanceSky(world: World): void {
   const before = world.sky.kind;
   moveSky(world);
@@ -58,13 +54,18 @@ function moveSky(world: World): void {
   if (sky.kind === 'clear') {
     if (world.tick < sky.nextEventTick) return;
     // Drawn even in a drought, so the schedule doesn't shift with the weather.
-    const storm = nextFloat(world.streams.sky) < STORM_CHANCE && world.weather !== 'drought';
+    const { stormChance, coldDays } = seasonRules(world);
+    const roll = nextFloat(world.streams.sky);
+    const storm = roll < stormChance && world.weather !== 'drought';
     if (storm) {
       sky.kind = 'clouds';
       sky.untilTick = world.tick + CLOUDS_TICKS;
     } else {
       sky.kind = 'cold';
-      sky.untilTick = world.tick + COLD_SPELL_TICKS;
+      // The same roll, spread over what it can still be, sets the length: one draw an event, whatever comes.
+      const share = roll < stormChance ? roll / stormChance : (roll - stormChance) / (1 - stormChance);
+      const [min, max] = coldDays;
+      sky.untilTick = world.tick + Math.round((min + share * (max - min)) * TICKS_PER_DAY);
       sky.coldSpells += 1;
     }
     return;
@@ -89,7 +90,7 @@ function moveSky(world: World): void {
     }
   }
   sky.kind = 'clear';
-  sky.nextEventTick = world.tick + gapTicks(world.streams.sky);
+  sky.nextEventTick = world.tick + gapTicks(world);
 }
 
 /** The Storm tool: clouds gather now, and the storm follows CLOUDS_TICKS later. */
@@ -107,7 +108,7 @@ function record(v: Villager, event: VillagerEvent): void {
 
 /** Warmth lost per day at full exposure in the current sky. */
 export function warmthLossPerDay(world: World): number {
-  if (world.sky.kind === 'cold') return WARMTH_LOSS_COLD_PER_DAY;
+  if (world.sky.kind === 'cold') return seasonRules(world).coldLoss;
   if (world.sky.kind === 'storm') return WARMTH_LOSS_STORM_PER_DAY;
   return 0;
 }

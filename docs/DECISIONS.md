@@ -2,6 +2,36 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-22 · Seasons (brief revision 19, engine version 20)
+
+The user's choices: seasons that last many days, 30 each, built in steps (calendar first; then a bigger granary and preparing for winter; firewood; births).
+
+| Decision                                                                                                           | Reason                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Four seasons of 30 days. The sandbox starts in spring, so the first winter comes on day 91.                        | Time to settle before the hard part.                                                                                                                                                                                                      |
+| Summer keeps every rate as it was, and The Long Dry is played in it.                                               | The challenge, its goal and shared runs' balance stay as tuned. Checked tick for tick against engine 19.                                                                                                                                  |
+| Berries grow at 120%, 100%, 60% and 50% of the summer rate from spring to winter; grain at 50%, 100%, 150% and 0%. | Plenty first, then the harvest, then living on what is left.                                                                                                                                                                              |
+| Winter cold spells last 2 to 3 days and take 35 warmth a day instead of 80.                                        | At 80 a day, a long spell killed almost everyone (1 of 38 left). Home is 1.2 to 1.7 days' walk from most food and a body froze in 1.1 days, so nobody could be saved by knowing better. Slower cold leaves a choice: turn back or freeze. |
+| A long cold spell counts by its days in what a villager has seen of the sky.                                       | The plan multiplies harm per day by how often it comes; counting spells would have undervalued shelter in winter.                                                                                                                         |
+| Villagers are not told the season.                                                                                 | They learn from what they live through, like everything else.                                                                                                                                                                             |
+| Season changes don't shift the sky's random stream: one draw an event, whatever comes.                             | Two branches of an experiment keep the same weather schedule.                                                                                                                                                                             |
+| Comparisons in The Long Dry's weather start in summer; the others start in spring, as the sandbox does.            | Each measures what the player gets. The 30-day results in normal weather are therefore not comparable with engine 19's.                                                                                                                   |
+
+**Tuning** (12 dev worlds; 37.8 alive when winter starts):
+
+| Winter                                                                                  | Alive after it |
+| --------------------------------------------------------------------------------------- | -------------- |
+| Berries 15%, spells of 2–3 days at 80 a day                                             | 1.1            |
+| Berries 15%, spells of one day, closer together                                         | 6.4            |
+| Berries 40%, spells of 2–3 days at 40 a day (after a harsher autumn, 33.8 at its start) | 16.9           |
+| Berries 40%, at 30 a day, 3–5 clear days between                                        | 26.8           |
+| Berries 50%, at 40 a day, 4–6 clear days between                                        | 27.7           |
+| **Berries 50%, at 35 a day, 3–5 clear days between, storms 20%**                        | **29.5**       |
+
+On 12 worlds not used for tuning, the chosen winter leaves 27.3 alive (39.7 without seasons).
+
+**Tried and left out:** learning the cost of a cold spell's later days apart from its first (16.8 alive against 16.9 without it), and longer cold spells in autumn as a lesson for winter (they only cost lives).
+
 ## 2026-12-22 · Sickness that lasts, and healers (brief revision 18, engine version 19)
 
 The user's choices: a new healer role gathers the herbs, and sickness comes from bad berries and cold.
