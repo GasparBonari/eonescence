@@ -77,6 +77,7 @@ import {
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
+import { isSerious } from './illness';
 import { hungerCost } from './learning';
 import { deriveRng, nextFloat, nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
@@ -124,6 +125,8 @@ export function createBeliefs(tick: number): Beliefs {
     illnessCost: fact(),
     recoverResting: fact(),
     recoverActive: fact(),
+    seriousResting: fact(),
+    seriousActive: fact(),
     foodShortage: fact(),
     seasonGrowth: { spring: fact(), summer: fact(), autumn: fact(), winter: fact() },
     hungerPerTick: fact(),
@@ -490,7 +493,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
 
   // Health: illness, the weather now or the storm clouds promise, and starving.
   // What is left of its illness a day from now, and what the meal may add, will cost it what a point usually has.
-  const recovered = known(b.recoverResting) * restTicks + known(b.recoverActive) * (H - restTicks);
+  const [resting, active] = isSerious(v) ? [b.seriousResting, b.seriousActive] : [b.recoverResting, b.recoverActive];
+  const recovered = known(resting) * restTicks + known(active) * (H - restTicks);
   const ill = Math.max(0, (v.sick?.level ?? 0) - recovered) + (kind === 'eat' ? known(b.mealSickness) : 0);
   let health = v.health - known(b.illnessCost) * ill;
   const sky = world.sky;
@@ -608,12 +612,14 @@ export function patientsFor(world: World, v: Villager): Villager[] {
   return world.villagers.filter((p) => p.alive && (p.sick?.level ?? 0) >= HEAL_FROM && !taken.has(p.id));
 }
 
-/** The nearest of them. */
+/** The nearest of those seriously ill, who won't get well without herbs, or else the nearest of them all. */
 export function nextPatient(world: World, v: Villager): Villager | null {
   const here = cellAt(v.x, v.z);
   let best: Villager | null = null;
   let distance = Infinity;
-  for (const p of patientsFor(world, v)) {
+  const patients = patientsFor(world, v);
+  const serious = patients.filter(isSerious);
+  for (const p of serious.length > 0 ? serious : patients) {
     const d = cellDistance(cellAt(p.x, p.z), here);
     if (d >= distance) continue;
     best = p;

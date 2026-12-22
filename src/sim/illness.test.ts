@@ -9,6 +9,8 @@ import {
   ILLNESS_PER_CHILL,
   ILLNESS_REST_RECOVERY_PER_DAY,
   ILLNESS_WARMTH,
+  SERIOUS_ILLNESS,
+  SERIOUS_ILLNESS_WORSENS_PER_DAY,
   SKILL_BONUS,
   TICKS_PER_DAY,
 } from './constants';
@@ -18,6 +20,9 @@ import type { Villager, World } from './types';
 import { startWork } from './villager';
 import { updateWarmth } from './weather';
 import { createWorld } from './world';
+
+/** As ill as can be and still get well without herbs. */
+const MILD = SERIOUS_ILLNESS - 1;
 
 const run = (world: World, v: Villager, ticks: number, resting: boolean) => {
   for (let t = 0; t < ticks && v.sick; t++, world.tick++) updateIllness(world, v, resting);
@@ -42,7 +47,7 @@ describe('an illness', () => {
     const outcome = (resting: boolean) => {
       const world = createWorld('riverbend');
       const v = world.villagers[0]!;
-      catchIllness(world, v, 40, 'food');
+      catchIllness(world, v, MILD, 'food');
       run(world, v, 30 * TICKS_PER_DAY, resting);
       expect(v.sick).toBeNull();
       expect(v.events.at(-1)?.kind).toBe('recovered');
@@ -50,7 +55,7 @@ describe('an illness', () => {
     };
     const rested = outcome(true);
     const active = outcome(false);
-    expect(rested.days).toBeCloseTo(40 / ILLNESS_REST_RECOVERY_PER_DAY, 1);
+    expect(rested.days).toBeCloseTo(MILD / ILLNESS_REST_RECOVERY_PER_DAY, 1);
     expect(active.days).toBeGreaterThan(rested.days * 2);
     expect(rested.lost).toBeGreaterThan(3);
     expect(active.lost).toBeGreaterThan(rested.lost * 2);
@@ -98,11 +103,11 @@ describe('an illness', () => {
     const { world, healer, patient } = pair();
     healer.x = patient.x;
     healer.z = patient.z;
-    catchIllness(world, patient, 40, 'food');
+    catchIllness(world, patient, MILD, 'food');
     run(world, patient, 30 * TICKS_PER_DAY, true);
     const b = patient.mind.beliefs;
     expect(b.illnessCost.mean).toBeCloseTo(
-      (40 / ILLNESS_REST_RECOVERY_PER_DAY / 2) * (ILLNESS_HEALTH_PER_DAY / 100),
+      (MILD / ILLNESS_REST_RECOVERY_PER_DAY / 2) * (ILLNESS_HEALTH_PER_DAY / 100),
       1,
     );
     expect(healer.mind.beliefs.illnessCost.mean).toBeCloseTo(b.illnessCost.mean);
@@ -113,7 +118,7 @@ describe('an illness', () => {
   it('makes rest worth more in the plan only once it has learned that rest helps', () => {
     const { world, patient } = pair();
     const edge = () => planFor(world, patient, 'rest').needs - planFor(world, patient, 'wander').needs;
-    catchIllness(world, patient, 60, 'food');
+    catchIllness(world, patient, MILD, 'food');
     expect(validActivities(world, patient)).toContain('rest');
     const before = edge();
     const b = patient.mind.beliefs;
@@ -124,9 +129,70 @@ describe('an illness', () => {
   });
 });
 
+describe('a serious illness', () => {
+  it('does not fade: rest keeps it as it is, being up and about makes it worse', () => {
+    const level = (resting: boolean) => {
+      const { world, patient } = pair();
+      catchIllness(world, patient, SERIOUS_ILLNESS, 'food');
+      run(world, patient, 3 * TICKS_PER_DAY, resting);
+      return patient.sick?.level;
+    };
+    expect(level(true)).toBe(SERIOUS_ILLNESS);
+    expect(level(false)).toBeCloseTo(SERIOUS_ILLNESS + 3 * SERIOUS_ILLNESS_WORSENS_PER_DAY, 6);
+  });
+
+  it('kills in the end without herbs, and fades away once they have made it mild', () => {
+    const { world, patient, healer } = pair();
+    catchIllness(world, patient, SERIOUS_ILLNESS + 10, 'food');
+    healer.carrying = 'herbs';
+    healer.carryCount = 1;
+    const other = structuredClone({ world, id: patient.id });
+    giveHerbs(world, healer, patient);
+    run(world, patient, 5 * TICKS_PER_DAY, true);
+    expect(patient.sick).toBeNull();
+    const untreated = other.world.villagers[other.id]!;
+    run(other.world, untreated, 20 * TICKS_PER_DAY, true);
+    expect(untreated.health).toBe(0);
+  });
+
+  it('teaches its own facts, apart from those of a mild one, and the plan uses them', () => {
+    const { world, patient } = pair();
+    catchIllness(world, patient, SERIOUS_ILLNESS, 'food');
+    run(world, patient, 10, true);
+    run(world, patient, 10, false);
+    const b = patient.mind.beliefs;
+    expect(b.recoverResting.count + b.recoverActive.count).toBe(0);
+    expect(b.seriousResting).toMatchObject({ mean: 0, count: 10 });
+    expect(b.seriousActive.mean * TICKS_PER_DAY).toBeCloseTo(-SERIOUS_ILLNESS_WORSENS_PER_DAY, 6);
+    // Believing that rest cures mild illness gives a serious one nothing to hope for.
+    const needs = planFor(world, patient, 'rest').needs;
+    b.illnessCost = { mean: 0.3, count: 1 };
+    const costly = planFor(world, patient, 'rest').needs;
+    b.recoverResting = { mean: 20 / TICKS_PER_DAY, count: 5 };
+    expect(costly).toBeLessThan(needs);
+    expect(planFor(world, patient, 'rest').needs).toBe(costly);
+  });
+});
+
 describe('healers', () => {
+  it('go to the seriously ill first, even past someone mildly ill', () => {
+    const { world, healer, patient } = pair();
+    const near = world.villagers.find((v) => v.role === 'farmer')!;
+    near.alive = true;
+    near.x = healer.x;
+    near.z = healer.z;
+    patient.x = healer.x + 5;
+    catchIllness(world, near, MILD, 'food');
+    catchIllness(world, patient, HEAL_FROM, 'food');
+    expect(nextPatient(world, healer)).toBe(near);
+    catchIllness(world, patient, SERIOUS_ILLNESS, 'food');
+    expect(nextPatient(world, healer)).toBe(patient);
+  });
+
   it('pick herbs, take them to the sick and make them better', () => {
     const { world, healer, patient } = pair();
+    // No storm to make the patient worse on the way.
+    world.sky.nextEventTick = Infinity;
     catchIllness(world, patient, 60, 'food');
     healer.mind.beliefs.illnessCost = { mean: 0.5, count: 5 };
     healer.mind.current = 'heal';

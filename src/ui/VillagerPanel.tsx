@@ -1,4 +1,4 @@
-import { TORN_TENT } from '../sim';
+import { isSerious, TORN_TENT } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan } from './ActivityPlan';
 import { dayOf, eventText, personalityText, taskText } from './describe';
@@ -121,9 +121,12 @@ export function VillagerPanel() {
                 <>
                   <Need label="Sickness" value={detail.sick.level} invert />
                   <p className="fine-print" data-testid="sick">
-                    Ill since day {dayOf(detail.sick.since)},{' '}
+                    {isSerious(detail) ? 'Seriously ill' : 'Ill'} since day {dayOf(detail.sick.since)},{' '}
                     {detail.sick.cause === 'food' ? 'from bad berries' : 'from the cold'}. It loses health until it is
-                    well. Rest and a healer&apos;s herbs help.
+                    well.{' '}
+                    {isSerious(detail)
+                      ? 'Only a healer’s herbs can make it better; rest keeps it from getting worse.'
+                      : 'Rest and a healer’s herbs help.'}
                   </p>
                 </>
               )}

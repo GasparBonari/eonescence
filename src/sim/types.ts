@@ -482,9 +482,12 @@ export interface Beliefs {
   helpedPerScout: Fact;
   /** Health lost to an illness per point caught. Own, and seen when a neighbour recovers. */
   illnessCost: Fact;
-  /** Points an illness falls per tick, resting and up and about. Own. */
+  /** Points a mild illness falls per tick, resting and up and about. Own. */
   recoverResting: Fact;
   recoverActive: Fact;
+  /** The same for a serious illness: 0 or below, since only herbs lower it. Own. */
+  seriousResting: Fact;
+  seriousActive: Fact;
   /** Health lost per day of cold spell or storm, by where it was spent. Own and seen. */
   harm: Record<'cold' | 'storm', Record<Place, Fact>>;
   /** Health lost per day of cold spell and storm, by whether the campfire burned through most of it. Own and seen. */

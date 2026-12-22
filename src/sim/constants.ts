@@ -5,7 +5,7 @@
 import type { Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 22;
+export const ENGINE_VERSION = 23;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -24,7 +24,8 @@ export const YEAR_DAYS = 4 * SEASON_DAYS;
  * below (a drought multiplies on top). Sky: clear days between one cold spell
  * or storm and the next (uniform), the chance that the next is a storm, how many
  * days a cold spell lasts, and the warmth it takes a day (a winter's is slower
- * but longer: who turns for home at once can make it). Summer is the reference:
+ * but longer, and finds bodies already chilled), and how warm a body
+ * can stay outside under a clear or cloudy sky. Summer is the reference:
  * The Long Dry is played in it.
  */
 export const SEASON_RULES: Record<
@@ -36,12 +37,37 @@ export const SEASON_RULES: Record<
     stormChance: number;
     coldDays: [number, number];
     coldLoss: number;
+    clearWarmth: number;
   }
 > = {
-  spring: { berries: 1.2, grain: 0.5, gapDays: [3, 6], stormChance: 0.4, coldDays: [1, 1], coldLoss: 80 },
-  summer: { berries: 1, grain: 1, gapDays: [3, 6], stormChance: 0.4, coldDays: [1, 1], coldLoss: 80 },
-  autumn: { berries: 0.6, grain: 1.5, gapDays: [2, 5], stormChance: 0.5, coldDays: [1, 1], coldLoss: 80 },
-  winter: { berries: 0.5, grain: 0, gapDays: [3, 5], stormChance: 0.2, coldDays: [2, 3], coldLoss: 35 },
+  spring: {
+    berries: 1.2,
+    grain: 0.5,
+    gapDays: [3, 6],
+    stormChance: 0.4,
+    coldDays: [1, 1],
+    coldLoss: 80,
+    clearWarmth: 100,
+  },
+  summer: { berries: 1, grain: 1, gapDays: [3, 6], stormChance: 0.4, coldDays: [1, 1], coldLoss: 80, clearWarmth: 100 },
+  autumn: {
+    berries: 0.6,
+    grain: 1.5,
+    gapDays: [2, 5],
+    stormChance: 0.5,
+    coldDays: [1, 1],
+    coldLoss: 80,
+    clearWarmth: 100,
+  },
+  winter: {
+    berries: 0.5,
+    grain: 0,
+    gapDays: [3, 5],
+    stormChance: 0.2,
+    coldDays: [2, 3],
+    coldLoss: 15,
+    clearWarmth: 50,
+  },
 };
 
 // ── Elders ──────────────────────────────────────────────────────────────────
@@ -182,8 +208,12 @@ export const STORM_TICKS = TICKS_PER_DAY;
 
 // ── Warmth (0–100) ──────────────────────────────────────────────────────────
 export const WARMTH_LOSS_STORM_PER_DAY = 120;
-/** Warmth comes back whenever a villager isn't losing it. */
+/** Warmth comes back whenever a villager isn't losing it; outside in winter, only up to SEASON_RULES.clearWarmth. */
 export const WARMTH_GAIN_PER_DAY = 60;
+/** Outside on a clear or cloudy winter day, a body warmer than SEASON_RULES.clearWarmth cools towards it by this much a day. */
+export const WINTER_CHILL_PER_DAY = 15;
+/** A cottage warms its residents this much faster than a tent. */
+export const COTTAGE_WARMTH_FACTOR = 3;
 /** A whole tent keeps out this much of a storm (all of a cold spell); a torn one less, in proportion. A cottage keeps out everything. */
 export const TENT_STORM_PROTECTION = 0.35;
 /** Below this warmth, health falls: up to COLD_HEALTH_PER_DAY at warmth 0. */
@@ -217,9 +247,13 @@ export const ILLNESS_WARMTH = 10;
 export const ILLNESS_PER_CHILL = 25;
 /** Health lost a day at level 100, in proportion below. No health comes back while ill. */
 export const ILLNESS_HEALTH_PER_DAY = 25;
-/** Points an illness falls a day, up and about and resting. */
+/** Points a mild illness falls a day, up and about and resting. */
 export const ILLNESS_RECOVERY_PER_DAY = 8;
 export const ILLNESS_REST_RECOVERY_PER_DAY = 20;
+/** From this level an illness is serious: it doesn't fade by itself. Rest keeps it from getting worse; only herbs lower it. */
+export const SERIOUS_ILLNESS = 40;
+/** Points a day a serious illness gains while its villager is up and about. */
+export const SERIOUS_ILLNESS_WORSENS_PER_DAY = 4;
 /** Felt cost of falling ill, in health a point: how a meal or a cold spell that made it ill is judged at once. */
 export const ILLNESS_FELT_COST = 0.4;
 /** Points one dose of herbs takes away; up to 1 + SKILL_BONUS times as many with practice. */

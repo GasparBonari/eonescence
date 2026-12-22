@@ -55,6 +55,8 @@ export function exposure(world: World, v: Villager): number {
   if (!isInside(world, v)) return 1;
   const home = homeOf(world, v);
   if (!home || home.kind === 'cottage') return 0;
+  // The plain cold of winter stays outside any tent; how torn it is sets how fast it warms.
+  if (world.sky.kind !== 'storm' && world.sky.kind !== 'cold') return 0;
   const kept = world.sky.kind === 'storm' ? TENT_STORM_PROTECTION * home.condition : home.condition;
   return 1 - kept;
 }

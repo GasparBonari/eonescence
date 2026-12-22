@@ -2,8 +2,10 @@
  * Sickness (docs/BRIEF.md §3, learning to survive). The hardy berry and
  * dangerous cold make a villager ill. An illness has a level (0–100) and
  * lasts: while ill it loses health in proportion to the level and recovers
- * none. The level falls slowly while it is up and about, faster while it
- * rests, and at once when a healer gives it herbs. There is no contagion.
+ * none. A mild illness falls slowly while it is up and about, faster while it
+ * rests, and at once when a healer gives it herbs. A serious one
+ * (SERIOUS_ILLNESS) doesn't fall without herbs: rest only keeps it from
+ * getting worse. There is no contagion.
  *
  * What an illness costs and how much rest helps are facts villagers learn,
  * from their own illnesses and from neighbours they see get over theirs.
@@ -14,6 +16,8 @@ import {
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
   RECENT_EVENTS,
+  SERIOUS_ILLNESS,
+  SERIOUS_ILLNESS_WORSENS_PER_DAY,
   TICKS_PER_DAY,
 } from './constants';
 import { herbCure, practise } from './skills';
@@ -39,6 +43,11 @@ export function catchIllness(world: World, v: Villager, points: number, cause: I
   return added;
 }
 
+/** So ill that it won't get better without a healer's herbs. */
+export function isSerious(v: Pick<Villager, 'sick'>): boolean {
+  return (v.sick?.level ?? 0) >= SERIOUS_ILLNESS;
+}
+
 /** One tick of being ill: health lost, and the level falling. */
 export function updateIllness(world: World, v: Villager, resting: boolean): void {
   const sick = v.sick;
@@ -48,8 +57,14 @@ export function updateIllness(world: World, v: Villager, resting: boolean): void
   v.healthLost += lost;
   sick.healthLost += lost;
   v.lastHarm = 'sickness';
-  const recovery = (resting ? ILLNESS_REST_RECOVERY_PER_DAY : ILLNESS_RECOVERY_PER_DAY) / TICKS_PER_DAY;
   const b = v.mind.beliefs;
+  if (isSerious(v)) {
+    const worse = resting ? 0 : Math.min(100 - sick.level, SERIOUS_ILLNESS_WORSENS_PER_DAY / TICKS_PER_DAY);
+    observe(resting ? b.seriousResting : b.seriousActive, -worse);
+    sick.level += worse;
+    return;
+  }
+  const recovery = (resting ? ILLNESS_REST_RECOVERY_PER_DAY : ILLNESS_RECOVERY_PER_DAY) / TICKS_PER_DAY;
   observe(resting ? b.recoverResting : b.recoverActive, recovery);
   lower(world, v, recovery);
 }

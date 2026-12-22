@@ -40,6 +40,8 @@ import {
   PLACES,
   SHELTER_UTILITY,
   SEASON_DAYS,
+  SERIOUS_ILLNESS,
+  SERIOUS_ILLNESS_WORSENS_PER_DAY,
   SEASON_RULES,
   SEASONS,
   YEAR_DAYS,
@@ -969,7 +971,7 @@ out();
 out('## 10. Sickness');
 out();
 out(
-  `A portion of the hardy berry makes a villager ill ${pct(HARDY_SICKNESS_CHANCE)} of the time (${ILLNESS_PER_PORTION} points of 100), and so does cooling below warmth ${ILLNESS_WARMTH} (${ILLNESS_PER_CHILL} points). At 100 points an illness costs ${ILLNESS_HEALTH_PER_DAY} health a day, less in proportion below, and no health comes back until it is over. It falls ${ILLNESS_RECOVERY_PER_DAY} points a day, ${ILLNESS_REST_RECOVERY_PER_DAY} while resting, and ${HERB_CURE} at once with a dose of herbs. The same runs as section 9: as played, against healers who treat nobody.`,
+  `A portion of the hardy berry makes a villager ill ${pct(HARDY_SICKNESS_CHANCE)} of the time (${ILLNESS_PER_PORTION} points of 100), and so does cooling below warmth ${ILLNESS_WARMTH} (${ILLNESS_PER_CHILL} points). At 100 points an illness costs ${ILLNESS_HEALTH_PER_DAY} health a day, less in proportion below, and no health comes back until it is over. A mild one falls ${ILLNESS_RECOVERY_PER_DAY} points a day, ${ILLNESS_REST_RECOVERY_PER_DAY} while resting. From ${SERIOUS_ILLNESS} points it is serious: it doesn't fall, stays as it is while resting and rises ${SERIOUS_ILLNESS_WORSENS_PER_DAY} a day otherwise. A dose of herbs takes ${HERB_CURE} points or more away at once. The same runs as section 9: as played, against healers who treat nobody.`,
 );
 out();
 out(
@@ -998,7 +1000,7 @@ out();
 out('## 11. A year of seasons');
 out();
 out(
-  `Seasons last ${SEASON_DAYS} days, starting in spring; villagers are not told which it is or what comes next. Food grows at a share of summer's rate (${SEASONS.map((s) => `${s}: berries ${pct(SEASON_RULES[s].berries)}, grain ${pct(SEASON_RULES[s].grain)}`).join('; ')}); in winter cold spells last ${SEASON_RULES.winter.coldDays.join('–')} days instead of one. ${YEAR_DAYS} days as played, against the same worlds kept in the middle of summer. Nobody is born, so a village can only shrink. The other sections run ${CONTROLLED_DAYS} days: in spring, or in summer where the weather is The Long Dry's.`,
+  `Seasons last ${SEASON_DAYS} days, starting in spring; villagers are not told which it is or what comes next. Food grows at a share of summer's rate (${SEASONS.map((s) => `${s}: berries ${pct(SEASON_RULES[s].berries)}, grain ${pct(SEASON_RULES[s].grain)}`).join('; ')}); in winter cold spells last ${SEASON_RULES.winter.coldDays.join('–')} days instead of one, and on clear days anyone outside cools to warmth ${SEASON_RULES.winter.clearWarmth} and warms up only at home or by the fire. ${YEAR_DAYS} days as played, against the same worlds kept in the middle of summer. Nobody is born, so a village can only shrink. The other sections run ${CONTROLLED_DAYS} days: in spring, or in summer where the weather is The Long Dry's.`,
 );
 out();
 out(
@@ -1031,7 +1033,7 @@ out();
 out('## 12. The campfire');
 out();
 out(
-  `One fire beside the plaza, fed from a pile of up to ${FIRE_WOOD_CAPACITY} pieces of firewood that anyone can fetch. It burns ${FIRE_WOOD_PER_DAY} pieces a day in cold spells and storms, and keeps everyone within ${FIRE_RADIUS} cells warm, in the open or in a tent. Villagers learn what a piece is worth from what bad weather cost with the fire burning and without it. The same year of seasons as section 11, against the same worlds without a campfire.`,
+  `One fire beside the plaza, fed from a pile of up to ${FIRE_WOOD_CAPACITY} pieces of firewood that anyone can fetch. It burns ${FIRE_WOOD_PER_DAY} pieces a day in cold spells and storms and while anyone near it is chilled, and keeps everyone within ${FIRE_RADIUS} cells warm, in the open or in a tent. Villagers learn what a piece is worth from what bad weather cost with the fire burning and without it. The same year of seasons as section 11, against the same worlds without a campfire.`,
 );
 out();
 out('| End of | Alive, with the campfire | Alive, without | Difference, per seed | Seeds better / same / worse |');

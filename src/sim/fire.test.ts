@@ -64,6 +64,21 @@ describe('the campfire', () => {
     expect(world.campfire.burning).toBe(false);
   });
 
+  it('is lit on a clear winter day for someone chilled beside it, until it is warm', () => {
+    const world = createWorld('riverbend', { startSeason: 'winter' });
+    const v = world.villagers[0]!;
+    only(world, v);
+    world.sky.nextEventTick = Infinity;
+    world.campfire.wood = FIRE_WOOD_CAPACITY;
+    const seat = world.terrain.campfire.spots[0]!;
+    hold(world, v, seat, 2);
+    expect(world.campfire.burning).toBe(false);
+    v.warmth = 60;
+    hold(world, v, seat, 2);
+    expect(world.campfire.burning).toBe(true);
+    expect(v.warmth).toBeGreaterThan(60);
+  });
+
   it('keeps those near it warm in a storm, and not those further off', () => {
     const world = createWorld('riverbend');
     const [near, far] = [world.villagers[0]!, world.villagers[1]!];

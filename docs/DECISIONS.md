@@ -2,6 +2,29 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-22 · Winter warmth and serious sickness (brief revision 22, engine version 23)
+
+The user's choices: winter should chill people unless they go home or gather by the fire, and sickness should need a healer. Agreed beforehand in softer forms: warmth falls slowly, and only serious illness needs herbs.
+
+| Decision                                                                                                              | Reason                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On clear winter days warmth outside settles at **50**, by 15 a day, instead of falling to 0.                          | Falling to 0 was built first and left 12 to 23 of 50 alive after a year, against 35, even at 8 a day. Food is often more than a day's walk away and nobody could thaw out there.                                                       |
+| A winter cold spell takes **15 warmth a day** (was 35).                                                               | It now finds bodies already chilled. With 35 a day and a level of 65, 13 more died; with 15 and a level of 50 nobody extra does.                                                                                                       |
+| A cottage warms 3 times as fast as a tent, and a torn tent more slowly.                                               | Part of the agreed design. It has no measured effect on survival or on how many cottages are built.                                                                                                                                    |
+| The campfire's own rule is unchanged: it also burns while someone near it is below 80 warmth.                         | So on clear winter days it now burns 28% of the time instead of 5%.                                                                                                                                                                    |
+| **No planning with one's own warmth, no cold instinct, no weighing the chance of a cold spell.**                      | All were built and removed. Planning did no better than without it (34.2 against 34.4 alive). An instinct to go home when chilled cost 2 to 4 lives, by keeping people from food. Weighing the chance of a cold spell changed nothing. |
+| From **40 points** an illness is serious: it doesn't fade, rises 4 a day while up and about, and only herbs lower it. | Two bad berries, or a bad berry and a chill. Before, healers barely mattered (+0.4 alive in 30 days).                                                                                                                                  |
+| Healers go to the seriously ill first, and still treat the mildly ill.                                                | Serious first: +0.8 a year, within chance, and what a healer would do. Treating only the serious: −1.9.                                                                                                                                |
+| How serious illness behaves is learned apart from mild illness.                                                       | Otherwise a villager would expect rest to cure it.                                                                                                                                                                                     |
+
+**Winter warmth alone:** 35.5 alive after a year against 35.4 before it, on 40 worlds used for nothing else. In the report's 20: 35.2 against 35.5.
+
+**Serious sickness on top,** on 40 other fresh worlds: 33.4 after a year against 35.6. With healers against without: +3.3 after 30 days and +6.1 after a year (better in 34, worse in 6); under the old rules +0.8 after a year, within chance.
+
+**Costs accepted:** about 3 fewer alive after a year in the report (32.5 against 35.5). The Long Dry is harder: 0, 15 and 18 of 20 wins (was 2, 17, 20). Elders show no gain in their report any more (27.0 alive after two winters against 27.9 without them); on 40 fresh worlds they do (29.3 against 26.7, better in 27, worse in 8), so the report's worlds are most likely chance.
+
+**Tests changed:** the herb test now has calm weather (a storm killed its patient before the healer arrived), and the granary test waits up to 14 days for the first grain instead of exactly 8: in its one world it now comes 9 days after building; five other worlds are as before or within a day.
+
 ## 2026-12-22 · Campfire and firewood (brief revision 21, engine version 22)
 
 The user's choice: one campfire in the plaza, and everyone may gather firewood. How it helps was changed after measuring.

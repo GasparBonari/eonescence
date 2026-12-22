@@ -2,6 +2,30 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 32: winter warmth and serious sickness ✅
+
+**Done** (details in DECISIONS.md, brief revision 22, engine version 23)
+
+- Winter is cold on clear days too: anyone outside slowly cools to a warmth of 50 and gets fully warm only at home (fastest in a cottage) or by the fire. Winter cold spells take less warmth a day in return.
+- From 40 points an illness is serious: it doesn't fade, being up and about makes it worse, and only a healer's herbs lower it. Healers see to those first.
+- On screen: "chilly outside" in the world card, "Seriously ill" with what helps in the villager panel, learned facts about serious illness, How it learns.
+
+**Verified**
+
+- Typecheck, lint and 153 unit tests (7 new, 2 changed; see DECISIONS), the tests with `--maxWorkers=4`.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 18 of 21 in the full run, with the laptop on battery and its cores as low as 800 MHz. The three that failed wait 5 seconds for the page (the seed in the URL, resuming after a reload, the failure screen). Repeated, each passed at least once, the first two on all of their last tries; the previous commit failed the seed test twice in two on the same battery. No full green run yet: worth repeating on mains power.
+- `npm run compare`, 20 worlds: 45.4 alive after 30 days with healers at work and 40.8 without (better in 18, worse in 2). After a year 32.5 (was 35.5). With the campfire and without: 32.5 and 30.1.
+- 40 fresh worlds each: winter warmth alone 35.5 against 35.4; serious sickness 33.4 against 35.6, and healers worth +6.1 after a year.
+- `npm run balance`: The Long Dry is won 0, 15 and 18 times of 20 without help, with random play and with the sensible plan (was 2, 17, 20).
+- `npm run elders`: elders no longer help in its 20 worlds (32.5 against 33.8 after one winter, 27.0 against 27.9 after two). On 40 fresh worlds they do: 34.1 against 33.2, and 29.3 against 26.7 (better in 27, worse in 8).
+
+**Known issues / notes**
+
+- The chill does not send people home: they spend no more time indoors, and are by the fire 7.6% of clear winter time instead of 1.7%. It does not make them build more either.
+- `npm run bench` was not run: nothing drawn has changed.
+
+**Next:** births. The challenge rework, drawing speed and the unreliable 3D pointing test are still open.
+
 ## 2026-12-22 · Session 31: campfire and firewood ✅
 
 **Done** (details in DECISIONS.md, brief revision 21, engine version 22)

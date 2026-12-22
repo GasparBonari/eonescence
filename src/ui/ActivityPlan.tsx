@@ -92,7 +92,14 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
       has(b.recoverResting) && `${perDay(b.recoverResting)} a day resting`,
       has(b.recoverActive) && `${perDay(b.recoverActive)} up and about`,
     ].filter(Boolean);
-    facts.push(`When it is ill, its sickness falls by about ${parts.join(' and ')}.`);
+    facts.push(`When it is mildly ill, its sickness falls by about ${parts.join(' and ')}.`);
+  }
+  if (has(b.seriousResting) || has(b.seriousActive)) {
+    const parts = [
+      has(b.seriousResting) && 'stayed as it was while it rested',
+      has(b.seriousActive) && `rose by about ${Math.round(-b.seriousActive.mean * TICKS_PER_DAY)} a day up and about`,
+    ].filter(Boolean);
+    facts.push(`When it was seriously ill, its sickness ${parts.join(' and ')}.`);
   }
   for (const kind of ['storm', 'cold'] as const) {
     const known = (Object.keys(PLACE_WORDS) as Place[]).filter((p) => has(b.harm[kind][p]));

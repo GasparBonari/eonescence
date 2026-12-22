@@ -23,7 +23,7 @@ function skyText(kind: Sky, untilTick: number, tick: number, season: Season): st
   const days = `${left.toFixed(1)} ${left > 1.05 ? 'days' : 'day'}`;
   switch (kind) {
     case 'clear':
-      return 'Clear skies';
+      return season === 'winter' ? 'Clear skies · chilly outside' : 'Clear skies';
     case 'clouds':
       return `Storm clouds gathering · a storm in ${days}`;
     case 'storm':

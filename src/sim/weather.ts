@@ -9,6 +9,7 @@ import {
   CLOUDS_TICKS,
   COLD_HARM_WARMTH,
   COLD_HEALTH_PER_DAY,
+  COTTAGE_WARMTH_FACTOR,
   FIRE_WARMTH_PER_DAY,
   FIRST_SKY_EVENT_DAY,
   ILLNESS_FELT_COST,
@@ -20,6 +21,7 @@ import {
   TICKS_PER_DAY,
   WARMTH_GAIN_PER_DAY,
   WARMTH_LOSS_STORM_PER_DAY,
+  WINTER_CHILL_PER_DAY,
 } from './constants';
 import { learnFromSky, learnFromWeather } from './activity';
 import { byTheFire } from './fire';
@@ -115,18 +117,29 @@ export function warmthLossPerDay(world: World): number {
   return 0;
 }
 
+/** Warmth gained per day where nothing takes it: in a home, faster in a cottage and slower the more a tent is torn, or in the open. */
+function warmthGainPerDay(world: World, v: Villager): number {
+  const home = isInside(world, v) ? homeOf(world, v) : undefined;
+  if (home?.kind === 'cottage') return WARMTH_GAIN_PER_DAY * COTTAGE_WARMTH_FACTOR;
+  return WARMTH_GAIN_PER_DAY * (home?.condition ?? 1);
+}
+
 /**
  * One tick of warmth: gained by the campfire, elsewhere lost in proportion to
- * exposure, and regained when the weather lets it.
+ * exposure, and regained when the weather lets it: in winter, outside, only
+ * up to SEASON_RULES.clearWarmth.
  * Below COLD_HARM_WARMTH it costs health, below ILLNESS_WARMTH it makes the
  * villager ill, and what that cost is learned from (learnFromWeather).
  */
 export function updateWarmth(world: World, v: Villager): void {
   const before = v.warmth;
   const loss = (warmthLossPerDay(world) * exposure(world, v)) / TICKS_PER_DAY;
+  // Nobody gets warmer than this outside without a fire: 100 except in winter.
+  const most = isInside(world, v) ? 100 : seasonRules(world).clearWarmth;
   if (byTheFire(world, v)) v.warmth = Math.min(100, v.warmth + FIRE_WARMTH_PER_DAY / TICKS_PER_DAY);
   else if (loss > 0) v.warmth = Math.max(0, v.warmth - loss);
-  else v.warmth = Math.min(100, v.warmth + WARMTH_GAIN_PER_DAY / TICKS_PER_DAY);
+  else if (v.warmth > most) v.warmth = Math.max(most, v.warmth - WINTER_CHILL_PER_DAY / TICKS_PER_DAY);
+  else v.warmth = Math.min(most, v.warmth + warmthGainPerDay(world, v) / TICKS_PER_DAY);
   if (v.warmth >= COLD_HARM_WARMTH) {
     learnFromWeather(world, v, 0);
     return;

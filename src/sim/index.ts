@@ -36,6 +36,7 @@ export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './foo
 export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
 export { known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
 export { abilityFor, canDo, herbCure, roleFit, roleFor, ROLE_WORK } from './skills';
+export { isSerious } from './illness';
 export { homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
 export { warmthLossPerDay } from './weather';
 export { firstDayOf, seasonAt, seasonOf, yearDayAt } from './seasons';

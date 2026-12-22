@@ -69,7 +69,7 @@ describe('wood and the granary', () => {
     expect(world.granary.wood).toBe(GRANARY_WOOD);
     const builder = world.villagers.find((v) => v.events.some((e) => e.kind === 'builtGranary'));
     expect(builder?.role).toBe('builder');
-    stepDays(world, 8);
+    for (let day = 0; day < 14 && world.granary.stored === 0; day++) stepDays(world, 1);
     expect(world.granary.stored).toBeGreaterThan(0);
     // Every portion stored came out of a field, and each was eaten from the granary at most once.
     expect(world.granary.stored).toBe(granarySite(world).portions + world.granary.eaten);

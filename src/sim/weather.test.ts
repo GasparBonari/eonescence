@@ -3,17 +3,21 @@ import { chooseActivity, known, planFor } from './activity';
 import { applyCommand } from './commands';
 import {
   CLOUDS_TICKS,
+  COLD_HARM_WARMTH,
   COTTAGE_CAPACITY,
   COTTAGE_WOOD,
   FIRST_SKY_EVENT_DAY,
+  SEASON_RULES,
   STORM_TICKS,
   TENT_CAPACITY,
   TICKS_PER_DAY,
+  WINTER_CHILL_PER_DAY,
 } from './constants';
 import { cellX, cellZ } from './grid';
 import { addLogs, homeDoor, homeOf, moveIn } from './homes';
 import { step } from './step';
 import type { Villager, World } from './types';
+import { updateWarmth } from './weather';
 import { createWorld } from './world';
 
 function stepTicks(world: World, ticks: number): void {
@@ -80,6 +84,45 @@ describe('the sky', () => {
     expect(tent.warmth).toBeLessThan(100);
     expect(cottage.warmth).toBe(100);
     expect(homeOf(world, tent)!.condition).toBeLessThan(1);
+  });
+});
+
+describe('a clear winter day', () => {
+  /** Warmth after `days` of clear sky for one villager outside, one in a tent and one in a cottage. */
+  function after(startSeason: 'summer' | 'winter', from: number, days: number) {
+    const world = createWorld('riverbend', { startSeason });
+    world.sky.nextEventTick = Infinity;
+    const [out, tent, cottage] = [world.villagers[48]!, world.villagers[49]!, world.villagers[2]!];
+    world.plots[0]!.wood = COTTAGE_WOOD;
+    world.plots[0]!.built = true;
+    world.plots[0]!.builders = [{ id: cottage.id, logs: COTTAGE_WOOD }];
+    moveIn(world, 0);
+    expect(homeOf(world, cottage)?.kind).toBe('cottage');
+    for (const v of [out, tent, cottage]) v.warmth = from;
+    out.task = { kind: 'idle', untilTick: Infinity };
+    inside(world, tent);
+    inside(world, cottage);
+    for (let t = 0; t < days * TICKS_PER_DAY; t++) for (const v of [out, tent, cottage]) updateWarmth(world, v);
+    return { out: out.warmth, tent: tent.warmth, cottage: cottage.warmth };
+  }
+
+  it('slowly chills whoever is outside, no further than it can stand, and nobody at home', () => {
+    const most = SEASON_RULES.winter.clearWarmth;
+    const day = after('winter', 100, 1);
+    expect(day.out).toBeCloseTo(100 - WINTER_CHILL_PER_DAY, 6);
+    expect(day.tent).toBe(100);
+    expect(after('winter', 100, 10).out).toBe(most);
+    // Never cold enough by itself to cost health.
+    expect(most).toBeGreaterThan(COLD_HARM_WARMTH);
+  });
+
+  it('warms a frozen body fully only at home, fastest in a cottage; in summer anywhere', () => {
+    const start = after('winter', 0, 0.25);
+    expect(start.cottage).toBeGreaterThan(start.tent);
+    const end = after('winter', 0, 3);
+    expect(end.out).toBe(SEASON_RULES.winter.clearWarmth);
+    expect(end.tent).toBe(100);
+    expect(after('summer', 0, 3).out).toBe(100);
   });
 });
 

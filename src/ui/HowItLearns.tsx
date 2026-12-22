@@ -25,6 +25,7 @@ import {
   SENSES,
   SEASON_DAYS,
   SEASON_RULES,
+  SERIOUS_ILLNESS,
   SOCIAL_NOTICE_RADIUS,
   RANDOM_TRY_CHANCE,
   REWARD_PER_HEALTH_LOST,
@@ -149,9 +150,11 @@ export function HowItLearns() {
           </p>
           <p>
             Bad berries, and getting nearly frozen, make a villager ill. An illness lasts: it costs health every day and
-            none comes back until the villager is well. It fades by about {ILLNESS_RECOVERY_PER_DAY} of 100 points a
-            day, by {ILLNESS_REST_RECOVERY_PER_DAY} while resting, and by {HERB_CURE} at once with a healer&apos;s
-            herbs. It does not spread from one villager to another.
+            none comes back until the villager is well. A mild one fades by about {ILLNESS_RECOVERY_PER_DAY} of 100
+            points a day, or {ILLNESS_REST_RECOVERY_PER_DAY} while resting. From {SERIOUS_ILLNESS} points it is serious
+            and does not fade: rest keeps it as it is, being up and about makes it worse, and only a healer&apos;s herbs
+            lower it, by {HERB_CURE} points or more a dose. Healers see to the seriously ill first. Illness does not
+            spread from one villager to another.
           </p>
         </section>
 
@@ -162,7 +165,9 @@ export function HowItLearns() {
             {share(SEASON_RULES.spring.berries)} in spring, {share(SEASON_RULES.autumn.berries)} in autumn and{' '}
             {share(SEASON_RULES.winter.berries)} in winter. Grain grows best in autumn and not at all in winter, when
             cold spells last {SEASON_RULES.winter.coldDays[0]} to {SEASON_RULES.winter.coldDays[1]} days instead of one.
-            The Long Dry is played entirely in summer.
+            Even on a clear winter day, anyone outside slowly cools to a warmth of {SEASON_RULES.winter.clearWarmth} of
+            100, and gets warm again only at home, fastest in a cottage, or by the campfire. The Long Dry is played
+            entirely in summer.
           </p>
           <p>
             Villagers are not told what a season does. Each day they see how much food is growing, and remember it by
@@ -176,11 +181,11 @@ export function HowItLearns() {
         <section>
           <h3>The campfire</h3>
           <p>
-            One fire burns beside the plaza in cold spells and storms, as long as there is firewood on its pile. It
-            keeps everyone within {FIRE_RADIUS} cells warm, in the open or in a tent, and uses {FIRE_WOOD_PER_DAY}{' '}
-            pieces a day. Anyone can gather fallen branches for it, whatever their role. Nobody tells them to: at first
-            they try it out of curiosity, and then they learn what a piece is worth from what bad weather cost people
-            with the fire burning and without it.
+            One fire burns beside the plaza in cold spells and storms, and whenever someone near it is chilled, as long
+            as there is firewood on its pile. It keeps everyone within {FIRE_RADIUS} cells warm, in the open or in a
+            tent, and uses {FIRE_WOOD_PER_DAY} pieces a day. Anyone can gather fallen branches for it, whatever their
+            role. Nobody tells them to: at first they try it out of curiosity, and then they learn what a piece is worth
+            from what bad weather cost people with the fire burning and without it.
           </p>
         </section>
 
@@ -419,7 +424,7 @@ export function HowItLearns() {
             {survivalSimilar && (
               <li>
                 Learning makes villagers avoid the harmful berry, but it barely changes how many survive. Preferring one
-                berry means longer walks, and in this world time costs more lives than sickness does.
+                berry means longer walks, and time spent walking costs lives too.
               </li>
             )}
             {droughtWorse && (
