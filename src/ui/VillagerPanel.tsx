@@ -11,6 +11,8 @@ const TRAIT_LABELS = [
   ['stamina', 'Stamina'],
   ['sociability', 'Sociability'],
   ['restfulness', 'Restfulness'],
+  ['strength', 'Strength'],
+  ['intelligence', 'Intelligence'],
 ] as const;
 
 function Need({ label, value, invert }: { label: string; value: number; invert?: boolean }) {

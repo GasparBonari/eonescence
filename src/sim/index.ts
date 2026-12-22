@@ -43,7 +43,7 @@ export {
   knowsFood,
   isGranaryMember,
 } from './villager';
-export { known, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
+export { known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
 export { homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
 export { warmthLossPerDay } from './weather';
 export { choiceReward, hungerBand, hungerCost, networkValues, valueParts } from './learning';

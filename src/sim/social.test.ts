@@ -68,9 +68,9 @@ describe('social learning', () => {
     const own = meal(world, eater, hardy, { portions: 3 });
     const reward = choiceReward(50, 20, 24, false);
     expect(own?.reward).toBeCloseTo(reward);
-    expect(eater.learning.values.low[hardy]).toBeCloseTo(LEARNING_RATE * reward);
+    expect(eater.learning.values.low[hardy]).toBeCloseTo(LEARNING_RATE * eater.traits.intelligence * reward);
 
-    expect(near.learning.values.low[hardy]).toBeCloseTo(SOCIAL_LEARNING_RATE * reward);
+    expect(near.learning.values.low[hardy]).toBeCloseTo(SOCIAL_LEARNING_RATE * near.traits.intelligence * reward);
     expect(near.learning.seen.low[hardy]).toBe(1);
     expect(near.learning.tries.low[hardy]).toBe(0);
     expect(near.learning.lastSeen).toMatchObject({ source: 'neighbour', neighbourId: eater.id, action: hardy });
@@ -113,7 +113,9 @@ describe('social learning', () => {
     expect(own?.healthLost).toBe(5);
     expect(own?.sickness).toBe(0);
     expect(near.learning.seen.low[safe]).toBe(1);
-    expect(near.learning.values.low[safe]).toBeCloseTo(SOCIAL_LEARNING_RATE * (own?.reward ?? NaN));
+    expect(near.learning.values.low[safe]).toBeCloseTo(
+      SOCIAL_LEARNING_RATE * near.traits.intelligence * (own?.reward ?? NaN),
+    );
     expect(near.learning.lastSeen).toMatchObject({ action: safe, sickness: 0 });
     expect(near.events.some((e) => e.kind === 'sawIll')).toBe(false);
   });

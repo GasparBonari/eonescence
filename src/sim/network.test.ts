@@ -34,7 +34,13 @@ describe('network', () => {
     const net = createNetwork(10, 8, 3, createRng(3));
     for (let k = 0; k < 50; k++) {
       train(net, x, 0, -1.5, 0.1);
-      train(net, x.map((v) => 1 - v), 0, 3, 0.1);
+      train(
+        net,
+        x.map((v) => 1 - v),
+        0,
+        3,
+        0.1,
+      );
     }
     for (const input of [x, x.map((v) => 1 - v)]) {
       const { baseline, parts } = contributions(net, input, 0);
@@ -103,8 +109,10 @@ describe('the network learner in the world', () => {
       train(copy, senses, index, own.reward / NETWORK_VALUE_SCALE, rate);
       return copy;
     };
-    expect(eater.learning.network).toEqual(expected(eaterBefore, NETWORK_LEARNING_RATE));
-    expect(near.learning.network).toEqual(expected(nearBefore, NETWORK_SOCIAL_LEARNING_RATE));
+    expect(eater.learning.network).toEqual(expected(eaterBefore, NETWORK_LEARNING_RATE * eater.traits.intelligence));
+    expect(near.learning.network).toEqual(
+      expected(nearBefore, NETWORK_SOCIAL_LEARNING_RATE * near.traits.intelligence),
+    );
     expect(own.after).toBeCloseTo(networkValues(eater.learning, senses)[hardy], 10);
     expect(Math.abs(own.after - own.reward)).toBeLessThan(Math.abs(own.before - own.reward));
   });

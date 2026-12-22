@@ -2,6 +2,31 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 25: strength and intelligence ✅
+
+**Done** (details in DECISIONS.md, brief revision 15, engine version 16)
+
+- Two new traits for every villager, also set in Create a villager. Strength: faster cutting and reaping, bigger loads (2–6 grain, two logs from 1.2). Intelligence: faster food learning, and what it sees happen to neighbours counts more.
+- The plan prices work by the villager's own load. The panel, the personality sentence and How it learns describe both traits from the engine's constants.
+- Villagers saved in the browser before this session keep working, with both traits at 1.
+
+**Verified**
+
+- `npm run check`: 101 unit tests. New: cutting time and loads by strength; two logs where one is needed don't overfill a cottage; learning in proportion to intelligence; older saved villagers are kept.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 21 of 21 in one run, "Villagers can be pointed at and clicked…" included (1.3 minutes).
+- With both traits at 1, 18 of 20 compare seeds match the previous engine exactly; the other two differ because part-filled baskets now count at their real size (checked by undoing that one change).
+- `npm run compare`: 42.4 ± 5.3 alive (was 42.9 ± 5.1), rules 40.8, random 23.6; better than the rules on 14 of 20. Granary on 20 of 20 seeds, day 12.0 (was 18, day 20.6).
+- `npm run balance` at 40: 0, 15 and 15 of 20 (was 0, 12, 16).
+- Screenshots of Create a villager and the traits panel at 1440×900 and 390×844 (headless Chrome), no page errors.
+
+**Known issues / notes**
+
+- Strong villagers survive less than weak ones (−4.4 points; −9.4 in The Long Dry's weather), and sociable ones now do too in normal weather (−11.2). Work costs the worker. Look at this with roles.
+- Building still costs learners lives: 45.9 alive with it off, 42.4 with it.
+- `npm run bench` still due.
+
+**Next:** roles that emerge (measure how each villager spends its time, show a label only when its history supports it), then sickness as a lasting condition.
+
 ## 2026-12-22 · Session 24: closing the gap to the rules ✅
 
 **Done** (details in DECISIONS.md, brief revision 14, engine version 15)

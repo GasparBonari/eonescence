@@ -209,7 +209,16 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
 
   // With nothing else known, searching was the only option: there was no choice to learn from.
   if (pending.decision.valid.length === 1) return null;
-  const { before, after } = learn(world, learning, pending.decision.senses, band, action, reward, LEARNING_RATE);
+  const { before, after } = learn(
+    world,
+    learning,
+    pending.decision.senses,
+    band,
+    action,
+    reward,
+    LEARNING_RATE,
+    v.traits.intelligence,
+  );
   learning.tries[band][action] += 1;
 
   const update: LearningUpdate = { ...seen, source: 'own', neighbourId: null, action, before, after };
@@ -217,7 +226,7 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
   return update;
 }
 
-/** Moves the value of `action` toward `reward`: the table cell at `rate`, or the network by one gradient step. */
+/** Moves the value of `action` toward `reward`: the table cell at `rate`, or the network by one gradient step. Both rates × intelligence. */
 function learn(
   world: World,
   learning: Learning,
@@ -226,15 +235,16 @@ function learn(
   action: ForageAction,
   reward: number,
   rate: number,
+  intelligence: number,
 ): { before: number; after: number } {
   if (world.learner === 'network') {
     const index = FORAGE_ACTIONS.indexOf(action);
     const networkRate = rate === LEARNING_RATE ? NETWORK_LEARNING_RATE : NETWORK_SOCIAL_LEARNING_RATE;
-    const before = train(learning.network, senses, index, reward / NETWORK_VALUE_SCALE, networkRate);
+    const before = train(learning.network, senses, index, reward / NETWORK_VALUE_SCALE, networkRate * intelligence);
     return { before: before * NETWORK_VALUE_SCALE, after: networkValues(learning, senses)[action] };
   }
   const before = learning.values[band][action];
-  const after = before + rate * (reward - before);
+  const after = before + rate * intelligence * (reward - before);
   learning.values[band][action] = after;
   return { before, after };
 }
@@ -272,7 +282,16 @@ function witnessMeal(
     if (w.task.kind === 'rest' && w.task.resting) continue;
     if (cellDistance(cellAt(w.x, w.z), here) > SOCIAL_NOTICE_RADIUS * w.traits.sociability) continue;
     const learning = w.learning;
-    const { before, after } = learn(world, learning, senses, band, food, seen.reward, SOCIAL_LEARNING_RATE);
+    const { before, after } = learn(
+      world,
+      learning,
+      senses,
+      band,
+      food,
+      seen.reward,
+      SOCIAL_LEARNING_RATE,
+      w.traits.intelligence,
+    );
     learning.seen[band][food] += 1;
     learning.lastSeen = { ...seen, source: 'neighbour', neighbourId: eater.id, action: food, before, after };
     if (seen.sickness <= 0) continue;

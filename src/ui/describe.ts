@@ -74,7 +74,7 @@ export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terra
     case 'deliver':
       if (v.carrying !== 'wood')
         return `Carrying ${plural(v.carryCount, 'portion', 'portions')} of grain to the granary`;
-      return task.plot === null ? 'Carrying a log to the granary' : 'Carrying a log to a cottage plot';
+      return `Carrying ${v.carryCount === 1 ? 'a log' : `${v.carryCount} logs`} to ${task.plot === null ? 'the granary' : 'a cottage plot'}`;
     case 'shelter':
       return task.inside ? 'Inside, out of the weather' : 'Going home to get out of the weather';
     case 'mend':
@@ -143,6 +143,8 @@ const TRAIT_WORDS: Record<keyof Traits, [high: string, low: string]> = {
   stamina: ['tires slowly', 'tires quickly'],
   sociability: ['notices neighbours from far away', 'only notices close neighbours'],
   restfulness: ['rests often', 'rarely stops to rest'],
+  strength: ['carries heavy loads', 'carries light loads'],
+  intelligence: ['learns quickly', 'learns slowly'],
 };
 
 /** The traits that stand out, as one sentence, e.g. "Searches far for food and rests often." */

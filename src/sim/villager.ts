@@ -2,8 +2,8 @@ import {
   CUT_WOOD_TICKS,
   DECISION_INTERVAL_TICKS,
   GRANARY_OPEN_HUNGER,
-  HARVEST_BASKET,
   HARVEST_TICKS,
+  COTTAGE_WOOD,
   GRANARY_WOOD,
   EAT_TICKS,
   SEARCH_MAX_DISTANCE,
@@ -31,8 +31,8 @@ import {
   TICKS_PER_SECOND,
   WALK_SPEED_PER_SECOND,
 } from './constants';
-import { chooseActivity, isDecisionPoint, learnFromTick, learnFromWeather, noteMealEaten } from './activity';
-import { addLog, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
+import { chooseActivity, isDecisionPoint, learnFromTick, learnFromWeather, loadOf, noteMealEaten } from './activity';
+import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
 import { eat } from './food';
 import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
@@ -502,6 +502,11 @@ export function startMend(world: World, v: Villager): void {
 
 // ── Work: wood, cottages and the granary ────────────────────────────────────
 
+/** Ticks this villager needs for a job that takes `ticks` at strength 1. */
+function workTicks(v: Villager, ticks: number): number {
+  return Math.max(1, Math.round(ticks / v.traits.strength));
+}
+
 /** One of the `count` spots nearest `here`, chosen with the villager's stream so workers spread out, and a route to it. */
 function routeToNearby(world: World, v: Villager, spots: readonly number[], count: number) {
   const here = currentCell(v);
@@ -529,7 +534,7 @@ function startDelivery(world: World, v: Villager, plot: number | null): boolean 
 function startChop(world: World, v: Villager): boolean {
   const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
   if (!route) return false;
-  const untilTick = route.path.length === 0 ? world.tick + CUT_WOOD_TICKS : null;
+  const untilTick = route.path.length === 0 ? world.tick + workTicks(v, CUT_WOOD_TICKS) : null;
   v.task = { kind: 'chop', destination: route.spot, untilTick };
   setRoute(v, route.path);
   return true;
@@ -545,7 +550,7 @@ function startHarvest(world: World, v: Villager): boolean {
   for (const { index, f } of fields) {
     const route = routeToNearby(world, v, f.edges, 4);
     if (!route) continue;
-    const untilTick = route.path.length === 0 ? world.tick + HARVEST_TICKS : null;
+    const untilTick = route.path.length === 0 ? world.tick + workTicks(v, HARVEST_TICKS) : null;
     v.task = { kind: 'harvest', field: index, destination: route.spot, untilTick };
     setRoute(v, route.path);
     return true;
@@ -582,7 +587,8 @@ function dropCarried(v: Villager): void {
 /**
  * Hands over what it carries: wood to the granary (GRANARY_WOOD logs build it)
  * or to a cottage plot (COTTAGE_WOOD logs build it, and people move in), grain
- * into the granary. If the building was finished meanwhile, it keeps the log.
+ * into the granary. What the building has no use for is left behind; if it was
+ * finished meanwhile, the villager keeps its logs.
  */
 function deliver(world: World, v: Villager): void {
   if (v.task.kind !== 'deliver') return;
@@ -593,10 +599,12 @@ function deliver(world: World, v: Villager): void {
   const count = v.carryCount;
   takeBreak(world, v);
   if (item === 'wood' && plot !== null) {
-    if (world.plots[plot]?.built) return;
+    const site = world.plots[plot];
+    if (!site || site.built) return;
     dropCarried(v);
-    recordDelivery(world, v, item, 1, 'cottage');
-    if (addLog(world, v, plot)) {
+    const logs = Math.min(count, COTTAGE_WOOD - site.wood);
+    recordDelivery(world, v, item, logs, 'cottage');
+    if (addLogs(world, v, plot, logs)) {
       const region = plotRegion(world, plot);
       record(v, { tick: world.tick, kind: 'builtCottage', region });
       for (const { villager, built } of moveIn(world, plot)) {
@@ -611,9 +619,10 @@ function deliver(world: World, v: Villager): void {
     }
   } else if (item === 'wood' && !g.built) {
     dropCarried(v);
-    g.wood += 1;
+    const logs = Math.min(count, GRANARY_WOOD - g.wood);
+    g.wood += logs;
     joinGranary(world, v);
-    recordDelivery(world, v, item, 1);
+    recordDelivery(world, v, item, logs);
     if (g.wood >= GRANARY_WOOD) {
       g.built = true;
       g.builtTick = world.tick;
@@ -690,10 +699,10 @@ function arrive(world: World, v: Villager): void {
       v.task.untilTick = world.tick + MEND_TICKS;
       break;
     case 'chop':
-      v.task.untilTick = world.tick + CUT_WOOD_TICKS;
+      v.task.untilTick = world.tick + workTicks(v, CUT_WOOD_TICKS);
       break;
     case 'harvest':
-      v.task.untilTick = world.tick + HARVEST_TICKS;
+      v.task.untilTick = world.tick + workTicks(v, HARVEST_TICKS);
       break;
     case 'deliver':
       deliver(world, v);
@@ -800,7 +809,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if (v.task.kind === 'chop') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'wood';
-    v.carryCount = 1;
+    v.carryCount = loadOf(v.traits.strength, 'wood');
     takeBreak(world, v);
     return;
   }
@@ -808,7 +817,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     // Villagers finish in id order; whoever comes after the grain runs out gets nothing.
     const field = world.fields[v.task.field];
-    const taken = field ? Math.min(HARVEST_BASKET, field.grain) : 0;
+    const taken = field ? Math.min(loadOf(v.traits.strength, 'grain'), field.grain) : 0;
     if (field && taken > 0) {
       field.grain -= taken;
       v.carrying = 'grain';

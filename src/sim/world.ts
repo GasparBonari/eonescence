@@ -179,6 +179,8 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
   const villagers: Villager[] = [];
   // Stamina, sociability and restfulness have their own stream, so adding them left the world's layout as it was.
   const traits = deriveRng(seed, 'traits');
+  // So do strength and intelligence, added later.
+  const abilities = deriveRng(seed, 'abilities');
   // Sites each settler scouted on the way in: their own stream, so the rest of the world is drawn as before.
   const scouting = deriveRng(seed, 'scouting');
   for (let id = 0; id < VILLAGER_COUNT; id++) {
@@ -208,6 +210,8 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
         stamina: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
         sociability: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
         restfulness: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+        strength: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+        intelligence: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
       },
       created: false,
       home,

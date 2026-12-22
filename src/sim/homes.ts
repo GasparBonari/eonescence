@@ -75,13 +75,13 @@ export function plotRegion(world: World, plot: number): RegionId {
 }
 
 /** Adds one log to a plot. Returns true if it finished the cottage. */
-export function addLog(world: World, v: Villager, plotIndex: number): boolean {
+export function addLogs(world: World, v: Villager, plotIndex: number, count: number): boolean {
   const plot = world.plots[plotIndex];
   if (!plot || plot.built) return false;
-  plot.wood += 1;
+  plot.wood += count;
   const builder = plot.builders.find((b) => b.id === v.id);
-  if (builder) builder.logs += 1;
-  else plot.builders.push({ id: v.id, logs: 1 });
+  if (builder) builder.logs += count;
+  else plot.builders.push({ id: v.id, logs: count });
   if (plot.wood < COTTAGE_WOOD) return false;
   plot.built = true;
   plot.builtTick = world.tick;

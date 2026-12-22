@@ -21,7 +21,16 @@ export interface SavedCharacter {
 
 const index = (x: unknown, count: number) => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < count;
 
-function isCharacter(x: unknown): x is SavedCharacter {
+/** Fills in traits added since a villager was saved, at the norm. */
+export function withNewTraits(x: unknown): unknown {
+  if (typeof x !== 'object' || x === null) return x;
+  const traits = (x as Partial<SavedCharacter>).traits;
+  if (typeof traits !== 'object' || traits === null) return x;
+  const added: Partial<Traits> = { strength: 1, intelligence: 1 };
+  return { ...x, traits: { ...added, ...traits } };
+}
+
+export function isCharacter(x: unknown): x is SavedCharacter {
   if (typeof x !== 'object' || x === null) return false;
   const c = x as Partial<SavedCharacter>;
   return (
@@ -44,7 +53,12 @@ function isCharacter(x: unknown): x is SavedCharacter {
 export async function loadCharacters(): Promise<SavedCharacter[]> {
   try {
     const stored: unknown = await transaction('readonly', (store) => store.get(KEY));
-    return Array.isArray(stored) ? stored.filter(isCharacter).sort((a, b) => b.savedAt - a.savedAt) : [];
+    return Array.isArray(stored)
+      ? stored
+          .map(withNewTraits)
+          .filter(isCharacter)
+          .sort((a, b) => b.savedAt - a.savedAt)
+      : [];
   } catch {
     return [];
   }

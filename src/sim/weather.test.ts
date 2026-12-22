@@ -11,7 +11,7 @@ import {
   TICKS_PER_DAY,
 } from './constants';
 import { cellX, cellZ } from './grid';
-import { addLog, homeDoor, homeOf, moveIn } from './homes';
+import { addLogs, homeDoor, homeOf, moveIn } from './homes';
 import { step } from './step';
 import type { Villager, World } from './types';
 import { createWorld } from './world';
@@ -93,7 +93,7 @@ describe('homes', () => {
     const builder = world.villagers[17]!;
     const helper = world.villagers[30]!;
     let finished = false;
-    for (let k = 0; k < COTTAGE_WOOD; k++) finished = addLog(world, k < 6 ? builder : helper, 0);
+    for (let k = 0; k < COTTAGE_WOOD; k++) finished = addLogs(world, k < 6 ? builder : helper, 0, 1);
     expect(finished).toBe(true);
     const moved = moveIn(world, 0);
     expect(moved).toHaveLength(COTTAGE_CAPACITY);

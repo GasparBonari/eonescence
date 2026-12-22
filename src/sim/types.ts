@@ -172,12 +172,17 @@ export type DeathCause = 'starvation' | 'sickness' | 'cold';
  * curiosity: how far a search for food goes. stamina: divides the energy cost of
  * walking and standing. sociability: how far away it notices a neighbour's meal.
  * restfulness: how strongly tiredness pulls it to rest, so how early it stops to rest.
+ * strength: divides the time to cut wood and reap grain, and sets how much it carries (loadOf).
+ * intelligence: multiplies how fast its food network learns, and how much what it
+ * sees happen to neighbours counts among the facts it learns. It adds no knowledge.
  */
 export interface Traits {
   curiosity: number;
   stamina: number;
   sociability: number;
   restfulness: number;
+  strength: number;
+  intelligence: number;
 }
 
 /** A created villager's colours: indices into the renderer's clothing and hair palettes. */
@@ -186,7 +191,14 @@ export interface Looks {
   hair: number;
 }
 
-export const TRAIT_KEYS: readonly (keyof Traits)[] = ['curiosity', 'stamina', 'sociability', 'restfulness'];
+export const TRAIT_KEYS: readonly (keyof Traits)[] = [
+  'curiosity',
+  'stamina',
+  'sociability',
+  'restfulness',
+  'strength',
+  'intelligence',
+];
 
 export interface Villager {
   /** Stable for the life of the world; also the index into snapshot buffers. */
@@ -216,7 +228,7 @@ export interface Villager {
   memory: Memory[];
   events: VillagerEvent[];
   carrying: Carried | null;
-  /** How many: one log, or up to HARVEST_BASKET portions of grain. */
+  /** How many logs or portions of grain: at most loadOf(). */
   carryCount: number;
   /** What last cost health, used to name the cause of death. */
   lastHarm: DeathCause | null;

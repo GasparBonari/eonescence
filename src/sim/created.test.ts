@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COTTAGE_WOOD,
+  CUT_WOOD_TICKS,
   ENERGY_IDLE_COST_PER_DAY,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
@@ -11,7 +13,7 @@ import {
   TICKS_PER_DAY,
   VILLAGER_COUNT,
 } from './constants';
-import { observe, planFor } from './activity';
+import { loadOf, observe, planFor } from './activity';
 import { homeDoor } from './homes';
 import { applyCommand, replayTo } from './commands';
 import { hardyColour } from './experiments';
@@ -19,10 +21,10 @@ import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ } from './g
 import { beginChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
 import { step } from './step';
 import { TRAIT_KEYS, type Traits, type Villager, type World } from './types';
-import { startExplore, updateNeeds } from './villager';
+import { finishTimedTasks, move, startExplore, startWork, updateNeeds } from './villager';
 import { createWorld } from './world';
 
-const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1 };
+const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 
 function add(world: World, name: string, traits: Partial<Traits> = {}): Villager {
   const result = applyCommand(world, { type: 'addVillager', name, traits: { ...AVERAGE, ...traits } });
@@ -40,7 +42,14 @@ describe('creating a villager', () => {
     expect(v.id).toBe(VILLAGER_COUNT);
     expect(v.name).toBe('Ottilie');
     expect(v.created).toBe(true);
-    expect(v.traits).toEqual({ curiosity: 1.5, stamina: 0.5, sociability: 1.2, restfulness: 0.7 });
+    expect(v.traits).toEqual({
+      curiosity: 1.5,
+      stamina: 0.5,
+      sociability: 1.2,
+      restfulness: 0.7,
+      strength: 1,
+      intelligence: 1,
+    });
     expect(cellAt(v.x, v.z)).toBe(world.terrain.plaza);
     expect(v.events).toEqual([{ tick: 30, kind: 'joined', region: world.terrain.regions[world.terrain.plaza] }]);
     expect(v.memory.length).toBeGreaterThan(0);
@@ -157,6 +166,74 @@ describe('traits change real rules', () => {
     };
     expect(furthest(0.5)).toBeLessThanOrEqual(SEARCH_MAX_DISTANCE * 0.5);
     expect(furthest(1.5)).toBeGreaterThan(SEARCH_MAX_DISTANCE);
+  });
+
+  it('strength sets how fast it cuts wood and how much it carries', () => {
+    const cutting = (strength: number) => {
+      const world = createWorld('riverbend');
+      const v = add(world, 'Cutter', { strength });
+      const spot = world.terrain.woodcuts[0]!;
+      v.x = cellX(spot);
+      v.z = cellZ(spot);
+      v.task = { kind: 'chop', destination: spot, untilTick: null };
+      // Standing on the spot: one step along a path that is already there starts the cutting.
+      v.path = [spot];
+      v.pathIndex = 0;
+      move(world, v);
+      if (v.task.kind !== 'chop' || v.task.untilTick === null) throw new Error('not cutting');
+      const ticks = v.task.untilTick - world.tick;
+      world.tick = v.task.untilTick;
+      finishTimedTasks(world, v);
+      return { ticks, carrying: v.carrying, count: v.carryCount };
+    };
+    expect(cutting(0.5)).toEqual({ ticks: CUT_WOOD_TICKS * 2, carrying: 'wood', count: 1 });
+    expect(cutting(1)).toEqual({ ticks: CUT_WOOD_TICKS, carrying: 'wood', count: 1 });
+    expect(cutting(1.5)).toEqual({ ticks: Math.round(CUT_WOOD_TICKS / 1.5), carrying: 'wood', count: 2 });
+    expect([0.5, 1, 1.5].map((s) => loadOf(s, 'grain'))).toEqual([2, 4, 6]);
+  });
+
+  it('two logs where one is needed finish the cottage without overfilling it', () => {
+    const world = createWorld('riverbend');
+    const v = add(world, 'Strong', { strength: 1.5 });
+    world.plots[0]!.wood = COTTAGE_WOOD - 1;
+    const door = world.terrain.plots[0]!.door;
+    v.x = cellX(door);
+    v.z = cellZ(door);
+    v.carrying = 'wood';
+    v.carryCount = 2;
+    startWork(world, v, 'buildCottage');
+    expect(world.plots[0]).toMatchObject({ wood: COTTAGE_WOOD, built: true, builders: [{ id: v.id, logs: 1 }] });
+    expect(v.carrying).toBeNull();
+  });
+
+  it('intelligence sets how much a meal, and what it sees, teaches it', () => {
+    const world = createWorld('riverbend', { learner: 'table' });
+    const taught = (intelligence: number) => {
+      const v = add(world, `Mind ${intelligence}`, { intelligence });
+      const eater = add(world, `Eater ${intelligence}`, { intelligence });
+      for (const x of world.villagers) if (x.id !== v.id && x.id !== eater.id) x.alive = false;
+      const hardy = hardyColour(world);
+      beginChoice(eater, {
+        tick: world.tick,
+        band: 'low',
+        hunger: 50,
+        valid: ['amber', 'violet', 'explore'],
+        values: { amber: 0, violet: 0, explore: 0, granary: 0 },
+        senses: [],
+        parts: null,
+        action: hardy,
+        random: false,
+      });
+      noteHealthLost(eater, 8);
+      noteMeal(eater, hardy, 8);
+      resolveChoice(world, eater, 'ate');
+      return { own: eater.learning.values.low[hardy], seen: v.learning.values.low[hardy] };
+    };
+    const slow = taught(0.5);
+    const quick = taught(1.5);
+    expect(slow.own).toBeLessThan(0);
+    expect(quick.own / slow.own).toBeCloseTo(3, 6);
+    expect(quick.seen / slow.seen).toBeCloseTo(3, 6);
   });
 
   it('sociability sets how far away a neighbour falling ill is noticed', () => {

@@ -60,6 +60,7 @@ import {
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   TORN_TENT,
+  TWO_LOG_STRENGTH,
   VILLAGE_SHARE,
   WALK_SPEED_PER_SECOND,
   WANDER_UTILITY,
@@ -75,6 +76,7 @@ import {
   type ActivityKind,
   type ActivityReason,
   type Beliefs,
+  type Carried,
   type Fact,
   type Mind,
   type Place,
@@ -84,6 +86,17 @@ import {
   type WorkKind,
   type World,
 } from './types';
+
+/** How much a villager of this strength carries a trip: logs, or portions of grain. */
+export function loadOf(strength: number, item: Carried): number {
+  if (item === 'wood') return strength >= TWO_LOG_STRENGTH ? 2 : 1;
+  return Math.round(HARVEST_BASKET * strength);
+}
+
+/** How much what a villager sees happen to a neighbour counts among its facts. */
+function seenWeight(v: Villager): number {
+  return SEEN_WEIGHT * v.traits.intelligence;
+}
 
 const fact = (): Fact => ({ mean: 0, count: 0 });
 const places = (): Record<Place, Fact> => ({ outside: fact(), tent: fact(), tornTent: fact(), cottage: fact() });
@@ -195,7 +208,7 @@ function finishActivity(world: World, v: Villager, finished: boolean): void {
       observe(b.mealSickness, started.sickness, w);
     };
     learnMeal(v.mind.beliefs, 1);
-    forWatchers(world, v, (n) => learnMeal(n.mind.beliefs, SEEN_WEIGHT));
+    forWatchers(world, v, (n) => learnMeal(n.mind.beliefs, seenWeight(n)));
   } else if ((WORK_KINDS as readonly string[]).includes(started.kind) && !started.loaded) {
     observe(v.mind.beliefs.workTicks[started.kind as WorkKind], ticks);
   }
@@ -249,7 +262,7 @@ export function learnFromWeather(world: World, v: Villager, healthLost: number):
   for (const p of ['tent', 'tornTent', 'cottage'] as const) if (spell.ticks[p] > spell.ticks[place]) place = p;
   const perDay = spell.lost / days;
   observe(v.mind.beliefs.harm[spell.kind][place], perDay);
-  forWatchers(world, v, (n) => observe(n.mind.beliefs.harm[spell.kind][place], perDay, SEEN_WEIGHT));
+  forWatchers(world, v, (n) => observe(n.mind.beliefs.harm[spell.kind][place], perDay, seenWeight(n)));
 }
 
 // ── Planning ────────────────────────────────────────────────────────────────
@@ -406,11 +419,15 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
 
   // Longer-term payoffs.
   let later = 0;
+  // What a trip brings: what it already carries, or its usual load.
+  const load = (item: Carried) => (v.carrying === item ? v.carryCount : loadOf(v.traits.strength, item));
   if (kind === 'buildCottage') {
     const self = home?.kind === 'tent' ? 1 : 0;
     // A cottage stands for good: what it spares counts over BUILDING_HORIZON_DAYS.
     later =
-      (spared(world, v, 'tent', 'cottage', BUILDING_HORIZON_DAYS) * (self + care(v) * (COTTAGE_CAPACITY - self))) /
+      (spared(world, v, 'tent', 'cottage', BUILDING_HORIZON_DAYS) *
+        (self + care(v) * (COTTAGE_CAPACITY - self)) *
+        load('wood')) /
       COTTAGE_WOOD;
   } else if (kind === 'mend' && home?.kind === 'tent') {
     let others = 0;
@@ -418,9 +435,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     const torn = Math.min(1, (1 - home.condition) / (1 - TORN_TENT));
     later = spared(world, v, 'tornTent', 'tent') * torn * (1 + care(v) * Math.min(others, TENT_CAPACITY - 1));
   } else if (kind === 'buildGranary') {
-    later = (grainWorth(world, v) * GRANARY_CAPACITY) / GRANARY_WOOD;
+    later = (grainWorth(world, v) * GRANARY_CAPACITY * load('wood')) / GRANARY_WOOD;
   } else if (kind === 'harvest') {
-    later = grainWorth(world, v) * HARVEST_BASKET;
+    later = grainWorth(world, v) * load('grain');
   }
   return { needs, later };
 }

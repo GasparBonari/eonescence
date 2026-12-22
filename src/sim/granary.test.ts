@@ -5,9 +5,9 @@ import {
   GRANARY_CAPACITY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
-  HARVEST_BASKET,
   TICKS_PER_DAY,
 } from './constants';
+import { loadOf } from './activity';
 import { applyCommand } from './commands';
 import { Cell, cellI, cellIndex, cellJ, cellX, cellZ, isWalkableType } from './grid';
 import { step } from './step';
@@ -108,7 +108,7 @@ describe('wood and the granary', () => {
     const carriers = world.villagers.filter((v) => v.carrying === 'grain');
     for (const v of carriers) {
       expect(v.carryCount).toBeGreaterThanOrEqual(1);
-      expect(v.carryCount).toBeLessThanOrEqual(HARVEST_BASKET);
+      expect(v.carryCount).toBeLessThanOrEqual(loadOf(v.traits.strength, 'grain'));
     }
     const harvested = world.fields.length * FIELD_CAPACITY - world.fields.reduce((s, f) => s + f.grain, 0);
     expect(harvested).toBeGreaterThan(0);

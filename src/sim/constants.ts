@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 15;
+export const ENGINE_VERSION = 16;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -110,7 +110,10 @@ export const FIELD_GRAIN_PER_DAY = 2;
 export const GRAIN_HUNGER_RELIEF = 30;
 /** Reaping one basket of grain. */
 export const HARVEST_TICKS = 10;
+/** Grain carried per trip at strength 1; the load scales with strength (loadOf). */
 export const HARVEST_BASKET = 4;
+/** Villagers at least this strong carry two logs a trip instead of one. */
+export const TWO_LOG_STRENGTH = 1.2;
 /** The granary is a reserve: villagers take from it only at this hunger or above. */
 export const GRANARY_OPEN_HUNGER = 60;
 /** Rules baseline: score of work when there is work to do; wandering scores WANDER_UTILITY. */

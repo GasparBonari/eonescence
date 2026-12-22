@@ -113,7 +113,7 @@ describe('learning', () => {
     expect(u.outcome).toBe('ate');
     expect(u.portions).toBeGreaterThan(1);
     expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, u.healthLost, false));
-    expect(u.after).toBeCloseTo(u.before + LEARNING_RATE * (u.reward - u.before));
+    expect(u.after).toBeCloseTo(u.before + LEARNING_RATE * v.traits.intelligence * (u.reward - u.before));
     expect(v.learning.values.high.amber).toBeCloseTo(u.after);
     expect(v.learning.tries.high.amber).toBe(1);
   });
@@ -232,6 +232,7 @@ describe('learning', () => {
     expect(saved).toEqual(world);
   });
 
+  // Four 24-day villages: slow enough to pass the default 5 s limit on a busy machine.
   it('cuts harmful choices relative to random choice in the controlled test', () => {
     const late = { learning: [0, 0], random: [0, 0] };
     const values = { hardy: 0, nourishing: 0, n: 0 };
@@ -261,5 +262,5 @@ describe('learning', () => {
     expect(late.learning[1]).toBeGreaterThan(100);
     expect(rate(late.learning)).toBeLessThan(rate(late.random) / 2);
     expect(values.hardy / values.n).toBeLessThan(values.nourishing / values.n);
-  });
+  }, 20_000);
 });

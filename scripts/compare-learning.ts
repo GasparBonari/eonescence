@@ -351,7 +351,7 @@ out(
 );
 out();
 out(
-  `Settings: each villager learns with its own neural network (${SENSES.length} senses, ${HIDDEN_UNITS} hidden ReLU units, one value per option), one gradient step per lesson at rate ${NETWORK_LEARNING_RATE} for its own meals and ${NETWORK_SOCIAL_LEARNING_RATE} for neighbours' meals; random tries ${pct(RANDOM_TRY_CHANCE)}; a search gives up after ${SEARCH_TICKS / TICKS_PER_DAY} day. "Less hungry" and "very hungry" split choices at hunger ${HIGH_HUNGER} for reporting. Learning and random villagers follow identical needs rules; only the choice of what to forage for differs. "±" is the standard deviation across seeds. Sections 1, 3 and 4 run with building off, so only berries are on offer. Section 6 compares the network with the value table it replaced; section 7 measures what the granary adds.`,
+  `Settings: each villager learns with its own neural network (${SENSES.length} senses, ${HIDDEN_UNITS} hidden ReLU units, one value per option), one gradient step per lesson at rate ${NETWORK_LEARNING_RATE} for its own meals and ${NETWORK_SOCIAL_LEARNING_RATE} for neighbours' meals, times its intelligence; random tries ${pct(RANDOM_TRY_CHANCE)}; a search gives up after ${SEARCH_TICKS / TICKS_PER_DAY} day. "Less hungry" and "very hungry" split choices at hunger ${HIGH_HUNGER} for reporting. Learning and random villagers follow identical needs rules; only the choice of what to forage for differs. "±" is the standard deviation across seeds. Sections 1, 3 and 4 run with building off, so only berries are on offer. Section 6 compares the network with the value table it replaced; section 7 measures what the granary adds.`,
 );
 
 // 1
@@ -592,7 +592,7 @@ const traitTable = { normal: traitRows('normal'), longDry: traitRows('longDry') 
 out('## 5. How traits change survival');
 out();
 out(
-  `Every generated villager has each trait drawn evenly between ${GENERATED_TRAIT_MIN} and ${GENERATED_TRAIT_MAX} (1 is the norm). Curiosity scales how far a search goes, stamina divides the energy cost of walking and standing, sociability scales how far away a neighbour's meal is noticed, and restfulness scales how strongly tiredness pulls a villager to rest. Villagers from the learning runs of section 2 (the game as played), pooled across seeds and split into thirds of each trait: low below ${f2(lowTop)}, high from ${f2(highFrom)}. Traits are drawn independently, so each comparison mixes the others evenly.`,
+  `Every generated villager has each trait drawn evenly between ${GENERATED_TRAIT_MIN} and ${GENERATED_TRAIT_MAX} (1 is the norm). Curiosity scales how far a search goes, stamina divides the energy cost of walking and standing, sociability scales how far away a neighbour's meal is noticed, restfulness scales how strongly tiredness pulls a villager to rest, strength sets how fast it cuts and reaps and how much it carries, and intelligence scales how fast its food network learns and how much what it sees counts. Villagers from the learning runs of section 2 (the game as played), pooled across seeds and split into thirds of each trait: low below ${f2(lowTop)}, high from ${f2(highFrom)}. Traits are drawn independently, so each comparison mixes the others evenly.`,
 );
 for (const [key, title] of [
   ['normal', 'Normal weather'],
@@ -717,17 +717,27 @@ out(
   `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
 );
 out();
-out('| Activities | Survivors | Starved | Sickness | Cold | Cottages built | First cottage (day) | Granary built (day) | Outside during storms |');
+out(
+  '| Activities | Survivors | Starved | Sickness | Cold | Cottages built | First cottage (day) | Granary built (day) | Outside during storms |',
+);
 out('|---|---|---|---|---|---|---|---|---|');
 for (const policy of POLICIES) {
   const runs = activityRuns.map((r) => r[policy]);
   const total = (k: DeathCause) => runs.reduce((a, r) => a + r.deaths[k], 0);
   const first = runs.flatMap((r) => (r.firstCottageDay === null ? [] : [r.firstCottageDay]));
   const granary = runs.flatMap((r) => (r.granaryDay === null ? [] : [r.granaryDay]));
-  const outside = runs.reduce((a, r) => a + r.stormOutside, 0) / Math.max(1, runs.reduce((a, r) => a + r.stormTicks, 0));
+  const outside =
+    runs.reduce((a, r) => a + r.stormOutside, 0) /
+    Math.max(
+      1,
+      runs.reduce((a, r) => a + r.stormTicks, 0),
+    );
   const label = policy === 'learning' ? 'Learned (as played)' : policy === 'random' ? 'Random' : 'Fixed rules';
   out(
-    `| ${label} | ${meanSd(runs.map((r) => r.alive), (x) => x.toFixed(1))} | ${total('starvation')} | ${total('sickness')} | ${total('cold')} | ${mean(runs.map((r) => r.cottages)).toFixed(1)} | ${first.length ? `${mean(first).toFixed(1)} (${first.length} of ${SEEDS.length})` : 'never'} | ${granary.length ? `${mean(granary).toFixed(1)} (${granary.length} of ${SEEDS.length})` : 'never'} | ${pct(outside)} |`,
+    `| ${label} | ${meanSd(
+      runs.map((r) => r.alive),
+      (x) => x.toFixed(1),
+    )} | ${total('starvation')} | ${total('sickness')} | ${total('cold')} | ${mean(runs.map((r) => r.cottages)).toFixed(1)} | ${first.length ? `${mean(first).toFixed(1)} (${first.length} of ${SEEDS.length})` : 'never'} | ${granary.length ? `${mean(granary).toFixed(1)} (${granary.length} of ${SEEDS.length})` : 'never'} | ${pct(outside)} |`,
   );
 }
 const versus = (other: ActivityPolicy) => activityRuns.map((r) => r.learning.alive - r[other].alive);
@@ -740,10 +750,14 @@ for (const other of ['random', 'rules'] as const) {
 }
 out();
 const harmRow = PLACES.map((place) => {
-  const xs = activityRuns.flatMap((r) => (r.learning.stormHarm[place] === undefined ? [] : [r.learning.stormHarm[place]]));
+  const xs = activityRuns.flatMap((r) =>
+    r.learning.stormHarm[place] === undefined ? [] : [r.learning.stormHarm[place]],
+  );
   return xs.length ? `${mean(xs).toFixed(1)} (${xs.length} seeds)` : 'not learned';
 });
-out('What learners believed a day of storm costs, at day 30 (health per day, mean over living villagers who had learned it):');
+out(
+  'What learners believed a day of storm costs, at day 30 (health per day, mean over living villagers who had learned it):',
+);
 out();
 out('| Outside | Whole tent | Torn tent | Cottage |');
 out('|---|---|---|---|');
@@ -790,7 +804,10 @@ const hardyShare = (band: 'low' | 'high') => {
 const activitySummary = Object.fromEntries(
   POLICIES.map((policy) => {
     const runs = activityRuns.map((r) => r[policy]);
-    return [policy, { alive: round(mean(runs.map((r) => r.alive)), 1), cottages: round(mean(runs.map((r) => r.cottages)), 1) }];
+    return [
+      policy,
+      { alive: round(mean(runs.map((r) => r.alive)), 1), cottages: round(mean(runs.map((r) => r.cottages)), 1) },
+    ];
   }),
 ) as Record<ActivityPolicy, { alive: number; cottages: number }>;
 const summary = {

@@ -3,16 +3,22 @@ import {
   COMMAND_MESSAGES,
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
+  CUT_WOOD_TICKS,
   FATIGUE_COST,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   MAX_CREATED_VILLAGERS,
+  NETWORK_LEARNING_RATE,
   SEARCH_MAX_DISTANCE,
+  SEEN_WEIGHT,
   SOCIAL_NOTICE_RADIUS,
+  TICKS_PER_DAY,
   TRAIT_MAX,
   TRAIT_MIN,
+  TWO_LOG_STRENGTH,
   VILLAGE_SHARE,
   VILLAGER_NAME_MAX_LENGTH,
+  loadOf,
   newVillagerProblem,
   type CommandProblem,
   type Looks,
@@ -23,9 +29,12 @@ import { useAppStore } from '../state/store';
 import { forgetCharacter, loadCharacters, rememberCharacter, type SavedCharacter } from '../storage/characters';
 import { personalityText } from './describe';
 
-const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1 };
+const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 const cells = (x: number) => `${Math.round(x)} ${Math.round(x) === 1 ? 'cell' : 'cells'}`;
 const oneDecimal = (x: number) => (Math.round(x * 10) / 10).toString();
+
+const twoDecimals = (x: number) => x.toFixed(2);
+const percent = (x: number) => `${Math.round(x * 100)}%`;
 
 /** What each trait does, in words, from the same constants the engine uses. */
 export function traitEffects(traits: Traits): Record<keyof Traits, string> {
@@ -42,6 +51,10 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
     )}.`,
     sociability: `Learns from what happens to neighbours up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away, and counts what its work does for others ${oneDecimal(VILLAGE_SHARE * traits.sociability)} as much as for itself. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)} cells, ${range((s) => VILLAGE_SHARE * s)}.`,
     restfulness: `Weighs tiredness ${oneDecimal(FATIGUE_COST * traits.restfulness)} points an energy point when it plans, so it rests sooner. Others: ${range((r) => FATIGUE_COST * r)}.`,
+    strength: `Cuts a load of wood in ${oneDecimal(CUT_WOOD_TICKS / TICKS_PER_DAY / traits.strength)} days and carries ${
+      loadOf(traits.strength, 'wood') === 1 ? '1 log' : `${loadOf(traits.strength, 'wood')} logs`
+    } or ${loadOf(traits.strength, 'grain')} grain a trip. Others: 1 log, or 2 from strength ${TWO_LOG_STRENGTH}; ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
+    intelligence: `Trains its food network in steps of ${twoDecimals(NETWORK_LEARNING_RATE * traits.intelligence)} after its own meals, and counts what it sees happen to neighbours ${percent(SEEN_WEIGHT * traits.intelligence)} as much as what happens to itself. It starts out knowing no more than anyone. Others: ${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MIN)}–${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MAX)}, ${percent(SEEN_WEIGHT * GENERATED_TRAIT_MIN)}–${percent(SEEN_WEIGHT * GENERATED_TRAIT_MAX)}.`,
   };
 }
 
@@ -50,6 +63,8 @@ const TRAITS: { key: keyof Traits; label: string }[] = [
   { key: 'stamina', label: 'Stamina' },
   { key: 'sociability', label: 'Sociability' },
   { key: 'restfulness', label: 'Restfulness' },
+  { key: 'strength', label: 'Strength' },
+  { key: 'intelligence', label: 'Intelligence' },
 ];
 
 /** Two colour radio groups: clothing and hair, from the scene's own palette. */
@@ -93,7 +108,7 @@ function LooksBadge({ looks }: { looks: Looks }) {
 
 /**
  * Sandbox dialog: bring back one of your saved villagers, or name a new one,
- * choose its colours and four traits, and add it to the running world.
+ * choose its colours and six traits, and add it to the running world.
  */
 export function CreateVillager() {
   const open = useAppStore((s) => s.createVillagerOpen);
@@ -217,9 +232,9 @@ export function CreateVillager() {
         )}
 
         <p className="muted">
-          Your villager joins at the plaza, moves into a cottage and knows the berry sites near it, like everyone else.
-          It learns which berry to seek from scratch. Each trait changes one rule; 1 is the village norm. It is kept in
-          this browser, so you can bring it into other worlds.
+          Your villager joins at the plaza, moves into a home with room and knows the berry sites near it, like everyone
+          else. It learns which berry to seek from scratch. Each trait changes real rules; 1 is the village norm. It is
+          kept in this browser, so you can bring it into other worlds.
         </p>
 
         <label className="field">

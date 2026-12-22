@@ -2,6 +2,26 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-22 · Strength and intelligence (brief revision 15, engine version 16)
+
+The user asked for roles, more character features "like strength, intelligence, etc." and sickness. Agreed order, each built and measured on its own: strength and intelligence first, then roles (still emergent, not assigned), then sickness as a condition that lasts, without contagion at first.
+
+| Decision                                                                                                                                                                          | Reason                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Strength** divides the time to cut wood and reap grain, and sets the load: 4 × strength portions of grain (rounded; 2–6), and two logs a trip instead of one from strength 1.2. | Walking takes most of a work trip, so the load matters more than speed; cutting faster alone changed nothing last session. Logs are whole, so the load steps up instead of scaling.                                            |
+| **Intelligence** multiplies the food network's learning rate (own and neighbours' meals) and how much what is seen happen to neighbours counts among learned facts.               | It has to change a real rule. It gives no knowledge: nobody is told which berry is harmful.                                                                                                                                    |
+| The plan prices a work trip by the villager's own load, or by what it already carries.                                                                                            | A villager knows its own body. Side effect: a part-filled basket now counts at its real size, which changes 2 of 20 compare seeds even with both traits at 1 (42.8 alive on average against 42.9; the other 18 are identical). |
+| Drawn from a new `abilities` stream, 0.6–1.4 like the other traits.                                                                                                               | Worlds, positions and the four older traits stay as they were.                                                                                                                                                                 |
+| Villagers saved in the browser before this get 1 for both.                                                                                                                        | They would otherwise have been dropped from the list without a word.                                                                                                                                                           |
+
+**Results** (20 compare seeds, normal weather, 30 days, alive of 50): 42.4 ± 5.3 as played (42.9 before). One trait at a time (scratch run, not a committed report): both at the norm 42.8, strength only 42.1, intelligence only 43.3. All of these are within noise.
+
+- The granary is now built on 20 of 20 seeds, about day 12 (before: 18 of 20, day 20.6), and more grain is stored (35 a run against 22). Survival did not follow.
+- **Strong villagers survive less:** high minus low third −4.4 points in normal weather (worse on 12 of 20 seeds) and −9.4 in The Long Dry's weather (worse on 15 of 20). They spend a little more of their time building and harvesting (30% against 26%), which fits the known result that building costs the builder; the cause was not tested separately.
+- **Intelligence barely matters:** +1.4 and −1.3 points.
+- Sociability now costs its owner in normal weather (−11.2 points, worse on 15 of 20; it was 0.0 before). Not explained; with the granary built earlier, those who count others' benefit more may work more.
+- `npm run balance` at 40: no interventions 0 of 20, random play 15, sensible plan 15 (before 0, 12, 16). The goal stays at 40.
+
 ## 2026-12-22 · Closing the gap to the rules: choices mid-trip, a granary for those who stock it (brief revision 14, engine version 15)
 
 After slice 1, learners survived a little worse than the fixed rules (42.8 against 43.5 on the compare seeds) and building cost them lives. The user chose to look for the cause, then to rework the plan's look-ahead, then to make the granary pay its builders. All numbers below are on `dev-1`…`dev-8` (30 days, alive of 50) unless marked as compare seeds.
