@@ -70,7 +70,7 @@ function gpuTimes() {
   return times;
 }
 
-/** Share of the GPU other programs use, in percent, measured before the benchmark's browser opens. Null where unknown. */
+/** Share of the GPU other programs use, in percent, measured while the benchmark's browser is closed. Null where unknown. */
 async function gpuUsedByOthers() {
   if (os.platform() !== 'linux') return null;
   const seconds = 5;
@@ -207,6 +207,8 @@ try {
     await page.close();
   }
   await browser.close();
+  // Again: a hidden tab costs nothing until someone brings it back.
+  if (othersGpu !== null) othersGpu = Math.max(othersGpu, (await gpuUsedByOthers()) ?? 0);
 } finally {
   server.kill();
 }
@@ -228,7 +230,7 @@ const lines = [
   '',
   `- CPU: ${cpuModel()}, ${os.cpus().length} threads, ${Math.round(os.totalmem() / 2 ** 30)} GB RAM`,
   `- GPU (WebGL renderer): ${gpu}`,
-  `- GPU used by other programs just before the run: ${
+  `- GPU used by other programs just before or after the run, whichever is more: ${
     othersGpu === null
       ? 'unknown'
       : `${othersGpu.toFixed(0)}%${othersGpu > BUSY_GPU ? ' — **the numbers below are too low; close the other programs and rerun**' : ''}`

@@ -4,6 +4,9 @@ async function currentTick(page: Page): Promise<number> {
   return Number(await page.getByTestId('day').getAttribute('data-tick'));
 }
 
+/** Width of the view in playwright.config.ts. */
+const VIEW_WIDTH = 1440;
+
 /**
  * Screen point over the river for seed "riverbend" with the default camera at
  * 1440×900. Update it if the camera framing or terrain generation changes.
@@ -143,21 +146,33 @@ test('villagers can be pointed at and clicked in the 3D view, with the mouse ove
   // A pointer over the view as the villagers appear used to fix their hit bounds before they
   // were placed, so no villager could ever be hovered or clicked.
   test.setTimeout(90_000);
-  const loading = page.goto('/?seed=riverbend');
-  for (let i = 0; i < 40; i++) {
+  // Only once the page has begun to load: a move sent while the browser switches to it can hang for good.
+  await page.goto('/?seed=riverbend', { waitUntil: 'commit' });
+  const population = page.getByTestId('population');
+  let paused = false;
+  for (let i = 0; i < 20 || !paused; i++) {
     await page.mouse.move(700 + (i % 10) * 8, 500);
+    // Paused at once: the storm of the first days sends people into their tents, where they can't be pointed at.
+    if (!paused && (await population.isVisible())) {
+      await page.keyboard.press('Space');
+      paused = true;
+    }
     await page.waitForTimeout(50);
   }
-  await loading;
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
-  await page.waitForTimeout(3000);
-  await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
+  await expect(population).toHaveText(/50 people/);
 
   // Where a villager is on screen: its name tag while selected. Then nobody is selected, and the pointer looks below it.
   await page.getByRole('button', { name: 'Meet a villager' }).click();
-  await page.waitForTimeout(3000);
-  const box = await page.locator('.name-tag.selected').boundingBox();
+  const selected = page.locator('.name-tag.selected');
+  // The camera glides until the villager is in the middle of the view.
+  await expect
+    .poll(async () => {
+      const tag = await selected.boundingBox();
+      return tag ? Math.abs(tag.x + tag.width / 2 - VIEW_WIDTH / 2) : Infinity;
+    })
+    .toBeLessThan(1);
+  const box = await selected.boundingBox();
   if (!box) throw new Error('The selected villager has no name tag');
   await page.keyboard.press('Escape');
   await expect(page.locator('.name-tag:visible')).toHaveCount(0);

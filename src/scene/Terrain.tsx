@@ -21,8 +21,24 @@ const SKIRT: [number, number, number, number][] = [
 ];
 const BANK_DEPTH = -0.18;
 
-/** Height of a grid corner: sunk where it touches water, otherwise gently faceted. */
-function cornerHeights(cells: Uint8Array, seed: string): Float32Array {
+/** Grid corners under the house plots, the granary's plot and the campfire: level, or bumps would cover their soil. */
+function levelCorners({ plots, granary, campfire }: TerrainData): Set<number> {
+  const level = new Set<number>();
+  const add = (cell: number, size: number) => {
+    const i = cell % GRID_SIZE;
+    const j = Math.floor(cell / GRID_SIZE);
+    for (let dj = 0; dj <= size; dj++)
+      for (let di = 0; di <= size; di++) level.add((j + dj) * (GRID_SIZE + 1) + i + di);
+  };
+  for (const plot of [...plots, granary]) add(plot.cell, 2);
+  add(campfire.cell, 1);
+  return level;
+}
+
+/** Height of a grid corner: sunk where it touches water, level under buildings, otherwise gently faceted. */
+function cornerHeights(terrain: TerrainData, seed: string): Float32Array {
+  const { cells } = terrain;
+  const levelled = levelCorners(terrain);
   const rng = decorRng(seed, 'ground');
   const n = GRID_SIZE + 1;
   const heights = new Float32Array(n * n);
@@ -43,7 +59,8 @@ function cornerHeights(cells: Uint8Array, seed: string): Float32Array {
         const type = cells[cellIndex(i, j)];
         if (type === Cell.Water || type === Cell.Bridge) water++;
       }
-      const jitter = (nextFloat(rng) - 0.5) * 0.12;
+      const bump = (nextFloat(rng) - 0.5) * 0.12;
+      const jitter = levelled.has(vj * n + vi) ? 0 : bump;
       heights[vj * n + vi] = water === around && around > 0 ? BED_DEPTH : water > 0 ? BANK_DEPTH : jitter;
     }
   }
@@ -88,7 +105,7 @@ export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string 
 
   const { geometry, wet, dry, types } = useMemo(() => {
     const { cells } = terrain;
-    const heights = cornerHeights(cells, seed);
+    const heights = cornerHeights(terrain, seed);
     const rng = decorRng(seed, 'ground-colour');
     const n = GRID_SIZE + 1;
     const vertexCount = GRID_SIZE * GRID_SIZE * 6;
