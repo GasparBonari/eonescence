@@ -20,6 +20,7 @@ import {
   isInside,
   knownColours,
   placeOf,
+  isGranaryMember,
   networkValues,
   sense,
   valueParts,
@@ -126,6 +127,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     warmth: v.warmth,
     home: home ? { kind: home.kind, condition: home.condition } : null,
     place: placeOf(w, v),
+    granaryMember: isGranaryMember(w, v),
     mind: {
       current: v.mind.current,
       lastChoice: v.mind.lastChoice,

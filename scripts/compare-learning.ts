@@ -686,7 +686,7 @@ const granaryCompare = (key: GranaryWeather) => {
 out('## 7. What the granary adds');
 out();
 out(
-  `The same game with villagers building nothing (no wood cut, no granary, no cottages, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; villagers eat there from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
+  `The same game with villagers building nothing (no wood cut, no granary, no cottages, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; only villagers who brought it wood or grain may eat there, from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
 );
 out();
 out(
@@ -714,7 +714,7 @@ out();
 out('## 8. What to do: learned facts and a plan');
 out();
 out(
-  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
+  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, mend the tent) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
 );
 out();
 out('| Activities | Survivors | Starved | Sickness | Cold | Cottages built | First cottage (day) | Granary built (day) | Outside during storms |');

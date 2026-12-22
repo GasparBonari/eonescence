@@ -105,7 +105,10 @@ export function WorldCard() {
             ? `Granary: ${stats.granary.grain} of ${stats.granary.capacity} grain`
             : `Granary: ${stats.granary.wood} of ${stats.granary.woodNeeded} logs`}
         </span>
-        <span className="muted fields-ripe">{stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields</span>
+        <span className="muted fields-ripe">
+          {stats.granary.members > 0 && `${stats.granary.members} who helped may eat from it · `}
+          {stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields
+        </span>
       </p>
       <p className={drought ? 'weather drought' : 'weather'} data-testid="weather">
         {challenge

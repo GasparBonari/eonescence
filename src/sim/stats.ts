@@ -14,7 +14,8 @@ export interface WorldStats {
   losses: Record<DeathCause, number>;
   /** Mean hunger of the living, 0–100. */
   meanHunger: number;
-  granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
+  /** The granary; `members`: living villagers who helped build or stock it, and so may eat from it. */
+  granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number; members: number };
   /** Ripe grain in each field (Terrain.fields order). */
   fields: number[];
   /** Cold spells and storms: the sky now, when it changes, and how many have come. */
@@ -50,6 +51,7 @@ export function worldStats(world: World): WorldStats {
       woodNeeded: GRANARY_WOOD,
       grain: world.patches[world.granary.patchId]?.portions ?? 0,
       capacity: world.patches[world.granary.patchId]?.capacity ?? 0,
+      members: world.granary.members.filter((id) => world.villagers[id]?.alive).length,
     },
     fields: world.fields.map((f) => f.grain),
     sky: {

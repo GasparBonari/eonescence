@@ -107,6 +107,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
       builtTick: null,
       stored: 0,
       eaten: 0,
+      members: [],
     },
     fields: terrain.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
     homes,

@@ -20,7 +20,7 @@
  * something it has never done counts CURIOSITY_BONUS points more. What a building is for is known;
  * what it is worth is learned.
  *
- * An activity runs until it is done (a meal, a log delivered, rested, the bad
+ * An activity runs until it is done (a meal, a log cut and delivered, rested, the bad
  * weather over); the villager chooses again then, or sooner when the sky
  * changes, an instinct fires or it notices a food drop. Instincts, labelled as
  * such: a starving villager seeks food and an exhausted one rests.
@@ -196,7 +196,7 @@ function finishActivity(world: World, v: Villager, finished: boolean): void {
     };
     learnMeal(v.mind.beliefs, 1);
     forWatchers(world, v, (n) => learnMeal(n.mind.beliefs, SEEN_WEIGHT));
-  } else if ((WORK_KINDS as readonly string[]).includes(started.kind)) {
+  } else if ((WORK_KINDS as readonly string[]).includes(started.kind) && !started.loaded) {
     observe(v.mind.beliefs.workTicks[started.kind as WorkKind], ticks);
   }
 }
@@ -289,22 +289,38 @@ function care(v: Villager): number {
   return VILLAGE_SHARE * v.traits.sociability;
 }
 
-/** Points one portion of stored grain is worth to this villager: hunger relieved when food runs short, mostly for others. */
+/**
+ * Points one portion of stored grain is worth to this villager: hunger
+ * relieved when food runs short, shared among the granary's members (which it
+ * becomes by delivering), the others' share counted by how much it cares.
+ */
 function grainWorth(world: World, v: Villager): number {
-  let living = 0;
-  for (const x of world.villagers) if (x.alive) living += 1;
-  living = Math.max(1, living);
+  const members = world.granary.members;
+  let n = members.includes(v.id) ? 0 : 1;
+  for (const id of members) if (world.villagers[id]?.alive) n += 1;
   const shortage = known(v.mind.beliefs.foodShortage);
   // Hunger costs 0.2–1 point a point; grain is eaten by the hungry, so about halfway.
-  return GRAIN_HUNGER_RELIEF * 0.5 * shortage * ((1 + care(v) * (living - 1)) / living);
+  return GRAIN_HUNGER_RELIEF * 0.5 * shortage * ((1 + care(v) * (n - 1)) / n);
 }
 
-/** Ticks an activity is expected to take, by what it has learned. */
-function durationOf(v: Villager, kind: ActivityKind, walkHome: number): number {
+/**
+ * Ticks an activity is expected to take, by what it has learned. With a load
+ * in hand that the activity uses, only the walk to deliver it is left.
+ */
+function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: number): number {
   const b = v.mind.beliefs;
+  if (usesLoad(world, v, kind)) {
+    const door =
+      kind === 'buildCottage' ? world.terrain.plots[nextPlot(world) ?? -1]?.door : world.terrain.granary.door;
+    if (door !== undefined) return cellDistance(door, cellAt(v.x, v.z)) / STEP_PER_TICK;
+  }
+  // A meal or a work trip under way has only what is left of its usual length to go (at least a quarter of it).
+  const started = v.mind.started;
+  const elapsed = started && started.kind === kind && v.mind.current === kind ? world.tick - started.tick : 0;
+  const left = (usual: number) => Math.max(usual - elapsed, usual / 4);
   switch (kind) {
     case 'eat':
-      return known(b.mealTicks, FIRST_GUESS_TICKS);
+      return left(known(b.mealTicks, FIRST_GUESS_TICKS));
     case 'rest': {
       const rate = known(b.restPerTick);
       const walk = walkHome <= REST_AT_HOME_TICKS ? walkHome : 0;
@@ -315,7 +331,7 @@ function durationOf(v: Villager, kind: ActivityKind, walkHome: number): number {
     case 'wander':
       return FIRST_GUESS_TICKS / 2;
     default:
-      return known(b.workTicks[kind], FIRST_GUESS_TICKS);
+      return left(known(b.workTicks[kind], FIRST_GUESS_TICKS));
   }
 }
 
@@ -328,7 +344,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   const b = v.mind.beliefs;
   const H = PLAN_HORIZON_TICKS;
   const walkHome = isInside(world, v) ? 0 : cellDistance(homeDoor(world, v), cellAt(v.x, v.z)) / STEP_PER_TICK;
-  const d = Math.min(H, durationOf(v, kind, walkHome));
+  const d = Math.min(H, durationOf(world, v, kind, walkHome));
   const home = homeOf(world, v);
   const atHome = homePlace(world, v);
 
@@ -427,6 +443,15 @@ function harvestPossible(world: World): boolean {
   return Boolean(world.granary.built && site && site.portions < site.capacity);
 }
 
+/** It carries something this activity can still use: wood for a building still going up, grain for a granary with room. */
+function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
+  if (v.carrying === 'wood') {
+    if (kind === 'buildGranary') return !world.granary.built;
+    if (kind === 'buildCottage') return nextPlot(world) !== null;
+  }
+  return v.carrying === 'grain' && kind === 'harvest' && harvestPossible(world);
+}
+
 /** The activities possible for this villager now. */
 export function validActivities(world: World, v: Villager): ActivityKind[] {
   // It can't eat when full, rest when rested, or shelter from weather that isn't there.
@@ -506,12 +531,13 @@ function pick(mind: Mind, options: readonly ActivityKind[]): ActivityKind {
 /**
  * Done with its task (or before its first choice): nothing to carry on with.
  * A food trip is done when it has eaten: food gone before it got there means
- * looking elsewhere.
+ * looking elsewhere. A work trip is done when what it cut or reaped is delivered.
  */
 function isFree(world: World, v: Villager): boolean {
   const mind = v.mind;
   if (mind.current === null) return true;
   if (v.task.kind !== 'idle' || world.tick < v.task.untilTick) return false;
+  if (usesLoad(world, v, mind.current)) return false;
   return mind.current !== 'eat' || (mind.started?.relief ?? 0) > 0 || v.hunger < SATED_HUNGER;
 }
 
@@ -564,7 +590,8 @@ export function chooseActivity(world: World, v: Villager): ActivityChoice {
       chosen = pick(mind, valid);
       reason = 'random';
     }
-  } else if (nextFloat(mind.rng) < ACTIVITY_RANDOM_TRY_CHANCE) {
+  } else if (free && nextFloat(mind.rng) < ACTIVITY_RANDOM_TRY_CHANCE) {
+    // Trying something new or at random is for when an activity is done, not in the middle of one.
     chosen = pick(mind, valid);
     reason = 'random';
   } else {
@@ -575,7 +602,7 @@ export function chooseActivity(world: World, v: Villager): ActivityChoice {
         plan.needs +
         plan.later +
         (!free && kind === current ? ACTIVITY_PERSISTENCE : 0) +
-        (mind.tried.includes(kind) ? 0 : CURIOSITY_BONUS);
+        (free && !mind.tried.includes(kind) ? CURIOSITY_BONUS : 0);
       if (score > best) best = score;
       return { kind, score };
     });
@@ -585,14 +612,16 @@ export function chooseActivity(world: World, v: Villager): ActivityChoice {
     );
     const plan = values[chosen] as PlanValue;
     const curious =
-      !mind.tried.includes(chosen) && scored.some((s) => s.kind !== chosen && s.score > plan.needs + plan.later);
+      free &&
+      !mind.tried.includes(chosen) &&
+      scored.some((s) => s.kind !== chosen && s.score > plan.needs + plan.later);
     reason = !free && chosen === current ? 'kept' : curious ? 'curious' : 'learned';
   }
 
   if (!mind.tried.includes(chosen)) mind.tried.push(chosen);
   if (free || chosen !== mind.current) {
     finishActivity(world, v, free);
-    mind.started = { kind: chosen, tick: world.tick, relief: 0, sickness: 0 };
+    mind.started = { kind: chosen, tick: world.tick, relief: 0, sickness: 0, loaded: usesLoad(world, v, chosen) };
   }
   mind.choices += 1;
   if (reason === 'instinct') mind.instincts += 1;

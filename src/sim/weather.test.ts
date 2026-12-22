@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { known, planFor } from './activity';
+import { chooseActivity, known, planFor } from './activity';
 import { applyCommand } from './commands';
 import {
   CLOUDS_TICKS,
@@ -143,5 +143,29 @@ describe('learning what the weather costs', () => {
       return p.needs + p.later;
     };
     expect(plan('shelter')).toBeGreaterThan(plan('wander') + 3);
+  });
+});
+
+describe('choosing in the middle of an activity', () => {
+  it('carries on with a trip under way rather than trying something new or at random', () => {
+    const world = createWorld('riverbend');
+    world.sky.nextEventTick = 1e9;
+    const v = world.villagers[5]!;
+    const patch = world.patches.find((p) => p.active && p.kind !== 'granary')!;
+    for (let i = 0; i < 40; i++) {
+      // On its way to food, a day after choosing to eat: a daily moment to choose again.
+      world.tick = 2 * TICKS_PER_DAY + i;
+      v.hunger = 40;
+      v.energy = 90;
+      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: false };
+      v.path = [patch.cell];
+      v.pathIndex = 0;
+      v.mind.current = 'eat';
+      v.mind.started = { kind: 'eat', tick: world.tick - TICKS_PER_DAY, relief: 0, sickness: 0, loaded: false };
+      v.mind.tried = ['eat'];
+      const choice = chooseActivity(world, v);
+      expect(choice.reason).not.toBe('curious');
+      expect(choice.reason).not.toBe('random');
+    }
   });
 });

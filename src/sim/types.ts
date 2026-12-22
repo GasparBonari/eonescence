@@ -422,8 +422,12 @@ export interface Mind {
   current: ActivityKind | null;
   lastChoice: ActivityChoice | null;
   beliefs: Beliefs;
-  /** The activity in progress, measured to learn from: when it started, and the food eaten and sickness so far. */
-  started: { kind: ActivityKind; tick: number; relief: number; sickness: number } | null;
+  /**
+   * The activity in progress, measured to learn from: when it started, the food
+   * eaten and sickness so far, and whether it started with a load in hand (then
+   * its length says nothing about a whole trip).
+   */
+  started: { kind: ActivityKind; tick: number; relief: number; sickness: number; loaded: boolean } | null;
   /** The cold spell or storm being measured: ticks spent in each place, and health lost to cold. */
   spell: {
     kind: 'cold' | 'storm';
@@ -510,6 +514,8 @@ export interface GranaryState {
   /** Portions of grain stored and eaten over the world's life. */
   stored: number;
   eaten: number;
+  /** Who may eat from it: villagers who delivered wood or grain to it, by id ascending. */
+  members: number[];
 }
 
 /** Grain ripening in one field (same order as Terrain.fields). */

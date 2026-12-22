@@ -332,8 +332,21 @@ export function knowsFood(world: World, v: Villager): boolean {
   return knownColours(world, v).length > 0 || knowsDrop(world, v) || knowsGranaryFood(world, v);
 }
 
+/** It helped build or stock the granary, so it may eat from it. */
+export function isGranaryMember(world: World, v: Villager): boolean {
+  return world.granary.members.includes(v.id);
+}
+
+/** Delivering wood or grain to the granary makes a villager one of those who may eat from it. */
+function joinGranary(world: World, v: Villager): void {
+  const members = world.granary.members;
+  if (members.includes(v.id)) return;
+  members.push(v.id);
+  members.sort((a, b) => a - b);
+}
+
 export function validActions(world: World, v: Villager): ForageAction[] {
-  const granary = v.hunger >= GRANARY_OPEN_HUNGER && knowsGranaryFood(world, v);
+  const granary = v.hunger >= GRANARY_OPEN_HUNGER && isGranaryMember(world, v) && knowsGranaryFood(world, v);
   return [...knownColours(world, v), 'explore', ...(granary ? (['granary'] as const) : [])];
 }
 
@@ -599,6 +612,7 @@ function deliver(world: World, v: Villager): void {
   } else if (item === 'wood' && !g.built) {
     dropCarried(v);
     g.wood += 1;
+    joinGranary(world, v);
     recordDelivery(world, v, item, 1);
     if (g.wood >= GRANARY_WOOD) {
       g.built = true;
@@ -612,6 +626,7 @@ function deliver(world: World, v: Villager): void {
     const added = Math.min(count, site.capacity - site.portions);
     g.stored += added;
     site.portions += added;
+    joinGranary(world, v);
     recordDelivery(world, v, item, added);
   } else if (item === 'grain') {
     dropCarried(v);

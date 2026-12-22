@@ -98,6 +98,8 @@ export interface VillagerDetail {
   /** Its home, and whether the weather reaches it where it is now. */
   home: { kind: 'tent' | 'cottage'; condition: number } | null;
   place: Place;
+  /** It helped build or stock the granary, so it may eat from it. */
+  granaryMember: boolean;
   /** What it is doing and why: its last choice (with the plan for each option) and what it has learned. */
   mind: {
     current: ActivityKind | null;

@@ -129,9 +129,9 @@ export function HowItLearns() {
             {NETWORK_SOCIAL_LEARNING_RATE} instead of {NETWORK_LEARNING_RATE}. They notice good meals and illness alike.
           </p>
           <p>
-            A food drop a villager knows about is always taken. The granary is an option only once a villager is hungry
-            ({GRANARY_OPEN_HUNGER}+) and last saw grain in it; grain is learned from like any meal, but neighbours do
-            not watch it being eaten.
+            A food drop a villager knows about is always taken. Only villagers who helped build or stock the granary may
+            eat from it, once hungry ({GRANARY_OPEN_HUNGER}+) and when they last saw grain in it; grain is learned from
+            like any meal, but neighbours do not watch it being eaten.
           </p>
         </section>
 
@@ -148,11 +148,12 @@ export function HowItLearns() {
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
             thing it could do, it predicts its hunger, tiredness and health a day ahead, and adds what the work pays
             later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS} days;
-            a mended tent, what they cost in a torn one; stored grain, hunger when food runs short). Work for others
-            counts by its sociability. It does what comes out best; {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it
-            tries something at random, and something it has never done counts a little higher. What a building is for is
-            known; what it is worth is learned. The villager panel shows the plan behind each choice and the facts
-            behind the plan.
+            a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared among those
+            who helped). Work for others counts by its sociability. It does what comes out best. When it has finished
+            something, {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something at random, and something it
+            has never done counts a little higher; in the middle of a trip it only weighs what is left of it. What a
+            building is for is known; what it is worth is learned. The villager panel shows the plan behind each choice
+            and the facts behind the plan.
           </p>
           <p>
             Instincts, labelled as such: a starving villager (hunger {INSTINCT_HUNGER}+) looks for food and an exhausted

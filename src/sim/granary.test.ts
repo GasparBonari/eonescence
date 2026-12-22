@@ -71,6 +71,12 @@ describe('wood and the granary', () => {
     expect(world.granary.stored).toBe(granarySite(world).portions + world.granary.eaten);
     const builder = world.villagers.find((v) => v.events.some((e) => e.kind === 'builtGranary'));
     expect(builder).toBeDefined();
+    // Whoever brought wood or grain may eat from it, and no one else.
+    const delivered = world.villagers
+      .filter((v) => v.events.some((e) => e.kind === 'delivered' && e.to === 'granary'))
+      .map((v) => v.id);
+    expect(world.granary.members).toEqual(expect.arrayContaining(delivered));
+    expect([...world.granary.members].sort((a, b) => a - b)).toEqual(world.granary.members);
   });
 
   it('never builds when building is off (headless comparison only)', () => {
@@ -110,11 +116,15 @@ describe('wood and the granary', () => {
     expect(world.granary.stored + carried).toBe(harvested);
   });
 
-  it('is a choice only for very hungry villagers who saw it with grain, and is not rechecked when empty', () => {
+  it('is a choice only for very hungry members who saw it with grain, and is not rechecked when empty', () => {
     const world = createWorld('riverbend');
     builtAndStocked(world, 10);
     const v = world.villagers[3]!;
     seesGranary(world, v);
+    v.hunger = GRANARY_OPEN_HUNGER;
+    // Only those who helped build or stock it may eat from it.
+    expect(validActions(world, v)).not.toContain('granary');
+    world.granary.members = [3];
     v.hunger = GRANARY_OPEN_HUNGER - 1;
     expect(validActions(world, v)).not.toContain('granary');
     v.hunger = GRANARY_OPEN_HUNGER;

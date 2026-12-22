@@ -33,7 +33,16 @@ export {
   type ExperimentScenario,
 } from './branches';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
-export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
+export {
+  isWalking,
+  regionAt,
+  currentCell,
+  knownColours,
+  validActions,
+  sense,
+  knowsFood,
+  isGranaryMember,
+} from './villager';
 export { known, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
 export { homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
 export { warmthLossPerDay } from './weather';

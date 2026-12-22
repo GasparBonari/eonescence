@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 13 · 2026-12-21. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 14 · 2026-12-22. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -82,7 +82,7 @@ The first material, the first crop and the first working building. The player ne
 | Which work | Fixed order: deliver what it carries; cut wood while the granary is unbuilt; once built, harvest ripe grain while the granary has room (40 grain). |
 | Cutting wood | Walk to a free spot next to a tree, cut for half a day, carry one log to the plot. Trees are not used up. |
 | Grain | The wheat fields start ripe (12 grain each) and ripen 2 more a day each, up to 12; nothing ripens in a drought. Grain is not eaten in the field: a villager harvests up to 4 at a time and carries them to the granary. |
-| Eating from the granary | A new learned option next to amber, violet and explore. It is valid when a villager is hungry (60+) and last saw grain in the granary, so the store is kept for need. Grain is nourishing and relieves 30 hunger, between the hardy berry (25) and the nourishing one (35). An empty granary is not rechecked until the villager sees grain in it again. Two new senses: how near the granary is and whether it had grain when last seen. |
+| Eating from the granary | A new learned option next to amber, violet and explore. Only villagers who helped build or stock the granary (delivered at least one log or basket of grain) may eat from it (revision 14). It is valid when such a villager is hungry (60+) and last saw grain in the granary, so the store is kept for need. Grain is nourishing and relieves 30 hunger, between the hardy berry (25) and the nourishing one (35). An empty granary is not rechecked until the villager sees grain in it again. Two new senses: how near the granary is and whether it had grain when last seen. |
 | Learning | Unchanged: the granary option is learned like the berries, from the reward of each meal. Neighbours do not watch grain being eaten. When to work and what work comes from rules, not learning: a contextual bandit can't credit work whose payoff comes days later. Say so in the interface. |
 
 The question to measure: does a village that stores grain before a drought keep more people alive through it, and does it cost lives in normal weather? Report survival with and without building in the headless comparison, the day the granary was finished, and grain stored and eaten. Rebalance The Long Dry if the granary changes it, and record the change.
@@ -125,7 +125,7 @@ Until revision 13 villagers learned one thing, where to go for food, and fixed r
 | How long they learn | Their own experience plus learning from neighbours (as with food) now. **Generations** later: children start from their parents' habits, so a village builds up culture over a long run. No pre-training in hidden runs: the app must not claim villagers learned in front of you what they learned elsewhere. |
 | Instincts | A small set of hard instincts stays as a safety net while learning, for example starving → eat and collapsing → sleep. The interface labels them as instinct, never as learned. Everything else is learned. |
 | A plan that grows | The plan scores one option at a time ("how good would doing X be now?") from the facts that bear on it, so a new activity needs the facts it depends on and what it does to needs, not a new learner. |
-| Materials and buildings | A shared village stockpile, not personal inventories. The world offers building plots (shelter, granary, fire pit); villagers learn whether contributing pays. Choosing where to build may come later. |
+| Materials and buildings | A shared village stockpile, not personal inventories. The world offers building plots (shelter, granary, fire pit); villagers learn whether contributing pays. A store is shared by those who stocked it: only villagers who helped build or fill the granary may eat from it (revision 14), so contributing is not a free gift to everyone. Choosing where to build may come later. |
 | Roles | Emerge from learning and traits (villagers who end up mostly building or mostly farming), not assigned. Measured as specialisation over time. |
 | New challenges | Each one adds a **need**, a **threat** to it and a **remedy** villagers can learn. Threats must really hurt and remedies really help, or there is nothing to learn. |
 | Honesty | Every learned behaviour is measured in the headless comparison against random choice and against a simple rule, and reported as it comes out, failures included. If villagers don't learn something, tune the world so the lesson is learnable and report that; never fake it. The panel explains each choice from real numbers ("chose to gather wood; in the last storm she lost 18 health in the open"). |

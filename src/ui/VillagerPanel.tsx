@@ -54,6 +54,7 @@ export function VillagerPanel() {
     : home.kind === 'cottage'
       ? 'Lives in a cottage.'
       : `Lives in a tent${home.condition < TORN_TENT ? ', torn by storms' : home.condition < 1 ? ', a little worn' : ''}.`;
+  const granaryText = detail?.granaryMember ? ' Helped with the granary, so may eat from it.' : '';
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
 
@@ -108,7 +109,12 @@ export function VillagerPanel() {
               <Need label="Energy" value={detail.energy} />
               <Need label="Health" value={detail.health} />
               <Need label="Warmth" value={detail.warmth} />
-              {homeText && <p className="fine-print home-line">{homeText}</p>}
+              {(homeText || granaryText) && (
+                <p className="fine-print home-line">
+                  {homeText}
+                  {granaryText}
+                </p>
+              )}
             </section>
           )}
           {detail.alive && <ActivityPlan name={info.name} detail={detail} tick={tick} />}

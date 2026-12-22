@@ -2,6 +2,34 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 24: closing the gap to the rules ✅
+
+**Done** (details in DECISIONS.md, brief revision 14, engine version 15)
+
+- Diagnosed why learners trailed the fixed rules (headless probes on dev seeds). They shelter well with building off (43.6 alive against the rules' 39.1). Building cost them lives: half from the trips to the woods, half from finished buildings. Rule villagers gain from building only through grain.
+- Fixed how villagers choose in the middle of a trip. Curiosity and random tries now apply only when an activity is done. Re-checking one under way, the plan counts only what is left of it. Before, daily re-checks broke off 2–3-day food and wood trips.
+- A work trip now lasts until its log or grain is delivered; with a load in hand, the plan counts only the walk to deliver it.
+- The user's choice: only villagers who delivered wood or grain to the granary may eat from it. The world card shows how many helped; the villager panel says whether this villager did. How it learns describes both changes.
+- Tried and set aside, all measured: a plan looking several days ahead (matched the rules only by giving up building), a slow-meal margin, cold-spell risk while away, learning each activity's plan error, cheaper or faster building, harsher storms, a larger village share.
+
+**Verified**
+
+- `npm run check`: 96 unit tests. New tests: a villager on a trip a day after choosing never switches out of curiosity or at random (fails without the fix); only members may eat from the granary; members are those who delivered to it.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 20 of 21 in two full runs. "Villagers can be pointed at and clicked…" timed out sweeping the view for a villager. The previous commit passed 21 of 21 in one full run. Afterwards, with the machine heavily loaded (load average about 12, a Chrome tab outside the tests busy), that test failed on its own for both versions. Not resolved.
+- `npm run compare` (20 seeds), section 8:
+  - Survivors: learned 42.9 ± 5.1, rules 40.8 ± 3.3, random 24.3 ± 5.8. Learned beat the rules on 13 of 20 seeds (+2.0 ± 4.8; before, worse on 12 of 20).
+  - Granary built on 18 of 20 seeds (day 20.6); 1.5 cottages per run (rules 2.9).
+  - Outside during storms: 78% (rules 38%).
+  - Building still costs learners lives: 45.6 alive with building off against 42.9 with it.
+- `npm run balance` at 40: no interventions 0 of 20, random play 12, sensible plan 16 (was 0, 10, 13).
+- Screenshots (headless Chrome with GPU, 1280×800) of the world card's granary line and a villager panel with the granary line.
+
+**Known issues / notes**
+
+- Building still costs learners lives and they stay out in storms, though they now survive better than the rules.
+- Watch the hover-and-click browser test (above).
+- `npm run bench` still due on mains power.
+
 ## 2026-12-21 · Session 23: survival slice 1, warmth, weather, tents and cottages ✅
 
 **Done** (details in DECISIONS.md, brief revision 13, engine version 14)
