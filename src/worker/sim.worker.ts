@@ -20,7 +20,6 @@ import {
   isInside,
   knownColours,
   placeOf,
-  isGranaryMember,
   networkValues,
   sense,
   valueParts,
@@ -95,8 +94,8 @@ function activityOf(w: World, v: Villager): Activity {
   return 'standing';
 }
 
-function villagerInfo({ id, name, clothing, hair, traits, created }: Villager): VillagerInfo {
-  return { id, name, clothing, hair, traits: { ...traits }, created };
+function villagerInfo({ id, name, clothing, hair, traits, role, created }: Villager): VillagerInfo {
+  return { id, name, clothing, hair, traits: { ...traits }, role, created };
 }
 
 function patchInfo(w: World, id: number): PatchInfo {
@@ -127,7 +126,9 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     warmth: v.warmth,
     home: home ? { kind: home.kind, condition: home.condition } : null,
     place: placeOf(w, v),
-    granaryMember: isGranaryMember(w, v),
+    skills: v.skills,
+    timeSpent: v.timeSpent,
+    news: { told: v.mind.newsTold, helped: v.mind.helped },
     mind: {
       current: v.mind.current,
       lastChoice: v.mind.lastChoice,

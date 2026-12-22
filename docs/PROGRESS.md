@@ -2,6 +2,59 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 27: every villager has a role, and only its role's work ✅
+
+**Done** (details in DECISIONS.md, brief revision 17, engine version 18)
+
+- Builder, farmer or forager for life, from the villager's traits. Only builders cut wood and build, only farmers harvest, only foragers scout. When to work is still each villager's own plan. This replaces the role read from history (session 26).
+- Scouting: foragers look at food sites and tell awake neighbours which bushes they know are empty or full again, or where food is if they know of none.
+- Anyone hungry may eat from the granary (the user's choice; it was contributors only).
+- The villager panel shows the role, why, and what came of it; the world card counts roles; Create a villager shows the role the traits give as they change. How it learns explains roles with the measured result.
+- Section 9 of `npm run compare` is now about roles.
+
+**Verified**
+
+- `npm run check`: 114 unit tests.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 20 of 21 in one full run. "Villagers can be pointed at and clicked…" timed out. Rerun alone at a load average of 10–12, it failed twice and passed once (1.5 minutes, at its limit); on commit 7f1ee39 it failed once and passed once. The machine is the likely cause, not this change.
+- `npm run compare`: 46.1 ± 2.7 alive (was 41.4), rules 44.5, random 35.0. Everyone able to do everything: 45.1, about the same. Without foragers' news: 44.9.
+- `npm run balance` at 40: 1, 17 and 20 of 20 (was 0, 13, 14).
+- Screenshots of the role panel, world card and Create a villager at 1440×900 and 390×844 (headless Chrome), no page errors.
+
+**Known issues / notes**
+
+- Dividing the work does not itself save lives, and slows building (3.8 cottages against 4.8).
+- Builders survive less (87.5%) than farmers (93.8%) and foragers (95.5%).
+- Farmers have little to do: 0.4 loads of grain each in 30 days.
+- The Long Dry is easier: the sensible plan wins every time. The goal stays at 40 until the user decides.
+- `npm run bench` still due.
+
+**Next:** sickness as a lasting condition (a healer role could fit), and whether to raise The Long Dry's goal.
+
+## 2026-12-22 · Session 26: roles, and skills that improve ✅
+
+**Done** (details in DECISIONS.md, brief revision 16, engine version 17)
+
+- Skills (`src/sim/skills.ts`): delivering wood or grain makes a villager better at that work, faster if intelligent, up to 1.5× its strength.
+- Work trips: a villager with a load delivers it before thinking again; grain others are on the way to reap doesn't count; grain is worth less as the granary fills.
+- Roles: builder, farmer or forager, read from what a villager delivered and how it spent its time. The villager panel shows it with the numbers, or says nothing stands out. How it learns explains practice and shows the measured result.
+- `npm run compare` has a section 9, practice and roles.
+
+**Verified**
+
+- `npm run check`: 109 unit tests. New: practice, its effect on the plan, delivering first, fields others are heading for, a filling granary, role rules, time adding up.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 18 of 21 in one full run on a busy machine (load average 11–14, a Chrome outside the tests using the GPU). The three failures passed when rerun alone: comparing worlds and the restart screen at the first try, "Villagers can be pointed at and clicked…" at the second (47.7 s). That last one also timed out on the previous commit under the same load. No clean full run yet. Don't run these tests in parallel groups: three at once made 8 fail.
+- `npm run compare`: 41.4 ± 5.2 alive (was 42.4), rules 40.5, random 23.5; 5.5 cottages (was 1.6), granary day 6.9 (was 12.0). Practice against none: −0.8 ± 2.5.
+- `npm run balance` at 40: 0, 13 and 14 of 20 (was 0, 15, 15). The challenge test's example world is now balance-2.
+- Screenshot of a builder's panel on day 12 (headless Chrome), no page errors.
+
+**Known issues / notes**
+
+- Villagers specialise only weakly, and farmers are rare (0.2 a world on day 15).
+- Building costs learners 4.5 lives in normal weather (worse on 19 of 20 seeds), more than before, and builders die more often than others.
+- `npm run bench` still due.
+
+**Next:** make building pay its builders back (it is now the largest known loss of lives), or sickness as a lasting condition.
+
 ## 2026-12-22 · Session 25: strength and intelligence ✅
 
 **Done** (details in DECISIONS.md, brief revision 15, engine version 16)

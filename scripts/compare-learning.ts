@@ -42,6 +42,12 @@ import {
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   TRAIT_KEYS,
+  ACTIVITIES,
+  ROLES,
+  ROLE_WORK,
+  SKILL_BONUS,
+  SKILL_RATE,
+  type VillagerRole,
   applyCommand,
   createWorld,
   type ActivityPolicy,
@@ -62,8 +68,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3. */
-const RUNS_PER_SEED = 24;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 4. */
+const RUNS_PER_SEED = 28;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -331,6 +337,50 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
     stormHarm,
   };
 }
+// Section 9: roles.
+interface RoleRun {
+  alive: number;
+  cottages: number;
+  granary: boolean;
+  stored: number;
+  roles: Record<VillagerRole, { n: number; alive: number; work: number; lived: number; done: number; helped: number }>;
+}
+function roleRun(seed: string, options: { dividedWork?: boolean; news?: boolean; skills?: boolean }): RoleRun {
+  const world = createWorld(seed, options);
+  while (world.tick < CONTROLLED_DAYS * TICKS_PER_DAY) step(world);
+  const roles = Object.fromEntries(
+    ROLES.map((r) => [r, { n: 0, alive: 0, work: 0, lived: 0, done: 0, helped: 0 }]),
+  ) as RoleRun['roles'];
+  for (const v of world.villagers) {
+    const g = roles[v.role];
+    g.n += 1;
+    if (v.alive) g.alive += 1;
+    for (const a of ACTIVITIES) g.lived += v.timeSpent[a];
+    for (const a of ROLE_WORK[v.role]) g.work += v.timeSpent[a];
+    g.done +=
+      v.role === 'builder' ? v.skills.building.loads : v.role === 'farmer' ? v.skills.farming.loads : v.mind.newsTold;
+    g.helped += v.mind.helped;
+  }
+  return {
+    alive: alive(world),
+    cottages: world.plots.filter((p) => p.built).length,
+    granary: world.granary.built,
+    stored: world.granary.stored,
+    roles,
+  };
+}
+const ROLE_VARIANTS = [
+  ['played', 'Work divided by role (as played)', {}],
+  ['everyone', 'Everyone can do everything', { dividedWork: false }],
+  ['silent', 'Foragers tell nobody', { news: false }],
+  ['unpractised', 'No skill from practice', { skills: false }],
+] as const;
+type RoleVariant = (typeof ROLE_VARIANTS)[number][0];
+const roleRuns = SEEDS.map((seed) => ({
+  seed,
+  ...(Object.fromEntries(ROLE_VARIANTS.map(([k, , o]) => [k, roleRun(seed, o)])) as Record<RoleVariant, RoleRun>),
+}));
+
 const activityRuns = SEEDS.map((seed) => ({
   seed,
   ...(Object.fromEntries(POLICIES.map((p) => [p, activityRun(seed, p)])) as Record<ActivityPolicy, ActivityRun>),
@@ -686,7 +736,7 @@ const granaryCompare = (key: GranaryWeather) => {
 out('## 7. What the granary adds');
 out();
 out(
-  `The same game with villagers building nothing (no wood cut, no granary, no cottages, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; only villagers who brought it wood or grain may eat there, from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
+  `The same game with villagers building nothing (no wood cut, no granary, no cottages, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; anyone may eat there, from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
 );
 out();
 out(
@@ -774,6 +824,50 @@ for (const r of activityRuns)
 out();
 out('</details>');
 out();
+out('## 9. Roles');
+out();
+out(
+  `Each villager has a role for life from its traits: builder (strength and stamina) cuts wood and builds, farmer (sociability and little need for rest) harvests, forager (curiosity and intelligence) scouts and tells awake neighbours which bushes they know are empty or full again, or where food is if they know of none. Nobody can do another role's work; everyone finds food, rests, shelters and mends its own tent. When to work is each villager's own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill multiplies strength by ${1 + SKILL_BONUS}. The other rows each switch one thing off for this comparison only. Normal weather, 30 days, no interventions.`,
+);
+out();
+out(
+  '| Villagers | Survivors | As played minus this, per seed | Seeds as played did better / same / worse | Cottages built | Granary built | Grain stored |',
+);
+out('|---|---|---|---|---|---|---|');
+for (const [key, label] of ROLE_VARIANTS) {
+  const runs = roleRuns.map((r) => r[key]);
+  const d = roleRuns.map((r) => r.played.alive - r[key].alive);
+  out(
+    `| ${label} | ${meanSd(
+      runs.map((r) => r.alive),
+      (x) => x.toFixed(1),
+    )} | ${key === 'played' ? '–' : meanSd(d, (x) => num(x, 1))} | ${key === 'played' ? '–' : `${d.filter((x) => x > 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x < 0).length}`} | ${mean(runs.map((r) => r.cottages)).toFixed(1)} | ${runs.filter((r) => r.granary).length} of ${SEEDS.length} | ${mean(runs.map((r) => r.stored)).toFixed(0)} |`,
+  );
+}
+const roleTotal = (role: VillagerRole) => {
+  const t = { n: 0, alive: 0, work: 0, lived: 0, done: 0, helped: 0 };
+  for (const r of roleRuns) for (const k of Object.keys(t) as (keyof typeof t)[]) t[k] += r.played.roles[role][k];
+  return t;
+};
+out();
+out('By role, as played (pooled):');
+out();
+out('| Role | Villagers per world | Survived | Time on its work | What it did, each |');
+out('|---|---|---|---|---|');
+for (const role of ROLES) {
+  const t = roleTotal(role);
+  const each = (x: number) => (x / t.n).toFixed(1);
+  const did =
+    role === 'builder'
+      ? `${each(t.done)} loads of wood`
+      : role === 'farmer'
+        ? `${each(t.done)} loads of grain`
+        : `passed on news ${each(t.done)} times, ${each(t.helped)} of them to a neighbour heading for an empty bush or knowing of no food`;
+  out(
+    `| ${role} | ${(t.n / SEEDS.length).toFixed(1)} | ${pct(t.alive / t.n)} (n = ${t.n}) | ${pct(t.work / t.lived)} | ${did} |`,
+  );
+}
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -817,6 +911,15 @@ const summary = {
     betterThanRandom: versus('random').filter((x) => x > 0).length,
     betterThanRules: versus('rules').filter((x) => x > 0).length,
     worseThanRules: versus('rules').filter((x) => x < 0).length,
+  },
+  roles: {
+    alive: round(mean(roleRuns.map((r) => r.played.alive)), 1),
+    aliveEveryone: round(mean(roleRuns.map((r) => r.everyone.alive)), 1),
+    aliveSilent: round(mean(roleRuns.map((r) => r.silent.alive)), 1),
+    survived: Object.fromEntries(ROLES.map((r) => [r, round(roleTotal(r).alive / roleTotal(r).n, 3)])) as Record<
+      VillagerRole,
+      number
+    >,
   },
   seeds: SEEDS.length,
   days: CONTROLLED_DAYS,

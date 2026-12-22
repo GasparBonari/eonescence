@@ -1,7 +1,7 @@
 import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, GRANARY_WOOD, TENT_CAPACITY } from './constants';
 import { housedShare } from './homes';
-import type { DeathCause, Sky, Weather, World } from './types';
+import type { DeathCause, Sky, VillagerRole, Weather, World } from './types';
 
 export interface WorldStats {
   alive: number;
@@ -14,8 +14,10 @@ export interface WorldStats {
   losses: Record<DeathCause, number>;
   /** Mean hunger of the living, 0–100. */
   meanHunger: number;
-  /** The granary; `members`: living villagers who helped build or stock it, and so may eat from it. */
-  granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number; members: number };
+  /** Living villagers in each role. */
+  roles: Record<VillagerRole, number>;
+  /** The granary, open to everyone. */
+  granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
   /** Ripe grain in each field (Terrain.fields order). */
   fields: number[];
   /** Cold spells and storms: the sky now, when it changes, and how many have come. */
@@ -31,6 +33,8 @@ export interface WorldStats {
 export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
   const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
+  const roles: Record<VillagerRole, number> = { builder: 0, farmer: 0, forager: 0 };
+  for (const v of living) roles[v.role] += 1;
   const residents = world.homes.map(() => 0);
   for (const v of living) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const tents = world.homes.filter((h) => h.kind === 'tent');
@@ -45,13 +49,13 @@ export function worldStats(world: World): WorldStats {
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
+    roles,
     granary: {
       built: world.granary.built,
       wood: world.granary.wood,
       woodNeeded: GRANARY_WOOD,
       grain: world.patches[world.granary.patchId]?.portions ?? 0,
       capacity: world.patches[world.granary.patchId]?.capacity ?? 0,
-      members: world.granary.members.filter((id) => world.villagers[id]?.alive).length,
     },
     fields: world.fields.map((f) => f.grain),
     sky: {

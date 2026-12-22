@@ -4,7 +4,7 @@
  */
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 16;
+export const ENGINE_VERSION = 18;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -114,6 +114,10 @@ export const HARVEST_TICKS = 10;
 export const HARVEST_BASKET = 4;
 /** Villagers at least this strong carry two logs a trip instead of one. */
 export const TWO_LOG_STRENGTH = 1.2;
+/** A full skill multiplies strength by 1 + this for that work. */
+export const SKILL_BONUS = 0.5;
+/** Each load delivered closes this much of the way left to a full skill, times intelligence. */
+export const SKILL_RATE = 0.5;
 /** The granary is a reserve: villagers take from it only at this hunger or above. */
 export const GRANARY_OPEN_HUNGER = 60;
 /** Rules baseline: score of work when there is work to do; wandering scores WANDER_UTILITY. */

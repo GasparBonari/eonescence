@@ -204,6 +204,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Ottilie');
   await dialog.getByRole('slider', { name: 'Stamina' }).fill('1.5');
   await expect(dialog.getByText('Walking costs 6.7 energy a day, standing 1.3.', { exact: false })).toBeVisible();
+  await expect(dialog.getByTestId('new-role')).toContainText('Role: Builder');
   await dialog.getByRole('slider', { name: 'Restfulness' }).fill('1.5');
   await expect(dialog.getByText('Weighs tiredness 0.4 points an energy point', { exact: false })).toBeVisible();
   await add.click();
@@ -212,6 +213,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
+  await expect(panel.getByRole('region', { name: 'Role' })).toContainText('Only a builder can cut wood and build');
   await panel.getByText("Ottilie's traits").click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');

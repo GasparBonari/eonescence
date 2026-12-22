@@ -25,13 +25,22 @@ import {
   RESTED_ENERGY,
   SATED_HUNGER,
   SHELTER_MIN_TICKS,
+  SOCIAL_NOTICE_RADIUS,
   STARVATION_HEALTH_PER_DAY,
   STARVING_HUNGER,
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   WALK_SPEED_PER_SECOND,
 } from './constants';
-import { chooseActivity, isDecisionPoint, learnFromTick, learnFromWeather, loadOf, noteMealEaten } from './activity';
+import {
+  chooseActivity,
+  freeGrain,
+  isDecisionPoint,
+  learnFromTick,
+  learnFromWeather,
+  loadOf,
+  noteMealEaten,
+} from './activity';
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
 import { eat } from './food';
@@ -39,6 +48,7 @@ import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolve
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
+import { abilityFor, canDo, practise } from './skills';
 import {
   Region,
   type ActivityKind,
@@ -48,6 +58,7 @@ import {
   type FoodPatch,
   type Memory,
   type RegionId,
+  type Skill,
   type Villager,
   type VillagerEvent,
   type World,
@@ -81,6 +92,7 @@ export function record(v: Villager, event: VillagerEvent): void {
 export function updateNeeds(world: World, v: Villager): void {
   // Inside, sheltering villagers rest too.
   const resting = (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside);
+  if (v.mind.current) v.timeSpent[v.mind.current] += 1;
   const wasStarving = v.hunger >= STARVING_HUNGER;
   const hungerBefore = v.hunger;
   const energyBefore = v.energy;
@@ -137,12 +149,17 @@ export function perceive(world: World, v: Villager): void {
   }
 }
 
-/** Stores what the villager now knows about a patch. Returns true if it was new to them. */
-export function remember(world: World, v: Villager, patch: FoodPatch): boolean {
+/** Stores what the villager now knows about a patch: as it is, or as someone last saw it. Returns true if it was new to them. */
+export function remember(
+  world: World,
+  v: Villager,
+  patch: FoodPatch,
+  seen: Pick<Memory, 'portionsSeen' | 'tickSeen'> = { portionsSeen: patch.portions, tickSeen: world.tick },
+): boolean {
   const existing = v.memory.find((m) => m.patchId === patch.id);
   if (existing) {
-    existing.portionsSeen = patch.portions;
-    existing.tickSeen = world.tick;
+    existing.portionsSeen = seen.portionsSeen;
+    existing.tickSeen = seen.tickSeen;
     return false;
   }
   if (v.memory.length >= MEMORY_SIZE) {
@@ -153,8 +170,64 @@ export function remember(world: World, v: Villager, patch: FoodPatch): boolean {
     }
     v.memory.splice(oldest, 1);
   }
-  v.memory.push({ patchId: patch.id, portionsSeen: patch.portions, tickSeen: world.tick });
+  v.memory.push({ patchId: patch.id, portionsSeen: seen.portionsSeen, tickSeen: seen.tickSeen });
   return true;
+}
+
+/**
+ * A forager passes on what it knows to awake neighbours: fresher news of the
+ * food sites they know (which are empty, which have food again) and of grain in
+ * the granary. It names a new bush only to someone who knows of no food:
+ * telling everyone sent them all to the same bushes and cost lives
+ * (docs/DECISIONS.md). Its sociability sets how far it reaches.
+ */
+export function tellNeighbours(world: World, v: Villager): void {
+  if (isAsleep(v)) return;
+  const here = currentCell(v);
+  for (const n of world.villagers) {
+    if (n.id === v.id || !n.alive || isAsleep(n)) continue;
+    if (cellDistance(currentCell(n), here) > SOCIAL_NOTICE_RADIUS * v.traits.sociability) continue;
+    const lost = !knowsFood(world, n);
+    let told: { patch: FoodPatch; empty: boolean } | null = null;
+    let helped = false;
+    for (const m of v.memory) {
+      const patch = world.patches[m.patchId];
+      if (!patch?.active) continue;
+      const theirs = n.memory.find((x) => x.patchId === m.patchId);
+      if (theirs) {
+        if (theirs.tickSeen >= m.tickSeen) continue;
+        const empty = theirs.portionsSeen > 0 && m.portionsSeen <= 0;
+        const full = theirs.portionsSeen <= 0 && m.portionsSeen > 0;
+        theirs.portionsSeen = m.portionsSeen;
+        theirs.tickSeen = m.tickSeen;
+        if (!empty && !full) continue;
+        // It was on its way there for nothing.
+        if (empty && n.task.kind === 'forage' && n.task.patchId === patch.id) helped = true;
+        told ??= { patch, empty };
+      } else if (m.portionsSeen > 0 && (lost || patch.kind === 'granary')) {
+        remember(world, n, patch, m);
+        told ??= { patch, empty: false };
+      }
+    }
+    if (!told) continue;
+    v.mind.newsTold += 1;
+    if (helped || (lost && knowsFood(world, n))) {
+      v.mind.helped += 1;
+      v.mind.helpedSinceScout += 1;
+    }
+    record(n, {
+      tick: world.tick,
+      kind: 'told',
+      neighbourId: v.id,
+      food: told.patch.kind,
+      region: regionAt(world, told.patch.cell),
+      empty: told.empty,
+    });
+  }
+}
+
+function isAsleep(v: Villager): boolean {
+  return (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside);
 }
 
 function forget(v: Villager, patchId: number): void {
@@ -182,6 +255,8 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
       return v.task.plot === null ? kind === 'buildGranary' || kind === 'harvest' : kind === 'buildCottage';
     case 'harvest':
       return kind === 'harvest';
+    case 'scout':
+      return kind === 'scout';
     case 'mend':
       return kind === 'mend';
     default:
@@ -197,6 +272,7 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
 export function decide(world: World, v: Villager): void {
   v.nextDecisionTick = world.tick + DECISION_INTERVAL_TICKS;
   perceive(world, v);
+  if (world.news && canDo(world, v, 'scout')) tellNeighbours(world, v);
   if (v.task.kind === 'eat') return;
   const kind = isDecisionPoint(world, v) ? chooseActivity(world, v).chosen : v.mind.current;
   if (kind === null) return;
@@ -238,6 +314,9 @@ export function decide(world: World, v: Villager): void {
       return;
     case 'wander':
       startWander(world, v);
+      return;
+    case 'scout':
+      startScout(world, v);
       return;
     case 'mend':
       startMend(world, v);
@@ -332,21 +411,8 @@ export function knowsFood(world: World, v: Villager): boolean {
   return knownColours(world, v).length > 0 || knowsDrop(world, v) || knowsGranaryFood(world, v);
 }
 
-/** It helped build or stock the granary, so it may eat from it. */
-export function isGranaryMember(world: World, v: Villager): boolean {
-  return world.granary.members.includes(v.id);
-}
-
-/** Delivering wood or grain to the granary makes a villager one of those who may eat from it. */
-function joinGranary(world: World, v: Villager): void {
-  const members = world.granary.members;
-  if (members.includes(v.id)) return;
-  members.push(v.id);
-  members.sort((a, b) => a - b);
-}
-
 export function validActions(world: World, v: Villager): ForageAction[] {
-  const granary = v.hunger >= GRANARY_OPEN_HUNGER && isGranaryMember(world, v) && knowsGranaryFood(world, v);
+  const granary = v.hunger >= GRANARY_OPEN_HUNGER && knowsGranaryFood(world, v);
   return [...knownColours(world, v), 'explore', ...(granary ? (['granary'] as const) : [])];
 }
 
@@ -487,6 +553,18 @@ export function startShelter(world: World, v: Villager): void {
   setRoute(v, path);
 }
 
+/** Walks somewhere as far off as a search for food goes, to see what grows there. */
+export function startScout(world: World, v: Villager): void {
+  const path = randomReachableCell(world, v, SEARCH_MIN_DISTANCE, SEARCH_MAX_DISTANCE * v.traits.curiosity);
+  if (!path || path.length === 0) {
+    v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
+    setRoute(v, []);
+    return;
+  }
+  v.task = { kind: 'scout', destination: path[path.length - 1] ?? currentCell(v) };
+  setRoute(v, path);
+}
+
 /** Goes home and mends its torn tent. */
 export function startMend(world: World, v: Villager): void {
   const door = homeDoor(world, v);
@@ -502,9 +580,9 @@ export function startMend(world: World, v: Villager): void {
 
 // ── Work: wood, cottages and the granary ────────────────────────────────────
 
-/** Ticks this villager needs for a job that takes `ticks` at strength 1. */
-function workTicks(v: Villager, ticks: number): number {
-  return Math.max(1, Math.round(ticks / v.traits.strength));
+/** Ticks this villager needs for a job that takes `ticks` at strength 1 without practice. */
+function workTicks(v: Villager, skill: Skill, ticks: number): number {
+  return Math.max(1, Math.round(ticks / abilityFor(v, skill)));
 }
 
 /** One of the `count` spots nearest `here`, chosen with the villager's stream so workers spread out, and a route to it. */
@@ -534,7 +612,7 @@ function startDelivery(world: World, v: Villager, plot: number | null): boolean 
 function startChop(world: World, v: Villager): boolean {
   const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
   if (!route) return false;
-  const untilTick = route.path.length === 0 ? world.tick + workTicks(v, CUT_WOOD_TICKS) : null;
+  const untilTick = route.path.length === 0 ? world.tick + workTicks(v, 'building', CUT_WOOD_TICKS) : null;
   v.task = { kind: 'chop', destination: route.spot, untilTick };
   setRoute(v, route.path);
   return true;
@@ -545,12 +623,12 @@ function startHarvest(world: World, v: Villager): boolean {
   const here = currentCell(v);
   const fields = world.terrain.fields
     .map((f, index) => ({ index, f, distance: cellDistance(f.cell, here) }))
-    .filter(({ index }) => (world.fields[index]?.grain ?? 0) >= 1)
+    .filter(({ index }) => freeGrain(world, index, v) >= 1)
     .sort((a, b) => a.distance - b.distance || a.index - b.index);
   for (const { index, f } of fields) {
     const route = routeToNearby(world, v, f.edges, 4);
     if (!route) continue;
-    const untilTick = route.path.length === 0 ? world.tick + workTicks(v, HARVEST_TICKS) : null;
+    const untilTick = route.path.length === 0 ? world.tick + workTicks(v, 'farming', HARVEST_TICKS) : null;
     v.task = { kind: 'harvest', field: index, destination: route.spot, untilTick };
     setRoute(v, route.path);
     return true;
@@ -621,7 +699,6 @@ function deliver(world: World, v: Villager): void {
     dropCarried(v);
     const logs = Math.min(count, GRANARY_WOOD - g.wood);
     g.wood += logs;
-    joinGranary(world, v);
     recordDelivery(world, v, item, logs);
     if (g.wood >= GRANARY_WOOD) {
       g.built = true;
@@ -635,7 +712,6 @@ function deliver(world: World, v: Villager): void {
     const added = Math.min(count, site.capacity - site.portions);
     g.stored += added;
     site.portions += added;
-    joinGranary(world, v);
     recordDelivery(world, v, item, added);
   } else if (item === 'grain') {
     dropCarried(v);
@@ -657,6 +733,7 @@ function recordDelivery(
   count: number,
   to: 'granary' | 'cottage' = 'granary',
 ): void {
+  practise(world, v, item === 'wood' ? 'building' : 'farming');
   const last = v.events[v.events.length - 1];
   if (last?.kind === 'delivered' && last.item === item && last.to === to) {
     last.count += count;
@@ -699,10 +776,10 @@ function arrive(world: World, v: Villager): void {
       v.task.untilTick = world.tick + MEND_TICKS;
       break;
     case 'chop':
-      v.task.untilTick = world.tick + workTicks(v, CUT_WOOD_TICKS);
+      v.task.untilTick = world.tick + workTicks(v, 'building', CUT_WOOD_TICKS);
       break;
     case 'harvest':
-      v.task.untilTick = world.tick + workTicks(v, HARVEST_TICKS);
+      v.task.untilTick = world.tick + workTicks(v, 'farming', HARVEST_TICKS);
       break;
     case 'deliver':
       deliver(world, v);
@@ -716,6 +793,10 @@ function arrive(world: World, v: Villager): void {
         v.task = { kind: 'idle', untilTick: world.tick };
         v.nextDecisionTick = world.tick + 1;
       }
+      break;
+    case 'scout':
+      perceive(world, v);
+      takeBreak(world, v);
       break;
     case 'wander':
       v.task = { kind: 'idle', untilTick: world.tick + 20 + nextInt(v.rng, 40) };
@@ -809,7 +890,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if (v.task.kind === 'chop') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'wood';
-    v.carryCount = loadOf(v.traits.strength, 'wood');
+    v.carryCount = loadOf(abilityFor(v, 'building'), 'wood');
     takeBreak(world, v);
     return;
   }
@@ -817,7 +898,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     // Villagers finish in id order; whoever comes after the grain runs out gets nothing.
     const field = world.fields[v.task.field];
-    const taken = field ? Math.min(loadOf(v.traits.strength, 'grain'), field.grain) : 0;
+    const taken = field ? Math.min(loadOf(abilityFor(v, 'farming'), 'grain'), field.grain) : 0;
     if (field && taken > 0) {
       field.grain -= taken;
       v.carrying = 'grain';

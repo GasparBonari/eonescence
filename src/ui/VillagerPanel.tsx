@@ -5,6 +5,7 @@ import { dayOf, eventText, personalityText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
+import { RoleSection } from './RoleSection';
 
 const TRAIT_LABELS = [
   ['curiosity', 'Curiosity'],
@@ -56,7 +57,6 @@ export function VillagerPanel() {
     : home.kind === 'cottage'
       ? 'Lives in a cottage.'
       : `Lives in a tent${home.condition < TORN_TENT ? ', torn by storms' : home.condition < 1 ? ', a little worn' : ''}.`;
-  const granaryText = detail?.granaryMember ? ' Helped with the granary, so may eat from it.' : '';
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
 
@@ -111,14 +111,10 @@ export function VillagerPanel() {
               <Need label="Energy" value={detail.energy} />
               <Need label="Health" value={detail.health} />
               <Need label="Warmth" value={detail.warmth} />
-              {(homeText || granaryText) && (
-                <p className="fine-print home-line">
-                  {homeText}
-                  {granaryText}
-                </p>
-              )}
+              {homeText && <p className="fine-print home-line">{homeText}</p>}
             </section>
           )}
+          <RoleSection info={info} detail={detail} />
           {detail.alive && <ActivityPlan name={info.name} detail={detail} tick={tick} />}
           <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
           <section aria-label="Recent events">

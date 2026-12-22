@@ -33,17 +33,9 @@ export {
   type ExperimentScenario,
 } from './branches';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
-export {
-  isWalking,
-  regionAt,
-  currentCell,
-  knownColours,
-  validActions,
-  sense,
-  knowsFood,
-  isGranaryMember,
-} from './villager';
+export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
 export { known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
+export { abilityFor, canDo, roleFit, roleFor, ROLE_WORK } from './skills';
 export { homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
 export { warmthLossPerDay } from './weather';
 export { choiceReward, hungerBand, hungerCost, networkValues, valueParts } from './learning';

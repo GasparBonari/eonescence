@@ -85,6 +85,13 @@ export function WorldCard() {
         </span>
         {lost > 0 && <span className="muted">{lost} lost</span>}
       </p>
+      <p className="stat-row" data-testid="roles">
+        <span className="muted">
+          {stats.roles.builder} {stats.roles.builder === 1 ? 'builder' : 'builders'} · {stats.roles.farmer}{' '}
+          {stats.roles.farmer === 1 ? 'farmer' : 'farmers'} · {stats.roles.forager}{' '}
+          {stats.roles.forager === 1 ? 'forager' : 'foragers'}
+        </span>
+      </p>
       <p className="stat-row" data-testid="food">
         <span className="stat">
           <span className="dot amber" aria-hidden="true" /> {food.amber} amber
@@ -105,10 +112,7 @@ export function WorldCard() {
             ? `Granary: ${stats.granary.grain} of ${stats.granary.capacity} grain`
             : `Granary: ${stats.granary.wood} of ${stats.granary.woodNeeded} logs`}
         </span>
-        <span className="muted fields-ripe">
-          {stats.granary.members > 0 && `${stats.granary.members} who helped may eat from it · `}
-          {stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields
-        </span>
+        <span className="muted fields-ripe">{stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields</span>
       </p>
       <p className={drought ? 'weather drought' : 'weather'} data-testid="weather">
         {challenge

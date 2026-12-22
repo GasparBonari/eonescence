@@ -26,6 +26,7 @@ import {
   type ValueParts,
   type ValueTable,
   type VillagerEvent,
+  type VillagerRole,
 } from '../sim';
 import type { PatchInfo, VillagerDetail } from '../worker/protocol';
 
@@ -65,6 +66,8 @@ export function taskText(v: VillagerDetail, patches: PatchInfo[], terrain: Terra
       return task.resting ? 'Resting' : 'Walking home to rest';
     case 'wander':
       return `Strolling ${placePhrase(terrain, task.destination)}`;
+    case 'scout':
+      return `Scouting for food ${placePhrase(terrain, task.destination)}`;
     case 'chop':
       return task.untilTick === null
         ? `Walking to cut wood ${placePhrase(terrain, task.destination)}`
@@ -111,6 +114,10 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
       return `Died of ${e.cause}`;
     case 'sawIll':
       return `Saw ${nameOf(e.neighbourId)} fall ill after eating ${foodName(e.food)} ${where}`;
+    case 'told':
+      return e.empty
+        ? `Heard from ${nameOf(e.neighbourId)} that ${e.food === 'granary' ? 'the granary is empty' : `the ${foodName(e.food)} ${where} are gone`}`
+        : `Heard from ${nameOf(e.neighbourId)} that ${e.food === 'granary' ? 'the granary has grain' : e.food === 'drop' ? `there is a food drop ${where}` : `there are ${foodName(e.food)} ${where}`}`;
     case 'delivered':
       return e.item === 'wood'
         ? `Brought ${plural(e.count, 'log', 'logs')} to ${e.to === 'cottage' ? 'a cottage plot' : 'the granary'}`
@@ -133,6 +140,21 @@ export function eventText(e: VillagerEvent, nameOf: (id: number) => string = () 
       return 'The storm tore its tent';
   }
 }
+
+// ── Roles ───────────────────────────────────────────────────────────────────
+
+export const ROLE_NAMES: Record<VillagerRole, string> = { builder: 'Builder', farmer: 'Farmer', forager: 'Forager' };
+/** The traits that make a role (roleFit), and the work only it can do (ROLE_WORK). */
+export const ROLE_TRAITS: Record<VillagerRole, string> = {
+  builder: 'strength and stamina',
+  farmer: 'sociability and little need for rest',
+  forager: 'curiosity and intelligence',
+};
+export const ROLE_JOBS: Record<VillagerRole, string> = {
+  builder: 'cut wood and build',
+  farmer: 'harvest grain for the granary',
+  forager: 'scout for food and tell others which bushes are empty or full',
+};
 
 // ── Learning ────────────────────────────────────────────────────────────────
 

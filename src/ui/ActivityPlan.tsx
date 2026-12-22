@@ -18,6 +18,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   buildCottage: 'Build a cottage',
   buildGranary: 'Build the granary',
   harvest: 'Harvest grain',
+  scout: 'Scout for food',
   mend: 'Mend the tent',
 };
 

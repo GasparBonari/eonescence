@@ -1,5 +1,7 @@
 /** Typed messages between the main thread and the simulation worker. */
 import type {
+  Skills,
+  VillagerRole,
   BerryColour,
   BranchSample,
   ChallengeState,
@@ -62,6 +64,7 @@ export interface VillagerInfo {
   clothing: number;
   hair: number;
   traits: Traits;
+  role: VillagerRole;
   /** Added by the player (Create a villager). */
   created: boolean;
 }
@@ -98,8 +101,10 @@ export interface VillagerDetail {
   /** Its home, and whether the weather reaches it where it is now. */
   home: { kind: 'tent' | 'cottage'; condition: number } | null;
   place: Place;
-  /** It helped build or stock the granary, so it may eat from it. */
-  granaryMember: boolean;
+  /** What practice made it better at, how it has spent its life so far (ticks), and the news a forager has passed on. */
+  skills: Skills;
+  timeSpent: Record<ActivityKind, number>;
+  news: { told: number; helped: number };
   /** What it is doing and why: its last choice (with the plan for each option) and what it has learned. */
   mind: {
     current: ActivityKind | null;

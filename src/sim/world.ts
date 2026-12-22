@@ -22,6 +22,7 @@ import { createChallenge } from './challenge';
 import { createLearning } from './learning';
 import { createMind } from './activity';
 import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
+import { createSkills, createTimeSpent, roleFor } from './skills';
 import { createSky } from './weather';
 import {
   Region,
@@ -51,6 +52,12 @@ export interface WorldOptions {
   learner?: Learner;
   /** Villagers cut wood, build and stock the granary. Always on in the app; false only for headless comparisons. */
   building?: boolean;
+  /** Practice makes villagers better at work. Always on in the app; false only for headless comparisons. */
+  skills?: boolean;
+  /** Each role can only do its own work. Always on in the app; false only for headless comparisons. */
+  dividedWork?: boolean;
+  /** Foragers tell neighbours what they know about food. Always on in the app; false only for headless comparisons. */
+  news?: boolean;
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
   activityPolicy?: ActivityPolicy;
   /** Start The Long Dry instead of the sandbox. */
@@ -107,12 +114,14 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
       builtTick: null,
       stored: 0,
       eaten: 0,
-      members: [],
     },
     fields: terrain.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
     homes,
     plots: createPlots(terrain),
     building: options.building ?? true,
+    skills: options.skills ?? true,
+    dividedWork: options.dividedWork ?? true,
+    news: options.news ?? true,
     streams: { claims: deriveRng(seed, 'claims'), sky },
   };
 }
@@ -200,19 +209,23 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
     const memory: Memory[] = known
       .slice(0, MEMORY_SIZE)
       .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: 0 }));
+    const clothing = nextInt(gen, CLOTHING_COLOURS);
+    const hair = nextInt(gen, HAIR_COLOURS);
+    const own: Traits = {
+      curiosity: nextRange(gen, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+      stamina: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+      sociability: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+      restfulness: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+      strength: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+      intelligence: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+    };
     villagers.push({
       id,
       name: VILLAGER_NAMES[id] ?? `Villager ${id + 1}`,
-      clothing: nextInt(gen, CLOTHING_COLOURS),
-      hair: nextInt(gen, HAIR_COLOURS),
-      traits: {
-        curiosity: nextRange(gen, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
-        stamina: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
-        sociability: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
-        restfulness: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
-        strength: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
-        intelligence: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
-      },
+      clothing,
+      hair,
+      traits: own,
+      role: roleFor(own),
       created: false,
       home,
       x: cellX(start),
@@ -234,6 +247,8 @@ function createVillagers(seed: string, terrain: Terrain, patches: FoodPatch[], g
       healthLost: 0,
       learning: createLearning(seed, id),
       mind: createMind(seed, id),
+      skills: createSkills(),
+      timeSpent: createTimeSpent(),
       rng: deriveRng(seed, `agent/${id}`),
     });
   }
@@ -272,6 +287,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     clothing: looks?.clothing ?? id % CLOTHING_COLOURS,
     hair: looks?.hair ?? id % HAIR_COLOURS,
     traits: { ...traits },
+    role: roleFor(traits),
     created: true,
     home,
     x: cellX(start),
@@ -293,6 +309,8 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     healthLost: 0,
     learning: createLearning(world.seed, id),
     mind: createMind(world.seed, id, world.tick),
+    skills: createSkills(),
+    timeSpent: createTimeSpent(),
     rng: deriveRng(world.seed, `agent/${id}`),
   };
   world.villagers.push(villager);

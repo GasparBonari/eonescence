@@ -12,6 +12,8 @@ import {
   NETWORK_LEARNING_RATE,
   NETWORK_SOCIAL_LEARNING_RATE,
   SEEN_WEIGHT,
+  SKILL_BONUS,
+  SKILL_RATE,
   SENSES,
   SOCIAL_NOTICE_RADIUS,
   RANDOM_TRY_CHANCE,
@@ -131,9 +133,9 @@ export function HowItLearns() {
             Both rates are multiplied by the villager&apos;s intelligence.
           </p>
           <p>
-            A food drop a villager knows about is always taken. Only villagers who helped build or stock the granary may
-            eat from it, once hungry ({GRANARY_OPEN_HUNGER}+) and when they last saw grain in it; grain is learned from
-            like any meal, but neighbours do not watch it being eaten.
+            A food drop a villager knows about is always taken. Anyone may eat from the granary, once hungry (
+            {GRANARY_OPEN_HUNGER}+) and when they last saw or heard of grain in it; grain is learned from like any meal,
+            but neighbours do not watch it being eaten.
           </p>
         </section>
 
@@ -151,12 +153,25 @@ export function HowItLearns() {
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
             thing it could do, it predicts its hunger, tiredness and health a day ahead, and adds what the work pays
             later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS} days;
-            a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared among those
-            who helped). Work for others counts by its sociability, and its strength sets how much it brings a trip. It
-            does what comes out best. When it has finished something, {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it
-            tries something at random, and something it has never done counts a little higher; in the middle of a trip
-            it only weighs what is left of it. What a building is for is known; what it is worth is learned. The
-            villager panel shows the plan behind each choice and the facts behind the plan.
+            a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared by the whole
+            village and worth less as the granary fills). Work for others counts by its sociability, and its strength
+            sets how much it brings a trip. It does what comes out best. When it has finished something,{' '}
+            {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something at random, and something it has never
+            done counts a little higher; in the middle of a trip it only weighs what is left of it, and with a load in
+            hand it delivers first unless the weather or an instinct interrupts. What a building is for is known; what
+            it is worth is learned. The villager panel shows the plan behind each choice and the facts behind the plan.
+          </p>
+          <p>
+            Practice makes a villager better: each load of wood or grain it delivers closes {share(SKILL_RATE)} of the
+            way left to a full skill, times its intelligence, and a full skill makes it work as if {1 + SKILL_BONUS}× as
+            strong. Its plan counts its own loads, so it comes to value its work more.
+          </p>
+          <p>
+            Each villager has a role for life, set by its traits, not learned: builders (strength and stamina) cut wood
+            and build, farmers (sociability and little need for rest) harvest, and foragers (curiosity and intelligence)
+            scout for food and tell awake neighbours which bushes they know are empty or full again, or where food is if
+            they know of none. Nobody can do another role&apos;s work. <em>When</em> to do its own is still its choice,
+            from its plan. Everyone finds its own food, rests, shelters and mends its own tent.
           </p>
           <p>
             Instincts, labelled as such: a starving villager (hunger {INSTINCT_HUNGER}+) looks for food and an exhausted
@@ -219,6 +234,12 @@ export function HowItLearns() {
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
               {share(S.drought.hardyShareLow)} of food choices when less hungry and {share(S.drought.hardyShareHigh)}{' '}
               when very hungry; the rest of the time they kept looking.
+            </li>
+            <li data-testid="roles-result">
+              <strong>Roles</strong>: {one(S.roles.alive)} of 50 survived with work divided by role,{' '}
+              {one(S.roles.aliveEveryone)} when everyone could do everything, and {one(S.roles.aliveSilent)} when
+              foragers told nobody what they knew. Of builders {share(S.roles.survived.builder)} survived, of farmers{' '}
+              {share(S.roles.survived.farmer)} and of foragers {share(S.roles.survived.forager)}.
             </li>
             <li data-testid="activity-result">
               <strong>What to do</strong>, with storms and cold spells: villagers planning from learned facts kept{' '}

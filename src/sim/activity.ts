@@ -70,6 +70,7 @@ import { cellAt, cellDistance } from './grid';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
 import { hungerCost } from './learning';
 import { deriveRng, nextFloat, nextInt } from './rng';
+import { abilityFor, canDo } from './skills';
 import {
   WORK_KINDS,
   type ActivityChoice,
@@ -87,10 +88,10 @@ import {
   type World,
 } from './types';
 
-/** How much a villager of this strength carries a trip: logs, or portions of grain. */
-export function loadOf(strength: number, item: Carried): number {
-  if (item === 'wood') return strength >= TWO_LOG_STRENGTH ? 2 : 1;
-  return Math.round(HARVEST_BASKET * strength);
+/** How much a villager with this ability (strength, times skill: abilityFor) carries a trip: logs, or portions of grain. */
+export function loadOf(ability: number, item: Carried): number {
+  if (item === 'wood') return ability >= TWO_LOG_STRENGTH ? 2 : 1;
+  return Math.round(HARVEST_BASKET * ability);
 }
 
 /** How much what a villager sees happen to a neighbour counts among its facts. */
@@ -110,7 +111,8 @@ export function createBeliefs(tick: number): Beliefs {
     hungerPerTick: fact(),
     restPerTick: fact(),
     activePerTick: fact(),
-    workTicks: { buildCottage: fact(), buildGranary: fact(), harvest: fact(), mend: fact() },
+    workTicks: { buildCottage: fact(), buildGranary: fact(), harvest: fact(), scout: fact(), mend: fact() },
+    helpedPerScout: fact(),
     harm: { cold: places(), storm: places() },
     sky: { since: tick, storms: 0, coldSpells: 0, clouds: 0, cloudsThenStorm: 0 },
   };
@@ -128,6 +130,9 @@ export function createMind(seed: string, id: number, tick = 0): Mind {
     instincts: 0,
     skySeen: 'clear',
     interrupted: false,
+    helpedSinceScout: 0,
+    helped: 0,
+    newsTold: 0,
     tried: [],
   };
 }
@@ -211,6 +216,10 @@ function finishActivity(world: World, v: Villager, finished: boolean): void {
     forWatchers(world, v, (n) => learnMeal(n.mind.beliefs, seenWeight(n)));
   } else if ((WORK_KINDS as readonly string[]).includes(started.kind) && !started.loaded) {
     observe(v.mind.beliefs.workTicks[started.kind as WorkKind], ticks);
+    if (started.kind === 'scout') {
+      observe(v.mind.beliefs.helpedPerScout, v.mind.helpedSinceScout);
+      v.mind.helpedSinceScout = 0;
+    }
   }
 }
 
@@ -304,13 +313,12 @@ function care(v: Villager): number {
 
 /**
  * Points one portion of stored grain is worth to this villager: hunger
- * relieved when food runs short, shared among the granary's members (which it
- * becomes by delivering), the others' share counted by how much it cares.
+ * relieved when food runs short. The granary feeds everyone, so its own share
+ * is one in as many as live here, and the others' counts by how much it cares.
  */
 function grainWorth(world: World, v: Villager): number {
-  const members = world.granary.members;
-  let n = members.includes(v.id) ? 0 : 1;
-  for (const id of members) if (world.villagers[id]?.alive) n += 1;
+  let n = 0;
+  for (const x of world.villagers) if (x.alive) n += 1;
   const shortage = known(v.mind.beliefs.foodShortage);
   // Hunger costs 0.2–1 point a point; grain is eaten by the hungry, so about halfway.
   return GRAIN_HUNGER_RELIEF * 0.5 * shortage * ((1 + care(v) * (n - 1)) / n);
@@ -420,7 +428,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   // Longer-term payoffs.
   let later = 0;
   // What a trip brings: what it already carries, or its usual load.
-  const load = (item: Carried) => (v.carrying === item ? v.carryCount : loadOf(v.traits.strength, item));
+  const load = (item: Carried) =>
+    v.carrying === item ? v.carryCount : loadOf(abilityFor(v, item === 'wood' ? 'building' : 'farming'), item);
   if (kind === 'buildCottage') {
     const self = home?.kind === 'tent' ? 1 : 0;
     // A cottage stands for good: what it spares counts over BUILDING_HORIZON_DAYS.
@@ -437,7 +446,17 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   } else if (kind === 'buildGranary') {
     later = (grainWorth(world, v) * GRANARY_CAPACITY * load('wood')) / GRANARY_WOOD;
   } else if (kind === 'harvest') {
-    later = grainWorth(world, v) * load('grain');
+    // The fuller the granary, the less another portion is likely to be eaten.
+    const site = world.patches[world.granary.patchId];
+    const room = site ? 1 - site.portions / site.capacity : 0;
+    later = grainWorth(world, v) * load('grain') * room;
+  } else if (kind === 'scout') {
+    // Knowing where food is saves a trip that comes to nothing. For itself, one more site matters less the more it
+    // knows; for others, it counts those it saved from such a trip.
+    let sites = 0;
+    for (const m of v.memory) if (m.portionsSeen > 0) sites += 1;
+    const trip = known(b.foodShortage) * known(b.mealRelief) * 0.5;
+    later = trip * (1 / (1 + sites) + care(v) * known(b.helpedPerScout));
   }
   return { needs, later };
 }
@@ -453,6 +472,15 @@ export function planValues(
 }
 
 // ── Options ─────────────────────────────────────────────────────────────────
+
+/** Ripe grain in a field that nobody else is already on the way to reap. */
+export function freeGrain(world: World, field: number, v: Villager): number {
+  let grain = world.fields[field]?.grain ?? 0;
+  for (const o of world.villagers)
+    if (o.alive && o.id !== v.id && o.task.kind === 'harvest' && o.task.field === field)
+      grain -= loadOf(abilityFor(o, 'farming'), 'grain');
+  return grain;
+}
 
 /** The granary has room for grain. */
 function harvestPossible(world: World): boolean {
@@ -476,11 +504,16 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (v.hunger >= SATED_HUNGER) valid.push('eat');
   if (v.energy < RESTED_ENERGY) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
+  if (canDo(world, v, 'scout')) valid.push('scout');
   if (world.building) {
     const canCut = v.carrying === 'wood' || world.terrain.woodcuts.length > 0;
-    if (canCut && nextPlot(world) !== null) valid.push('buildCottage');
-    if (canCut && !world.granary.built) valid.push('buildGranary');
-    if (harvestPossible(world) && (v.carrying === 'grain' || world.fields.some((f) => f.grain >= 1)))
+    if (canCut && canDo(world, v, 'buildCottage') && nextPlot(world) !== null) valid.push('buildCottage');
+    if (canCut && canDo(world, v, 'buildGranary') && !world.granary.built) valid.push('buildGranary');
+    if (
+      canDo(world, v, 'harvest') &&
+      harvestPossible(world) &&
+      (v.carrying === 'grain' || world.fields.some((_, i) => freeGrain(world, i, v) >= 1))
+    )
       valid.push('harvest');
   }
   const home = homeOf(world, v);
@@ -498,6 +531,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   buildCottage: 'work',
   buildGranary: 'work',
   harvest: 'work',
+  scout: 'work',
   mend: 'work',
 };
 
@@ -506,7 +540,7 @@ function ruleJob(v: Villager, valid: readonly ActivityKind[]): ActivityKind | nu
   if (v.carrying === 'wood')
     return valid.includes('buildGranary') ? 'buildGranary' : valid.includes('buildCottage') ? 'buildCottage' : null;
   if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
-  for (const kind of ['mend', 'buildGranary', 'harvest', 'buildCottage'] as const)
+  for (const kind of ['mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
     if (valid.includes(kind)) return kind;
   return null;
 }
@@ -561,12 +595,19 @@ function isFree(world: World, v: Villager): boolean {
 /**
  * A moment to choose: its activity is done, the sky has changed, an instinct
  * fires, it noticed something (a food drop), or a day has passed since it
- * last chose (its plan looks a day ahead). Otherwise it carries on.
+ * last chose (its plan looks a day ahead) and it has no load to deliver. Otherwise it carries on.
  */
 export function isDecisionPoint(world: World, v: Villager): boolean {
   const mind = v.mind;
   if (isFree(world, v) || mind.interrupted || world.sky.kind !== mind.skySeen) return true;
-  if (mind.lastChoice && world.tick - mind.lastChoice.tick >= PLAN_HORIZON_TICKS && v.energy > INSTINCT_ENERGY)
+  // With a load in hand it delivers first: dropping trips half-way wasted most working time (docs/DECISIONS.md).
+  const delivering = mind.current !== null && usesLoad(world, v, mind.current);
+  if (
+    !delivering &&
+    mind.lastChoice &&
+    world.tick - mind.lastChoice.tick >= PLAN_HORIZON_TICKS &&
+    v.energy > INSTINCT_ENERGY
+  )
     return true;
   if (v.hunger >= INSTINCT_HUNGER && mind.current !== 'eat') return true;
   return v.energy <= INSTINCT_ENERGY && mind.current !== 'rest' && mind.current !== 'shelter';

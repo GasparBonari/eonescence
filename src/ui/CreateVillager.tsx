@@ -20,6 +20,7 @@ import {
   VILLAGER_NAME_MAX_LENGTH,
   loadOf,
   newVillagerProblem,
+  roleFor,
   type CommandProblem,
   type Looks,
   type Traits,
@@ -27,7 +28,7 @@ import {
 import { CLOTHING, CLOTHING_NAMES, HAIR, HAIR_NAMES } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { forgetCharacter, loadCharacters, rememberCharacter, type SavedCharacter } from '../storage/characters';
-import { personalityText } from './describe';
+import { ROLE_JOBS, ROLE_NAMES, ROLE_TRAITS, personalityText } from './describe';
 
 const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 const cells = (x: number) => `${Math.round(x)} ${Math.round(x) === 1 ? 'cell' : 'cells'}`;
@@ -53,7 +54,7 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
     restfulness: `Weighs tiredness ${oneDecimal(FATIGUE_COST * traits.restfulness)} points an energy point when it plans, so it rests sooner. Others: ${range((r) => FATIGUE_COST * r)}.`,
     strength: `Cuts a load of wood in ${oneDecimal(CUT_WOOD_TICKS / TICKS_PER_DAY / traits.strength)} days and carries ${
       loadOf(traits.strength, 'wood') === 1 ? '1 log' : `${loadOf(traits.strength, 'wood')} logs`
-    } or ${loadOf(traits.strength, 'grain')} grain a trip. Others: 1 log, or 2 from strength ${TWO_LOG_STRENGTH}; ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
+    } or ${loadOf(traits.strength, 'grain')} grain a trip, before any practice. Others: 1 log, or 2 from strength ${TWO_LOG_STRENGTH}; ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
     intelligence: `Trains its food network in steps of ${twoDecimals(NETWORK_LEARNING_RATE * traits.intelligence)} after its own meals, and counts what it sees happen to neighbours ${percent(SEEN_WEIGHT * traits.intelligence)} as much as what happens to itself. It starts out knowing no more than anyone. Others: ${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MIN)}–${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MAX)}, ${percent(SEEN_WEIGHT * GENERATED_TRAIT_MIN)}–${percent(SEEN_WEIGHT * GENERATED_TRAIT_MAX)}.`,
   };
 }
@@ -126,6 +127,7 @@ export function CreateVillager() {
   const villagers = world?.villagers ?? [];
   const added = villagers.filter((v) => v.created).length;
   const effects = traitEffects(traits);
+  const role = roleFor(traits);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -205,7 +207,10 @@ export function CreateVillager() {
                 <li key={c.name}>
                   <LooksBadge looks={c.looks} />
                   <span className="saved-name">
-                    <strong>{c.name}</strong> <span className="muted">{personalityText(c.traits)}</span>
+                    <strong>{c.name}</strong>{' '}
+                    <span className="muted">
+                      {ROLE_NAMES[roleFor(c.traits)]}. {personalityText(c.traits)}
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -254,6 +259,11 @@ export function CreateVillager() {
         </label>
 
         <LooksPicker looks={looks} onChange={setLooks} />
+
+        <p data-testid="new-role" aria-live="polite">
+          Role: <strong>{ROLE_NAMES[role]}</strong>, from {ROLE_TRAITS[role]}. Only a {role} can {ROLE_JOBS[role]}.{' '}
+          <span className="muted">Its traits below decide this.</span>
+        </p>
 
         {TRAITS.map(({ key, label }) => (
           <div className="trait" key={key}>

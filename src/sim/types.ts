@@ -110,6 +110,8 @@ export const CARRY_CODE_STEP = 8;
 export type Task =
   | { kind: 'idle'; untilTick: number }
   | { kind: 'wander'; destination: number }
+  /** A forager walking somewhere to see what food is there. */
+  | { kind: 'scout'; destination: number }
   /** `secondHelping`: still hungry after a portion, so claiming another from the same food. */
   | { kind: 'forage'; patchId: number; destination: number; secondHelping: boolean }
   /** A search for food that gives up at `giveUpTick`. */
@@ -154,6 +156,8 @@ export type VillagerEvent =
   | { tick: number; kind: 'starving' }
   | { tick: number; kind: 'joined'; region: RegionId }
   | { tick: number; kind: 'sawIll'; neighbourId: number; food: BerryColour; region: RegionId }
+  /** A forager told it that a food site has food, or that one it counted on is empty. */
+  | { tick: number; kind: 'told'; neighbourId: number; food: PatchKind; region: RegionId; empty: boolean }
   | { tick: number; kind: 'died'; cause: DeathCause }
   /** Consecutive deliveries of the same thing are counted in one event. */
   | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' }
@@ -200,6 +204,15 @@ export const TRAIT_KEYS: readonly (keyof Traits)[] = [
   'intelligence',
 ];
 
+/** Work a villager gets better at by doing it. building: cutting and carrying wood. farming: reaping and carrying grain. */
+export const SKILLS = ['building', 'farming'] as const;
+export type Skill = (typeof SKILLS)[number];
+/** level: 0 (no practice) to 1. loads: how many it has delivered. */
+export type Skills = Record<Skill, { level: number; loads: number }>;
+/** Set for life by a villager's traits (roleFor): which work it can do (ROLE_WORK). */
+export const ROLES = ['builder', 'farmer', 'forager'] as const;
+export type VillagerRole = (typeof ROLES)[number];
+
 export interface Villager {
   /** Stable for the life of the world; also the index into snapshot buffers. */
   readonly id: number;
@@ -208,6 +221,7 @@ export interface Villager {
   readonly clothing: number;
   readonly hair: number;
   readonly traits: Traits;
+  readonly role: VillagerRole;
   /** Added by the player (Create a villager) rather than generated with the world. */
   readonly created: boolean;
   /** Index into World.homes: a tent at first, a cottage once it moves into one. */
@@ -237,6 +251,10 @@ export interface Villager {
   learning: Learning;
   /** Choosing what to do, and learning it (activity.ts). */
   mind: Mind;
+  /** What it has become better at (skills.ts). */
+  skills: Skills;
+  /** Ticks of its life spent on each activity, walking there included. Decisions never read it; roles do. */
+  timeSpent: Record<ActivityKind, number>;
   /** This villager's own random stream. */
   rng: RngState;
 }
@@ -368,11 +386,12 @@ export const ACTIVITIES = [
   'buildCottage',
   'buildGranary',
   'harvest',
+  'scout',
   'mend',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
-export type WorkKind = 'buildCottage' | 'buildGranary' | 'harvest' | 'mend';
-export const WORK_KINDS: readonly WorkKind[] = ['buildCottage', 'buildGranary', 'harvest', 'mend'];
+export type WorkKind = 'buildCottage' | 'buildGranary' | 'harvest' | 'scout' | 'mend';
+export const WORK_KINDS: readonly WorkKind[] = ['buildCottage', 'buildGranary', 'harvest', 'scout', 'mend'];
 
 /**
  * How villagers choose activities. The app always uses 'learning'; 'random'
@@ -409,6 +428,8 @@ export interface Beliefs {
   activePerTick: Fact;
   /** How long one round of each kind of work takes. Own. */
   workTicks: Record<WorkKind, Fact>;
+  /** Foragers: neighbours saved a trip for nothing, per scouting trip. Own. */
+  helpedPerScout: Fact;
   /** Health lost per day of cold spell or storm, by where it was spent. Own and seen. */
   harm: Record<'cold' | 'storm', Record<Place, Fact>>;
   /** What it has seen of the sky since it arrived. */
@@ -457,6 +478,11 @@ export interface Mind {
   skySeen: Sky;
   /** Something it noticed (a food drop) makes it choose again at its next decision. */
   interrupted: boolean;
+  /** Neighbours it saved a trip for nothing (on their way to an empty bush, or knowing of no food): since its last scouting trip ended, and in its whole life. */
+  helpedSinceScout: number;
+  helped: number;
+  /** Times it told a neighbour something new about food. */
+  newsTold: number;
   /** Activities it has done at least once. */
   tried: ActivityKind[];
 }
@@ -526,8 +552,6 @@ export interface GranaryState {
   /** Portions of grain stored and eaten over the world's life. */
   stored: number;
   eaten: number;
-  /** Who may eat from it: villagers who delivered wood or grain to it, by id ascending. */
-  members: number[];
 }
 
 /** Grain ripening in one field (same order as Terrain.fields). */
@@ -574,6 +598,12 @@ export interface World {
   plots: PlotState[];
   /** Villagers cut wood, build and stock the granary. Always on in the app; off only in headless comparisons. */
   readonly building: boolean;
+  /** Practice makes villagers better at work. Always true in the app; false only for headless comparisons. */
+  readonly skills: boolean;
+  /** Each role can only do its own work. Always true in the app; false only for headless comparisons. */
+  readonly dividedWork: boolean;
+  /** Foragers pass on news about food. Always true in the app; false only for headless comparisons. */
+  readonly news: boolean;
   streams: {
     /** Seeded order for resolving competing claims on food. */
     claims: RngState;
