@@ -71,7 +71,7 @@ Goals for where the project goes next. Each one says what exists today and what 
 - The elders report's 20 worlds no longer show elders helping (32.5 against 33.8 after one winter, 27.0 against 27.9 after two); 40 fresh worlds do (34.1 against 33.2, 29.3 against 26.7).
 - The Long Dry is rather easy: the sensible plan wins 18 of 20 worlds.
 - Some worlds of The Long Winter can't be won by the sensible plan: 8 of 20, 2 of them already lost in autumn.
-- The village draws at 35 to 38 FPS at 1080p on the target laptop, with lows of 30 (it was 60 until the new 3D models, 044f81c); Compare worlds then falls back to one view. See the [performance report](reports/performance.md).
+- Frame rate at 1080p on the target laptop: median 60 FPS, mean 42 to 48, with other programs using 55% of the GPU. It hasn't been measured with the GPU free since the drawing got faster. See the [performance report](reports/performance.md).
 - The production bundle is over 500 kB, almost all Three.js. It loads quickly locally, so it isn't split.
 - Chart tick labels are small on phones (about 7.5 px).
 - In The Long Dry's weather, villagers who learn which food to seek survive no better than random food choosers (32.1 against 32.3, better on 10 of 20 seeds, worse on 9). Drought deaths are mostly a shortage of food. Learning can't beat that; food drops, rain and the granary can. The granary doesn't help in The Long Dry itself: learners build it after the drought has begun (about day 7) and it holds no grain when the drought starts. The win goal is 40; changing it is still open.

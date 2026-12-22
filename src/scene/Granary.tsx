@@ -114,18 +114,18 @@ export function Granary({ terrain }: { terrain: Terrain }) {
         {/* The plot, marked from the start. */}
         <mesh position-y={0.02} receiveShadow>
           <boxGeometry args={[1.9, 0.03, 1.9]} />
-          <meshStandardMaterial color={SOIL} roughness={1} onBeforeCompile={snowy} />
+          <meshLambertMaterial color={SOIL} onBeforeCompile={snowy} />
         </mesh>
         <group ref={stilts} visible={false}>
           {corners.map(([x, z]) => (
             <group key={`${x},${z}`}>
               <mesh position={[x, 0.08, z]} castShadow>
                 <cylinderGeometry args={[0.16, 0.2, 0.16, 6]} />
-                <meshStandardMaterial color={STONE} flatShading />
+                <meshLambertMaterial color={STONE} flatShading />
               </mesh>
               <mesh position={[x, 0.35, z]} castShadow>
                 <boxGeometry args={[0.12, 0.5, 0.12]} />
-                <meshStandardMaterial color={TIMBER} flatShading />
+                <meshLambertMaterial color={TIMBER} flatShading />
               </mesh>
             </group>
           ))}
@@ -133,14 +133,14 @@ export function Granary({ terrain }: { terrain: Terrain }) {
         <group ref={floor} visible={false}>
           <mesh position-y={0.63} castShadow receiveShadow>
             <boxGeometry args={[1.85, 0.08, 1.85]} />
-            <meshStandardMaterial color={WOOD} flatShading />
+            <meshLambertMaterial color={WOOD} flatShading />
           </mesh>
         </group>
         <group ref={frame} visible={false}>
           {corners.map(([x, z]) => (
             <mesh key={`${x},${z}`} position={[x * 0.95, 1.15, z * 0.95]} castShadow>
               <boxGeometry args={[0.1, 1.0, 0.1]} />
-              <meshStandardMaterial color={TIMBER} flatShading />
+              <meshLambertMaterial color={TIMBER} flatShading />
             </mesh>
           ))}
         </group>

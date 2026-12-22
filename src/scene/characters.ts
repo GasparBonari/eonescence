@@ -9,7 +9,8 @@ import {
   FloatType,
   LoopRepeat,
   MeshDepthMaterial,
-  MeshStandardMaterial,
+  MeshLambertMaterial,
+  type MeshStandardMaterial,
   RGBADepthPacking,
   RGBAFormat,
   Vector3,
@@ -69,7 +70,7 @@ export interface Clip {
 
 export interface BakedPart {
   name: PartName;
-  /** Non-indexed; positions are the first idle frame (used for bounds only). */
+  /** Indexed, corners shared between triangles; positions are the first idle frame (used for bounds only). */
   geometry: BufferGeometry;
   texture: DataTexture;
   rowsPerFrame: number;
@@ -87,14 +88,25 @@ interface Source {
   index: number;
 }
 
+/** Everything that decides where a corner goes in any pose: its position and the bones it follows. */
+function cornerValues(attributes: BufferGeometry['attributes'], v: number): number[] {
+  return ['position', 'skinIndex', 'skinWeight'].flatMap((name) => {
+    const a = attributes[name];
+    return a ? Array.from({ length: a.itemSize }, (_, c) => a.getComponent(v, c)) : [];
+  });
+}
+
 /** Samples every pose of a loaded character into per-part vertex animation textures. */
 export function bakeCharacter(gltf: GLTF): Character {
   const root = gltf.scene;
   root.updateMatrixWorld(true);
 
-  // Vertices of each part, in draw order (indexed meshes expanded).
+  // Each part's corners, and its triangles as indices into them. Corners that always move
+  // together (same place, bones and colour) are one, so the GPU works each out once.
   const sources = new Map<PartName, Source[]>();
   const colours = new Map<PartName, number[]>();
+  const triangles = new Map<PartName, number[]>();
+  const corners = new Map<string, number>();
   root.traverse((node) => {
     const mesh = node as SkinnedMesh;
     if (!mesh.isSkinnedMesh) return;
@@ -103,14 +115,24 @@ export function bakeCharacter(gltf: GLTF): Character {
     const colour = new Color(FIXED_COLOURS[material.name] ?? material.color);
     const list = sources.get(part) ?? [];
     const rgb = colours.get(part) ?? [];
-    const index = mesh.geometry.index;
+    const order = triangles.get(part) ?? [];
+    const { index, attributes } = mesh.geometry;
     const count = index ? index.count : mesh.geometry.getAttribute('position').count;
     for (let i = 0; i < count; i++) {
-      list.push({ mesh, index: index ? index.getX(i) : i });
-      rgb.push(colour.r, colour.g, colour.b);
+      const v = index ? index.getX(i) : i;
+      const key = [part, mesh.uuid, colour.getHex(), ...cornerValues(attributes, v)].join();
+      let corner = corners.get(key);
+      if (corner === undefined) {
+        corner = list.length;
+        corners.set(key, corner);
+        list.push({ mesh, index: v });
+        rgb.push(colour.r, colour.g, colour.b);
+      }
+      order.push(corner);
     }
     sources.set(part, list);
     colours.set(part, rgb);
+    triangles.set(part, order);
   });
 
   const clipsByName = new Map<ClipName, AnimationClip>();
@@ -196,7 +218,9 @@ export function bakeCharacter(gltf: GLTF): Character {
     const geometry = new BufferGeometry();
     const restPositions = rest?.get(name) ?? new Float32Array(vertices * 3);
     geometry.setAttribute('position', new BufferAttribute(restPositions.slice(), 3));
-    if (name === 'fixed') geometry.setAttribute('color', new BufferAttribute(new Float32Array(colours.get(name) ?? []), 3));
+    if (name === 'fixed')
+      geometry.setAttribute('color', new BufferAttribute(new Float32Array(colours.get(name) ?? []), 3));
+    geometry.setIndex(triangles.get(name) ?? []);
     geometry.computeBoundingSphere();
     parts.push({ name, geometry, texture, rowsPerFrame });
   }
@@ -248,10 +272,9 @@ vec3 vatPosition(float frame) {
 }
 
 /** The part's surface material and its shadow-pass twin, both animated. */
-export function partMaterials(part: BakedPart): { surface: MeshStandardMaterial; depth: MeshDepthMaterial } {
-  const surface = new MeshStandardMaterial({
+export function partMaterials(part: BakedPart): { surface: MeshLambertMaterial; depth: MeshDepthMaterial } {
+  const surface = new MeshLambertMaterial({
     flatShading: true,
-    roughness: 0.8,
     vertexColors: part.name === 'fixed',
   });
   surface.onBeforeCompile = animate(part);

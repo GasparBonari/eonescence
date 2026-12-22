@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { BufferAttribute, BufferGeometry, Color, type Mesh, type MeshStandardMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, type Mesh, type MeshLambertMaterial } from 'three';
 import { Cell, GRID_SIZE, MAP_HALF_SIZE, cellIndex, inBounds, nextFloat, type Terrain as TerrainData } from '../sim';
 import { useFrames } from './frameSource';
 import { GRASS, GRASS_DARK, GRASS_DRY, PATH, PATH_DRY, RIVERBED_DRY, RIVERBED_WET, SOIL } from './palette';
@@ -9,6 +9,8 @@ import { decorRng } from './util';
 
 const BED_DEPTH = -0.45;
 const OUTER = 200;
+/** The ground is drawn after everything solid on it, so the GPU skips the ground that is hidden. */
+const DRAW_LAST = 1;
 const H = MAP_HALF_SIZE;
 /** Centre x, centre z, width and depth of the four strips around the map. */
 const SKIRT: [number, number, number, number][] = [
@@ -80,7 +82,7 @@ function snowShare(type: number): number {
 export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string }) {
   const frames = useFrames();
   const meshRef = useRef<Mesh>(null);
-  const skirtMaterials = useRef<Record<string, MeshStandardMaterial | null>>({});
+  const skirtMaterials = useRef<Record<string, MeshLambertMaterial | null>>({});
   const applied = useRef(-1);
   const appliedSeason = useRef('');
 
@@ -156,19 +158,24 @@ export function Terrain({ terrain, seed }: { terrain: TerrainData; seed: string 
 
   return (
     <group>
-      <mesh ref={meshRef} geometry={geometry} receiveShadow>
-        <meshStandardMaterial vertexColors flatShading roughness={1} />
+      <mesh ref={meshRef} geometry={geometry} renderOrder={DRAW_LAST} receiveShadow>
+        <meshLambertMaterial vertexColors flatShading />
       </mesh>
       {/* Land beyond the map, framing it on four sides so the river stays visible. */}
       {SKIRT.map(([x, z, w, d]) => (
-        <mesh key={`${x},${z}`} rotation-x={-Math.PI / 2} position={[x, -0.02, z]} receiveShadow>
+        <mesh
+          key={`${x},${z}`}
+          rotation-x={-Math.PI / 2}
+          position={[x, -0.02, z]}
+          renderOrder={DRAW_LAST}
+          receiveShadow
+        >
           <planeGeometry args={[w, d]} />
-          <meshStandardMaterial
+          <meshLambertMaterial
             ref={(m) => {
               skirtMaterials.current[`${x},${z}`] = m;
             }}
             color={GRASS_DARK}
-            roughness={1}
             onBeforeCompile={snowy}
           />
         </mesh>

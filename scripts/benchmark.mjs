@@ -14,7 +14,7 @@
 /* global requestAnimationFrame, document -- used inside page.evaluate, which runs in the browser */
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { resolve } from 'node:path';
 
@@ -27,6 +27,8 @@ const PORT = 4175;
 const URL = `http://localhost:${PORT}/?seed=riverbend`;
 const VIEWPORT = { width: 1920, height: 1080 };
 const TICKS_PER_SECOND = 10;
+/** Other programs using more of the GPU than this (percent) make the numbers too low. */
+const BUSY_GPU = 10;
 const OUT = resolve('docs/reports/performance.md');
 
 function cpuModel() {
@@ -39,6 +41,46 @@ function cpuModel() {
     // Not Linux: fall through.
   }
   return os.cpus()[0]?.model ?? 'unknown';
+}
+
+/** GPU render time used so far by each program, in ns, from the Linux kernel's per-client counters. */
+function gpuTimes() {
+  const times = new Map();
+  const read = (path) => {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return ''; // Gone, or another user's.
+    }
+  };
+  for (const pid of readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
+    let files;
+    try {
+      files = readdirSync(`/proc/${pid}/fdinfo`);
+    } catch {
+      continue;
+    }
+    for (const file of files) {
+      const info = read(`/proc/${pid}/fdinfo/${file}`);
+      const client = info.match(/drm-client-id:\s*(\d+)/)?.[1];
+      const ns = info.match(/drm-engine-render:\s*(\d+)/)?.[1];
+      if (client && ns) times.set(client, Number(ns));
+    }
+  }
+  return times;
+}
+
+/** Share of the GPU other programs use, in percent, measured before the benchmark's browser opens. Null where unknown. */
+async function gpuUsedByOthers() {
+  if (os.platform() !== 'linux') return null;
+  const seconds = 5;
+  const before = gpuTimes();
+  await new Promise((done) => setTimeout(done, seconds * 1000));
+  const after = gpuTimes();
+  if (after.size === 0) return null;
+  let ns = 0;
+  for (const [client, t] of after) ns += Math.max(0, t - (before.get(client) ?? t));
+  return ns / 1e7 / seconds;
 }
 
 async function waitForServer() {
@@ -113,8 +155,12 @@ const server = spawn(
 const results = [];
 let gpu = 'unknown';
 let browserVersion;
+let othersGpu;
 try {
   await waitForServer();
+  othersGpu = await gpuUsedByOthers();
+  if (othersGpu > BUSY_GPU)
+    console.warn(`Other programs are using ${othersGpu.toFixed(0)}% of the GPU: these numbers will be too low.`);
   const browser = await chromium.launch({
     channel: process.env.PLAYWRIGHT_CHANNEL ?? 'chrome',
     headless: !headed,
@@ -182,6 +228,11 @@ const lines = [
   '',
   `- CPU: ${cpuModel()}, ${os.cpus().length} threads, ${Math.round(os.totalmem() / 2 ** 30)} GB RAM`,
   `- GPU (WebGL renderer): ${gpu}`,
+  `- GPU used by other programs just before the run: ${
+    othersGpu === null
+      ? 'unknown'
+      : `${othersGpu.toFixed(0)}%${othersGpu > BUSY_GPU ? ' — **the numbers below are too low; close the other programs and rerun**' : ''}`
+  }`,
   `- OS: ${os.type()} ${os.release()}`,
   `- Browser: Chrome ${browserVersion}, ${headed ? 'visible window' : 'headless'} with GPU acceleration`,
   `- Resolution: ${VIEWPORT.width}×${VIEWPORT.height}, device pixel ratio 1`,

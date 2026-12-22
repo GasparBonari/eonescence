@@ -125,7 +125,7 @@ export function Food() {
       <KitInstances model="bush" matrices={bushes} recolour={{ Green: BUSH }} receiveShadow />
       <instancedMesh ref={portionsMesh} args={[undefined, undefined, MAX_SLOTS]} castShadow frustumCulled={false}>
         <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial flatShading roughness={0.5} />
+        <meshLambertMaterial flatShading />
       </instancedMesh>
       <KitInstances
         model="crate"

@@ -91,12 +91,12 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
       <group position={[x, 0, z]}>
         <mesh position-y={0.02} receiveShadow>
           <cylinderGeometry args={[0.42, 0.46, 0.03, 10]} />
-          <meshStandardMaterial color={SOIL} roughness={1} />
+          <meshLambertMaterial color={SOIL} />
         </mesh>
         {STONES.map((a) => (
           <mesh key={a} position={[Math.cos(a) * 0.44, 0.06, Math.sin(a) * 0.44]} rotation-y={a * 2} castShadow>
             <icosahedronGeometry args={[0.11, 0]} />
-            <meshStandardMaterial color={STONE} flatShading onBeforeCompile={snowy} />
+            <meshLambertMaterial color={STONE} flatShading onBeforeCompile={snowy} />
           </mesh>
         ))}
         <group ref={flames} visible={false}>

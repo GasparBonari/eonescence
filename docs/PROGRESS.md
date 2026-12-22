@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-22 · Session 34: faster drawing ✅
+
+**Done** (details in DECISIONS.md; no change to the brief or the engine)
+
+- Models and villagers share corners between triangles, the ground is drawn last, shadows are redrawn every second frame, and materials are Lambert except the water.
+- `npm run bench` notes how much of the GPU other programs were using, and warns above 10%.
+
+**Verified**
+
+- GPU time per frame, old and new builds in turn: village 12.7 → 7.2 ms, side by side 17.9 → 8.0 ms.
+- `npm run bench`, with other programs using 55% of the GPU: median 60 FPS in all three scenarios (30 before), mean 48, 48 and 42 (38, 35 and 38 before), and Compare worlds stays side by side. The report still says "below the 30 FPS target": the 95th-percentile frame is 33.4 ms and the limit is 33.3.
+- Screenshots of the old and new builds: spring, winter with snow, and villagers up close look the same. No page errors.
+- `npm run check`: 162 unit tests.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e -- --workers=1`: 22 of 22, in 6.2m (7.8 minutes the session before).
+
+**Known issues / notes**
+
+- **The last reports were measured beside a second copy of the game.** The development server's tab was open in another window and took 67% of the GPU while this session measured. How much of the earlier drop to 35 to 38 FPS came from that isn't known.
+- Not measured yet with the GPU free: close the game's other tabs and run `npm run bench`.
+- Existing flaw, not touched: the brown soil of the house plots is partly covered by the uneven ground.
+
+**Next:** births are set aside for now. Open: making buildings pay off early, a villager's diary, a harder Long Dry.
+
 ## 2026-12-22 · Session 33: The Long Winter ✅
 
 **Done** (details in DECISIONS.md, brief revision 23, engine version still 23)

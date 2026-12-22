@@ -151,6 +151,7 @@ function createRig(character: Character, ids: number[], villagers: readonly Vill
     geometry.setAttribute('position', p.geometry.getAttribute('position'));
     const colour = p.geometry.getAttribute('color');
     if (colour) geometry.setAttribute('color', colour);
+    geometry.setIndex(p.geometry.index);
     geometry.setAttribute('vatFrame', frames);
     geometry.boundingSphere = p.geometry.boundingSphere;
     const { surface, depth } = partMaterials(p);
@@ -460,7 +461,7 @@ export function Villagers() {
           castShadow
           frustumCulled={false}
         >
-          <meshStandardMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
+          <meshLambertMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
         </instancedMesh>
       ))}
       {logKit.parts.map((p, i) => (
@@ -474,7 +475,7 @@ export function Villagers() {
           receiveShadow
           frustumCulled={false}
         >
-          <meshStandardMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
+          <meshLambertMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
         </instancedMesh>
       ))}
       {sackKit.parts.map((p, i) => (
@@ -487,7 +488,7 @@ export function Villagers() {
           castShadow
           frustumCulled={false}
         >
-          <meshStandardMaterial flatShading roughness={1} />
+          <meshLambertMaterial flatShading />
         </instancedMesh>
       ))}
     </group>

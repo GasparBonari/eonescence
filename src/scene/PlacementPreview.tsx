@@ -73,7 +73,7 @@ export function GroundInput() {
         </mesh>
         <mesh position-y={0.18}>
           <boxGeometry args={[0.7, 0.36, 0.55]} />
-          <meshStandardMaterial color={colour} transparent opacity={0.6} />
+          <meshLambertMaterial color={colour} transparent opacity={0.6} />
         </mesh>
         {/* Always mounted (see Selection.tsx): hidden rather than removed. */}
         <Html position={[0, 0.9, 0]} center portal={portal} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>

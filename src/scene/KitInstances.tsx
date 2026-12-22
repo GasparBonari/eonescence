@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, type InstancedMesh, type Matrix4, type MeshStandardMaterial } from 'three';
+import { Color, type InstancedMesh, type Matrix4, type MeshLambertMaterial } from 'three';
 import { useKit, type KitPart, type ModelName } from './kit';
 import { snowy } from './season';
 
@@ -12,7 +12,7 @@ export interface KitInstancesProps {
   /** Per-copy colours by material name, multiplied into the part's colour. */
   instanceColours?: Record<string, string[]>;
   /** Called with each part's material, e.g. to tint leaves in a drought. */
-  materialRef?: (material: string, value: MeshStandardMaterial | null) => void;
+  materialRef?: (material: string, value: MeshLambertMaterial | null) => void;
   /** Material names to leave out. */
   skip?: string[];
   castShadow?: boolean;
@@ -41,7 +41,7 @@ function PartInstances({
   matrices: Matrix4[];
   colour: string;
   instanceColours: string[] | undefined;
-  materialRef: ((material: string, value: MeshStandardMaterial | null) => void) | undefined;
+  materialRef: ((material: string, value: MeshLambertMaterial | null) => void) | undefined;
   castShadow: boolean;
   receiveShadow: boolean;
   onMesh: ((index: number, mesh: InstancedMesh) => void) | undefined;
@@ -70,11 +70,10 @@ function PartInstances({
       receiveShadow={receiveShadow}
       frustumCulled={!onMesh}
     >
-      <meshStandardMaterial
-        ref={(m: MeshStandardMaterial | null) => materialRef?.(part.material, m)}
+      <meshLambertMaterial
+        ref={(m: MeshLambertMaterial | null) => materialRef?.(part.material, m)}
         color={colour}
         flatShading
-        roughness={0.9}
         onBeforeCompile={snowy}
       />
     </instancedMesh>

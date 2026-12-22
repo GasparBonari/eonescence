@@ -2,6 +2,22 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-22 · Faster drawing (no change to the brief or the engine)
+
+Measured as GPU milliseconds per frame, which Chrome's GPU process reports, because frames per second depend on what else uses the GPU. 1920×1080, frame cap off, old and new builds in turn, three samples each.
+
+| Decision                                                                                         | Reason                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Models and villagers **share corners** between triangles.                                        | The models were stored with three corners per triangle: 72,006 in all, 17,664 once shared. With the ground drawn last: village 13.3 → 9.0 ms, side by side 17.3 → 10.3. The picture is the same but for about 600 pixels on the soil plots' edges. |
+| The ground is **drawn last** among solid things.                                                 | The GPU skips ground hidden behind trees and houses: about 0.6 ms.                                                                                                                                                                                 |
+| Shadows are redrawn **every second frame**, the two halves of an experiment on alternate frames. | 1.1 ms side by side; only 0.2 ms in the village. A villager's shadow is one frame late, which can't be seen.                                                                                                                                       |
+| **Lambert** materials instead of standard ones, except the water.                                | About 1.1 ms. The surfaces were already nearly matt. Nearly every pixel changes slightly, 0.8% of them by more than 8 of 255.                                                                                                                      |
+| The benchmark notes **how much of the GPU other programs use**.                                  | A game tab open in another window took 67% of it during these measurements, so the 35 to 38 FPS of the last reports was very likely too low.                                                                                                       |
+
+**In total:** village 12.7 → 7.2 ms (−44%), side by side 17.9 → 8.0 ms (−55%).
+
+**Tried and left out:** an opaque canvas, a smaller shadow map and the panels' effects (0.4 ms or less each). Turning antialiasing off would save about 3 ms, but edges would look jagged.
+
 ## 2026-12-22 · The Long Winter, a second challenge (brief revision 23, engine version unchanged at 23)
 
 The user's choice: a winter challenge beside The Long Dry, which stays as it is, and no births for now.

@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useMemo, useRef } from 'react';
-import { Color, type InstancedMesh, type Matrix4, type MeshStandardMaterial } from 'three';
+import { Color, type InstancedMesh, type Matrix4, type MeshLambertMaterial } from 'three';
 import { cellX, cellZ, FIELD_CAPACITY, nextFloat, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
@@ -14,7 +14,7 @@ import { decorRng, placement } from './util';
  */
 export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
   const frames = useFrames();
-  const wheatMaterial = useRef<MeshStandardMaterial>(null);
+  const wheatMaterial = useRef<MeshLambertMaterial>(null);
   const wheatMeshes = useRef<InstancedMesh[]>([]);
   const shownGrain = useRef('');
   const wheatKit = useKit('wheat');

@@ -8,7 +8,7 @@ import {
   type Group,
   type InstancedMesh,
   type Mesh,
-  type MeshStandardMaterial,
+  type MeshLambertMaterial,
 } from 'three';
 import { cellX, cellZ, COTTAGE_WOOD, TORN_TENT, type Building, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
@@ -62,7 +62,7 @@ export function Tents({ terrain }: { terrain: Terrain }) {
       mesh.visible = t.active;
       const wear = 1 - t.condition;
       mesh.scale.set(1, 1 - wear * 0.35, 1);
-      const material = mesh.material as MeshStandardMaterial;
+      const material = mesh.material as MeshLambertMaterial;
       material.color.copy(
         colour.set(t.condition < TORN_TENT ? CANVAS_TORN : CANVAS).lerp(new Color(CANVAS_TORN), wear),
       );
@@ -82,12 +82,12 @@ export function Tents({ terrain }: { terrain: Terrain }) {
             castShadow
             receiveShadow
           >
-            <meshStandardMaterial color={CANVAS} flatShading roughness={1} onBeforeCompile={snowy} />
+            <meshLambertMaterial color={CANVAS} flatShading onBeforeCompile={snowy} />
           </mesh>
           {/* The flap: a dark opening on the south face. */}
           <mesh position={[0, 0.2, 0.505]}>
             <planeGeometry args={[0.24, 0.4]} />
-            <meshStandardMaterial color={FLAP} roughness={1} />
+            <meshLambertMaterial color={FLAP} />
           </mesh>
         </group>
       ))}
@@ -202,7 +202,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
           <group key={b.cell} position={[cx, 0, cz]}>
             <mesh position-y={0.015} receiveShadow>
               <boxGeometry args={[1.9, 0.02, 1.9]} />
-              <meshStandardMaterial color={SOIL} roughness={1} onBeforeCompile={snowy} />
+              <meshLambertMaterial color={SOIL} onBeforeCompile={snowy} />
             </mesh>
             <group
               ref={(g) => {
@@ -213,7 +213,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
               {corners.map(([x, z]) => (
                 <mesh key={`${x},${z}`} position={[x, 0.5, z]} castShadow>
                   <boxGeometry args={[0.12, 1, 0.12]} />
-                  <meshStandardMaterial color={TIMBER} flatShading />
+                  <meshLambertMaterial color={TIMBER} flatShading />
                 </mesh>
               ))}
             </group>

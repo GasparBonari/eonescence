@@ -36,12 +36,7 @@ function useMillParts() {
 function Parts({ parts }: { parts: KitPart[] }) {
   return parts.map((p) => (
     <mesh key={p.material} geometry={p.geometry} castShadow receiveShadow>
-      <meshStandardMaterial
-        color={MILL_COLOURS[p.material] ?? p.colour}
-        flatShading
-        roughness={0.9}
-        onBeforeCompile={snowy}
-      />
+      <meshLambertMaterial color={MILL_COLOURS[p.material] ?? p.colour} flatShading onBeforeCompile={snowy} />
     </mesh>
   ));
 }
@@ -86,17 +81,17 @@ export function Bridge({ terrain }: { terrain: Terrain }) {
     <group>
       <mesh position={[(x0 + x1) / 2, 0.08, z]} castShadow receiveShadow>
         <boxGeometry args={[length, 0.14, 1.2]} />
-        <meshStandardMaterial color="#9a6e44" flatShading onBeforeCompile={snowy} />
+        <meshLambertMaterial color="#9a6e44" flatShading onBeforeCompile={snowy} />
       </mesh>
       {[-0.55, 0.55].map((side) => (
         <mesh key={side} position={[(x0 + x1) / 2, 0.52, z + side]} castShadow>
           <boxGeometry args={[length, 0.07, 0.08]} />
-          <meshStandardMaterial color={TIMBER} />
+          <meshLambertMaterial color={TIMBER} />
         </mesh>
       ))}
       <Instanced matrices={posts}>
         <boxGeometry />
-        <meshStandardMaterial color={TIMBER} />
+        <meshLambertMaterial color={TIMBER} />
       </Instanced>
     </group>
   );

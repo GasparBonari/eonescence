@@ -7,7 +7,7 @@ export function Ground() {
   return (
     <mesh rotation-x={-Math.PI / 2} receiveShadow>
       <planeGeometry args={[size, size]} />
-      <meshStandardMaterial color={GRASS} roughness={1} />
+      <meshLambertMaterial color={GRASS} />
     </mesh>
   );
 }

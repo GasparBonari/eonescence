@@ -1,7 +1,7 @@
 import { useLoader } from '@react-three/fiber';
 import { Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Low-poly models from public/models (Quaternius, CC0; see public/models/CREDITS.md).
@@ -69,9 +69,14 @@ function bakedPositions(mesh: Mesh): BufferGeometry {
 
 const baked = new WeakMap<Object3D, Kit>();
 
+/** Corners closer than this (in model units) are one corner. */
+const SAME_CORNER = 1e-5;
+
 /**
  * Bakes a loaded model: positions only (the scene uses flat shading), merged
- * per material, moved so the model stands on y = 0 centred on the origin.
+ * per material, with corners shared between triangles so the GPU works each out
+ * once (flat shading takes its normals from the triangle, so sharing changes
+ * nothing on screen), moved so the model stands on y = 0 centred on the origin.
  * `only` keeps just the nodes whose name starts with it (e.g. the mill's sails).
  */
 export function bake(
@@ -99,7 +104,7 @@ export function bake(
   const parts: KitPart[] = [];
   for (const [material, { geometries, colour }] of groups) {
     const geometry = mergeGeometries(geometries);
-    if (geometry) parts.push({ material, geometry, colour });
+    if (geometry) parts.push({ material, geometry: mergeVertices(geometry, SAME_CORNER), colour });
   }
   const box = new Box3();
   for (const p of parts) {

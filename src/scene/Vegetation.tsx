@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Color, type Matrix4, type MeshStandardMaterial } from 'three';
+import { Color, type Matrix4, type MeshLambertMaterial } from 'three';
 import { Cell, MAP_HALF_SIZE, cellX, cellZ, nextFloat, nextInt, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
@@ -58,8 +58,8 @@ const darker = (hex: string) => `#${new Color(hex).multiplyScalar(0.78).getHexSt
 
 export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }) {
   const frames = useFrames();
-  const leafMaterials = useRef(new Map<string, MeshStandardMaterial>());
-  const hillMaterial = useRef<MeshStandardMaterial>(null);
+  const leafMaterials = useRef(new Map<string, MeshLambertMaterial>());
+  const hillMaterial = useRef<MeshLambertMaterial>(null);
   const treeA = useKit('tree-a');
   const treeB = useKit('tree-b');
   const birch = useKit('birch');
@@ -113,7 +113,7 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
   const applied = useRef(-1);
   const appliedSeason = useRef('');
   const leafRef = useMemo(
-    () => (key: string) => (material: string, value: MeshStandardMaterial | null) => {
+    () => (key: string) => (material: string, value: MeshLambertMaterial | null) => {
       if (!LEAVES.includes(material)) return;
       if (value) leafMaterials.current.set(`${key}/${material}`, value);
       else leafMaterials.current.delete(`${key}/${material}`);
@@ -164,7 +164,7 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
       ))}
       <Instanced matrices={parts.hills} castShadow={false} receiveShadow>
         <icosahedronGeometry args={[1, 1]} />
-        <meshStandardMaterial ref={hillMaterial} color={GRASS_DARK} flatShading roughness={1} onBeforeCompile={snowy} />
+        <meshLambertMaterial ref={hillMaterial} color={GRASS_DARK} flatShading onBeforeCompile={snowy} />
       </Instanced>
     </group>
   );

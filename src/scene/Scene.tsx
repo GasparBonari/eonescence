@@ -1,6 +1,7 @@
 import { MapControls } from '@react-three/drei';
-import { Canvas } from '@react-three/fiber';
-import { Suspense } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Suspense, useRef } from 'react';
+import type { DirectionalLight } from 'three';
 import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore } from '../state/store';
 import type { StaticWorld } from '../worker/protocol';
@@ -26,17 +27,31 @@ import { Weather } from './Weather';
 
 const SHADOW_EXTENT = 32;
 
-/** Warm sun and sky light. Each rendered scene (the main one, an experiment branch) needs its own. */
-export function Lights({ shadowMapSize = 2048 }: { shadowMapSize?: number }) {
+/** Shadows are redrawn once in this many frames: a shadow one frame behind its villager can't be seen. */
+const SHADOW_EVERY = 2;
+
+/**
+ * Warm sun and sky light. Each rendered scene (the main one, an experiment
+ * branch) needs its own; `turn` spreads their shadow redraws over different frames.
+ */
+export function Lights({ shadowMapSize = 2048, turn = 0 }: { shadowMapSize?: number; turn?: number }) {
+  const sun = useRef<DirectionalLight>(null);
+  const frame = useRef(0);
+  useFrame(() => {
+    if (sun.current && frame.current % SHADOW_EVERY === turn) sun.current.shadow.needsUpdate = true;
+    frame.current++;
+  });
   return (
     <>
       <hemisphereLight args={['#d9e4f2', '#7a6a3c', 1.0]} />
       <directionalLight
+        ref={sun}
         position={[-26, 21, 14]}
         intensity={3.0}
         color="#ffcf94"
         castShadow
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
+        shadow-autoUpdate={false}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-camera-left={-SHADOW_EXTENT}
