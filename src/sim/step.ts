@@ -6,11 +6,12 @@ import { growFields, regrowPatches } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
 import type { World } from './types';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
+import { talk } from './talk';
 import { advanceSky } from './weather';
 
 /**
  * Advances the world by one fixed tick, in place. Phase order is part of the
- * rules: weather and sky, regrowth, needs, bodies, decisions, movement, interactions. A
+ * rules: weather and sky, regrowth, needs, bodies, talk, decisions, movement, interactions. A
  * challenge that has ended doesn't advance.
  */
 export function step(world: World): void {
@@ -25,6 +26,7 @@ export function step(world: World): void {
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   spreadFromBodies(world);
   learnFromBodies(world);
+  for (const v of world.villagers) if (v.alive) talk(world, v);
   for (const v of world.villagers) if (v.alive && world.tick >= v.nextDecisionTick) decide(world, v);
   for (const v of world.villagers) if (v.alive) move(world, v);
   resolveClaims(world);

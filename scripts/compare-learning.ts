@@ -26,6 +26,9 @@ import {
   GRANARY_WOOD,
   HIDDEN_UNITS,
   HIGH_HUNGER,
+  ILLNESS_FELT_COST,
+  isSerious,
+  SATED_HUNGER,
   LEARNING_RATE,
   NETWORK_LEARNING_RATE,
   NETWORK_SOCIAL_LEARNING_RATE,
@@ -79,6 +82,8 @@ import {
   type ActivityPolicy,
   type ChoicePolicy,
   type DeathCause,
+  type HungerBand,
+  type LearningUpdate,
   type Learner,
   type Place,
   type Traits,
@@ -93,10 +98,11 @@ import {
   runDays,
   setUpEqualAccess,
 } from '../src/sim/experiments';
+import { perSeed } from './per-seed';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2. */
-const RUNS_PER_SEED = 35;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5. */
+const RUNS_PER_SEED = 40;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -231,39 +237,6 @@ function learningSpeed(seed: string, socialLearning: boolean, talk = true): Wind
 }
 const socialSeen = new Map<string, number>();
 
-// ── Run ─────────────────────────────────────────────────────────────────────
-
-const started = Date.now();
-const controlledRuns = SEEDS.map((seed) => ({
-  seed,
-  learning: controlled(seed, 'learning'),
-  random: controlled(seed, 'random'),
-}));
-const survivalRuns = SEEDS.map((seed) => ({
-  seed,
-  normal: { learning: survival(seed, 'learning', false), random: survival(seed, 'random', false) },
-  longDry: { learning: survival(seed, 'learning', true), random: survival(seed, 'random', true) },
-}));
-const droughtRuns = SEEDS.map((seed) => ({ seed, ...droughtTest(seed) }));
-const tableRuns = SEEDS.map((seed) => ({
-  seed,
-  controlled: controlled(seed, 'learning', 'table'),
-  normal: survival(seed, 'learning', false, true, 'table'),
-  longDry: survival(seed, 'learning', true, true, 'table'),
-}));
-const socialRuns = SEEDS.map((seed) => ({
-  seed,
-  speed: { alone: learningSpeed(seed, false), social: learningSpeed(seed, true) },
-  normal: {
-    alone: survival(seed, 'learning', false, false),
-    social: survivalRuns.find((r) => r.seed === seed)!.normal.learning,
-  },
-  longDry: {
-    alone: survival(seed, 'learning', true, false),
-    social: survivalRuns.find((r) => r.seed === seed)!.longDry.learning,
-  },
-  drought: { alone: droughtTest(seed, false), social: droughtRuns.find((r) => r.seed === seed)! },
-}));
 // ── 7. What the granary adds ───────────────────────────────────────────────
 
 /** A drought the player starts later in the sandbox: normal weather for 15 days, then drought to the end. */
@@ -311,10 +284,6 @@ function granaryRun(seed: string, key: GranaryWeather, building: boolean): Grana
   };
 }
 
-const granaryRuns = SEEDS.map((seed) => {
-  const both = (key: GranaryWeather) => ({ without: granaryRun(seed, key, false), with: granaryRun(seed, key, true) });
-  return { seed, normal: both('normal'), longDry: both('longDry'), lateDrought: both('lateDrought') };
-});
 // Section 8: what to do, learned from facts and a plan, against random activities and fixed rules.
 const POLICIES: ActivityPolicy[] = ['learning', 'random', 'rules'];
 interface ActivityRun {
@@ -439,11 +408,6 @@ const ROLE_VARIANTS = [
   ['unpractised', 'No skill from practice', { skills: false }],
 ] as const;
 type RoleVariant = (typeof ROLE_VARIANTS)[number][0];
-const roleRuns = SEEDS.map((seed) => ({
-  seed,
-  ...(Object.fromEntries(ROLE_VARIANTS.map(([k, , o]) => [k, roleRun(seed, o)])) as Record<RoleVariant, RoleRun>),
-}));
-
 // Sections 11 to 14: a year of seasons, against a year that stays in the middle of summer, one without a campfire, one where villagers are told the facts of life, and one where they tell each other nothing.
 type FactTopic = Exclude<Topic, 'berries'>;
 const FACT_TOPICS = TOPICS.filter((t): t is FactTopic => t !== 'berries');
@@ -516,21 +480,120 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
   run.told = world.villagers.reduce((n, v) => n + v.mind.factsTold, 0);
   return run;
 }
-const yearRuns = SEEDS.map((seed) => ({
-  seed,
-  seasons: yearRun(seed),
-  summer: yearRun(seed, { endlessSummer: true }),
-  noFire: yearRun(seed, { fire: false }),
-  told: yearRun(seed, { told: FACTS_OF_LIFE }),
-  quiet: yearRun(seed, { talk: false }),
-}));
-const quietRuns = SEEDS.map((seed) => learningSpeed(seed, true, false));
+// Section 15: weighing hunger against illness, portion by portion, against eating until sated.
+interface WeighingRun {
+  alive: number;
+  deaths: Record<DeathCause, number>;
+  /** Times someone's illness became serious. */
+  serious: number;
+  /** Meals of the harmful berry and portions eaten in them, by how hungry the villager was when it chose to go. */
+  meals: Record<HungerBand, { meals: number; portions: number }>;
+}
+function weighingRun(seed: string, longDry: boolean, weighing: boolean): WeighingRun {
+  const world = createWorld(seed, { weighing, startSeason: longDry ? 'summer' : 'spring' });
+  const hardy = hardyColour(world);
+  const run: WeighingRun = {
+    alive: 0,
+    deaths: { starvation: 0, sickness: 0, cold: 0 },
+    serious: 0,
+    meals: { low: { meals: 0, portions: 0 }, high: { meals: 0, portions: 0 } },
+  };
+  const wasSerious = new Set<number>();
+  const counted = new Map<number, LearningUpdate>();
+  for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
+    if (longDry && t % TICKS_PER_DAY === 0) LONG_DRY_WEATHER[day(t)]?.(world);
+    step(world);
+    for (const v of world.villagers) {
+      if (v.alive && isSerious(v)) {
+        if (!wasSerious.has(v.id)) run.serious += 1;
+        wasSerious.add(v.id);
+      } else wasSerious.delete(v.id);
+      const u = v.learning.updates.at(-1);
+      if (!u || counted.get(v.id) === u) continue;
+      counted.set(v.id, u);
+      if (u.action !== hardy || u.portions === 0) continue;
+      run.meals[u.band].meals += 1;
+      run.meals[u.band].portions += u.portions;
+    }
+  }
+  run.alive = alive(world);
+  for (const d of world.deaths) run.deaths[d.cause] += 1;
+  return run;
+}
 
-const activityRuns = SEEDS.map((seed) => ({
-  seed,
-  ...(Object.fromEntries(POLICIES.map((p) => [p, activityRun(seed, p)])) as Record<ActivityPolicy, ActivityRun>),
-}));
+// ── Run ─────────────────────────────────────────────────────────────────────
 
+/** Every simulated run of one seed. */
+function runSeed(seed: string) {
+  const survivalRuns = {
+    seed,
+    normal: { learning: survival(seed, 'learning', false), random: survival(seed, 'random', false) },
+    longDry: { learning: survival(seed, 'learning', true), random: survival(seed, 'random', true) },
+  };
+  const droughtRuns = { seed, ...droughtTest(seed) };
+  const granary = (key: GranaryWeather) => ({
+    without: granaryRun(seed, key, false),
+    with: granaryRun(seed, key, true),
+  });
+  return {
+    controlledRuns: { seed, learning: controlled(seed, 'learning'), random: controlled(seed, 'random') },
+    survivalRuns,
+    droughtRuns,
+    tableRuns: {
+      seed,
+      controlled: controlled(seed, 'learning', 'table'),
+      normal: survival(seed, 'learning', false, true, 'table'),
+      longDry: survival(seed, 'learning', true, true, 'table'),
+    },
+    socialRuns: {
+      seed,
+      speed: { alone: learningSpeed(seed, false), social: learningSpeed(seed, true) },
+      normal: { alone: survival(seed, 'learning', false, false), social: survivalRuns.normal.learning },
+      longDry: { alone: survival(seed, 'learning', true, false), social: survivalRuns.longDry.learning },
+      drought: { alone: droughtTest(seed, false), social: droughtRuns },
+    },
+    granaryRuns: { seed, normal: granary('normal'), longDry: granary('longDry'), lateDrought: granary('lateDrought') },
+    roleRuns: {
+      seed,
+      ...(Object.fromEntries(ROLE_VARIANTS.map(([k, , o]) => [k, roleRun(seed, o)])) as Record<RoleVariant, RoleRun>),
+    },
+    yearRuns: {
+      seed,
+      seasons: yearRun(seed),
+      summer: yearRun(seed, { endlessSummer: true }),
+      noFire: yearRun(seed, { fire: false }),
+      told: yearRun(seed, { told: FACTS_OF_LIFE }),
+      quiet: yearRun(seed, { talk: false }),
+      unweighed: yearRun(seed, { weighing: false }),
+    },
+    weighingRuns: {
+      seed,
+      normal: { with: weighingRun(seed, false, true), without: weighingRun(seed, false, false) },
+      longDry: { with: weighingRun(seed, true, true), without: weighingRun(seed, true, false) },
+    },
+    quietRuns: learningSpeed(seed, true, false),
+    activityRuns: {
+      seed,
+      ...(Object.fromEntries(POLICIES.map((p) => [p, activityRun(seed, p)])) as Record<ActivityPolicy, ActivityRun>),
+    },
+    traitOutcomes: { normal: traitOutcomes.normal[0]!, longDry: traitOutcomes.longDry[0]! },
+    mealsSeen: socialSeen.get(`${seed}/true`) ?? 0,
+  };
+}
+
+const started = Date.now();
+const runs = await perSeed(SEEDS, runSeed);
+const controlledRuns = runs.map((r) => r.controlledRuns);
+const survivalRuns = runs.map((r) => r.survivalRuns);
+const droughtRuns = runs.map((r) => r.droughtRuns);
+const tableRuns = runs.map((r) => r.tableRuns);
+const socialRuns = runs.map((r) => r.socialRuns);
+const granaryRuns = runs.map((r) => r.granaryRuns);
+const roleRuns = runs.map((r) => r.roleRuns);
+const yearRuns = runs.map((r) => r.yearRuns);
+const quietRuns = runs.map((r) => r.quietRuns);
+const weighingRuns = runs.map((r) => r.weighingRuns);
+const activityRuns = runs.map((r) => r.activityRuns);
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
 // ── Report ──────────────────────────────────────────────────────────────────
@@ -696,7 +759,7 @@ const socialSlower = socialRuns.filter((_, i) => (firstDiff[i] ?? 0) >= 0);
 out();
 out(
   `Pooled rates, with the per-seed mean ± standard deviation in brackets. Days 1–5, with neighbours minus without, per seed: ${meanSd(firstDiff, (x) => num(x * 100, 1))} percentage points; lower with neighbours on ${SEEDS.length - socialSlower.length} of ${SEEDS.length} seeds. Hardy-berry meals seen per run (times a villager saw a neighbour eat the hardy berry): ${meanSd(
-    SEEDS.map((seed) => socialSeen.get(`${seed}/true`) ?? 0),
+    runs.map((r) => r.mealsSeen),
     (x) => x.toFixed(0),
   )}.`,
 );
@@ -770,16 +833,16 @@ const traitRows = (key: 'normal' | 'longDry') =>
     const low = (xs: TraitOutcome[]) => xs.filter((x) => x.traits[trait] < lowTop);
     const high = (xs: TraitOutcome[]) => xs.filter((x) => x.traits[trait] >= highFrom);
     const mid = (xs: TraitOutcome[]) => xs.filter((x) => x.traits[trait] >= lowTop && x.traits[trait] < highFrom);
-    const all = traitOutcomes[key].flat();
-    const perSeed = traitOutcomes[key].map((xs) => share(high(xs)) - share(low(xs)));
+    const all = runs.flatMap((r) => r.traitOutcomes[key]);
+    const bySeed = runs.map(({ traitOutcomes: { [key]: xs } }) => share(high(xs)) - share(low(xs)));
     return {
       trait,
       low: { share: share(low(all)), n: low(all).length },
       mid: { share: share(mid(all)), n: mid(all).length },
       high: { share: share(high(all)), n: high(all).length },
-      better: perSeed.filter((x) => x > 0).length,
-      same: perSeed.filter((x) => x === 0).length,
-      worse: perSeed.filter((x) => x < 0).length,
+      better: bySeed.filter((x) => x > 0).length,
+      same: bySeed.filter((x) => x === 0).length,
+      worse: bySeed.filter((x) => x < 0).length,
     };
   });
 const traitTable = { normal: traitRows('normal'), longDry: traitRows('longDry') };
@@ -1242,6 +1305,73 @@ for (const r of yearRuns) out(`| ${r.seed} | ${r.seasons.alive.join(' / ')} | ${
 out();
 out('</details>');
 out();
+// 15
+out('## 15. Weighing hunger against illness');
+out();
+out(
+  `After each portion of a berry, a villager still hungry weighs another by what it has learned: the hunger and starving it spares against the illness it may bring on, at what an illness that bad has been seen to cost. Here against the same game where villagers eat until sated (hunger ${SATED_HUNGER}) and judge a meal by ${ILLNESS_FELT_COST} health a point of illness, whatever they have learned. No interventions.`,
+);
+out();
+type WeighingKey = 'normal' | 'longDry';
+const weighingAlive = (key: WeighingKey | 'year', way: 'with' | 'without') =>
+  key === 'year'
+    ? yearRuns.map((r) => r[way === 'with' ? 'seasons' : 'unweighed'].alive[3] ?? 0)
+    : weighingRuns.map((r) => r[key][way].alive);
+const weighingDiffs = (key: WeighingKey | 'year') => {
+  const without = weighingAlive(key, 'without');
+  return weighingAlive(key, 'with').map((x, i) => x - without[i]!);
+};
+out('| Alive after | Weighing (as played) | Eating until sated | Difference, per seed | Seeds better / same / worse |');
+out('|---|---|---|---|---|');
+for (const [key, label] of [
+  ['normal', '30 days, normal weather'],
+  ['longDry', "30 days, The Long Dry's weather"],
+  ['year', 'a year, normal weather'],
+] as const) {
+  const d = weighingDiffs(key);
+  const n = (f: (x: number) => boolean) => d.filter(f).length;
+  const at = (way: 'with' | 'without') => meanSd(weighingAlive(key, way), (x) => x.toFixed(1));
+  out(
+    `| ${label} | ${at('with')} | ${at('without')} | ${num(mean(d), 1)} ± ${sd(d).toFixed(1)} | ${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)} |`,
+  );
+}
+out();
+const weighingMean = (key: WeighingKey, way: 'with' | 'without', f: (r: WeighingRun) => number) =>
+  mean(weighingRuns.map((r) => f(r[key][way])));
+const portionsPerMeal = (keys: readonly WeighingKey[], way: 'with' | 'without', band: HungerBand) => {
+  const ms = weighingRuns.flatMap((r) => keys.map((key) => r[key][way].meals[band]));
+  return ms.reduce((t, m) => t + m.portions, 0) / ms.reduce((t, m) => t + m.meals, 0);
+};
+out("| Per world, weighing / eating until sated | Normal weather | The Long Dry's weather |");
+out('|---|---|---|');
+const weighingRow = (label: string, value: (key: WeighingKey, way: 'with' | 'without') => number) =>
+  out(
+    `| ${label} | ${(['normal', 'longDry'] as const).map((key) => `${value(key, 'with').toFixed(1)} / ${value(key, 'without').toFixed(1)}`).join(' | ')} |`,
+  );
+weighingRow('Illnesses that became serious', (key, way) => weighingMean(key, way, (r) => r.serious));
+weighingRow('Died of sickness', (key, way) => weighingMean(key, way, (r) => r.deaths.sickness));
+weighingRow('Starved', (key, way) => weighingMean(key, way, (r) => r.deaths.starvation));
+weighingRow('Died of cold', (key, way) => weighingMean(key, way, (r) => r.deaths.cold));
+weighingRow(`Portions in a meal of the harmful berry, hunger under ${HIGH_HUNGER}`, (key, way) =>
+  portionsPerMeal([key], way, 'low'),
+);
+weighingRow(`Portions in a meal of the harmful berry, hunger ${HIGH_HUNGER} or more`, (key, way) =>
+  portionsPerMeal([key], way, 'high'),
+);
+out();
+out('<details><summary>Every seed: alive, weighing / eating until sated</summary>');
+out();
+out("| Seed | Normal weather | The Long Dry's weather | A year |");
+out('|---|---|---|---|');
+weighingRuns.forEach((r, i) => {
+  const { seasons, unweighed } = yearRuns[i]!;
+  out(
+    `| ${r.seed} | ${r.normal.with.alive} / ${r.normal.without.alive} | ${r.longDry.with.alive} / ${r.longDry.without.alive} | ${seasons.alive[3]} / ${unweighed.alive[3]} |`,
+  );
+});
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -1334,6 +1464,41 @@ const summary = {
     quiet: [0, 3].map((i) => round(mean(yearRuns.map((r) => r.quiet.alive[i] ?? 0)), 1)),
     better: talkDiffs(3).filter((x) => x > 0).length,
     worse: talkDiffs(3).filter((x) => x < 0).length,
+  },
+  weighing: {
+    /** Alive with weighing and without, and on how many seeds it did better or worse. */
+    ...(Object.fromEntries(
+      (['normal', 'longDry', 'year'] as const).map((key) => [
+        key,
+        {
+          with: round(mean(weighingAlive(key, 'with')), 1),
+          without: round(mean(weighingAlive(key, 'without')), 1),
+          better: weighingDiffs(key).filter((x) => x > 0).length,
+          worse: weighingDiffs(key).filter((x) => x < 0).length,
+        },
+      ]),
+    ) as Record<WeighingKey | 'year', { with: number; without: number; better: number; worse: number }>),
+    /** Serious illnesses per world in The Long Dry's weather. */
+    serious: {
+      with: round(
+        weighingMean('longDry', 'with', (r) => r.serious),
+        1,
+      ),
+      without: round(
+        weighingMean('longDry', 'without', (r) => r.serious),
+        1,
+      ),
+    },
+    /** Portions in a meal of the harmful berry, both weathers together: less hungry, and very hungry. */
+    portions: Object.fromEntries(
+      (['low', 'high'] as const).map((band) => [
+        band === 'low' ? 'less' : 'very',
+        {
+          with: round(portionsPerMeal(['normal', 'longDry'], 'with', band), 1),
+          without: round(portionsPerMeal(['normal', 'longDry'], 'without', band), 1),
+        },
+      ]),
+    ) as Record<'less' | 'very', { with: number; without: number }>,
   },
   year: {
     days: YEAR_DAYS,

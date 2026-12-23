@@ -5,10 +5,11 @@
  *
  * Inputs are the villager's hunger band and which berry colours it knows a site
  * for. Which berry is harmful is never an input: it is learned from meals, and,
- * with social learning on, from seeing neighbours fall ill after theirs.
+ * with social learning on, from seeing neighbours fall ill after theirs and from
+ * being told by whoever has eaten or seen more of it.
  */
-import { ILLNESS_FELT_COST } from './constants';
 import {
+  FACT_MEMORY,
   FAILED_TRIP_PENALTY,
   HIDDEN_UNITS,
   NETWORK_LEARNING_RATE,
@@ -16,12 +17,14 @@ import {
   NETWORK_VALUE_SCALE,
   HIGH_HUNGER,
   LEARNING_RATE,
+  LISTEN_TO_EXPERIENCE,
   RANDOM_TRY_CHANCE,
   RECENT_EVENTS,
   RECENT_UPDATES,
   REWARD_PER_HEALTH_LOST,
   REWARD_PER_HUNGER_REDUCED,
   REWARD_PER_URGENT_HUNGER_REDUCED,
+  SEEN_WEIGHT,
   SOCIAL_LEARNING_RATE,
   SOCIAL_NOTICE_RADIUS,
   URGENT_HUNGER,
@@ -29,7 +32,7 @@ import {
 import { cellAt, cellDistance } from './grid';
 import { contributions, createNetwork, forward, train } from './network';
 import { deriveRng, nextFloat, nextInt } from './rng';
-import { noteFoodOutcome } from './activity';
+import { known, mealTicks, noteFoodOutcome, sicknessCost, starvingToll } from './activity';
 import { FORAGE_ACTIONS, Region, SENSES } from './types';
 import type {
   BerryColour,
@@ -40,6 +43,7 @@ import type {
   HungerBand,
   Learning,
   LearningUpdate,
+  PortionChoice,
   RegionId,
   ValueParts,
   ValueTable,
@@ -64,6 +68,8 @@ export function createLearning(seed: string, id: number): Learning {
     updates: [],
     lastSeen: null,
     decisions: 0,
+    lastPortion: null,
+    heard: { amber: { times: 0, by: null }, violet: { times: 0, by: null } },
     eaten: { amber: { portions: 0, ill: 0 }, violet: { portions: 0, ill: 0 } },
     rng: deriveRng(seed, `choices/${id}`),
     network: createNetwork(SENSES.length, HIDDEN_UNITS, FORAGE_ACTIONS.length, deriveRng(seed, `network/${id}`)),
@@ -155,7 +161,15 @@ export function chooseAction(
 }
 
 export function beginChoice(v: Villager, decision: ForageDecision): void {
-  v.learning.pending = { decision, startHunger: v.hunger, healthLost: 0, portions: 0, food: null, sickness: 0 };
+  v.learning.pending = {
+    decision,
+    startHunger: v.hunger,
+    healthLost: 0,
+    portions: 0,
+    food: null,
+    sickness: 0,
+    startIllness: v.sick?.level ?? 0,
+  };
 }
 
 /** Counts health lost toward the pending choice's reward and the villager's total. */
@@ -178,6 +192,25 @@ export function noteMeal(v: Villager, food: FoodKind, illness: number): void {
 }
 
 /**
+ * Weighs another portion of the berry it is eating, by what it has learned: the
+ * hunger it would take away and the starving that would spare it before its next
+ * meal, against the illness it may bring on. It knows nothing against a berry
+ * until one has made it ill, or a neighbour it saw or listened to. It has
+ * another if that is worth more than nothing.
+ */
+export function weighPortion(world: World, v: Villager, food: BerryColour): PortionChoice {
+  const { mealRelief, portion } = v.mind.beliefs;
+  const { relief, illChance, illness } = portion[food];
+  const after = Math.max(0, v.hunger - known(relief, known(mealRelief, v.hunger)));
+  const cost = (hunger: number) => hungerCost(hunger) + starvingToll(world, v, hunger, mealTicks(v.mind.beliefs));
+  const gain = cost(v.hunger) - cost(after);
+  const risk = known(illChance) * sicknessCost(world, v, v.sick?.level ?? 0, known(illness));
+  const choice = { tick: world.tick, food, hunger: v.hunger, gain, cost: risk, ate: gain > risk };
+  v.learning.lastPortion = choice;
+  return choice;
+}
+
+/**
  * Applies the reward for the pending choice once, measured from the villager's
  * needs since the decision, and updates that one value:
  * `Q += LEARNING_RATE × (reward − Q)`.
@@ -190,8 +223,8 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
   if (outcome !== 'died') noteFoodOutcome(v, outcome === 'failed');
   const { band, action } = pending.decision;
   const hungerReduced = pending.startHunger - v.hunger;
-  // An illness costs health for days; the meal that brought it on is judged at once, by how ill it made the villager.
-  const harm = pending.healthLost + ILLNESS_FELT_COST * pending.sickness;
+  // An illness costs health for days; the meal that brought it on is judged at once, by what the villager has learned one costs.
+  const harm = pending.healthLost + sicknessCost(world, v, pending.startIllness, pending.sickness);
   const reward = choiceReward(pending.startHunger, v.hunger, harm, outcome === 'failed');
   const seen = {
     tick: world.tick,
@@ -310,4 +343,41 @@ function witnessMeal(
 export function endChoice(world: World, v: Villager): void {
   if (v.learning.pending && v.learning.pending.portions > 0) resolveChoice(world, v, 'ate');
   else v.learning.pending = null;
+}
+
+/**
+ * Meals of a berry it has learned from, as far as they count (FACT_MEMORY): its own, and at
+ * SEEN_WEIGHT those it saw and those it was told of, since either moves its network as much.
+ */
+function mealsLearnedFrom({ tries, seen, heard }: Learning, food: BerryColour): number {
+  const own = tries.low[food] + tries.high[food];
+  return Math.min(FACT_MEMORY, own + SEEN_WEIGHT * (seen.low[food] + seen.high[food] + heard[food].times));
+}
+
+/** Whether the teller has learned from so many more meals of this berry that the listener believes it. */
+export function knowsBerryBetter(teller: Villager, listener: Villager, food: BerryColour): boolean {
+  const theirs = mealsLearnedFrom(teller.learning, food);
+  return theirs >= 1 && theirs >= LISTEN_TO_EXPERIENCE * mealsLearnedFrom(listener.learning, food);
+}
+
+/**
+ * A neighbour tells it what a berry is worth: one learning step, as from a meal
+ * it saw, toward what the neighbour's own network expects of that berry in the
+ * listener's situation (`senses`).
+ */
+export function hearOfBerry(
+  world: World,
+  v: Villager,
+  teller: Villager,
+  food: BerryColour,
+  senses: readonly number[],
+): void {
+  const band = hungerBand(v.hunger);
+  const value =
+    world.learner === 'network' ? networkValues(teller.learning, senses)[food] : teller.learning.values[band][food];
+  learn(world, v.learning, senses, band, food, value, SOCIAL_LEARNING_RATE, v.traits.intelligence);
+  v.learning.heard[food].times += 1;
+  v.learning.heard[food].by = teller.id;
+  v.events.push({ tick: world.tick, kind: 'toldBerry', neighbourId: teller.id, food, value });
+  if (v.events.length > RECENT_EVENTS) v.events.shift();
 }

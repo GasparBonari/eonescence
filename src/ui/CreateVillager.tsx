@@ -50,7 +50,7 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
     )}. Others: walking ${oneDecimal(ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MAX)}–${oneDecimal(
       ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MIN,
     )}.`,
-    sociability: `Learns from what happens to neighbours up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away, and counts what its work does for others ${oneDecimal(VILLAGE_SHARE * traits.sociability)} as much as for itself. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)} cells, ${range((s) => VILLAGE_SHARE * s)}.`,
+    sociability: `Learns from what happens to neighbours up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away and tells whoever is that near what it has learned, and counts what its work does for others ${oneDecimal(VILLAGE_SHARE * traits.sociability)} as much as for itself. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)} cells, ${range((s) => VILLAGE_SHARE * s)}.`,
     restfulness: `Weighs tiredness ${oneDecimal(FATIGUE_COST * traits.restfulness)} points an energy point when it plans, so it rests sooner. Others: ${range((r) => FATIGUE_COST * r)}.`,
     strength: `Cuts a load of wood in ${oneDecimal(CUT_WOOD_TICKS / TICKS_PER_DAY / traits.strength)} days and carries ${
       loadOf(traits.strength, 'wood') === 1 ? '1 log' : `${loadOf(traits.strength, 'wood')} logs`

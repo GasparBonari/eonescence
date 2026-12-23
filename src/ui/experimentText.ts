@@ -33,7 +33,7 @@ export const SCENARIO_TEXT: Record<ExperimentScenario, ScenarioText> = {
     a: 'With neighbours',
     b: 'Own meals only',
     differs:
-      'Only one way of learning differs: in A villagers still learn from the meals they see neighbours eat, in B only from their own.',
+      'Only one way of learning differs: in A villagers still learn from the meals they see neighbours eat and tell each other what they have learned, in B they do neither.',
   },
 };
 

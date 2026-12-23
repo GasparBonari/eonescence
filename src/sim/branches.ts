@@ -34,7 +34,7 @@ export function forkBranch(world: World, weather: Weather): World {
  * differs in one thing:
  * - drought: A has normal rainfall, B drought, for the whole run.
  * - noLearning: B's villagers choose what food to seek at random from now on.
- * - noNeighbours: B's villagers stop learning from the meals they see neighbours eat.
+ * - noNeighbours: B's villagers stop learning from the meals they see neighbours eat, and tell each other nothing.
  */
 export type ExperimentScenario = 'drought' | 'noLearning' | 'noNeighbours';
 export const EXPERIMENT_SCENARIOS: readonly ExperimentScenario[] = ['drought', 'noLearning', 'noNeighbours'];
@@ -46,7 +46,7 @@ export function forkScenario(world: World, scenario: ExperimentScenario): { a: W
   const b = forkBranch(world, world.weather);
   return {
     a,
-    b: scenario === 'noLearning' ? { ...b, policy: 'random' } : { ...b, socialLearning: false },
+    b: scenario === 'noLearning' ? { ...b, policy: 'random' } : { ...b, socialLearning: false, talk: false },
   };
 }
 

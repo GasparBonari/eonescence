@@ -169,7 +169,7 @@ export function WorldCard() {
         </div>
       )}
       <p className="notice">
-        Villagers learn what to do from what happens to them and to neighbours they see.{' '}
+        Villagers learn what to do from what happens to them and to neighbours they see, and tell each other.{' '}
         <HowItLearnsButton className="link inline" />
       </p>
       <div className="world-actions">

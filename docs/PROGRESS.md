@@ -2,6 +2,32 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 41: weighing hunger against illness ✅
+
+**Done** (details in DECISIONS.md; brief revision 28, engine version 28)
+
+- After each portion of berries, a villager still hungry weighs another by what it has learned: the hunger and starving it spares against the illness it may bring. It used to eat until it was full.
+- It learns what a portion of each berry does, and what an illness costs by how bad it got, also from people who die of one. Meals and cold spells are judged by that instead of a number from the rules. All of it is passed on by telling.
+- The panel shows the last portion weighed, with both sides in points, and leaving food behind is an event. How it learns has a section on it with the measured result.
+- `npm run compare` runs its seeds in several processes (5 to 7 minutes instead of 14) and has a section 15.
+
+**Verified**
+
+- `npm run check`: 216 unit tests (11 more).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. The burial test now also checks that the panel shows a portion weighed.
+- Against engine 27 on 96 fresh worlds each: 45.8 alive against 44.8 in normal weather, 33.6 against 31.3 in The Long Dry's, 33.9 against 32.4 after a year. The sensible plan wins The Long Dry in 85 worlds instead of 71 and The Long Winter in 56 instead of 53.
+- All five reports made again (20 worlds each). The sensible plan wins The Long Dry 15 of 20 and The Long Winter 12 of 20; doing nothing wins 1 and 0.
+
+**Known issues / notes**
+
+- As many starve in a drought as before, about 12 a world: their last food trips nearly all end at bushes that turn out empty.
+- With only the harmful berry left, the very hungry choose it less often than before (42% against 75%), mostly in three of 20 worlds. A limit on how much one lesson teaches mended that and cost two lives a year, which 30-day runs didn't show, so it was taken out. Measure a change to learning over a year too.
+- One thing is built in: a worse illness costs at least what a milder one would.
+- Saves from engine 27 don't open; the app says so and starts a new village.
+- `npm run bench` is still to do. Nothing drawn has changed.
+
+**Next:** learning which bushes are likely to be empty, several herbs of which one heals, finding a role by trying work, a villager's diary.
+
 ## 2026-12-23 · Session 40: telling each other what they learned ✅
 
 **Done** (details in DECISIONS.md; brief revision 27, engine version 27)

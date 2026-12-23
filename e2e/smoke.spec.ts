@@ -332,11 +332,13 @@ test('reloading resumes the saved world instead of starting over', async ({ page
 });
 
 /** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
-const FIRST_BURIED = '26';
+const FIRST_BURIED = '15';
+/** Someone alive then who has weighed a portion of berries, by id. */
+const WEIGHED = '12';
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
-  // About twelve days of the village at 4×, in software rendering.
-  test.setTimeout(90_000);
+  // About three weeks of the village at 4×, in software rendering.
+  test.setTimeout(150_000);
   await page.goto('/?seed=riverbend');
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
@@ -350,6 +352,11 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   // By then the living have told each other what they found out.
   await page.getByRole('button', { name: 'Meet another villager' }).click();
   await expect(page.getByTestId('telling')).toHaveText(/^Told neighbours something new \d+ times?\./);
+  // Anyone who has eaten berries has weighed another portion.
+  await page.getByLabel('Villager to show').selectOption(WEIGHED);
+  await expect(page.getByTestId('weighing')).toContainText(
+    /At hunger \d+, another portion of (amber|violet) berries was worth \+\d+\.\d points/,
+  );
 });
 
 test('comparing worlds runs both branches while the village waits', async ({ page }) => {
@@ -434,6 +441,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('seasons-result')).toContainText(/\d+\.\d after winter/);
   await expect(dialog.getByTestId('campfire-result')).toContainText(/\d+\.\d of 50 were alive with it/);
   await expect(dialog.getByTestId('facts-result')).toContainText(/\d+\.\d were alive after 30 days/);
+  await expect(dialog.getByTestId('weighing-result')).toContainText(/\d+\.\d were alive after a year, against \d+\.\d/);
   await expect(dialog.getByTestId('talk-result')).toContainText(/on day 10, \d+% knew what starving costs/);
   await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with healers at work/);

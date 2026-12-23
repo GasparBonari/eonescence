@@ -12,7 +12,6 @@ import {
   COTTAGE_WARMTH_FACTOR,
   FIRE_WARMTH_PER_DAY,
   FIRST_SKY_EVENT_DAY,
-  ILLNESS_FELT_COST,
   ILLNESS_PER_CHILL,
   ILLNESS_WARMTH,
   RECENT_EVENTS,
@@ -23,7 +22,7 @@ import {
   WARMTH_LOSS_STORM_PER_DAY,
   WINTER_CHILL_PER_DAY,
 } from './constants';
-import { learnFromSky, learnFromWeather } from './activity';
+import { learnFromSky, learnFromWeather, sicknessCost } from './activity';
 import { byTheFire } from './fire';
 import { catchIllness } from './illness';
 import { exposure, homeOf, isInside } from './homes';
@@ -172,5 +171,5 @@ export function updateWarmth(world: World, v: Villager): void {
   v.lastHarm = 'cold';
   const frozen = before >= ILLNESS_WARMTH && v.warmth < ILLNESS_WARMTH;
   const illness = frozen ? catchIllness(world, v, ILLNESS_PER_CHILL, 'cold') : 0;
-  learnFromWeather(world, v, lost + ILLNESS_FELT_COST * illness);
+  learnFromWeather(world, v, lost + sicknessCost(world, v, (v.sick?.level ?? 0) - illness, illness));
 }

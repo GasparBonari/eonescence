@@ -46,7 +46,7 @@ describe('experiment branches', () => {
     expect({ ...learning.b, policy: 'learning' }).toEqual(learning.a);
     const neighbours = forkScenario(source, 'noNeighbours');
     expect(neighbours.a.socialLearning).toBe(true);
-    expect({ ...neighbours.b, socialLearning: true }).toEqual(neighbours.a);
+    expect({ ...neighbours.b, socialLearning: true, talk: true }).toEqual(neighbours.a);
     const dry = forkScenario(source, 'drought');
     expect([dry.a.weather, dry.b.weather]).toEqual(['normal', 'drought']);
     // B really behaves differently, and the source is left alone.

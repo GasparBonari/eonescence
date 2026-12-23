@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isDecisionPoint, nextPatient, planFor, validActivities } from './activity';
+import { illnessBand, isDecisionPoint, nextPatient, planFor, validActivities } from './activity';
 import {
   COLD_HARM_WARMTH,
   HEAL_FROM,
   HERB_CURE,
   HERB_DOSES,
+  ILLNESS_BANDS,
   ILLNESS_HEALTH_PER_DAY,
   ILLNESS_PER_CHILL,
   ILLNESS_REST_RECOVERY_PER_DAY,
@@ -16,10 +17,13 @@ import {
 } from './constants';
 import { catchIllness, giveHerbs, updateIllness } from './illness';
 import { step } from './step';
-import type { Villager, World } from './types';
+import type { Fact, Villager, World } from './types';
 import { startWork } from './villager';
 import { updateWarmth } from './weather';
 import { createWorld } from './world';
+
+/** The same cost a point, however bad the illness. */
+const costs = (f: Fact) => Array.from({ length: ILLNESS_BANDS }, () => ({ ...f }));
 
 /** As ill as can be and still get well without herbs. */
 const MILD = SERIOUS_ILLNESS - 1;
@@ -95,7 +99,7 @@ describe('an illness', () => {
       updateWarmth(world, v);
     }
     for (let t = 0; t < 10; t++) updateWarmth(world, v);
-    expect(v.sick).toMatchObject({ level: ILLNESS_PER_CHILL, caught: ILLNESS_PER_CHILL, cause: 'cold' });
+    expect(v.sick).toMatchObject({ level: ILLNESS_PER_CHILL, worst: ILLNESS_PER_CHILL, cause: 'cold' });
     expect(v.events.filter((e) => e.kind === 'caughtCold')).toHaveLength(1);
   });
 
@@ -106,11 +110,14 @@ describe('an illness', () => {
     catchIllness(world, patient, MILD, 'food');
     run(world, patient, 30 * TICKS_PER_DAY, true);
     const b = patient.mind.beliefs;
-    expect(b.illnessCost.mean).toBeCloseTo(
+    const cost = (v: Villager) => v.mind.beliefs.illnessCost[illnessBand(MILD)]!;
+    expect(cost(patient).mean).toBeCloseTo(
       (MILD / ILLNESS_REST_RECOVERY_PER_DAY / 2) * (ILLNESS_HEALTH_PER_DAY / 100),
       1,
     );
-    expect(healer.mind.beliefs.illnessCost.mean).toBeCloseTo(b.illnessCost.mean);
+    expect(cost(healer).mean).toBeCloseTo(cost(patient).mean);
+    // One that bad says nothing yet of milder or worse ones.
+    expect(b.illnessCost.filter((f) => f.count > 0)).toHaveLength(1);
     expect(b.recoverResting.mean * TICKS_PER_DAY).toBeCloseTo(ILLNESS_REST_RECOVERY_PER_DAY);
     expect(b.recoverActive.count).toBe(0);
   });
@@ -122,7 +129,7 @@ describe('an illness', () => {
     expect(validActivities(world, patient)).toContain('rest');
     const before = edge();
     const b = patient.mind.beliefs;
-    b.illnessCost = { mean: 0.3, count: 1 };
+    b.illnessCost = costs({ mean: 0.3, count: 1 });
     b.recoverResting = { mean: 20 / TICKS_PER_DAY, count: 5 };
     b.recoverActive = { mean: 8 / TICKS_PER_DAY, count: 5 };
     expect(edge()).toBeGreaterThan(before);
@@ -166,7 +173,7 @@ describe('a serious illness', () => {
     expect(b.seriousActive.mean * TICKS_PER_DAY).toBeCloseTo(-SERIOUS_ILLNESS_WORSENS_PER_DAY, 6);
     // Believing that rest cures mild illness gives a serious one nothing to hope for.
     const needs = planFor(world, patient, 'rest').needs;
-    b.illnessCost = { mean: 0.3, count: 1 };
+    b.illnessCost = costs({ mean: 0.3, count: 1 });
     const costly = planFor(world, patient, 'rest').needs;
     b.recoverResting = { mean: 20 / TICKS_PER_DAY, count: 5 };
     expect(costly).toBeLessThan(needs);
@@ -194,7 +201,7 @@ describe('healers', () => {
     // No storm to make the patient worse on the way.
     world.sky.nextEventTick = Infinity;
     catchIllness(world, patient, 60, 'food');
-    healer.mind.beliefs.illnessCost = { mean: 0.5, count: 5 };
+    healer.mind.beliefs.illnessCost = costs({ mean: 0.5, count: 5 });
     healer.mind.current = 'heal';
     healer.mind.lastChoice = { tick: 0, values: {}, chosen: 'heal', reason: 'learned' };
     startWork(world, healer, 'heal');

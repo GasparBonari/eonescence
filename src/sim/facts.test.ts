@@ -9,11 +9,13 @@ import {
   FIRE_WOOD_PER_DAY,
   GRAIN_HUNGER_RELIEF,
   HERB_CURE,
+  ILLNESS_BANDS,
   STARVATION_HEALTH_PER_DAY,
   STARVING_HUNGER,
   step,
   STORM_TICKS,
   TICKS_PER_DAY,
+  type Fact,
   type FactOfLife,
   type World,
 } from '.';
@@ -21,6 +23,9 @@ import { chooseActivity, planFor } from './activity';
 import { giveHerbs } from './illness';
 import { die, updateNeeds } from './villager';
 import { startStorm } from './weather';
+
+/** The same cost a point, however bad the illness. */
+const costs = (f: Fact) => Array.from({ length: ILLNESS_BANDS }, () => ({ ...f }));
 
 /** A world under a clear sky, with everyone but the first `awake` villagers far from sight and asleep. */
 function quietWorld(told: readonly FactOfLife[] = [], awake = 1): World {
@@ -83,7 +88,7 @@ describe('facts of life are found out, not told', () => {
     const [healer, patient] = world.villagers as [World['villagers'][0], World['villagers'][0]];
     healer.carrying = 'herbs';
     healer.carryCount = 1;
-    patient.sick = { level: 80, caught: 80, healthLost: 0, since: 0, cause: 'cold' };
+    patient.sick = { level: 80, worst: 80, healthLost: 0, since: 0, cause: 'cold' };
     giveHerbs(world, healer, patient);
     for (const id of [0, 1, 2]) expect(facts(world, id).herbRelief.mean).toBeCloseTo(HERB_CURE, 6);
     expect(facts(world, 2).herbRelief.count).toBeLessThan(facts(world, 0).herbRelief.count);
@@ -94,8 +99,8 @@ describe('facts of life are found out, not told', () => {
     const world = quietWorld();
     const healer = world.villagers.find((v) => v.role === 'healer')!;
     const patient = world.villagers.find((v) => v.id !== healer.id)!;
-    patient.sick = { level: 80, caught: 80, healthLost: 0, since: 0, cause: 'cold' };
-    healer.mind.beliefs.illnessCost = { mean: 1, count: 5 };
+    patient.sick = { level: 80, worst: 80, healthLost: 0, since: 0, cause: 'cold' };
+    healer.mind.beliefs.illnessCost = costs({ mean: 1, count: 5 });
     const hoped = planFor(world, healer, 'heal').later;
     healer.mind.beliefs.herbRelief = { mean: HERB_CURE, count: 1 };
     expect(planFor(world, healer, 'heal').later).toBeCloseTo((hoped * HERB_CURE) / 80, 6);

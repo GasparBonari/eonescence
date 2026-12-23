@@ -1,7 +1,7 @@
 import { isSerious, TORN_TENT, type IllnessCause } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan } from './ActivityPlan';
-import { dayOf, epitaph, eventText, personalityText, taskText } from './describe';
+import { dayOf, epitaph, eventText, legacyText, personalityText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
@@ -65,6 +65,7 @@ export function VillagerPanel() {
       : `Lives in a tent${home.condition < TORN_TENT ? ', torn by storms' : home.condition < 1 ? ', a little worn' : ''}.`;
 
   const grave = detail && epitaph(info, detail);
+  const legacy = detail && legacyText(info.name, detail.telling);
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
 
@@ -115,6 +116,7 @@ export function VillagerPanel() {
             <blockquote className="epitaph" data-testid="epitaph">
               <p>{grave.died}</p>
               {grave.deeds && <p>{grave.deeds}</p>}
+              {legacy && <p>{legacy}</p>}
             </blockquote>
           )}
           <p className="task" data-testid="task">
@@ -147,7 +149,9 @@ export function VillagerPanel() {
             </section>
           )}
           <RoleSection info={info} detail={detail} />
-          {detail.alive && <ActivityPlan name={info.name} elder={info.elder} detail={detail} tick={tick} />}
+          {detail.alive && (
+            <ActivityPlan name={info.name} elder={info.elder} detail={detail} tick={tick} nameOf={nameOf} />
+          )}
           <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
           <section aria-label="Recent events">
             <h3>Recent events</h3>

@@ -45,6 +45,8 @@ import {
   freeGrain,
   isDecisionPoint,
   known,
+  learnFromIllness,
+  learnFromPortion,
   learnFromStarved,
   learnFromStarving,
   learnFromTick,
@@ -58,7 +60,15 @@ import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes
 import { updateWarmth } from './weather';
 import { eat } from './food';
 import { giveHerbs, updateIllness } from './illness';
-import { beginChoice, chooseAction, endChoice, noteHealthLost, noteMeal, resolveChoice } from './learning';
+import {
+  beginChoice,
+  chooseAction,
+  endChoice,
+  noteHealthLost,
+  noteMeal,
+  resolveChoice,
+  weighPortion,
+} from './learning';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
@@ -142,6 +152,7 @@ export function die(world: World, v: Villager): void {
   // The choice in progress resolves with the health lost so far; learning stops here.
   resolveChoice(world, v, 'died');
   if (cause === 'starvation') learnFromStarved(world, v);
+  if (cause === 'sickness') learnFromIllness(world, v);
   if (v.carrying === 'body') layDown(world, v);
   v.alive = false;
   v.health = 0;
@@ -1068,6 +1079,7 @@ export function resolveClaims(world: World): void {
       const effect = eat(world, v, food);
       noteMeal(v, food, effect.illness);
       noteMealEaten(world, v, food, effect.hungerRelief, effect.illness);
+      if (food === 'amber' || food === 'violet') learnFromPortion(world, v, food, effect.hungerRelief, effect.illness);
       record(v, {
         tick: world.tick,
         kind: 'ate',
@@ -1093,9 +1105,19 @@ export function resolveClaims(world: World): void {
   }
 }
 
+/** Whether a villager still hungry has another portion: of a berry, if that is worth the illness it may bring on. */
+function wantsMore(world: World, v: Villager, patch: FoodPatch): boolean {
+  const { kind } = patch;
+  if (kind === 'drop' || kind === 'granary' || !world.weighing || world.policy !== 'learning') return true;
+  if (weighPortion(world, v, kind).ate) return true;
+  record(v, { tick: world.tick, kind: 'leftBerries', food: kind, region: regionAt(world, patch.cell) });
+  return false;
+}
+
 /**
  * Ends eating and idling when their time is up. A villager who is still hungry
- * claims another portion from the same food (through resolveClaims next tick).
+ * and wants more claims another portion from the same food (through resolveClaims
+ * next tick).
  */
 export function finishTimedTasks(world: World, v: Villager): void {
   // Rested (and well), or the bad weather over: the activity is done.
@@ -1165,7 +1187,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if ((v.task.kind !== 'eat' && v.task.kind !== 'idle') || world.tick < v.task.untilTick) return;
   if (v.task.kind === 'eat') {
     const patch = world.patches[v.task.patchId];
-    if (patch?.active && patch.portions >= 1 && v.hunger >= SATED_HUNGER) {
+    if (patch?.active && patch.portions >= 1 && v.hunger >= SATED_HUNGER && wantsMore(world, v, patch)) {
       v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: true };
       setRoute(v, []);
       return;

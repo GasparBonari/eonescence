@@ -51,6 +51,8 @@ import {
   HARM_TAIL_TICKS,
   HEAL_FROM,
   HERB_DOSES,
+  ILLNESS_BANDS,
+  ILLNESS_FELT_COST,
   HARVEST_BASKET,
   HEALTH_VALUE,
   INSTINCT_ENERGY,
@@ -99,6 +101,8 @@ import {
   type Fact,
   type FoodKind,
   type Mind,
+  type BerryColour,
+  type PortionFacts,
   type Season,
   type Place,
   type PlanValue,
@@ -122,6 +126,7 @@ function seenWeight(v: Villager): number {
 }
 
 const fact = (): Fact => ({ mean: 0, count: 0 });
+const portionFacts = (): PortionFacts => ({ relief: fact(), illChance: fact(), illness: fact() });
 const places = (): Record<Place, Fact> => ({ outside: fact(), tent: fact(), tornTent: fact(), cottage: fact() });
 
 export function createBeliefs(tick: number): Beliefs {
@@ -129,7 +134,8 @@ export function createBeliefs(tick: number): Beliefs {
     mealRelief: fact(),
     mealTicks: fact(),
     mealSickness: fact(),
-    illnessCost: fact(),
+    illnessCost: Array.from({ length: ILLNESS_BANDS }, fact),
+    portion: { amber: portionFacts(), violet: portionFacts() },
     recoverResting: fact(),
     recoverActive: fact(),
     seriousResting: fact(),
@@ -288,12 +294,57 @@ function forWatchers(world: World, v: Villager, fn: (n: Villager) => void): void
   }
 }
 
-/** It got over an illness: how much health it cost per point caught, for itself and whoever sees it well again. */
+/** An illness is over: how much health it cost for how bad it got, for whoever had it and whoever sees it well again, or dead. */
 export function learnFromIllness(world: World, v: Villager): void {
-  if (!v.sick || v.sick.caught <= 0) return;
-  const cost = v.sick.healthLost / v.sick.caught;
-  observe(v.mind.beliefs.illnessCost, cost);
-  forWatchers(world, v, (n) => observe(n.mind.beliefs.illnessCost, cost, seenWeight(n)));
+  if (!v.sick || v.sick.worst <= 0) return;
+  const { worst, healthLost } = v.sick;
+  const band = illnessBand(worst);
+  const learn = (b: Beliefs, w: number) => observe(b.illnessCost[band]!, healthLost / worst, w);
+  learn(v.mind.beliefs, 1);
+  forWatchers(world, v, (n) => learn(n.mind.beliefs, seenWeight(n)));
+}
+
+export function illnessBand(level: number): number {
+  return Math.min(ILLNESS_BANDS - 1, Math.floor((level * ILLNESS_BANDS) / 100));
+}
+
+/**
+ * Health a villager expects an illness this bad to cost, by what it has learned.
+ * Of a band it knows nothing about it expects what the nearest one below costs a
+ * point, or else the nearest above; knowing none, `guess` a point. It expects a
+ * worse illness to cost at least what a milder one would: whoever dies of one
+ * early loses little health to it, which would make the worst look cheap.
+ */
+export function illnessToll(b: Beliefs, level: number, guess = 0): number {
+  if (level <= 0) return 0;
+  let perPoint = b.illnessCost.find((f) => f.count > 0)?.mean ?? guess;
+  let toll = 0;
+  for (let band = 0; band <= illnessBand(level); band++) {
+    const learned = b.illnessCost[band]!;
+    if (learned.count > 0) perPoint = learned.mean;
+    toll = Math.max(toll, perPoint * Math.min(level, ((band + 1) * 100) / ILLNESS_BANDS));
+  }
+  return toll;
+}
+
+/** Health a villager this ill expects `points` more illness to cost it: by how bad being ill feels, until it has learned better. */
+export function sicknessCost(world: World, v: Villager, level: number, points: number): number {
+  if (!world.weighing) return ILLNESS_FELT_COST * points;
+  const toll = (l: number) => illnessToll(v.mind.beliefs, l, ILLNESS_FELT_COST);
+  return toll(level + points) - toll(level);
+}
+
+/** A portion of a berry eaten: the eater and whoever sees it learn how filling it is, and whether and how much it made ill. */
+export function learnFromPortion(world: World, v: Villager, food: BerryColour, relief: number, illness: number): void {
+  const learn = (b: Beliefs, w: number) => {
+    const p = b.portion[food];
+    // Down to no hunger at all, there may have been more in it.
+    if (v.hunger > 0) observe(p.relief, relief, w);
+    observe(p.illChance, illness > 0 ? 1 : 0, w);
+    if (illness > 0) observe(p.illness, illness, w);
+  };
+  learn(v.mind.beliefs, 1);
+  if (world.socialLearning) forWatchers(world, v, (n) => learn(n.mind.beliefs, seenWeight(n)));
 }
 
 /**
@@ -565,6 +616,26 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
   }
 }
 
+/** How long it expects a food trip to take. */
+export function mealTicks(b: Beliefs): number {
+  return known(b.mealTicks, FIRST_GUESS_TICKS);
+}
+
+/**
+ * Health it expects starving to cost if its hunger were `hunger` now and its next
+ * meal `ticks` away. It fears starving once it has starved or seen a neighbour starve.
+ */
+export function starvingToll(world: World, v: Villager, hunger: number, ticks: number): number {
+  const b = v.mind.beliefs;
+  const told = world.told.includes('starving');
+  const perDay = told ? STARVATION_HEALTH_PER_DAY : known(b.starvingPerDay);
+  const hungerRate = known(b.hungerPerTick);
+  if (hungerRate <= 0 || perDay <= 0) return 0;
+  const starvingAt = told ? STARVING_HUNGER : known(b.starvingAt);
+  const starving = Math.max(0, ticks - Math.max(0, (starvingAt - hunger) / hungerRate));
+  return (starving * perDay) / TICKS_PER_DAY;
+}
+
 /**
  * The plan for one activity: the change in wellbeing it predicts over the next
  * day from what it has learned (needs), and the longer-term payoff (later).
@@ -600,7 +671,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   const [resting, active] = isSerious(v) ? [b.seriousResting, b.seriousActive] : [b.recoverResting, b.recoverActive];
   const recovered = known(resting) * restTicks + known(active) * (H - restTicks);
   const ill = Math.max(0, (v.sick?.level ?? 0) - recovered) + (kind === 'eat' ? known(b.mealSickness) : 0);
-  let health = v.health - known(b.illnessCost) * ill;
+  let health = v.health - illnessToll(b, ill);
   const sky = world.sky;
   let weather: 'cold' | 'storm' | null = null;
   let from = 0;
@@ -623,16 +694,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     health -= (chance * (known(harm.outside) * outside + known(harm[atHome]) * inside)) / TICKS_PER_DAY;
   }
   // Starving before the next meal can be had: after this activity and a food trip, or after this trip.
-  // It fears starving once it has starved or seen a neighbour starve.
-  const toldStarving = world.told.includes('starving');
-  const starvingPerDay = toldStarving ? STARVATION_HEALTH_PER_DAY : known(b.starvingPerDay);
-  if (hungerRate > 0 && starvingPerDay > 0) {
-    const starvingAt = toldStarving ? STARVING_HUNGER : known(b.starvingAt);
-    const mealTicks = known(b.mealTicks, FIRST_GUESS_TICKS);
-    const fedAt = kind === 'eat' ? mealTicks : Math.min(d, H) + mealTicks;
-    const starving = Math.max(0, fedAt - Math.max(0, (starvingAt - v.hunger) / hungerRate));
-    health -= (starving * starvingPerDay) / TICKS_PER_DAY;
-  }
+  health -= starvingToll(world, v, v.hunger, (kind === 'eat' ? 0 : Math.min(d, H)) + mealTicks(b));
 
   const now = wellbeing(v.hunger, v.energy, v.health, v.traits.restfulness);
   let needs = wellbeing(clamp100(hunger), energy, clamp100(health), v.traits.restfulness) - now;
@@ -674,10 +736,10 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     later =
       firewoodWorth(world, v) * (v.carrying === 'firewood' ? v.carryCount : loadOf(v.traits.strength, 'firewood'));
   } else if (kind === 'bury') {
-    // The illness the body would bring on if it stayed, at what a point has been seen to cost; and the neighbour's due.
+    // The illness the body would bring on if it stayed, at what one that bad has been seen to cost; and the neighbour's due.
     // Other trips take about a day, and this one several: what it is worth is spread over them.
     later =
-      (known(b.bodyIllness) * LONG_HORIZON_DAYS * known(b.illnessCost) * villageShare(world, v) +
+      (illnessToll(b, known(b.bodyIllness)) * LONG_HORIZON_DAYS * villageShare(world, v) +
         (world.told.includes('graves') ? BURIAL_CARE * v.traits.sociability : 0)) /
       Math.max(1, burialTicks(world, v) / H);
   } else if (kind === 'scout') {
@@ -689,14 +751,17 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     later = trip * (1 / (1 + sites) + care(v) * known(b.helpedPerScout));
   }
   if (kind === 'heal') {
-    // The illness its herbs would take away, the most ill first, at what a point has been seen to cost.
+    // What the illness its herbs would take away has been seen to cost, where they spare the most.
     // Before it has seen a dose work, it hopes one cures an illness outright, as it hopes a first meal takes away all hunger.
     const cure = world.told.includes('herbs') ? herbCure(v) : known(b.herbRelief, 100);
-    const levels = patientsFor(world, v)
-      .map((p) => ({ points: Math.min(p.sick?.level ?? 0, cure), share: p.id === v.id ? 1 : care(v) }))
-      .sort((x, y) => y.points * y.share - x.points * x.share)
-      .slice(0, load('herbs'));
-    later = known(b.illnessCost) * levels.reduce((sum, p) => sum + p.points * p.share, 0);
+    later = patientsFor(world, v)
+      .map((p) => {
+        const level = p.sick?.level ?? 0;
+        return (illnessToll(b, level) - illnessToll(b, level - cure)) * (p.id === v.id ? 1 : care(v));
+      })
+      .sort((x, y) => y - x)
+      .slice(0, load('herbs'))
+      .reduce((sum, spared) => sum + spared, 0);
   }
   return { needs, later };
 }

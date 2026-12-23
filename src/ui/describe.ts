@@ -16,6 +16,7 @@ import {
   type DeathCause,
   type FoodKind,
   type PatchKind,
+  type PortionChoice,
   type ForageAction,
   type ForageDecision,
   type LearningUpdate,
@@ -28,7 +29,7 @@ import {
   type Terrain,
   type Traits,
   type ValueParts,
-  type ValueTable,
+  type Topic,
   type WorldStats,
   type VillagerEvent,
   type VillagerRole,
@@ -144,6 +145,25 @@ export function epitaph(
   };
 }
 
+const TOPIC_WORDS: Record<Topic, string> = {
+  berries: 'the berries',
+  starving: 'starving',
+  collapse: 'running out of energy',
+  illness: 'illness',
+  herbs: 'herbs',
+  bodies: 'unburied bodies',
+  storms: 'storms',
+  coldSpells: 'cold spells',
+  campfire: 'the campfire',
+  grain: 'grain',
+};
+
+/** Who still goes by what a villager found out, or null if nobody does. */
+export function legacyText(name: string, { people, topics }: VillagerDetail['telling']): string | null {
+  if (people === 0) return null;
+  return `${plural(people, 'neighbour goes', 'neighbours go')} by what ${name} found out about ${listText(topics.map((t) => TOPIC_WORDS[t]))}, without having seen it themselves.`;
+}
+
 /** Event text. `nameOf` turns a villager id into a name, for events about neighbours. */
 export function eventText(
   e: VillagerEvent,
@@ -157,6 +177,8 @@ export function eventText(
       const from = e.stored ? 'from the granary' : where;
       return `Ate ${foodName(e.food)} ${from} (hunger −${Math.round(e.hungerRelief)})${ill}`;
     }
+    case 'leftBerries':
+      return `Left the rest of the ${foodName(e.food)} ${where}: getting ill would cost it more than its hunger`;
     case 'emptyPatch':
       return `Found ${foodName(e.food)} ${where} already eaten`;
     case 'found':
@@ -181,6 +203,10 @@ export function eventText(
         : `Heard from ${nameOf(e.neighbourId)} that ${e.food === 'granary' ? 'the granary has grain' : e.food === 'drop' ? `there is a food drop ${where}` : `there are ${foodName(e.food)} ${where}`}`;
     case 'toldSeason':
       return `Heard from ${nameOf(e.neighbourId)}, an elder, that less food grows in ${e.season}`;
+    case 'toldFact':
+      return `Heard from ${nameOf(e.neighbourId)} about ${TOPIC_WORDS[e.topic]}${e.from === e.neighbourId ? '' : `, as ${nameOf(e.from)} found out`}`;
+    case 'toldBerry':
+      return `Heard from ${nameOf(e.neighbourId)} that ${foodName(e.food)} ${e.value > 0 ? 'are' : "aren't"} worth eating (${signed(e.value)} points)`;
     case 'delivered':
       if (e.item === 'firewood') return `Brought ${plural(e.count, 'piece', 'pieces')} of firewood to the campfire`;
       return e.item === 'wood'
@@ -309,7 +335,7 @@ export function signed(x: number, digits = 1): string {
   return `${rounded < 0 ? '−' : '+'}${Math.abs(rounded).toFixed(digits)}`;
 }
 
-function listText(items: readonly string[]): string {
+export function listText(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
@@ -326,15 +352,22 @@ function knownText(valid: readonly ForageAction[]): string {
   return `knew of amber and violet berries${granary}`;
 }
 
-/** Own trips plus neighbours' meals seen that taught the network about an option. */
-export function lessons(learning: { tries: ValueTable; seen: ValueTable }, a: ForageAction): number {
-  return HUNGER_BANDS.reduce((n, b) => n + learning.tries[b][a] + learning.seen[b][a], 0);
+type Lessons = Pick<VillagerDetail['learning'], 'tries' | 'seen' | 'heard'>;
+
+/** Times neighbours told it about an option: they only talk about berries. */
+export function timesTold(heard: Lessons['heard'], a: ForageAction): number {
+  return a === 'amber' || a === 'violet' ? heard[a].times : 0;
+}
+
+/** Own trips, neighbours' meals seen and what neighbours told it: all that taught the network about an option. */
+export function lessons({ tries, seen, heard }: Lessons, a: ForageAction): number {
+  return HUNGER_BANDS.reduce((n, b) => n + tries[b][a] + seen[b][a], timesTold(heard, a));
 }
 
 /** One sentence on what the villager's network expects right now, among the options it has now. */
 export function preferenceSummary(
   name: string,
-  learning: { now: { values: Record<ForageAction, number> }; tries: ValueTable; seen: ValueTable },
+  learning: Lessons & { now: { values: Record<ForageAction, number> } },
   options: readonly ForageAction[],
 ): string {
   const tried = options.filter((a) => lessons(learning, a) > 0);
@@ -367,10 +400,13 @@ export function partsText(p: ValueParts, top = 3): string {
 }
 
 /** What a berry has done to the villager so far, e.g. "So far: ill after 3 of 4 portions". */
-export function berryRecord(eaten: { portions: number; ill: number }, mealsSeen = 0): string {
+export function berryRecord(eaten: { portions: number; ill: number }, mealsSeen = 0, told = 0): string {
   if (eaten.portions === 0) {
-    if (mealsSeen === 0) return 'Not eaten yet';
-    return `Not eaten yet; learned from ${mealsSeen === 1 ? "a neighbour's meal" : `${mealsSeen} neighbours' meals`}`;
+    const from = [
+      mealsSeen > 0 && `learned from ${mealsSeen === 1 ? "a neighbour's meal" : `${mealsSeen} neighbours' meals`}`,
+      told > 0 && `told about ${told === 1 ? 'once' : `${told} times`}`,
+    ].filter((x) => x !== false);
+    return from.length > 0 ? `Not eaten yet; ${listText(from)}` : 'Not eaten yet';
   }
   if (eaten.ill === 0) return `So far: ${plural(eaten.portions, 'portion', 'portions')}, never ill`;
   return `So far: ill after ${eaten.ill} of ${plural(eaten.portions, 'portion', 'portions')}`;
@@ -441,6 +477,13 @@ export function updateText(
       break;
   }
   return { headline, detail: `${what} (${measured}).` };
+}
+
+/** Whether another portion of a berry was worth it: what it expected of it, and what it did. */
+export function portionText(name: string, c: PortionChoice): string {
+  const worth = `At hunger ${Math.round(c.hunger)}, another portion of ${foodName(c.food)} was worth ${signed(c.gain)} points against its hunger`;
+  if (c.cost < NOTABLE_PART) return `${worth}, and ${name} expected no harm from it. It ate on.`;
+  return `${worth}, and the illness it might bring on ${signed(-c.cost)}. It ${c.ate ? 'ate on' : 'left the rest'}.`;
 }
 
 // ── The challenges ────────────────────────────────────────────────────────────

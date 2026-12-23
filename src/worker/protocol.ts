@@ -12,6 +12,7 @@ import type {
   CommandResult,
   ForageAction,
   ForageDecision,
+  Learning,
   LearningUpdate,
   Carried,
   PatchKind,
@@ -24,6 +25,7 @@ import type {
   Place,
   Task,
   Terrain,
+  Topic,
   Traits,
   ValueParts,
   ValueTable,
@@ -127,6 +129,8 @@ export interface VillagerDetail {
   death: (Death & { state: BodyState }) | null;
   /** What it has done for others that is on record: cottages it brought logs to, now built, and neighbours it buried. */
   deeds: { cottages: number; burials: number };
+  /** Times it told a neighbour something new, and who still goes by what it found out. */
+  telling: { times: number; people: number; topics: Topic[] };
   carrying: Carried | null;
   carryCount: number;
   /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
@@ -137,12 +141,16 @@ export interface VillagerDetail {
     tries: ValueTable;
     /** Updates per value from seeing neighbours' meals. */
     seen: ValueTable;
+    /** What neighbours told it of each berry. */
+    heard: Learning['heard'];
     lastDecision: ForageDecision | null;
     /** True while the last decision's outcome is not known yet. */
     pending: boolean;
     updates: LearningUpdate[];
     /** The latest update from seeing a neighbour's meal. */
     lastSeen: LearningUpdate | null;
+    /** The last time it weighed another portion of a berry. */
+    lastPortion: Learning['lastPortion'];
     eaten: Record<BerryColour, { portions: number; ill: number }>;
   };
 }

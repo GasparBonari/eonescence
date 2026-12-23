@@ -177,6 +177,8 @@ export type VillagerEvent =
       /** Taken from the granary rather than a bush. */
       stored?: boolean;
     }
+  /** It left the rest of the berries: another portion wasn't worth the illness it expected (Learning.lastPortion). */
+  | { tick: number; kind: 'leftBerries'; food: BerryColour; region: RegionId }
   | { tick: number; kind: 'emptyPatch'; food: PatchKind; region: RegionId }
   | { tick: number; kind: 'found'; food: PatchKind; region: RegionId }
   | { tick: number; kind: 'noticedDrop'; region: RegionId }
@@ -190,7 +192,7 @@ export type VillagerEvent =
   /** An elder told it that less food grows in the season to come. */
   | { tick: number; kind: 'toldSeason'; neighbourId: number; season: Season }
   /** A neighbour told it something about the world it didn't know, and who had found that out. */
-  | { tick: number; kind: 'toldFact'; neighbourId: number; topic: Exclude<Topic, 'berries'>; from: number }
+  | { tick: number; kind: 'toldFact'; neighbourId: number; topic: Topic; from: number }
   /** A neighbour told it what a berry is worth, in reward points: what the neighbour's own network expects of it. */
   | { tick: number; kind: 'toldBerry'; neighbourId: number; food: BerryColour; value: number }
   | { tick: number; kind: 'died'; cause: DeathCause }
@@ -219,8 +221,8 @@ export type IllnessCause = 'food' | 'cold' | 'body';
 export interface Illness {
   /** 0–100: how ill it is now. */
   level: number;
-  /** Points caught, and health lost to it, since it fell ill. */
-  caught: number;
+  /** The worst it got, and health lost to it, since it fell ill. */
+  worst: number;
   healthLost: number;
   since: number;
   /** What it first fell ill from. */
@@ -408,6 +410,8 @@ export interface PendingChoice {
   food: FoodKind | null;
   /** Points of illness from the food itself, which neighbours can see. */
   sickness: number;
+  /** How ill it was when it chose. */
+  startIllness: number;
 }
 
 /** One learning update, kept so the inspector can show the old and new value. */
@@ -448,6 +452,8 @@ export interface Learning {
   decisions: number;
   /** How often neighbours told it what each berry is worth, and who did last. */
   heard: Record<BerryColour, { times: number; by: number | null }>;
+  /** The last time it weighed another portion of a berry, or null. */
+  lastPortion: PortionChoice | null;
   /** Portions of each berry eaten, and how many made the villager ill. */
   eaten: Record<BerryColour, { portions: number; ill: number }>;
   /** Random stream for choices only, so the learning and random policies draw alike. */
@@ -532,6 +538,27 @@ export type Topic = (typeof TOPICS)[number];
 export const FACTS_OF_LIFE = ['starving', 'grain', 'herbs', 'firewood', 'weather', 'collapse', 'graves'] as const;
 export type FactOfLife = (typeof FACTS_OF_LIFE)[number];
 
+/** What a villager has learned a portion of a berry does. */
+export interface PortionFacts {
+  /** Hunger it takes away. */
+  relief: Fact;
+  /** How often it makes ill (0–1), and by how many points when it does. */
+  illChance: Fact;
+  illness: Fact;
+}
+
+/** Another portion of a berry, weighed against the one just eaten (learning.ts, weighPortion). */
+export interface PortionChoice {
+  tick: number;
+  food: BerryColour;
+  hunger: number;
+  /** Points it expected: hunger and starving spared, and what the illness it may bring on would cost. */
+  gain: number;
+  cost: number;
+  /** Whether it had another. */
+  ate: boolean;
+}
+
 /** What a villager has learned about the world from its own experience and what it saw. */
 export interface Beliefs {
   /** Per food trip: hunger relieved (0 when it failed), how long it took, points of illness it brought on. Own and seen. */
@@ -553,8 +580,13 @@ export interface Beliefs {
   workTicks: Record<WorkKind, Fact>;
   /** Foragers: neighbours saved a trip for nothing, per scouting trip. Own. */
   helpedPerScout: Fact;
-  /** Health lost to an illness per point caught. Own, and seen when a neighbour recovers. */
-  illnessCost: Fact;
+  /**
+   * Health lost to an illness for each point of how bad it got, in ILLNESS_BANDS bands from mildest to worst. Own,
+   * and seen when a neighbour gets well or dies of it.
+   */
+  illnessCost: Fact[];
+  /** What a portion of each berry does. Own and seen. */
+  portion: Record<BerryColour, PortionFacts>;
   /** Points a mild illness falls per tick, resting and up and about. Own. */
   recoverResting: Fact;
   recoverActive: Fact;
@@ -627,7 +659,7 @@ export interface Mind {
     /** It is resting because it ran out of energy. */
     collapsed: boolean;
   } | null;
-  /** The cold spell or storm being measured: ticks spent in each place, and health lost to cold (illness it brought on counted at ILLNESS_FELT_COST). */
+  /** The cold spell or storm being measured: ticks spent in each place, and health lost to cold (and what the illness it brought on is expected to cost). */
   spell: {
     kind: 'cold' | 'storm';
     start: number;
@@ -801,6 +833,8 @@ export interface World {
   readonly news: boolean;
   /** Villagers tell each other what they learned about the world. Always true in the app; false only for headless comparisons. */
   readonly talk: boolean;
+  /** Villagers weigh each further portion of a berry, and judge illness by what they learned it costs. Always true in the app; false only for headless comparisons. */
+  readonly weighing: boolean;
   /** Healers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
   readonly healing: boolean;
   /** Villagers bury the dead. Always true in the app; false only for headless comparisons. */

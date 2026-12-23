@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAILED_TRIP_PENALTY, ILLNESS_FELT_COST, LEARNING_RATE, SEARCH_TICKS, TICKS_PER_DAY } from './constants';
+import { FAILED_TRIP_PENALTY, LEARNING_RATE, SEARCH_TICKS, TICKS_PER_DAY } from './constants';
 import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds } from './grid';
 import { beginChoice, chooseAction, choiceReward, hungerCost, networkValues } from './learning';
@@ -97,26 +97,26 @@ describe('learning', () => {
 
   it('applies one update per meal, however many portions it took', () => {
     const { world, v } = soloWorld();
-    const amber = firstOf(world, 'amber');
-    amber.portions = amber.capacity;
-    placeAt(v, amber.cell);
-    knowOnly(world, v, [amber]);
+    const berry = hardyColour(world) === 'amber' ? 'violet' : 'amber';
+    const bush = firstOf(world, berry);
+    bush.portions = bush.capacity;
+    placeAt(v, bush.cell);
+    knowOnly(world, v, [bush]);
     v.hunger = 80;
     v.learning.values.low = { amber: 0, violet: 0, explore: -5, granary: 0 };
     v.learning.values.high = { amber: 0, violet: 0, explore: -5, granary: 0 };
     stepUntil(world, () => v.learning.updates.length > 0);
     // Let it stand by the bush for a while: no further reward without a new choice.
     for (let t = 0; t < 30; t++) step(world);
-    const meals = v.learning.updates.filter((u) => u.action === 'amber');
+    const meals = v.learning.updates.filter((u) => u.action === berry);
     expect(meals).toHaveLength(1);
     const u = meals[0]!;
     expect(u.outcome).toBe('ate');
     expect(u.portions).toBeGreaterThan(1);
-    const harm = u.healthLost + ILLNESS_FELT_COST * u.sickness;
-    expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, harm, false));
+    expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, u.healthLost, false));
     expect(u.after).toBeCloseTo(u.before + LEARNING_RATE * v.traits.intelligence * (u.reward - u.before));
-    expect(v.learning.values.high.amber).toBeCloseTo(u.after);
-    expect(v.learning.tries.high.amber).toBe(1);
+    expect(v.learning.values.high[berry]).toBeCloseTo(u.after);
+    expect(v.learning.tries.high[berry]).toBe(1);
   });
 
   it('counts a trip to food that turns out to be gone as a failed trip', () => {

@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { learnFromBodies, observe, planFor, validActivities } from './activity';
 import { bodyState, deathOf, isSpreading, nextBody, spreadFromBodies } from './burial';
-import { BODY_ILLNESS_RADIUS, BODY_SAFE_TICKS, DIG_GRAVE_TICKS, ILLNESS_PER_BODY, TICKS_PER_DAY } from './constants';
+import {
+  BODY_ILLNESS_RADIUS,
+  BODY_SAFE_TICKS,
+  DIG_GRAVE_TICKS,
+  ILLNESS_BANDS,
+  ILLNESS_PER_BODY,
+  TICKS_PER_DAY,
+} from './constants';
 import { cellAt, cellDistance, cellX, cellZ } from './grid';
 import { step } from './step';
-import { Region, type Villager, type World } from './types';
+import { Region, type Fact, type Villager, type World } from './types';
 import { die, startWork } from './villager';
 import { createWorld, type WorldOptions } from './world';
+
+/** The same cost a point, however bad the illness. */
+const costs = (f: Fact) => Array.from({ length: ILLNESS_BANDS }, () => ({ ...f }));
 
 /** `count` well-fed villagers alone in the village, and one who has just died on the plaza. */
 function mourners(count: number, options: WorldOptions = {}) {
@@ -159,7 +169,7 @@ describe('a body left unburied', () => {
     const near = caughtAt(BODY_ILLNESS_RADIUS);
     expect(near.caught.length).toBeGreaterThan(0);
     for (const v of near.caught) {
-      expect(v.sick).toMatchObject({ cause: 'body', caught: ILLNESS_PER_BODY });
+      expect(v.sick).toMatchObject({ cause: 'body', worst: ILLNESS_PER_BODY });
       expect(v.events.at(-1)).toMatchObject({ kind: 'caughtFromBody', bodyId: near.dead.id });
     }
     expect(caughtAt(BODY_ILLNESS_RADIUS + 1).caught).toHaveLength(0);
@@ -186,7 +196,7 @@ describe('a body left unburied', () => {
     const worth = (points: number) => {
       v.mind.beliefs.bodyIllness = { mean: 0, count: 0 };
       observe(v.mind.beliefs.bodyIllness, points);
-      v.mind.beliefs.illnessCost = { mean: 0.5, count: 1 };
+      v.mind.beliefs.illnessCost = costs({ mean: 0.5, count: 1 });
       return planFor(world, v, 'bury').later;
     };
     expect(worth(40)).toBeGreaterThan(worth(5));
@@ -195,7 +205,7 @@ describe('a body left unburied', () => {
   it('is worth burying only to someone who knows what bodies do', () => {
     const { world, living } = mourners(1);
     const v = living[0]!;
-    v.mind.beliefs.illnessCost = { mean: 0.5, count: 5 };
+    v.mind.beliefs.illnessCost = costs({ mean: 0.5, count: 5 });
     expect(planFor(world, v, 'bury').later).toBe(0);
     v.mind.beliefs.bodyIllness = { mean: 20, count: 1 };
     expect(planFor(world, v, 'bury').later).toBeGreaterThan(0);
@@ -204,7 +214,7 @@ describe('a body left unburied', () => {
   it('is worth less the more days of walking it takes to bury', () => {
     const { world, living, dead } = mourners(1);
     const v = living[0]!;
-    v.mind.beliefs.illnessCost = { mean: 0.5, count: 5 };
+    v.mind.beliefs.illnessCost = costs({ mean: 0.5, count: 5 });
     v.mind.beliefs.bodyIllness = { mean: 20, count: 1 };
     const worth = () => planFor(world, v, 'bury').later;
     const near = worth();

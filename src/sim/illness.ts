@@ -9,7 +9,8 @@
  * near it ill (burial.ts).
  *
  * What an illness costs and how much rest helps are facts villagers learn,
- * from their own illnesses and from neighbours they see get over theirs.
+ * from their own illnesses and from neighbours they see get over theirs or die
+ * of them.
  */
 import { learnFromHerbs, learnFromIllness, observe } from './activity';
 import {
@@ -35,10 +36,10 @@ export function catchIllness(world: World, v: Villager, points: number, cause: I
   if (added <= 0) return 0;
   if (v.sick) {
     v.sick.level += added;
-    v.sick.caught += added;
+    v.sick.worst = Math.max(v.sick.worst, v.sick.level);
     return added;
   }
-  v.sick = { level: added, caught: added, healthLost: 0, since: world.tick, cause };
+  v.sick = { level: added, worst: added, healthLost: 0, since: world.tick, cause };
   // Falling ill from food is part of the meal's own event; from a body, burial.ts tells whose it was.
   if (cause === 'cold') record(v, { tick: world.tick, kind: 'caughtCold' });
   return added;
@@ -63,6 +64,7 @@ export function updateIllness(world: World, v: Villager, resting: boolean): void
     const worse = resting ? 0 : Math.min(100 - sick.level, SERIOUS_ILLNESS_WORSENS_PER_DAY / TICKS_PER_DAY);
     observe(resting ? b.seriousResting : b.seriousActive, -worse);
     sick.level += worse;
+    sick.worst = Math.max(sick.worst, sick.level);
     return;
   }
   const recovery = (resting ? ILLNESS_REST_RECOVERY_PER_DAY : ILLNESS_RECOVERY_PER_DAY) / TICKS_PER_DAY;

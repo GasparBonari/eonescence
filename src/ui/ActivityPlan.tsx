@@ -1,5 +1,7 @@
 import {
   ACTIVITIES,
+  illnessToll,
+  ILLNESS_BANDS,
   TICKS_PER_DAY,
   type ActivityKind,
   type ActivityReason,
@@ -111,11 +113,27 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: num
       facts.push(
         `An elder told it that ${s} grows less. It expects about ${Math.round(b.seasonGrowth[s].mean)} a day.`,
       );
-  if (has(b.illnessCost))
+  for (const berry of ['amber', 'violet'] as const) {
+    const { relief, illChance, illness } = b.portion[berry];
+    if (!has(relief) || !has(illChance)) continue;
+    const harm = has(illness)
+      ? `makes people ill ${Math.round(illChance.mean * 100)}% of the time, by about ${Math.round(illness.mean)} points`
+      : 'has made nobody ill that it knows of';
     add(
-      `An illness costs about ${(b.illnessCost.mean * 10).toFixed(1)} health for every 10 points of sickness.`,
-      b.illnessCost,
+      `A portion of ${berry} berries takes away about ${Math.round(relief.mean)} hunger and ${harm}.`,
+      relief,
+      illChance,
+      illness,
     );
+  }
+  const bands = b.illnessCost.flatMap((cost, i) => (has(cost) ? [{ cost, from: (100 / ILLNESS_BANDS) * i }] : []));
+  if (bands.length > 0) {
+    const width = 100 / ILLNESS_BANDS;
+    const parts = bands.map(
+      ({ from }) => `${Math.round(illnessToll(b, from + width / 2))} if it gets as bad as ${from}–${from + width}`,
+    );
+    add(`An illness costs about this much health: ${parts.join(', ')} (of 100).`, ...bands.map((x) => x.cost));
+  }
   if (has(b.herbRelief))
     add(
       `A dose of a healer's herbs takes away about ${Math.round(b.herbRelief.mean)} points of sickness.`,

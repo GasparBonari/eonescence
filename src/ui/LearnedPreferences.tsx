@@ -8,8 +8,10 @@ import {
   dayOf,
   lessons,
   partsText,
+  portionText,
   preferenceSummary,
   signed,
+  timesTold,
   updateText,
 } from './describe';
 import { HowItLearnsButton } from './HowItLearns';
@@ -34,7 +36,7 @@ export function LearnedPreferences({
 }) {
   const headingId = useId();
   const learning = detail.learning;
-  const { now, tries, seen, lastDecision, pending, updates, lastSeen, eaten } = learning;
+  const { now, tries, seen, heard, lastDecision, pending, updates, lastSeen, lastPortion, eaten } = learning;
   const options: ForageAction[] = [...detail.known, 'explore'];
 
   const scale = Math.max(
@@ -44,6 +46,7 @@ export function LearnedPreferences({
   const sum = (t: typeof tries, a: ForageAction) => t.low[a] + t.high[a];
   const ownTrips = FORAGE_ACTIONS.reduce((n, a) => n + sum(tries, a), 0);
   const mealsSeen = FORAGE_ACTIONS.reduce((n, a) => n + sum(seen, a), 0);
+  const timesHeard = FORAGE_ACTIONS.reduce((n, a) => n + timesTold(heard, a), 0);
   const tried = options.filter((a) => lessons(learning, a) > 0);
   const best = tried.length ? tried.reduce((a, b) => (now.values[b] > now.values[a] ? b : a)) : null;
 
@@ -65,7 +68,8 @@ export function LearnedPreferences({
         {FORAGE_ACTIONS.map((a) => {
           const own = sum(tries, a);
           const watched = sum(seen, a);
-          const taught = own + watched > 0;
+          const told = timesTold(heard, a);
+          const taught = own + watched + told > 0;
           const v = now.values[a];
           const width = taught ? (Math.min(Math.abs(v), scale) / scale) * 50 : 0;
           const available = options.includes(a);
@@ -76,14 +80,14 @@ export function LearnedPreferences({
                 : 'Not tried yet'
               : a === 'granary'
                 ? `${own > 0 ? `Ate there ${own} ${own === 1 ? 'time' : 'times'}` : 'Not tried yet'}${available ? '' : ` · open at hunger ${GRANARY_OPEN_HUNGER}+ when it has grain`}`
-                : `${berryRecord(eaten[a], watched)}${available ? '' : ' · no site known now'}`;
+                : `${berryRecord(eaten[a], watched, told)}${available ? '' : ' · no site known now'}`;
           return (
             <li
               key={a}
               className={available ? 'pref' : 'pref unavailable'}
               title={
                 taught
-                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'explore' || a === 'granary' ? '' : ` and ${watched} neighbours' meals seen`}`
+                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'explore' || a === 'granary' ? '' : `, ${watched} neighbours' meals seen and being told ${told} times`}`
                   : 'Not tried yet: counts as 0'
               }
             >
@@ -112,9 +116,10 @@ export function LearnedPreferences({
       )}
       <p className="fine-print">
         Bars show what {name}&apos;s network expects each choice to bring right now, from what it senses: hunger,
-        health, energy, the food sites and granary it knows and whether the land is dry. Right is better, left is worse. Learned
-        from {ownTrips} of its own {ownTrips === 1 ? 'trip' : 'trips'} and {mealsSeen} neighbours&apos;{' '}
-        {mealsSeen === 1 ? 'meal' : 'meals'} seen.
+        health, energy, the food sites and granary it knows and whether the land is dry. Right is better, left is worse.
+        Learned from {ownTrips} of its own {ownTrips === 1 ? 'trip' : 'trips'} and {mealsSeen} neighbours&apos;{' '}
+        {mealsSeen === 1 ? 'meal' : 'meals'} seen, and told about berries {timesHeard}{' '}
+        {timesHeard === 1 ? 'time' : 'times'}.
       </p>
 
       {lastDecision && choice ? (
@@ -133,6 +138,13 @@ export function LearnedPreferences({
         </div>
       ) : (
         <p className="muted">No food choice yet. {name} goes for food when hunger outweighs resting and wandering.</p>
+      )}
+
+      {lastPortion && (
+        <div className="card" data-testid="weighing">
+          <h4>Another portion? · Day {dayOf(lastPortion.tick)}</h4>
+          <p>{portionText(name, lastPortion)}</p>
+        </div>
       )}
 
       {lastSeen && fromNeighbour && (

@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 27;
+export const ENGINE_VERSION = 28;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -252,8 +252,13 @@ export const ILLNESS_REST_RECOVERY_PER_DAY = 20;
 export const SERIOUS_ILLNESS = 40;
 /** Points a day a serious illness gains while its villager is up and about. */
 export const SERIOUS_ILLNESS_WORSENS_PER_DAY = 4;
-/** Felt cost of falling ill, in health a point: how a meal or a cold spell that made it ill is judged at once. */
+/**
+ * How bad being ill feels, in health a point. A meal or a cold spell that made a villager ill is judged at once,
+ * by this until it has learned what an illness really costs (illnessToll).
+ */
 export const ILLNESS_FELT_COST = 0.4;
+/** What an illness costs is learned apart for each of this many bands of how bad it got (0–100). */
+export const ILLNESS_BANDS = 5;
 /** Points one dose of herbs takes away; up to 1 + SKILL_BONUS times as many with practice. */
 export const HERB_CURE = 40;
 /** Doses picked a trip, and how long picking takes beside a tree. */

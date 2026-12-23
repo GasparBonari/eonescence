@@ -20,10 +20,12 @@ import {
   GRANARY_WOOD,
   LISTEN_TO_EXPERIENCE,
   HIDDEN_UNITS,
+  HIGH_HUNGER,
   INSTINCT_ENERGY,
   INSTINCT_HUNGER,
   NETWORK_LEARNING_RATE,
   NETWORK_SOCIAL_LEARNING_RATE,
+  SATED_HUNGER,
   SEEN_WEIGHT,
   SKILL_BONUS,
   SKILL_RATE,
@@ -44,6 +46,7 @@ import {
 } from '../sim';
 import { useAppStore } from '../state/store';
 
+const W = S.weighing;
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const share = (x: number) => `${Math.round(x * 100)}%`;
 const one = (x: number) => x.toFixed(1);
@@ -76,6 +79,11 @@ function socialSurvivalPhrase(s: { better: number; same: number; worse: number }
     s.same && `the same on ${s.same}`,
   ].filter(Boolean);
   return parts.join(', ');
+}
+
+/** With weighing vs without, counted per world: "more in 17 of 20 worlds, fewer in 2". */
+function weighingPhrase(s: { better: number; worse: number }): string {
+  return `more in ${s.better} of ${S.seeds} worlds, fewer in ${s.worse}`;
 }
 
 /** With the granary vs without, counted per world: "more on 17 of 20 worlds, fewer on 2". */
@@ -291,8 +299,8 @@ export function HowItLearns() {
             scores the outcome from its own needs:
           </p>
           <p className="formula">
-            reward = hunger cost before − hunger cost after − {weight(REWARD_PER_HEALTH_LOST)}health lost −{' '}
-            {ILLNESS_FELT_COST} × sickness caught
+            reward = hunger cost before − hunger cost after − {weight(REWARD_PER_HEALTH_LOST)}health lost − what the
+            illness caught should cost
             <br />
             hunger cost = {REWARD_PER_HUNGER_REDUCED} a point,{' '}
             {REWARD_PER_HUNGER_REDUCED + REWARD_PER_URGENT_HUNGER_REDUCED} a point above {URGENT_HUNGER}
@@ -306,13 +314,29 @@ export function HowItLearns() {
           </p>
           <p className="muted">
             Hunger costs more above {URGENT_HUNGER} because health stops recovering there: a meal matters more the
-            closer a villager is to starving, even if it makes them ill.
+            closer a villager is to starving, even if it makes them ill. An illness costs health for days, so a meal is
+            judged by what the villager has learned one that bad costs; until it knows, by how bad being ill feels (
+            {ILLNESS_FELT_COST} a point).
           </p>
           <p className="muted">
             Technically: a contextual bandit whose values come from a one-hidden-layer ReLU network, trained online by
             stochastic gradient descent on squared error, with ε-greedy exploration. With the hidden units that are
             active, a value is exactly a sum of one part per sense plus a baseline: the villager panel shows those parts
             for each decision and the value it changed.
+          </p>
+        </section>
+
+        <section>
+          <h3>Weighing hunger against illness</h3>
+          <p>
+            Nobody tells a villager how much of a harmful berry is too much. After each portion, still hungry (
+            {SATED_HUNGER}+), it weighs another: the hunger it would take away, and the starving that would spare it
+            before its next meal, against the illness it may bring on. All of that is learned, from its own portions and
+            illnesses, from neighbours&apos; it sees and from what it is told: how filling a portion of each berry is,
+            how often and how badly it makes ill, and what an illness costs by how bad it got, those people died of
+            included. Only that a worse illness costs at least what a milder one would is built in. So one villager
+            nibbles and leaves the rest, and the same villager eats on when it is about to starve. The villager panel
+            shows the last time it weighed a portion.
           </p>
         </section>
 
@@ -382,6 +406,16 @@ export function HowItLearns() {
               {one(S.facts.alive[1])} after a year, against {one(S.facts.told[0])} and {one(S.facts.told[1])} if
               villagers were told the facts of life from the start (more after a year in {S.facts.better} of {S.seeds}{' '}
               worlds, fewer in {S.facts.worse}).
+            </li>
+            <li data-testid="weighing-result">
+              <strong>Weighing hunger against illness</strong>: {one(W.year.with)} were alive after a year, against{' '}
+              {one(W.year.without)} if villagers ate until they were full and counted every point of illness the same (
+              {weighingPhrase(W.year)}). After {S.days} days in The Long Dry&apos;s weather it was {one(W.longDry.with)}{' '}
+              against {one(W.longDry.without)} ({weighingPhrase(W.longDry)}), with {one(W.serious.with)} serious
+              illnesses instead of {one(W.serious.without)}. A meal of the harmful berry was{' '}
+              {W.portions.less.with.toFixed(1)} portions for the less hungry and {W.portions.very.with.toFixed(1)} for
+              the very hungry ({HIGH_HUNGER}+), instead of {W.portions.less.without.toFixed(1)} and{' '}
+              {W.portions.very.without.toFixed(1)}.
             </li>
             <li data-testid="talk-result">
               <strong>Telling each other</strong>: on day {S.talk.day}, {share(S.talk.know.starving[0])} knew what

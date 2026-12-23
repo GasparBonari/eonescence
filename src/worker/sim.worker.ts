@@ -23,6 +23,7 @@ import {
   homeOf,
   isInside,
   knownColours,
+  legacyOf,
   placeOf,
   networkValues,
   sense,
@@ -119,7 +120,7 @@ function patchInfo(w: World, id: number): PatchInfo {
 }
 
 function detailOf(w: World, v: Villager): VillagerDetail {
-  const { tries, seen, lastDecision, pending, updates, lastSeen, eaten } = v.learning;
+  const { tries, seen, heard, lastDecision, pending, updates, lastSeen, lastPortion, eaten } = v.learning;
   const senses = sense(w, v);
   const home = homeOf(w, v);
   const death = deathOf(w, v.id);
@@ -159,6 +160,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
       cottages: w.plots.filter((p) => p.built && p.builders.some((b) => b.id === v.id)).length,
       burials: w.deaths.filter((d) => d.grave?.by === v.id).length,
     },
+    telling: { times: v.mind.factsTold, ...legacyOf(w, v.id) },
     carrying: v.carrying,
     carryCount: v.carryCount,
     known: knownColours(w, v),
@@ -166,10 +168,12 @@ function detailOf(w: World, v: Villager): VillagerDetail {
       now: { senses, values, parts },
       tries,
       seen,
+      heard,
       lastDecision,
       pending: pending !== null,
       updates,
       lastSeen,
+      lastPortion,
       eaten,
     },
   });
