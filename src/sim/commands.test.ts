@@ -81,7 +81,8 @@ describe('commands', () => {
 
 describe('needs and death', () => {
   it('starves a villager with no food, records the cause, and stops them acting', () => {
-    const world = createWorld('riverbend');
+    // Without burials, or a neighbour carries the body off (burial.test.ts).
+    const world = createWorld('riverbend', { burial: false });
     for (const p of world.patches) {
       p.portions = 0;
       p.active = false;

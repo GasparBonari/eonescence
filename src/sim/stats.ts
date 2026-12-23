@@ -20,6 +20,9 @@ export interface WorldStats {
   regrowth: { amber: number; violet: number };
   /** Deaths so far, by cause. */
   losses: Record<DeathCause, number>;
+  /** Graves filled (indices into Terrain.graveyard.graves), and bodies not buried yet. */
+  graves: number[];
+  unburied: number;
   /** Mean hunger of the living, 0–100. */
   meanHunger: number;
   /** Living villagers in each role. */
@@ -66,6 +69,8 @@ export function worldStats(world: World): WorldStats {
     thaw: thawLevel(world),
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
+    graves: world.deaths.flatMap((d) => (d.grave ? [d.grave.plot] : [])),
+    unburied: world.deaths.filter((d) => !d.grave).length,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
     roles,
     sick: living.filter((v) => v.sick).length,

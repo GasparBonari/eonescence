@@ -14,6 +14,7 @@ export const Region = {
   Woods: 6,
   EastMeadow: 7,
   River: 8,
+  Graveyard: 9,
 } as const;
 export type RegionId = (typeof Region)[keyof typeof Region];
 
@@ -28,6 +29,7 @@ export const REGIONS: Record<RegionId, { name: string; phrase: string }> = {
   6: { name: 'Woods', phrase: 'in the woods' },
   7: { name: 'East meadow', phrase: 'in the east meadow' },
   8: { name: 'River', phrase: 'at the river' },
+  9: { name: 'Graveyard', phrase: 'by the graveyard' },
 };
 
 export interface Building {
@@ -41,6 +43,13 @@ export interface Building {
 export interface Pitch {
   cell: number;
   door: number;
+}
+
+/** Where one person can be buried: the middle of the grave, and the walkable cell it is dug from. */
+export interface GravePlot {
+  x: number;
+  z: number;
+  spot: number;
 }
 
 /** Static layout: generated once from the seed, never changed by the simulation. */
@@ -64,6 +73,8 @@ export interface Terrain {
   granary: Building;
   /** The campfire, beside the plaza, and the walkable cells close round it to sit on. */
   campfire: { cell: number; spots: number[] };
+  /** The graveyard: its top-left cell, width and depth in cells, and its graves in the order they are used. */
+  graveyard: { cell: number; width: number; depth: number; graves: GravePlot[] };
   /** Walkable cells next to a tree, reachable from the plaza: where wood can be cut. */
   woodcuts: number[];
 }
@@ -104,10 +115,13 @@ export const ACTIVITY_CODES: Record<Activity, number> = {
   inside: 6,
 };
 /** What a villager carries. */
-export type Carried = 'wood' | 'grain' | 'herbs' | 'firewood';
+export type Carried = 'wood' | 'grain' | 'herbs' | 'firewood' | 'body';
 /** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. */
-export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, herbs: 3, firewood: 4 };
+export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, herbs: 3, firewood: 4, body: 5 };
 export const CARRY_CODE_STEP = 8;
+/** What has become of a body. The dead carry nothing, so in a snapshot this takes the place of their carry code. */
+export type BodyState = 'lying' | 'carried' | 'atGrave' | 'buried';
+export const BODY_CODES: Record<BodyState, number> = { lying: 0, carried: 1, atGrave: 2, buried: 3 };
 /** Added to the snapshot activity code while the villager is ill. */
 export const SICK_CODE = 64;
 
@@ -134,6 +148,10 @@ export type Task =
   | { kind: 'pickHerbs'; destination: number; untilTick: number | null }
   /** Taking herbs to a sick villager. */
   | { kind: 'treat'; patientId: number; destination: number }
+  /** Walking to a body that lies unburied. */
+  | { kind: 'fetchBody'; bodyId: number; destination: number }
+  /** Carrying a body to grave `plot` (index into Terrain.graveyard.graves), then digging until `untilTick` (null while walking). */
+  | { kind: 'bury'; plot: number; destination: number; untilTick: number | null }
   /** Going home to stay inside, or (`fire`) to sit by the campfire; `inside` once there. */
   | { kind: 'shelter'; destination: number; inside: boolean; since: number; fire: boolean }
   /** Mending its tent: walking home, then mending until `untilTick` (null while walking). */
@@ -184,9 +202,14 @@ export type VillagerEvent =
   | { tick: number; kind: 'recovered'; days: number }
   | { tick: number; kind: 'gaveHerbs'; patientId: number }
   | { tick: number; kind: 'tookHerbs'; healerId: number }
-  | { tick: number; kind: 'tentDamaged' };
+  | { tick: number; kind: 'tentDamaged' }
+  /** Fell ill from being near a body left unburied. */
+  | { tick: number; kind: 'caughtFromBody'; bodyId: number }
+  /** It buried someone; and, for the dead, who buried them. */
+  | { tick: number; kind: 'buried'; bodyId: number }
+  | { tick: number; kind: 'wasBuried'; neighbourId: number };
 
-export type IllnessCause = 'food' | 'cold';
+export type IllnessCause = 'food' | 'cold' | 'body';
 
 /** An illness in progress. */
 export interface Illness {
@@ -201,6 +224,22 @@ export interface Illness {
 }
 
 export type DeathCause = 'starvation' | 'sickness' | 'cold';
+
+/** Someone who died, and what has become of the body. It lies where the dead villager's x and z say. */
+export interface Death {
+  /** The villager's id. */
+  id: number;
+  tick: number;
+  cause: DeathCause;
+  /** Where they died. */
+  region: RegionId;
+  /** Who is carrying the body, or digging its grave. */
+  carrier: number | null;
+  /** Its grave (index into Terrain.graveyard.graves), who dug it and when; null until buried. */
+  grave: { plot: number; by: number; tick: number } | null;
+  /** The illness the body has brought on since the last day of it was learned from: points, and who caught it. */
+  spread: { points: number; caught: number[] };
+}
 
 /**
  * Each trait scales one rule; 1 is the village norm.
@@ -425,6 +464,7 @@ export const ACTIVITIES = [
   'heal',
   'mend',
   'gatherWood',
+  'bury',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
 export const WORK_KINDS = [
@@ -435,6 +475,7 @@ export const WORK_KINDS = [
   'heal',
   'mend',
   'gatherWood',
+  'bury',
 ] as const satisfies readonly ActivityKind[];
 export type WorkKind = (typeof WORK_KINDS)[number];
 
@@ -493,6 +534,8 @@ export interface Beliefs {
   /** Health lost per day of cold spell and storm, by whether the campfire burned through most of it. Own and seen. */
   withFire: Record<'cold' | 'storm', Fact>;
   withoutFire: Record<'cold' | 'storm', Fact>;
+  /** Points of illness a body left unburied brings on in a day. Own (it fell ill from it) and seen. */
+  bodyIllness: Fact;
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
   sky: {
     since: number;
@@ -678,7 +721,7 @@ export interface World {
   droughtLevel: number;
   patches: FoodPatch[];
   villagers: Villager[];
-  deaths: { id: number; tick: number; cause: DeathCause }[];
+  deaths: Death[];
   commandLog: LoggedCommand[];
   /** The Long Dry's progress, or null in the sandbox. */
   challenge: ChallengeState | null;
@@ -700,6 +743,10 @@ export interface World {
   readonly news: boolean;
   /** Healers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
   readonly healing: boolean;
+  /** Villagers bury the dead. Always true in the app; false only for headless comparisons. */
+  readonly burial: boolean;
+  /** Bodies left unburied make people ill. Always true in the app; false only for headless comparisons. */
+  readonly bodiesSpread: boolean;
   /** Doses of herbs given over the world's life. */
   illness: { doses: number };
   streams: {
@@ -707,5 +754,7 @@ export interface World {
     claims: RngState;
     /** When cold spells and storms come. */
     sky: RngState;
+    /** Who falls ill near an unburied body. */
+    bodies: RngState;
   };
 }

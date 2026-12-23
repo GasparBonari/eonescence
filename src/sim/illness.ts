@@ -5,7 +5,8 @@
  * none. A mild illness falls slowly while it is up and about, faster while it
  * rests, and at once when a healer gives it herbs. A serious one
  * (SERIOUS_ILLNESS) doesn't fall without herbs: rest only keeps it from
- * getting worse. There is no contagion.
+ * getting worse. The living don't pass it on; a body left unburied makes people
+ * near it ill (burial.ts).
  *
  * What an illness costs and how much rest helps are facts villagers learn,
  * from their own illnesses and from neighbours they see get over theirs.
@@ -38,7 +39,7 @@ export function catchIllness(world: World, v: Villager, points: number, cause: I
     return added;
   }
   v.sick = { level: added, caught: added, healthLost: 0, since: world.tick, cause };
-  // Falling ill from food is part of the meal's own event.
+  // Falling ill from food is part of the meal's own event; from a body, burial.ts tells whose it was.
   if (cause === 'cold') record(v, { tick: world.tick, kind: 'caughtCold' });
   return added;
 }

@@ -37,6 +37,7 @@ export { isWalking, regionAt, currentCell, knownColours, validActions, sense, kn
 export { known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
 export { abilityFor, canDo, herbCure, roleFit, roleFor, ROLE_WORK } from './skills';
 export { isSerious } from './illness';
+export { bodyState, deathOf } from './burial';
 export { homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
 export { warmthLossPerDay } from './weather';
 export { firstDayOf, isThawing, seasonAt, seasonOf, yearDayAt } from './seasons';

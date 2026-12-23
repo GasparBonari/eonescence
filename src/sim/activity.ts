@@ -1,6 +1,6 @@
 /**
  * What a villager does now: eat, rest, shelter, wander, or work (build, harvest,
- * scout, heal, mend, gather firewood)
+ * scout, heal, mend, gather firewood, bury the dead)
  * (docs/BRIEF.md §3, learning to survive). How each is done is a built-in
  * skill (villager.ts); when to do which comes from what the villager has
  * learned.
@@ -29,8 +29,11 @@
 import {
   ACTIVITY_PERSISTENCE,
   ACTIVITY_RANDOM_TRY_CHANCE,
+  BODY_SAFE_TICKS,
   BUILDING_HORIZON_DAYS,
+  BURIAL_CARE,
   CURIOSITY_BONUS,
+  DIG_GRAVE_TICKS,
   COTTAGE_CAPACITY,
   COTTAGE_WOOD,
   FACT_MEMORY,
@@ -74,6 +77,7 @@ import {
   WANDER_UTILITY,
   WORK_UTILITY,
 } from './constants';
+import { freePlot, isSpreading, nextBody } from './burial';
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
@@ -102,7 +106,7 @@ import {
 } from './types';
 
 /** How much a villager with this ability (strength, times skill: abilityFor) carries a trip: logs, portions of grain, or doses of herbs (as many for everyone). */
-export function loadOf(ability: number, item: Carried): number {
+export function loadOf(ability: number, item: Exclude<Carried, 'body'>): number {
   if (item === 'herbs') return HERB_DOSES;
   if (item === 'firewood') return Math.round(FIREWOOD_LOAD * ability);
   if (item === 'wood') return ability >= TWO_LOG_STRENGTH ? 2 : 1;
@@ -140,11 +144,13 @@ export function createBeliefs(tick: number): Beliefs {
       heal: fact(),
       mend: fact(),
       gatherWood: fact(),
+      bury: fact(),
     },
     helpedPerScout: fact(),
     harm: { cold: places(), storm: places() },
     withFire: { cold: fact(), storm: fact() },
     withoutFire: { cold: fact(), storm: fact() },
+    bodyIllness: fact(),
     sky: { since: tick, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
 }
@@ -247,6 +253,27 @@ export function learnFromIllness(world: World, v: Villager): void {
   const cost = v.sick.healthLost / v.sick.caught;
   observe(v.mind.beliefs.illnessCost, cost);
   forWatchers(world, v, (n) => observe(n.mind.beliefs.illnessCost, cost, seenWeight(n)));
+}
+
+/**
+ * After each whole day a body has lain making people ill, whoever fell ill from
+ * it and whoever sees it lying there learns how much illness it brought on.
+ */
+export function learnFromBodies(world: World): void {
+  for (const death of world.deaths) {
+    const spreadingFor = world.tick - death.tick - BODY_SAFE_TICKS;
+    const body = world.villagers[death.id];
+    if (!body || spreadingFor <= 0 || spreadingFor % TICKS_PER_DAY !== 0 || !isSpreading(world, death)) continue;
+    const { points, caught } = death.spread;
+    death.spread = { points: 0, caught: [] };
+    for (const id of caught) {
+      const v = world.villagers[id];
+      if (v?.alive) observe(v.mind.beliefs.bodyIllness, points);
+    }
+    forWatchers(world, body, (n) => {
+      if (!caught.includes(n.id)) observe(n.mind.beliefs.bodyIllness, points, seenWeight(n));
+    });
+  }
 }
 
 /**
@@ -376,6 +403,13 @@ function care(v: Villager): number {
   return VILLAGE_SHARE * v.traits.sociability;
 }
 
+/** What a benefit shared by the whole village counts for: its own share, one in as many as live here, and the others' by how much it cares. */
+function villageShare(world: World, v: Villager): number {
+  let n = 0;
+  for (const x of world.villagers) if (x.alive) n += 1;
+  return (1 + care(v) * (n - 1)) / n;
+}
+
 /** Portions the village will lack over the coming season against one like the present, by what it knows: 0 if it knows nothing of it. */
 function comingLack(world: World, v: Villager): number {
   const growth = v.mind.beliefs.seasonGrowth;
@@ -386,18 +420,15 @@ function comingLack(world: World, v: Villager): number {
 
 /**
  * Points one portion of stored grain is worth to this villager: hunger
- * relieved when food runs short. The granary feeds everyone, so its own share
- * is one in as many as live here, and the others' counts by how much it cares.
+ * relieved when food runs short. The granary feeds everyone.
  */
 function grainWorth(world: World, v: Villager): number {
-  let n = 0;
-  for (const x of world.villagers) if (x.alive) n += 1;
   const usual = known(v.mind.beliefs.foodShortage);
   // Grain keeps, so it also counts what the coming season will lack, if it knows of one.
   const now = known(v.mind.beliefs.seasonGrowth[seasonOf(world)]);
   const shortage = now > 0 ? 1 - (1 - usual) * (1 - comingLack(world, v) / (now * SEASON_DAYS)) : usual;
   // Hunger costs 0.2–1 point a point; grain is eaten by the hungry, so about halfway.
-  return GRAIN_HUNGER_RELIEF * 0.5 * shortage * ((1 + care(v) * (n - 1)) / n);
+  return GRAIN_HUNGER_RELIEF * 0.5 * shortage * villageShare(world, v);
 }
 
 /**
@@ -419,6 +450,15 @@ function firewoodWorth(world: World, v: Villager): number {
   return (perDay / FIRE_WOOD_PER_DAY) * needed * (1 + care(v) * (n - 1));
 }
 
+/** Ticks until the body it carries, or the nearest lying unburied, is in its grave: the walk there and to the graveyard, and the digging. */
+function burialTicks(world: World, v: Villager): number {
+  const here = cellAt(v.x, v.z);
+  const grave = freePlot(world, v)?.at.spot ?? here;
+  const body = v.carrying === 'body' ? null : nextBody(world, v);
+  const from = body ? cellAt(body.x, body.z) : here;
+  return (cellDistance(here, from) + cellDistance(from, grave)) / STEP_PER_TICK + DIG_GRAVE_TICKS;
+}
+
 /**
  * Ticks an activity is expected to take, by what it has learned. With a load
  * in hand that the activity uses, only the walk to deliver it is left.
@@ -429,6 +469,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
     const next = nextPatient(world, v);
     return next ? cellDistance(cellAt(next.x, next.z), cellAt(v.x, v.z)) / STEP_PER_TICK : 0;
   }
+  if (kind === 'bury') return burialTicks(world, v);
   if (usesLoad(world, v, kind)) {
     const door =
       kind === 'buildCottage'
@@ -537,7 +578,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   // Longer-term payoffs.
   let later = 0;
   // What a trip brings: what it already carries, or its usual load.
-  const load = (item: Carried) =>
+  const load = (item: Exclude<Carried, 'body'>) =>
     v.carrying === item ? v.carryCount : loadOf(abilityFor(v, item === 'wood' ? 'building' : 'farming'), item);
   if (kind === 'buildCottage') {
     const self = home?.kind === 'tent' ? 1 : 0;
@@ -562,6 +603,13 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   } else if (kind === 'gatherWood') {
     later =
       firewoodWorth(world, v) * (v.carrying === 'firewood' ? v.carryCount : loadOf(v.traits.strength, 'firewood'));
+  } else if (kind === 'bury') {
+    // The illness the body would bring on if it stayed, at what a point has been seen to cost; and the neighbour's due.
+    // Other trips take about a day, and this one several: what it is worth is spread over them.
+    later =
+      (known(b.bodyIllness) * LONG_HORIZON_DAYS * known(b.illnessCost) * villageShare(world, v) +
+        BURIAL_CARE * v.traits.sociability) /
+      Math.max(1, burialTicks(world, v) / H);
   } else if (kind === 'scout') {
     // Knowing where food is saves a trip that comes to nothing. For itself, one more site matters less the more it
     // knows; for others, it counts those it saved from such a trip.
@@ -656,6 +704,7 @@ function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
     if (kind === 'buildCottage') return nextPlot(world) !== null;
   }
   if (v.carrying === 'firewood') return kind === 'gatherWood' && firewoodFits(world);
+  if (v.carrying === 'body') return kind === 'bury';
   if (v.carrying === 'herbs') return kind === 'heal' && patientsFor(world, v).length > 0;
   return v.carrying === 'grain' && kind === 'harvest' && harvestPossible(world);
 }
@@ -669,6 +718,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (world.sky.kind !== 'clear') valid.push('shelter');
   const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
   if (firewoodFits(world) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
+  if (world.burial && (v.carrying === 'body' || nextBody(world, v)) && freePlot(world, v)) valid.push('bury');
   if (canDo(world, v, 'scout')) valid.push('scout');
   if (
     world.healing &&
@@ -707,15 +757,17 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   heal: 'work',
   mend: 'work',
   gatherWood: 'work',
+  bury: 'work',
 };
 
 /** The work a rule-following villager does, in a fixed order. */
 function ruleJob(world: World, v: Villager, valid: readonly ActivityKind[]): ActivityKind | null {
   if (v.carrying === 'wood')
     return valid.includes('buildGranary') ? 'buildGranary' : valid.includes('buildCottage') ? 'buildCottage' : null;
+  if (v.carrying === 'body') return 'bury';
   if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
   if (valid.includes('gatherWood') && world.campfire.wood < RULE_FIREWOOD) return 'gatherWood';
-  for (const kind of ['heal', 'mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
+  for (const kind of ['heal', 'bury', 'mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
     if (valid.includes(kind)) return kind;
   return null;
 }

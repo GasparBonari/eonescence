@@ -24,6 +24,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   heal: 'Heal the sick',
   mend: 'Mend the tent',
   gatherWood: 'Gather firewood',
+  bury: 'Bury the dead',
 };
 
 const PLACE_WORDS: Record<Place, string> = {
@@ -85,6 +86,10 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
   if (has(b.illnessCost))
     facts.push(
       `An illness costs about ${(b.illnessCost.mean * 10).toFixed(1)} health for every 10 points of sickness.`,
+    );
+  if (has(b.bodyIllness))
+    facts.push(
+      `Once a body left unburied begins to make people ill, it brings on about ${Math.round(b.bodyIllness.mean)} points of sickness a day around it.`,
     );
   if (has(b.recoverResting) || has(b.recoverActive)) {
     const perDay = (f: Fact) => Math.round(f.mean * TICKS_PER_DAY);

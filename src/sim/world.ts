@@ -69,6 +69,10 @@ export interface WorldOptions {
   news?: boolean;
   /** Healers treat the sick. Always on in the app; false only for headless comparisons. */
   healing?: boolean;
+  /** Villagers bury the dead. Always on in the app; false only for headless comparisons. */
+  burial?: boolean;
+  /** Bodies left unburied make people ill. Always on in the app; false only for headless comparisons. */
+  bodiesSpread?: boolean;
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
   activityPolicy?: ActivityPolicy;
   /** How many settlers are elders. ELDER_COUNT in the app; other numbers only for headless comparisons. */
@@ -143,8 +147,10 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     dividedWork: options.dividedWork ?? true,
     news: options.news ?? true,
     healing: options.healing ?? true,
+    burial: options.burial ?? true,
+    bodiesSpread: options.bodiesSpread ?? true,
     illness: { doses: 0 },
-    streams: { claims: deriveRng(seed, 'claims'), sky },
+    streams: { claims: deriveRng(seed, 'claims'), sky, bodies: deriveRng(seed, 'bodies') },
   };
 }
 

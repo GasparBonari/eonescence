@@ -2,6 +2,33 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 37: burying the dead ✅
+
+**Done** (details in DECISIONS.md; brief revision 24, engine version 25)
+
+- A fenced graveyard behind the back street. Anyone may fetch a body, carry it there and dig a grave; whoever breaks off lays it down where they stand.
+- A body left unburied for three days makes people near it ill. Villagers learn how much, and that makes burying worth more to them.
+- A stone and a mound for everyone buried. Clicking one opens that villager's panel, with a line from what is on record: role, cause, place and day, cottages helped build, neighbours buried, and who buried them.
+- The world card says how many of the lost are not buried yet.
+- `npm run burials`: a new report on what the dead cost the village.
+- Villages saved by an older version no longer open; the app says so and starts a new one.
+
+**Verified**
+
+- `npm run check`: 177 unit tests (10 more: burials, illness from bodies, the graveyard in the plan; which saves load is now one test instead of two).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome (1 new: a villager dies, is buried, and the panel shows the words on the grave).
+- A script over 3,000 worlds: the graveyard overlaps nothing; every grave, door and bush can be reached.
+- All reports rerun except `bench`. After a year 35.8 of 50 are alive (37.6 before), 32.5 if nobody is buried.
+- Pictures in Chrome of a body being carried, a grave being dug, and the graveyard in spring and in snow. Clicking a stone there opened the right panel.
+
+**Known issues / notes**
+
+- About one body in ten lies unburied for more than two weeks, more often far from the graveyard. The longest wait in 20 worlds was 69 days.
+- Both challenges are harder: the plan wins 14 of 20 in The Long Dry (17 before) and 13 in The Long Winter (14 before).
+- `npm run bench` is still to do, now with the graveyard in the scene.
+
+**Next:** births are set aside for now. Open: life stories beyond the words on a grave, making buildings pay off early, a villager's diary.
+
 ## 2026-12-23 · Session 36: a planned village ✅
 
 **Done** (details in DECISIONS.md; engine version 24, no change to the brief)

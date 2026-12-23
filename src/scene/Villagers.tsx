@@ -11,7 +11,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { ACTIVITY_CODES, CARRY_CODES, CARRY_CODE_STEP, SICK_CODE } from '../sim';
+import { ACTIVITY_CODES, BODY_CODES, CARRY_CODES, CARRY_CODE_STEP, SICK_CODE } from '../sim';
 import type { VillagerInfo } from '../worker/protocol';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
@@ -29,6 +29,7 @@ const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 const figure = new Matrix4();
 const part = new Matrix4();
+const place = new Matrix4();
 const rotation = new Quaternion();
 const euler = new Euler();
 const position = new Vector3();
@@ -47,6 +48,14 @@ const SWING_SECONDS = 1.3;
 const STOOL_HEIGHT = 0.3;
 /** An invisible box per villager takes clicks and hover. */
 const HIT_BOX = new Matrix4().compose(new Vector3(0, 0.55, 0), new Quaternion(), new Vector3(0.5, 1.1, 0.5));
+
+/** The same over a grave: its stone and mound (Graveyard.tsx). */
+const GRAVE_BOX = new Matrix4().compose(new Vector3(0, 0.25, 0), new Quaternion(), new Vector3(0.46, 0.5, 0.95));
+/** How high, and how far in front, a neighbour holds a body it carries. */
+const CARRY_HEIGHT = 0.7;
+const CARRY_REACH = 0.25;
+/** The death pose falls forward from where it stood: this far ahead (model units) is the middle of the body. */
+const BODY_MIDDLE = 0.5;
 
 /** Two frames and how far to mix from the first to the second. */
 const pose = { a: 0, b: 0, t: 0 };
@@ -90,6 +99,8 @@ interface Motion {
   eat: Float32Array;
   work: Float32Array;
   dead: Float32Array;
+  /** How far a neighbour has lifted the body, 0–1. */
+  lift: Float32Array;
   /** 1 until the first frame, which takes the current pose without easing. */
   fresh: Uint8Array;
 }
@@ -107,6 +118,7 @@ function createMotion(count: number): Motion {
     eat: f(),
     work: f(),
     dead: f(),
+    lift: f(),
     fresh: new Uint8Array(count).fill(1),
   };
 }
@@ -316,18 +328,22 @@ export function Villagers() {
         paintSkin(rig, slot, id, sick);
       }
       const activity = code % CARRY_CODE_STEP;
-      const carrying = Math.floor(code / CARRY_CODE_STEP);
+      const dead = activity === ACTIVITY_CODES.dead;
+      // The dead carry nothing: there it says what has become of the body.
+      const carrying = dead ? 0 : Math.floor(code / CARRY_CODE_STEP);
+      const body = dead ? Math.floor(code / CARRY_CODE_STEP) : BODY_CODES.lying;
       let target = m.targetHeading[id] ?? 0;
       if (prev) {
         const dx = (curr[id * SNAPSHOT_STRIDE] ?? 0) - (prev[id * SNAPSHOT_STRIDE] ?? 0);
         const dz = (curr[id * SNAPSHOT_STRIDE + 1] ?? 0) - (prev[id * SNAPSHOT_STRIDE + 1] ?? 0);
         if (dx * dx + dz * dz > 1e-6) target = m.targetHeading[id] = Math.atan2(dx, dz);
       }
+      // In its grave it lies with its head to the stone.
+      if (body === BODY_CODES.atGrave) target = m.targetHeading[id] = Math.PI;
 
       const walking = activity === ACTIVITY_CODES.walking;
       const resting = activity === ACTIVITY_CODES.resting;
       const eating = activity === ACTIVITY_CODES.eating;
-      const dead = activity === ACTIVITY_CODES.dead;
       const working = activity === ACTIVITY_CODES.working;
       // Inside a tent or cottage: not drawn (and not hoverable) until it comes out.
       const inside = activity === ACTIVITY_CODES.inside;
@@ -351,6 +367,7 @@ export function Villagers() {
       m.eat[id] = ease(m.eat[id], eating ? 1 : 0, fresh ? 1 : blend);
       m.work[id] = ease(m.work[id], working ? 1 : 0, fresh ? 1 : blend);
       m.dead[id] = ease(m.dead[id], dead ? 1 : 0, fresh ? 1 : fall);
+      m.lift[id] = ease(m.lift[id], body === BODY_CODES.carried ? 1 : 0, fresh ? 1 : blend);
       const walk = reducedMotion ? 0 : (m.walk[id] ?? 0);
       const rest = m.rest[id] ?? 0;
       const eat = m.eat[id] ?? 0;
@@ -380,11 +397,24 @@ export function Villagers() {
       const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
       position.set(x, 0, z);
       rotation.setFromEuler(euler.set(eat * nod, heading, 0, 'YXZ'));
+      const lift = m.lift[id] ?? 0;
+      if (lift > 0.01 || body === BODY_CODES.atGrave) {
+        // Across the arms of whoever carries it, or in its grave: the middle of the body is where it is, not its feet.
+        const across = heading + (lift * Math.PI) / 2;
+        const ahead = BODY_MIDDLE * BUILD.z * (body === BODY_CODES.atGrave ? 1 : lift);
+        rotation.setFromEuler(euler.set(0, across, 0, 'YXZ'));
+        position.x += Math.sin(heading) * CARRY_REACH * lift - Math.sin(across) * ahead;
+        position.z += Math.cos(heading) * CARRY_REACH * lift - Math.cos(across) * ahead;
+        position.y = CARRY_HEIGHT * lift;
+      }
       figure.compose(position, rotation, BUILD);
-      if (inside) figure.copy(HIDDEN);
+      // Buried, only its grave shows (Graveyard.tsx).
+      if (inside || body === BODY_CODES.buried) figure.copy(HIDDEN);
       figure.toArray(rig.matrices.array, slot * 16);
 
-      hits.current?.setMatrixAt(id, part.multiplyMatrices(figure, HIT_BOX));
+      if (body === BODY_CODES.buried) part.copy(GRAVE_BOX).premultiply(place.makeTranslation(x, 0, z));
+      else part.multiplyMatrices(figure, HIT_BOX);
+      hits.current?.setMatrixAt(id, part);
       const log =
         (carrying === CARRY_CODES.wood || carrying === CARRY_CODES.firewood) && down < 0.01
           ? part.multiplyMatrices(figure, carry.log)

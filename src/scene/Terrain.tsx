@@ -38,17 +38,18 @@ const BANK_SPLIT = 3;
 /** Beyond the map, the land follows the river in columns this far from its middle (and out to the horizon). */
 const COLUMNS = [0.7, 1.4, 1.7, 2, 2.4, 3.2];
 
-/** Grid corners under the house plots, the granary's plot and the campfire: level, or bumps would cover their soil. */
-function levelCorners({ plots, granary, campfire }: TerrainData): Set<number> {
+/** Grid corners under the house plots, the granary's plot, the campfire and the graveyard: level, or bumps would cover their soil. */
+function levelCorners({ plots, granary, campfire, graveyard }: TerrainData): Set<number> {
   const level = new Set<number>();
-  const add = (cell: number, size: number) => {
+  const add = (cell: number, width: number, depth = width) => {
     const i = cell % GRID_SIZE;
     const j = Math.floor(cell / GRID_SIZE);
-    for (let dj = 0; dj <= size; dj++)
-      for (let di = 0; di <= size; di++) level.add((j + dj) * (GRID_SIZE + 1) + i + di);
+    for (let dj = 0; dj <= depth; dj++)
+      for (let di = 0; di <= width; di++) level.add((j + dj) * (GRID_SIZE + 1) + i + di);
   };
   for (const plot of [...plots, granary]) add(plot.cell, 2);
   add(campfire.cell, 1);
+  add(graveyard.cell, graveyard.width, graveyard.depth);
   return level;
 }
 

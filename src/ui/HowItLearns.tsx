@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
 import { ELDERS_SUMMARY as E } from '../generated/eldersSummary';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
+  BODY_ILLNESS_RADIUS,
+  BODY_SAFE_TICKS,
   HERB_CURE,
   ILLNESS_FELT_COST,
   LONG_WINTER,
@@ -25,6 +28,7 @@ import {
   SKILL_RATE,
   SENSES,
   SEASON_DAYS,
+  TICKS_PER_DAY,
   SEASON_RULES,
   SERIOUS_ILLNESS,
   SOCIAL_NOTICE_RADIUS,
@@ -155,7 +159,8 @@ export function HowItLearns() {
             points a day, or {ILLNESS_REST_RECOVERY_PER_DAY} while resting. From {SERIOUS_ILLNESS} points it is serious
             and does not fade: rest keeps it as it is, being up and about makes it worse, and only a healer&apos;s herbs
             lower it, by {HERB_CURE} points or more a dose. Healers see to the seriously ill first. Illness does not
-            spread from one villager to another.
+            spread from one villager to another, but it does from the dead: a body left unburied for{' '}
+            {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS} cells ill.
           </p>
         </section>
 
@@ -228,6 +233,12 @@ export function HowItLearns() {
             the sick. Word of who is ill reaches every healer. Nobody can do another role&apos;s work. <em>When</em> to
             do its own is still its choice, from its plan. Everyone finds its own food, rests, shelters and mends its
             own tent.
+          </p>
+          <p>
+            Anyone may bury the dead: carry a body to the graveyard and dig a grave there, which takes days. Laying a
+            neighbour to rest is worth something to a villager from the start, more the more sociable it is. That is
+            built in, not learned. How much illness a body brings on is learned, and adds to it. The words on a grave
+            come from what is on record about whoever lies there.
           </p>
           <p>
             Instincts, labelled as such: a starving villager (hunger {INSTINCT_HUNGER}+) looks for food and an exhausted
@@ -321,6 +332,12 @@ export function HowItLearns() {
               second, {one(E.five.alive[1])}, {one(E.none.alive[1])} and {one(E.all.alive[1])}. The granary held{' '}
               {Math.round(E.five.grain[0])} portions of grain when the first winter began, against{' '}
               {Math.round(E.none.grain[0])} without elders.
+            </li>
+            <li data-testid="burials-result">
+              <strong>Burials</strong>: after a year {one(B.alive.played)} were alive, against {one(B.alive.unburied)}{' '}
+              if nobody was ever buried and {one(B.alive.harmless)} if nobody was and bodies did no harm.{' '}
+              {share(B.buriedShare)} of the dead were buried within the year, half of them within {one(B.medianWait)}{' '}
+              days.
             </li>
             <li data-testid="activity-result">
               <strong>What to do</strong>, with storms and cold spells: villagers planning from learned facts kept{' '}

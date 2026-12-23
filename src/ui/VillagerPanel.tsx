@@ -1,7 +1,7 @@
-import { isSerious, TORN_TENT } from '../sim';
+import { isSerious, TORN_TENT, type IllnessCause } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan } from './ActivityPlan';
-import { dayOf, eventText, personalityText, taskText } from './describe';
+import { dayOf, epitaph, eventText, personalityText, taskText } from './describe';
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
@@ -15,6 +15,12 @@ const TRAIT_LABELS = [
   ['strength', 'Strength'],
   ['intelligence', 'Intelligence'],
 ] as const;
+
+const ILLNESS_CAUSES: Record<IllnessCause, string> = {
+  food: 'from bad berries',
+  cold: 'from the cold',
+  body: 'from a body left unburied',
+};
 
 function Need({ label, value, invert }: { label: string; value: number; invert?: boolean }) {
   const level = invert ? 100 - value : value;
@@ -57,6 +63,8 @@ export function VillagerPanel() {
     : home.kind === 'cottage'
       ? 'Lives in a cottage.'
       : `Lives in a tent${home.condition < TORN_TENT ? ', torn by storms' : home.condition < 1 ? ', a little worn' : ''}.`;
+
+  const grave = detail && epitaph(info, detail);
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
 
@@ -103,6 +111,12 @@ export function VillagerPanel() {
       </label>
       {detail && (
         <>
+          {grave && (
+            <blockquote className="epitaph" data-testid="epitaph">
+              <p>{grave.died}</p>
+              {grave.deeds && <p>{grave.deeds}</p>}
+            </blockquote>
+          )}
           <p className="task" data-testid="task">
             {taskText(detail, patches, world.terrain, nameOf)}
           </p>
@@ -122,8 +136,7 @@ export function VillagerPanel() {
                   <Need label="Sickness" value={detail.sick.level} invert />
                   <p className="fine-print" data-testid="sick">
                     {isSerious(detail) ? 'Seriously ill' : 'Ill'} since day {dayOf(detail.sick.since)},{' '}
-                    {detail.sick.cause === 'food' ? 'from bad berries' : 'from the cold'}. It loses health until it is
-                    well.{' '}
+                    {ILLNESS_CAUSES[detail.sick.cause]}. It loses health until it is well.{' '}
                     {isSerious(detail)
                       ? 'Only a healer’s herbs can make it better; rest keeps it from getting worse.'
                       : 'Rest and a healer’s herbs help.'}

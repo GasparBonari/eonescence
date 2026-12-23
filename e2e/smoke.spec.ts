@@ -329,6 +329,24 @@ test('reloading resumes the saved world instead of starting over', async ({ page
   await expect.poll(async () => Number(await day.getAttribute('data-tick'))).toBeGreaterThanOrEqual(savedTick);
 });
 
+/** The first to die in seed "riverbend", by id. Update it if a rule change gives the village another life. */
+const FIRST_LOST = '36';
+
+test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
+  // About eleven days of the village at 4×, in software rendering.
+  test.setTimeout(90_000);
+  await page.goto('/?seed=riverbend');
+  await page.getByLabel('Simulation speed').selectOption('4');
+  await page.getByRole('button', { name: 'Villagers', exact: true }).click();
+  await page.getByLabel('Villager to show').selectOption(FIRST_LOST);
+  await expect(page.getByTestId('epitaph')).toHaveText(/^\w+, builder\. Died of \w+ .+ on day \d+\./, {
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ not buried yet/);
+  await expect(page.getByTestId('task')).toHaveText(/^Buried by \w+ on day \d+$/, { timeout: 60_000 });
+  await expect(page.locator('.events')).toContainText('Was buried by');
+});
+
 test('comparing worlds runs both branches while the village waits', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();

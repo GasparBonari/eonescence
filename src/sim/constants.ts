@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 24;
+export const ENGINE_VERSION = 25;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -263,6 +263,19 @@ export const PICK_HERBS_TICKS = TICKS_PER_DAY / 4;
 export const HEAL_FROM = 10;
 /** A healer this close (cells) can give herbs. */
 export const HEAL_REACH = 1.5;
+
+// ── The dead ────────────────────────────────────────────────────────────────
+/** Digging a grave and filling it in. */
+export const DIG_GRAVE_TICKS = TICKS_PER_DAY / 2;
+/** A body unburied this long begins to make people ill. Someone who sets out at once has it on the way to the graveyard by then. */
+export const BODY_SAFE_TICKS = 3 * TICKS_PER_DAY;
+/** It reaches people within this distance (cells), indoors too. */
+export const BODY_ILLNESS_RADIUS = 3;
+/** Chance a day that someone well falls ill there, and by how many points. */
+export const BODY_ILLNESS_CHANCE_PER_DAY = 0.3;
+export const ILLNESS_PER_BODY = 20;
+/** What laying a neighbour to rest is worth in itself, in points × sociability, besides the illness it spares the village. */
+export const BURIAL_CARE = 8;
 
 // ── What to do: learned facts and a plan (docs/BRIEF.md §3, learning to survive)
 /** The plan looks this far ahead for needs. */

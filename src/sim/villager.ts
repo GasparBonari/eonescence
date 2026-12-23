@@ -1,5 +1,6 @@
 import {
   CUT_WOOD_TICKS,
+  DIG_GRAVE_TICKS,
   DECISION_INTERVAL_TICKS,
   GRANARY_OPEN_HUNGER,
   HARVEST_TICKS,
@@ -50,6 +51,7 @@ import {
   noteMealEaten,
   observe,
 } from './activity';
+import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './burial';
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
 import { eat } from './food';
@@ -136,6 +138,7 @@ export function die(world: World, v: Villager): void {
   const cause = v.lastHarm ?? 'starvation';
   // The choice in progress resolves with the health lost so far; learning stops here.
   resolveChoice(world, v, 'died');
+  if (v.carrying === 'body') layDown(world, v);
   v.alive = false;
   v.health = 0;
   v.carrying = null;
@@ -144,7 +147,15 @@ export function die(world: World, v: Villager): void {
   v.path = [];
   v.pathIndex = 0;
   record(v, { tick: world.tick, kind: 'died', cause });
-  world.deaths.push({ id: v.id, tick: world.tick, cause });
+  world.deaths.push({
+    id: v.id,
+    tick: world.tick,
+    cause,
+    region: regionAt(world, currentCell(v)),
+    carrier: null,
+    grave: null,
+    spread: { points: 0, caught: [] },
+  });
 }
 
 // ── Perception and memory ───────────────────────────────────────────────────
@@ -300,6 +311,9 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
     case 'pickHerbs':
     case 'treat':
       return kind === 'heal';
+    case 'fetchBody':
+    case 'bury':
+      return kind === 'bury';
     default:
       return false;
   }
@@ -318,6 +332,8 @@ export function decide(world: World, v: Villager): void {
   if (v.task.kind === 'eat') return;
   const kind = isDecisionPoint(world, v) ? chooseActivity(world, v).chosen : v.mind.current;
   if (kind === null) return;
+  // It breaks off a burial: the body stays here.
+  if (v.carrying === 'body' && kind !== 'bury') layDown(world, v);
 
   if (kind === 'eat') {
     if (v.task.kind === 'forage') {
@@ -762,6 +778,31 @@ function followPatient(world: World, v: Villager): void {
   setRoute(v, path);
 }
 
+/** Walks to the nearest body that needs burying. */
+function startFetchBody(world: World, v: Villager): boolean {
+  const body = nextBody(world, v);
+  if (!body) return false;
+  const destination = currentCell(body);
+  const path = findPath(world.terrain.cells, currentCell(v), destination);
+  if (!path) return false;
+  v.task = { kind: 'fetchBody', bodyId: body.id, destination };
+  setRoute(v, path);
+  if (path.length === 0) arrive(world, v);
+  return true;
+}
+
+/** Carries the body to a free grave and digs there. */
+function startBurial(world: World, v: Villager): boolean {
+  const grave = freePlot(world, v);
+  if (!grave) return false;
+  const path = findPath(world.terrain.cells, currentCell(v), grave.at.spot);
+  if (!path) return false;
+  v.task = { kind: 'bury', plot: grave.plot, destination: grave.at.spot, untilTick: null };
+  setRoute(v, path);
+  if (path.length === 0) arrive(world, v);
+  return true;
+}
+
 /** The nearest field with ripe grain. */
 function startHarvest(world: World, v: Villager): boolean {
   const here = currentCell(v);
@@ -801,6 +842,9 @@ export function startWork(world: World, v: Villager, kind: ActivityKind): void {
   } else if (kind === 'harvest') {
     if (v.carrying !== null && v.carrying !== 'grain') dropCarried(v);
     started = v.carrying === 'grain' ? startDelivery(world, v, 'granary') : startHarvest(world, v);
+  } else if (kind === 'bury') {
+    if (v.carrying !== null && v.carrying !== 'body') dropCarried(v);
+    started = v.carrying === 'body' ? startBurial(world, v) : startFetchBody(world, v);
   }
   if (started) return;
   v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
@@ -918,12 +962,14 @@ export function move(world: World, v: Villager): void {
   if (distance <= STEP_DISTANCE) {
     v.x = tx;
     v.z = tz;
+    if (v.carrying === 'body') moveBody(world, v, v);
     v.pathIndex += 1;
     if (v.pathIndex >= v.path.length) arrive(world, v);
     return;
   }
   v.x += (dx / distance) * STEP_DISTANCE;
   v.z += (dz / distance) * STEP_DISTANCE;
+  if (v.carrying === 'body') moveBody(world, v, v);
 }
 
 function arrive(world: World, v: Villager): void {
@@ -955,6 +1001,16 @@ function arrive(world: World, v: Villager): void {
     case 'deliver':
       deliver(world, v);
       break;
+    case 'fetchBody':
+      pickUp(world, v, v.task.bodyId);
+      takeBreak(world, v);
+      break;
+    case 'bury': {
+      const grave = world.terrain.graveyard.graves[v.task.plot];
+      if (grave) moveBody(world, v, grave);
+      v.task.untilTick = world.tick + DIG_GRAVE_TICKS;
+      break;
+    }
     case 'explore':
       // Nothing new found here yet: search on somewhere else until the time runs out.
       if (world.tick < v.task.giveUpTick) {
@@ -1066,6 +1122,12 @@ export function finishTimedTasks(world: World, v: Villager): void {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'herbs';
     v.carryCount = loadOf(1, 'herbs');
+    takeBreak(world, v);
+    return;
+  }
+  if (v.task.kind === 'bury') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    finishBurial(world, v, v.task.plot);
     takeBreak(world, v);
     return;
   }

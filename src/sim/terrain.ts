@@ -1,8 +1,8 @@
 import { FIRE_SEAT_RADIUS, GRID_SIZE, PLOT_COUNT, TENT_COUNT } from './constants';
-import { Cell, cellDistance, cellI, cellIndex, cellJ, inBounds, isWalkableType } from './grid';
+import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { findPath, reachableFrom } from './pathfinding';
 import { nextFloat, nextInt, type RngState } from './rng';
-import { Region, type Building, type Pitch, type Terrain } from './types';
+import { Region, type Building, type GravePlot, type Pitch, type Terrain } from './types';
 
 const LAST = GRID_SIZE - 1;
 
@@ -38,6 +38,21 @@ const COTTAGE_SITES: readonly Site[] = [
   ...[-9, 5, 9].map((east): Site => [east, -2]),
   ...[-9, -5, 5].map((east): Site => [east, FARM_ROAD - 2]),
 ];
+/**
+ * The graveyard, behind the cottages in the north: rows of graves on both sides
+ * of two paths, which branch off a way that goes up from the back street.
+ */
+const GRAVEYARD: Site = [-1, BACK_STREET - 9];
+const GRAVEYARD_WIDTH = 7;
+const GRAVEYARD_DEPTH = 6;
+const GRAVEYARD_WAY = -2;
+/** Its rows of graves in the order they are used, each with the row of the path it is dug from. */
+const GRAVE_ROWS = [
+  { row: 3, path: 4 },
+  { row: 5, path: 4 },
+  { row: 2, path: 1 },
+  { row: 0, path: 1 },
+] as const;
 /** The plan's reach: columns east of the plaza, and rows north and south of it. */
 const REACH = { east: 14, north: 10, south: 13 };
 
@@ -45,7 +60,8 @@ const REACH = { east: 14, north: 10, south: 13 };
  * Generates Riverbend's layout: a river winding north–south, one bridge, and
  * west of it the village: a square round the campfire, the settlers' tents,
  * plots for cottages along the streets, the granary's plot, and a farm of two
- * fenced fields with the mill between them and the river. Then woods and rocks.
+ * fenced fields with the mill between them and the river. Then woods and rocks,
+ * and last the graveyard in a clearing, which draws nothing from the stream.
  * The plan is fixed; the seed varies the details.
  */
 export function generateTerrain(rng: RngState): Terrain {
@@ -67,7 +83,8 @@ export function generateTerrain(rng: RngState): Terrain {
   const tents = pitchTents(cells, campfire);
   const clusters = plantTrees(cells, plaza, bridge, rng);
   placeRocks(cells, rng);
-  const regions = assignRegions(cells, riverCentre, plaza, mill, bridge, clusters);
+  const graveyard = layGraveyard(cells, at);
+  const regions = assignRegions(cells, riverCentre, plaza, mill, bridge, clusters, graveyard);
   const reachable = reachableFrom(cells, plaza);
   return {
     cells,
@@ -80,8 +97,37 @@ export function generateTerrain(rng: RngState): Terrain {
     fields: fields.map((f) => ({ ...f, edges: fieldEdges(cells, reachable, f) })),
     granary,
     campfire: { cell: campfire, spots: fireSpots(cells, reachable, campfire) },
+    graveyard,
     woodcuts: woodcutCells(cells, reachable),
   };
+}
+
+/** Clears trees and rocks for the graveyard, with a cell of grass round it, and treads its paths. No random draws. */
+function layGraveyard(cells: Uint8Array, at: (site: Site) => number): Terrain['graveyard'] {
+  const [east, south] = GRAVEYARD;
+  const row = (r: number, from: number, to: number) => {
+    for (let c = from; c <= to; c++) {
+      const cell = at([east + c, south + r]);
+      if (cells[cell] === Cell.Tree || cells[cell] === Cell.Rock) cells[cell] = Cell.Grass;
+    }
+  };
+  for (let r = -1; r <= GRAVEYARD_DEPTH; r++) row(r, -1, GRAVEYARD_WIDTH);
+  for (let r = GRAVEYARD_DEPTH; south + r < BACK_STREET; r++) row(r, GRAVEYARD_WAY - east, GRAVEYARD_WAY - east);
+  const lastPath = Math.min(...GRAVE_ROWS.map((g) => g.path));
+  street(cells, at([GRAVEYARD_WAY, BACK_STREET]), at([GRAVEYARD_WAY, south + lastPath]));
+  for (const path of new Set(GRAVE_ROWS.map((g) => g.path)))
+    street(cells, at([GRAVEYARD_WAY, south + path]), at([east + GRAVEYARD_WIDTH - 1, south + path]));
+  const graves: GravePlot[] = [];
+  for (const { row, path } of GRAVE_ROWS) {
+    for (let c = 0; c < GRAVEYARD_WIDTH; c++) {
+      const cell = at([east + c, south + row]);
+      cells[cell] = Cell.Grave;
+      // Two graves side by side in a cell.
+      for (const side of [-0.25, 0.25])
+        graves.push({ x: cellX(cell) + side, z: cellZ(cell), spot: at([east + c, south + path]) });
+    }
+  }
+  return { cell: at(GRAVEYARD), width: GRAVEYARD_WIDTH, depth: GRAVEYARD_DEPTH, graves };
 }
 
 /**
@@ -322,6 +368,7 @@ function assignRegions(
   mill: Building,
   bridge: number[],
   clusters: Cluster[],
+  graveyard: Terrain['graveyard'],
 ): Uint8Array {
   const regions = new Uint8Array(cells.length);
   const millCentre = cellIndex(cellI(mill.cell) + 1, cellJ(mill.cell) + 1);
@@ -329,7 +376,9 @@ function assignRegions(
     const j = cellJ(c);
     const eastOfRiver = cellI(c) > (riverCentre[j] ?? GRID_SIZE);
     let region: number = Region.None;
-    if (bridge.some((b) => cellDistance(c, b) <= 2)) region = Region.Bridge;
+    const [gi, gj] = [cellI(c) - cellI(graveyard.cell), j - cellJ(graveyard.cell)];
+    if (gi >= 0 && gi < graveyard.width && gj >= 0 && gj < graveyard.depth) region = Region.Graveyard;
+    else if (bridge.some((b) => cellDistance(c, b) <= 2)) region = Region.Bridge;
     else if (cells[c] === Cell.Water) region = Region.River;
     else if (cellDistance(c, millCentre) <= 3.5) region = Region.Mill;
     else if (countNear(cells, c, 2, Cell.Field) > 0) region = Region.Fields;

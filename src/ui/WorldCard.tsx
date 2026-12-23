@@ -83,7 +83,11 @@ export function WorldCard() {
             {stats.sick} ill
           </span>
         )}
-        {lost > 0 && <span className="muted">{lost} lost</span>}
+        {lost > 0 && (
+          <span className="muted" data-testid="lost">
+            {lost} lost{stats.unburied > 0 && `, ${stats.unburied} not buried yet`}
+          </span>
+        )}
       </p>
       <p className="stat-row" data-testid="roles">
         <span className="muted">

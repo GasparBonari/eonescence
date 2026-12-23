@@ -10,6 +10,8 @@ export const Cell = {
   Building: 5,
   Tree: 6,
   Rock: 7,
+  /** Where graves are dug. Nobody walks over them. */
+  Grave: 8,
 } as const;
 export type CellType = (typeof Cell)[keyof typeof Cell];
 
@@ -22,6 +24,7 @@ export const CELL_NAMES: Record<CellType, string> = {
   5: 'building',
   6: 'tree',
   7: 'rock',
+  8: 'grave',
 };
 
 export function isWalkableType(type: number): boolean {

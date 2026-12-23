@@ -33,7 +33,7 @@ import {
   type VillagerEvent,
   type VillagerRole,
 } from '../sim';
-import type { PatchInfo, VillagerDetail } from '../worker/protocol';
+import type { PatchInfo, VillagerDetail, VillagerInfo } from '../worker/protocol';
 
 export function foodName(kind: FoodKind | PatchKind): string {
   if (kind === 'drop') return 'the food drop';
@@ -59,7 +59,11 @@ export function taskText(
   const task = v.task;
   switch (task.kind) {
     case 'dead':
-      return 'Dead';
+      return bodyText(v, nameOf);
+    case 'fetchBody':
+      return `Going to fetch ${nameOf(task.bodyId)}'s body ${placePhrase(terrain, task.destination)}`;
+    case 'bury':
+      return task.untilTick === null ? 'Carrying a body to the graveyard' : 'Digging a grave';
     case 'forage': {
       const patch = patches[task.patchId];
       if (!patch) return 'Going for food';
@@ -109,6 +113,35 @@ export function taskText(
     case 'idle':
       return 'Standing about';
   }
+}
+
+/** What has become of someone who died. */
+function bodyText({ death }: VillagerDetail, nameOf: (id: number) => string): string {
+  if (!death) return 'Dead';
+  if (death.grave) return `Buried by ${nameOf(death.grave.by)} on day ${dayOf(death.grave.tick)}`;
+  if (death.carrier === null) return 'Not buried yet';
+  const carrier = nameOf(death.carrier);
+  return death.state === 'atGrave'
+    ? `${carrier} is digging the grave`
+    : `${carrier} is carrying the body to the graveyard`;
+}
+
+/** The words on a grave, from what is on record: who it was, how, where and when it died, and what it did for others. */
+export function epitaph(
+  info: VillagerInfo,
+  { death, deeds }: VillagerDetail,
+): { died: string; deeds: string | null } | null {
+  if (!death) return null;
+  const { cottages, burials } = deeds;
+  const did = [
+    cottages > 0 && `helped build ${plural(cottages, 'cottage', 'cottages')}`,
+    burials > 0 && `buried ${plural(burials, 'neighbour', 'neighbours')}`,
+  ].filter((x) => x !== false);
+  const list = listText(did);
+  return {
+    died: `${info.name}, ${info.role}${info.elder ? ' and elder' : ''}. Died of ${death.cause} ${REGIONS[death.region].phrase} on day ${dayOf(death.tick)}.`,
+    deeds: list ? `${list.charAt(0).toUpperCase()}${list.slice(1)}.` : null,
+  };
 }
 
 /** Event text. `nameOf` turns a villager id into a name, for events about neighbours. */
@@ -167,6 +200,12 @@ export function eventText(
     }
     case 'caughtCold':
       return 'Fell ill from the cold';
+    case 'caughtFromBody':
+      return `Fell ill from being near ${nameOf(e.bodyId)}'s body, left unburied`;
+    case 'buried':
+      return `Buried ${nameOf(e.bodyId)}`;
+    case 'wasBuried':
+      return `Was buried by ${nameOf(e.neighbourId)}`;
     case 'recovered':
       return `Got well again after ${e.days < 0.95 ? 'less than a day' : plural(Math.round(e.days), 'day', 'days')}`;
     case 'gaveHerbs':

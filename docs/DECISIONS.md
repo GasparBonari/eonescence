@@ -2,6 +2,28 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-23 · Burying the dead (brief revision 24, engine version 25)
+
+The user didn't want the dead left lying on the grass, and chose four of seven ideas: a village graveyard, real burials, illness from bodies left unburied, and graves that tell who lies there. Not chosen, so not built: a grave where they fell, mourning, flowers on the graves.
+
+| Decision                                                                                                                                     | Reason                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The **graveyard** has a fixed place behind the back street, laid out last and without random draws: 56 graves, for at most 55 people.        | Buildings, streets and river stay as engine 24 made them; in 31 of 100 worlds some berry bushes stand elsewhere. In 3,000 worlds it overlaps nothing, and every grave, door and bush can be reached. |
+| **Anyone** may bury: fetch the body, carry it, dig for half a day (`DIG_GRAVE_TICKS`). Someone who breaks off lays the body down there.      | Real work with a real cost. With a role of its own, a village that lost its gravediggers would never bury anyone.                                                                                    |
+| A body makes people within 3 cells ill (20 points, a 30% chance a day each) **after 3 days**, not 1 as first tried (`BODY_SAFE_TICKS`).      | A villager walks about 11 cells a day, so fetching and carrying a body takes days. With 1 day even a village that set out at once couldn't prevent it.                                               |
+| Carried and buried bodies do no harm, and the living still don't pass illness on.                                                            | Burying has to help, and one body mustn't start an epidemic.                                                                                                                                         |
+| How much illness a body brings on is **learned**. That a neighbour deserves a grave is **built in**: `BURIAL_CARE` = 8 points × sociability. | Without the built-in part, burying is worth nothing until bodies have already made people ill.                                                                                                       |
+| A burial's worth is **spread over the days it takes**, from the real distances (`burialTicks`).                                              | The plan looks one day ahead, so a job of three to five days looked as cheap as a day's trip. Burials now cost the village 0.8 lives a year instead of 2.9 (below).                                  |
+| Engine version 25. Older saves don't open, a sandbox either; the app says so and starts a new village.                                       | They have no graveyard, and nothing on record about their dead.                                                                                                                                      |
+
+**Tuning, on development seeds** (`dev-0` … `dev-21`, alive after a year against a village where nobody buries and bodies do no harm; ± is the standard error): nobody buried −5.4 ± 1.1. Burying before its worth was spread: −2.2 ± 0.9 with `BURIAL_CARE` 3, −2.9 ± 0.8 with 8, −4.1 ± 1.0 with 15; more care buries sooner (median 8.0, 7.4 and 6.2 days) but costs more lives. Spread, with 8: **−0.8 ± 0.7**. Most of the cost was the work, not the illness (−2.8 ± 1.0 with harmless bodies and 15).
+
+**The Long Winter on 48 development worlds** (sensible plan): 34 wins with engine 24, 28 now. Half the chance of illness (31), no illness in winter (28) and `BURIAL_CARE` 3 (27) made no difference beyond chance, so the simplest rule stays.
+
+**What it did to the results** (report worlds, engine 24 → 25): alive after 30 days 46.0 → 45.4, after a year 37.6 → 35.8. In [the burials report](reports/burials.md) burying keeps 35.8 alive after a year against 32.5 when nobody is buried (better in 15 of 20 worlds, worse in 3) and 36.9 when bodies do no harm either. 86% of the dead are buried within the year, half of them within 6.4 days; the longest wait is 69 days, for someone who died in the woods 39 cells from the graveyard. The campfire helps in 16 worlds of 20 (was 20, never worse). The granary no longer helps in a drought from day 16 (42.3 alive with it, 42.4 without; was 42.5 and 40.6).
+
+**Challenges, wins of 20 for doing nothing / random play / the plan.** The Long Dry 2 / 16 / 17 → 0 / 12 / 14. The Long Winter 0 / 12 / 14 → 0 / 6 / 13. Both are harder, for random play most of all, and nearer the brief's pattern: doing nothing loses, the plan wins on most worlds, random play falls between.
+
 ## 2026-12-23 · A planned village (engine version 24, no change to the brief)
 
 The user asked for better places for the fields, the mill and the rest, towards the references in ART_DIRECTION.md. Over 200 worlds the mill stood 21 cells from the wheat, no path led to the fields in nearly every world, cottages were scattered at random, and a fifth of the path cells touched only at a corner.

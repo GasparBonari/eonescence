@@ -81,7 +81,7 @@ describe('an illness', () => {
     catchIllness(world, patient, 100, 'food');
     step(world);
     expect(patient.alive).toBe(false);
-    expect(world.deaths).toEqual([{ id: patient.id, tick: 0, cause: 'sickness' }]);
+    expect(world.deaths).toMatchObject([{ id: patient.id, tick: 0, cause: 'sickness' }]);
   });
 
   it('comes once from nearly freezing, not from every tick of cold', () => {

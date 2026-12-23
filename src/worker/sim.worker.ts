@@ -4,6 +4,7 @@
  */
 import {
   ACTIVITY_CODES,
+  BODY_CODES,
   CARRY_CODES,
   CARRY_CODE_STEP,
   SICK_CODE,
@@ -13,6 +14,8 @@ import {
   TICKS_PER_SECOND,
   applyCommand,
   applyScheduled,
+  bodyState,
+  deathOf,
   forkScenario,
   sampleBranch,
   createWorld,
@@ -97,7 +100,8 @@ function activityOf(w: World, v: Villager): Activity {
       v.task.kind === 'gather' ||
       v.task.kind === 'harvest' ||
       v.task.kind === 'mend' ||
-      v.task.kind === 'pickHerbs') &&
+      v.task.kind === 'pickHerbs' ||
+      v.task.kind === 'bury') &&
     v.task.untilTick != null
   )
     return 'working';
@@ -118,6 +122,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
   const { tries, seen, lastDecision, pending, updates, lastSeen, eaten } = v.learning;
   const senses = sense(w, v);
   const home = homeOf(w, v);
+  const death = deathOf(w, v.id);
   const values = networkValues(v.learning, senses);
   const parts = Object.fromEntries(FORAGE_ACTIONS.map((a) => [a, valueParts(v.learning, senses, a)])) as Record<
     ForageAction,
@@ -149,6 +154,11 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     },
     memory: v.memory,
     events: v.events,
+    death: death ? { ...death, state: bodyState(w, death) } : null,
+    deeds: {
+      cottages: w.plots.filter((p) => p.built && p.builders.some((b) => b.id === v.id)).length,
+      burials: w.deaths.filter((d) => d.grave?.by === v.id).length,
+    },
     carrying: v.carrying,
     carryCount: v.carryCount,
     known: knownColours(w, v),
@@ -176,6 +186,7 @@ function packPositions(w: World): Float32Array {
       (v.carrying ? CARRY_CODE_STEP * CARRY_CODES[v.carrying] : 0) +
       (v.alive && v.sick ? SICK_CODE : 0);
   }
+  for (const d of w.deaths) positions[d.id * SNAPSHOT_STRIDE + 2]! += CARRY_CODE_STEP * BODY_CODES[bodyState(w, d)];
   return positions;
 }
 

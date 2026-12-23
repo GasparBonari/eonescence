@@ -446,6 +446,14 @@ button.link.small {
   font-size: 1rem;
   margin-bottom: 8px;
 }
+.epitaph {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--text-muted);
+}
+.epitaph p {
+  margin: 0;
+}
 .task {
   color: var(--mint);
   font-size: 0.95rem;

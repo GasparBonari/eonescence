@@ -17,7 +17,7 @@ import { CLOTHING_COLOURS, HAIR_COLOURS, addCreatedVillager } from './world';
 import { currentCell, record, regionAt, remember } from './villager';
 
 export type PlacementProblem =
-  'outOfBounds' | 'water' | 'bridge' | 'building' | 'tree' | 'rock' | 'field' | 'occupied' | 'unreachable';
+  'outOfBounds' | 'water' | 'bridge' | 'building' | 'tree' | 'rock' | 'field' | 'grave' | 'occupied' | 'unreachable';
 
 /** Why a command was refused. */
 export type CommandProblem =
@@ -50,6 +50,7 @@ export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   tree: 'Trees are in the way.',
   rock: 'There is a rock there.',
   field: 'The fields are fenced off.',
+  grave: 'That is for the dead.',
   occupied: 'There is already food right there.',
   unreachable: 'Nobody could reach that spot.',
   noDropsLeft: 'No food drops left.',
@@ -121,6 +122,8 @@ export function placementProblem(
       return 'rock';
     case Cell.Field:
       return 'field';
+    case Cell.Grave:
+      return 'grave';
   }
   if (activeFoodCells.some((c) => cellDistance(c, cell) < 1.5)) return 'occupied';
   if (!reachable[cell]) return 'unreachable';

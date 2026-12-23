@@ -14,6 +14,7 @@ import { ExperimentBranch } from './ExperimentBranch';
 import { Fields } from './Fields';
 import { Food } from './Food';
 import { FramesContext } from './frameSource';
+import { Graveyard } from './Graveyard';
 import { FOG } from './palette';
 import { preloadCharacters } from './characters';
 import { preloadModels } from './kit';
@@ -84,6 +85,7 @@ export function WorldContent({ world }: { world: StaticWorld }) {
       <Fields terrain={world.terrain} seed={world.seed} />
       <Granary terrain={world.terrain} />
       <Campfire terrain={world.terrain} />
+      <Graveyard terrain={world.terrain} seed={world.seed} />
       <Vegetation terrain={world.terrain} seed={world.seed} />
       <Food />
       <Villagers />

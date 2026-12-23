@@ -1,15 +1,16 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
+import { spreadFromBodies } from './burial';
 import { DROUGHT_TRANSITION_TICKS } from './constants';
 import { advanceCampfire } from './fire';
 import { growFields, regrowPatches } from './food';
-import { learnFromDay } from './activity';
+import { learnFromBodies, learnFromDay } from './activity';
 import type { World } from './types';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 import { advanceSky } from './weather';
 
 /**
  * Advances the world by one fixed tick, in place. Phase order is part of the
- * rules: weather and sky, regrowth, needs, decisions, movement, interactions. A
+ * rules: weather and sky, regrowth, needs, bodies, decisions, movement, interactions. A
  * challenge that has ended doesn't advance.
  */
 export function step(world: World): void {
@@ -22,6 +23,8 @@ export function step(world: World): void {
   regrowPatches(world);
   growFields(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
+  spreadFromBodies(world);
+  learnFromBodies(world);
   for (const v of world.villagers) if (v.alive && world.tick >= v.nextDecisionTick) decide(world, v);
   for (const v of world.villagers) if (v.alive) move(world, v);
   resolveClaims(world);

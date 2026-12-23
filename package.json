@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "compare": "node scripts/run-ts.mjs scripts/compare-learning.ts",
     "elders": "node scripts/run-ts.mjs scripts/compare-elders.ts",
+    "burials": "node scripts/run-ts.mjs scripts/compare-burials.ts",
     "balance": "node scripts/run-ts.mjs scripts/balance.ts",
     "balance:winter": "node scripts/run-ts.mjs scripts/balance.ts winter",
     "bench": "npm run build && node scripts/benchmark.mjs",

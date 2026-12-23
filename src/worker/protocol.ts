@@ -19,6 +19,8 @@ import type {
   ActivityChoice,
   ActivityKind,
   Beliefs,
+  BodyState,
+  Death,
   Place,
   Task,
   Terrain,
@@ -121,6 +123,10 @@ export interface VillagerDetail {
   };
   memory: Memory[];
   events: VillagerEvent[];
+  /** For the dead: how, where and when, and what has become of the body. */
+  death: (Death & { state: BodyState }) | null;
+  /** What it has done for others that is on record: cottages it brought logs to, now built, and neighbours it buried. */
+  deeds: { cottages: number; burials: number };
   carrying: Carried | null;
   carryCount: number;
   /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
@@ -149,7 +155,7 @@ export interface BranchFrame {
   stats: WorldStats;
 }
 
-/** Floats per villager in `positions`: x, z, activity code (plus what it carries and whether it is ill). Indexed by villager id. */
+/** Floats per villager in `positions`: x, z, activity code (plus what it carries, or what has become of its body, and whether it is ill). Indexed by villager id. */
 export const SNAPSHOT_STRIDE = 3;
 
 /** Worker → main thread. */
