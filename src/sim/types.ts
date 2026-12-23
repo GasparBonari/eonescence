@@ -131,7 +131,7 @@ export const SICK_CODE = 128;
 export type Task =
   | { kind: 'idle'; untilTick: number }
   | { kind: 'wander'; destination: number }
-  /** A forager walking somewhere to see what food is there. */
+  /** Scouting: walking somewhere to see what food is there. */
   | { kind: 'scout'; destination: number }
   /** `secondHelping`: still hungry after a portion, so claiming another from the same food. */
   | { kind: 'forage'; patchId: number; destination: number; secondHelping: boolean }
@@ -166,6 +166,8 @@ export interface Memory {
   patchId: number;
   portionsSeen: number;
   tickSeen: number;
+  /** It saw this on a scouting trip of its own: news that helps someone is then a result of scouting. */
+  scouted?: true;
 }
 
 export type VillagerEvent =
@@ -190,7 +192,7 @@ export type VillagerEvent =
   | { tick: number; kind: 'starving' }
   | { tick: number; kind: 'joined'; region: RegionId }
   | { tick: number; kind: 'sawIll'; neighbourId: number; food: BerryColour; region: RegionId }
-  /** A forager told it that a food site has food, or that one it counted on is empty. */
+  /** A neighbour told it that a food site has food, or that one it counted on is empty. */
   | { tick: number; kind: 'told'; neighbourId: number; food: PatchKind; region: RegionId; empty: boolean }
   /** An elder told it that less food grows in the season to come. */
   | { tick: number; kind: 'toldSeason'; neighbourId: number; season: Season }
@@ -289,7 +291,10 @@ export const SKILLS = ['building', 'farming', 'healing'] as const;
 export type Skill = (typeof SKILLS)[number];
 /** level: 0 (no practice) to 1. loads: how many it has delivered (doses of herbs that helped, for healing). */
 export type Skills = Record<Skill, { level: number; loads: number }>;
-/** Set for life by a villager's traits (roleFor): which work it can do (ROLE_WORK). */
+/** The jobs a villager has a talent for. foraging: how far off it spots food on a scouting trip. */
+export const JOBS = [...SKILLS, 'foraging'] as const;
+export type Job = (typeof JOBS)[number];
+/** Kinds of work. Villagers may do any (skills.ts, canDo); these group it for headless comparison with fixed roles. */
 export const ROLES = ['builder', 'farmer', 'forager', 'healer'] as const;
 export type VillagerRole = (typeof ROLES)[number];
 
@@ -301,7 +306,11 @@ export interface Villager {
   readonly clothing: number;
   readonly hair: number;
   readonly traits: Traits;
-  readonly role: VillagerRole;
+  /**
+   * How good it is at each job, as a share of the usual result. Hidden: neither villagers nor the interface may read
+   * it. What a villager knows of it is what its own work brought (Beliefs.brings).
+   */
+  readonly talents: Readonly<Record<Job, number>>;
   /** Added by the player (Create a villager) rather than generated with the world. */
   readonly created: boolean;
   /** Arrived having lived through a year before: remembers how much food grows in each season, and tells neighbours. */
@@ -339,7 +348,7 @@ export interface Villager {
   mind: Mind;
   /** What it has become better at (skills.ts). */
   skills: Skills;
-  /** Ticks of its life spent on each activity, walking there included. Decisions never read it; roles do. */
+  /** Ticks of its life spent on each activity, walking there included. Decisions never read it. */
   timeSpent: Record<ActivityKind, number>;
   /** This villager's own random stream. */
   rng: RngState;
@@ -541,7 +550,16 @@ export type Topic = (typeof TOPICS)[number];
  * much, how fast the campfire burns wood, how long bad weather lasts, how long a collapse
  * takes, and that the dead deserve a grave (told only: nothing teaches it but the illness bodies bring).
  */
-export const FACTS_OF_LIFE = ['starving', 'grain', 'herbs', 'firewood', 'weather', 'collapse', 'graves'] as const;
+export const FACTS_OF_LIFE = [
+  'starving',
+  'grain',
+  'herbs',
+  'firewood',
+  'weather',
+  'collapse',
+  'graves',
+  'talents',
+] as const;
 export type FactOfLife = (typeof FACTS_OF_LIFE)[number];
 
 /** What a villager has learned a portion of a berry does. */
@@ -584,7 +602,12 @@ export interface Beliefs {
   activePerTick: Fact;
   /** How long one round of each kind of work takes. Own. */
   workTicks: Record<WorkKind, Fact>;
-  /** Foragers: neighbours saved a trip for nothing, per scouting trip. Own. */
+  /**
+   * What one of its own trips brought: logs, portions of grain, points of illness a dose that helped took away, or
+   * places with food a scouting trip turned up that it didn't know had any. Own.
+   */
+  brings: Record<Job, Fact>;
+  /** Neighbours saved a trip for nothing by what it saw scouting, per scouting trip. Own. */
   helpedPerScout: Fact;
   /**
    * Health lost to an illness for each point of how bad it got, in ILLNESS_BANDS bands from mildest to worst. Own,
@@ -685,8 +708,10 @@ export interface Mind {
   skySeen: Sky;
   /** Something it noticed (a food drop) makes it choose again at its next decision. */
   interrupted: boolean;
-  /** Neighbours it saved a trip for nothing (on their way to an empty bush, or knowing of no food): since its last scouting trip ended, and in its whole life. */
+  /** Neighbours it saved a trip for nothing (on their way to an empty bush, or knowing of no food): since its last scouting trip ended, with what it saw scouting, and in its whole life. */
   helpedSinceScout: number;
+  /** Places with food its scouting trip has turned up so far. */
+  foundScouting: number;
   helped: number;
   /** Times it told a neighbour something new about food. */
   newsTold: number;
@@ -833,15 +858,19 @@ export interface World {
   readonly building: boolean;
   /** Practice makes villagers better at work. Always true in the app; false only for headless comparisons. */
   readonly skills: boolean;
-  /** Each role can only do its own work. Always true in the app; false only for headless comparisons. */
+  /** Every villager is as good as the next at each job. Always false in the app; true only for headless comparisons. */
+  readonly sameTalents: boolean;
+  /** Villagers learn what their own trips bring. Always true in the app; false (they expect what their strength lets them carry) only for headless comparisons. */
+  readonly results: boolean;
+  /** Only some may do each job, by their traits (roleFor), as until engine 29. Always false in the app; true only for headless comparisons. */
   readonly dividedWork: boolean;
-  /** Foragers pass on news about food. Always true in the app; false only for headless comparisons. */
+  /** Villagers pass on news about food. Always true in the app; false only for headless comparisons. */
   readonly news: boolean;
   /** Villagers tell each other what they learned about the world. Always true in the app; false only for headless comparisons. */
   readonly talk: boolean;
   /** Villagers weigh each further portion of a berry, and judge illness by what they learned it costs. Always true in the app; false only for headless comparisons. */
   readonly weighing: boolean;
-  /** Healers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
+  /** Villagers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
   readonly healing: boolean;
   /** Villagers bury the dead. Always true in the app; false only for headless comparisons. */
   readonly burial: boolean;

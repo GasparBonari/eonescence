@@ -98,9 +98,9 @@ describe('the campfire', () => {
     expect(far.warmth).toBeLessThan(80);
   });
 
-  it('is fed by anyone, whatever their role, with an armful of branches', () => {
+  it('is fed by anyone, with an armful of branches', () => {
     const world = createWorld('riverbend');
-    const v = world.villagers.find((x) => x.role === 'healer')!;
+    const v = world.villagers[9]!;
     only(world, v);
     expect(validActivities(world, v)).toContain('gatherWood');
     // No weather to make it think again on the way.

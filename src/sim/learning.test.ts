@@ -265,5 +265,5 @@ describe('learning', () => {
     expect(late.learning[1]).toBeGreaterThan(100);
     expect(rate(late.learning)).toBeLessThan(rate(late.random) / 2);
     expect(values.hardy / values.n).toBeLessThan(values.nourishing / values.n);
-  }, 20_000);
+  });
 });

@@ -11,7 +11,7 @@
  *
  * Not told: what is the teller's own (its hunger and tiredness, how long its
  * trips and work take, its luck with food). Seasons are the elders' to tell
- * (tellOfSeason), and food sites the foragers' (tellNeighbours).
+ * (tellOfSeason), and where food is has its own (tellNeighbours).
  */
 import { LISTEN_TO_EXPERIENCE, SOCIAL_NOTICE_RADIUS, TALK_INTERVAL_TICKS, TOLD_WEIGHT } from './constants';
 import { cellDistance } from './grid';

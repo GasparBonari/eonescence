@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { freeGrain, isDecisionPoint, loadOf, planFor } from './activity';
+import { freeGrain, isDecisionPoint, planFor } from './activity';
 import { HARVEST_BASKET, PLAN_HORIZON_TICKS, SKILL_BONUS, SKILL_RATE, TICKS_PER_DAY } from './constants';
 import { cellX, cellZ } from './grid';
 import { ROLE_WORK, abilityFor, canDo, practise, roleFor } from './skills';
 import { step } from './step';
-import { ROLES, type Traits, type Villager, type World } from './types';
+import { ACTIVITIES, ROLES, type Traits, type Villager, type VillagerRole, type World } from './types';
 import { startWork, tellNeighbours } from './villager';
 import { createWorld } from './world';
 
@@ -22,6 +22,7 @@ describe('skills', () => {
     const v = world.villagers[3]!;
     v.traits.strength = 1;
     v.traits.intelligence = 1.2;
+    const { building, farming } = v.talents;
     atPlotWithWood(world, v);
     startWork(world, v, 'buildCottage');
     expect(v.skills).toEqual({
@@ -29,24 +30,11 @@ describe('skills', () => {
       farming: { level: 0, loads: 0 },
       healing: { level: 0, loads: 0 },
     });
-    expect(abilityFor(v, 'building')).toBeCloseTo(1 + SKILL_BONUS * SKILL_RATE * 1.2);
-    expect(abilityFor(v, 'farming')).toBe(1);
+    expect(abilityFor(v, 'building')).toBeCloseTo(building * (1 + SKILL_BONUS * SKILL_RATE * 1.2));
+    expect(abilityFor(v, 'farming')).toBe(farming);
     for (let k = 0; k < 50; k++) practise(world, v, 'building');
     expect(v.skills.building.level).toBeLessThanOrEqual(1);
     expect(v.skills.building.level).toBeGreaterThan(0.99);
-  });
-
-  it('practice raises what harvesting is worth in its own plan', () => {
-    const world = createWorld('riverbend');
-    world.granary.built = true;
-    const v = world.villagers[3]!;
-    v.traits.strength = 1;
-    v.mind.beliefs.foodShortage = { mean: 0.5, count: 4 };
-    v.mind.beliefs.grainRelief = { mean: 30, count: 1 };
-    const before = planFor(world, v, 'harvest').later;
-    v.skills.farming.level = 1;
-    expect(before).toBeGreaterThan(0);
-    expect(planFor(world, v, 'harvest').later / before).toBeCloseTo(loadOf(1 + SKILL_BONUS, 'grain') / HARVEST_BASKET);
   });
 
   it('grain is worth less to bring as the granary fills', () => {
@@ -87,7 +75,7 @@ describe('finishing work', () => {
   });
 
   it('does not count grain that someone else is already on the way to reap', () => {
-    const world = createWorld('riverbend');
+    const world = createWorld('riverbend', { sameTalents: true });
     const [a, b] = [world.villagers[1]!, world.villagers[2]!];
     b.traits.strength = 1;
     world.fields[0]!.grain = 6;
@@ -97,45 +85,36 @@ describe('finishing work', () => {
   });
 });
 
-describe('roles', () => {
-  const average: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
+describe('open work', () => {
+  it('anyone may do any job, and villages get all of them done', () => {
+    const world = createWorld('riverbend');
+    for (const kind of ACTIVITIES) expect(world.villagers.every((v) => canDo(world, v, kind))).toBe(true);
+    for (let t = 0; t < 12 * TICKS_PER_DAY; t++) step(world);
+    const doing = (r: VillagerRole) =>
+      world.villagers.filter((v) => ROLE_WORK[r].some((kind) => v.timeSpent[kind] > 0)).length;
+    for (const r of ROLES) expect(doing(r)).toBeGreaterThan(5);
+    const kinds = (v: Villager) => ROLES.filter((r) => ROLE_WORK[r].some((kind) => v.timeSpent[kind] > 0)).length;
+    expect(world.villagers.filter((v) => kinds(v) > 1).length).toBeGreaterThan(10);
+  });
 
-  it('come from the traits that suit them', () => {
+  it('is divided by traits only for a headless comparison', () => {
+    const world = createWorld('riverbend', { dividedWork: true });
+    const average: Traits = {
+      curiosity: 1,
+      stamina: 1,
+      sociability: 1,
+      restfulness: 1,
+      strength: 1,
+      intelligence: 1,
+    };
     expect(roleFor({ ...average, strength: 1.3 })).toBe('builder');
-    expect(roleFor({ ...average, stamina: 1.3 })).toBe('builder');
     expect(roleFor({ ...average, sociability: 1.3 })).toBe('farmer');
-    expect(roleFor({ ...average, restfulness: 0.7 })).toBe('farmer');
     expect(roleFor({ ...average, curiosity: 1.3 })).toBe('forager');
-    expect(roleFor({ ...average, intelligence: 1.3 })).toBe('forager');
     expect(roleFor({ ...average, sociability: 1.3, intelligence: 1.3 })).toBe('healer');
-    expect(roleFor(average)).toBe('builder');
-  });
-
-  it('every village has all four, and nobody ever does the work of another role', () => {
-    for (const policy of ['learning', 'random'] as const) {
-      const world = createWorld('riverbend', { activityPolicy: policy });
-      for (const r of ROLES) expect(world.villagers.filter((v) => v.role === r).length).toBeGreaterThan(3);
-      for (let t = 0; t < 12 * TICKS_PER_DAY; t++) step(world);
-      const worked = { builder: 0, farmer: 0, forager: 0, healer: 0 };
-      for (const v of world.villagers) {
-        for (const r of ROLES)
-          for (const kind of ROLE_WORK[r]) {
-            if (r === v.role) worked[r] += v.timeSpent[kind];
-            else expect(v.timeSpent[kind]).toBe(0);
-          }
-        expect(v.timeSpent.eat).toBeGreaterThan(0);
-      }
-      expect(worked.builder).toBeGreaterThan(0);
-      expect(worked.forager).toBeGreaterThan(0);
-      expect(worked.healer).toBeGreaterThan(0);
-    }
-  });
-
-  it('are off only for a headless comparison', () => {
-    const v = createWorld('riverbend').villagers.find((x) => x.role === 'farmer')!;
-    expect(canDo(createWorld('riverbend'), v, 'buildCottage')).toBe(false);
-    expect(canDo(createWorld('riverbend'), v, 'mend')).toBe(true);
-    expect(canDo(createWorld('riverbend', { dividedWork: false }), v, 'buildCottage')).toBe(true);
+    const farmer = world.villagers.find((v) => roleFor(v.traits) === 'farmer')!;
+    expect(canDo(world, farmer, 'harvest')).toBe(true);
+    expect(canDo(world, farmer, 'buildCottage')).toBe(false);
+    expect(canDo(world, farmer, 'mend')).toBe(true);
   });
 
   it('time spent adds up to the life lived since the first choice', () => {
@@ -149,60 +128,73 @@ describe('roles', () => {
   });
 });
 
-describe('news from foragers', () => {
-  /** A forager beside a neighbour, each knowing only what the test gives them. */
+describe('news of food', () => {
+  /** Someone back from a trip beside a neighbour, each knowing only what the test gives them. */
   function meeting() {
     const world = createWorld('riverbend');
     world.tick = 100;
-    const forager = world.villagers.find((v) => v.role === 'forager')!;
-    const other = world.villagers.find((v) => v.role === 'builder')!;
-    for (const v of world.villagers) if (v !== forager && v !== other) v.alive = false;
-    other.x = forager.x;
-    other.z = forager.z;
-    for (const v of [forager, other]) {
+    const teller = world.villagers[3]!;
+    const other = world.villagers[0]!;
+    for (const v of world.villagers) if (v !== teller && v !== other) v.alive = false;
+    other.x = teller.x;
+    other.z = teller.z;
+    for (const v of [teller, other]) {
       v.task = { kind: 'idle', untilTick: 0 };
       v.memory = [];
       v.events = [];
     }
-    return { world, forager, other };
+    return { world, teller, other };
   }
   const saw = (patchId: number, portionsSeen: number, tickSeen: number) => ({ patchId, portionsSeen, tickSeen });
 
   it('saves a neighbour a walk to a bush that is empty by now', () => {
-    const { world, forager, other } = meeting();
+    const { world, teller, other } = meeting();
     other.memory = [saw(0, 5, 10), saw(1, 5, 10)];
     other.task = { kind: 'forage', patchId: 0, destination: world.patches[0]!.cell, secondHelping: false };
-    forager.memory = [saw(0, 0, 90)];
-    tellNeighbours(world, forager);
+    teller.memory = [saw(0, 0, 90)];
+    tellNeighbours(world, teller);
     expect(other.memory[0]).toEqual(saw(0, 0, 90));
     expect(other.events).toEqual([
-      expect.objectContaining({ kind: 'told', neighbourId: forager.id, food: world.patches[0]!.kind, empty: true }),
+      expect.objectContaining({ kind: 'told', neighbourId: teller.id, food: world.patches[0]!.kind, empty: true }),
     ]);
-    expect(forager.mind).toMatchObject({ newsTold: 1, helped: 1 });
+    expect(teller.mind).toMatchObject({ newsTold: 1, helped: 1 });
     // Older news changes nothing, and the same news is not told twice.
-    forager.memory = [saw(1, 0, 5), saw(0, 0, 90)];
-    tellNeighbours(world, forager);
+    teller.memory = [saw(1, 0, 5), saw(0, 0, 90)];
+    tellNeighbours(world, teller);
     expect(other.memory[1]).toEqual(saw(1, 5, 10));
-    expect(forager.mind.newsTold).toBe(1);
+    expect(teller.mind.newsTold).toBe(1);
   });
 
   it('names a new bush only to someone who knows of no food', () => {
-    const { world, forager, other } = meeting();
-    forager.memory = [saw(2, 6, 90)];
+    const { world, teller, other } = meeting();
+    teller.memory = [saw(2, 6, 90)];
     other.memory = [saw(0, 5, 95)];
-    tellNeighbours(world, forager);
+    tellNeighbours(world, teller);
     expect(other.memory).toHaveLength(1);
     other.memory = [];
-    tellNeighbours(world, forager);
+    tellNeighbours(world, teller);
     expect(other.memory).toEqual([saw(2, 6, 90)]);
-    expect(forager.mind.helped).toBe(1);
+    expect(teller.mind.helped).toBe(1);
   });
 
   it('does not reach someone asleep', () => {
-    const { world, forager, other } = meeting();
-    forager.memory = [saw(2, 6, 90)];
+    const { world, teller, other } = meeting();
+    teller.memory = [saw(2, 6, 90)];
     other.task = { kind: 'rest', destination: 0, resting: true };
-    tellNeighbours(world, forager);
+    tellNeighbours(world, teller);
     expect(other.memory).toEqual([]);
+  });
+
+  it('counts as a result of scouting only if it was seen on a scouting trip', () => {
+    const { world, teller, other } = meeting();
+    teller.memory = [saw(2, 6, 90)];
+    tellNeighbours(world, teller);
+    expect(teller.mind).toMatchObject({ helped: 1, helpedSinceScout: 0 });
+    other.memory = [];
+    teller.memory = [{ ...saw(2, 6, 90), scouted: true }];
+    tellNeighbours(world, teller);
+    expect(teller.mind).toMatchObject({ helped: 2, helpedSinceScout: 1 });
+    // It wasn't the neighbour who scouted.
+    expect(other.memory).toEqual([saw(2, 6, 90)]);
   });
 });

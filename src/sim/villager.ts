@@ -179,12 +179,16 @@ export function die(world: World, v: Villager): void {
 
 // ── Perception and memory ───────────────────────────────────────────────────
 
-/** Updates memory with every active food site within sight. */
+/** Updates memory with every active food site within sight. On a scouting trip that takes a talent. */
 export function perceive(world: World, v: Villager): void {
   const here = currentCell(v);
+  const scouting = v.task.kind === 'scout';
+  const sight = PERCEPTION_RADIUS * (scouting ? v.talents.foraging : 1);
   for (const patch of world.patches) {
-    if (!patch.active || cellDistance(patch.cell, here) > PERCEPTION_RADIUS) continue;
-    const isNew = remember(world, v, patch);
+    if (!patch.active || cellDistance(patch.cell, here) > sight) continue;
+    const knew = scouting && v.memory.some((m) => m.patchId === patch.id && m.portionsSeen > 0);
+    if (scouting && !knew && patch.portions > 0) v.mind.foundScouting += 1;
+    const isNew = remember(world, v, patch, { portionsSeen: patch.portions, tickSeen: world.tick }, scouting);
     if (isNew && patch.portions > 0) {
       record(v, { tick: world.tick, kind: 'found', food: patch.kind, region: regionAt(world, patch.cell) });
     }
@@ -197,11 +201,14 @@ export function remember(
   v: Villager,
   patch: FoodPatch,
   seen: Pick<Memory, 'portionsSeen' | 'tickSeen'> = { portionsSeen: patch.portions, tickSeen: world.tick },
+  scouted = false,
 ): boolean {
   const existing = v.memory.find((m) => m.patchId === patch.id);
   if (existing) {
     existing.portionsSeen = seen.portionsSeen;
     existing.tickSeen = seen.tickSeen;
+    if (scouted) existing.scouted = true;
+    else delete existing.scouted;
     return false;
   }
   if (v.memory.length >= MEMORY_SIZE) {
@@ -212,12 +219,14 @@ export function remember(
     }
     v.memory.splice(oldest, 1);
   }
-  v.memory.push({ patchId: patch.id, portionsSeen: seen.portionsSeen, tickSeen: seen.tickSeen });
+  const memory: Memory = { patchId: patch.id, portionsSeen: seen.portionsSeen, tickSeen: seen.tickSeen };
+  if (scouted) memory.scouted = true;
+  v.memory.push(memory);
   return true;
 }
 
 /**
- * A forager passes on what it knows to awake neighbours: fresher news of the
+ * A villager passes on what it knows to awake neighbours: fresher news of the
  * food sites they know (which are empty, which have food again) and of grain in
  * the granary. It names a new bush only to someone who knows of no food:
  * telling everyone sent them all to the same bushes and cost lives
@@ -226,12 +235,16 @@ export function remember(
 export function tellNeighbours(world: World, v: Villager): void {
   if (isAsleep(v)) return;
   const here = currentCell(v);
+  const reach = SOCIAL_NOTICE_RADIUS * v.traits.sociability;
   for (const n of world.villagers) {
-    if (n.id === v.id || !n.alive || isAsleep(n)) continue;
-    if (cellDistance(currentCell(n), here) > SOCIAL_NOTICE_RADIUS * v.traits.sociability) continue;
+    // Most are far away: a quick look first.
+    if (Math.abs(n.x - v.x) > reach + 1 || Math.abs(n.z - v.z) > reach + 1) continue;
+    if (n.id === v.id || !n.alive || isAsleep(n) || cellDistance(currentCell(n), here) > reach) continue;
+    if (!v.memory.some((m) => isNews(n, m))) continue;
     const lost = !knowsFood(world, n);
     let told: { patch: FoodPatch; empty: boolean } | null = null;
     let helped = false;
+    let scouted = false;
     for (const m of v.memory) {
       const patch = world.patches[m.patchId];
       if (!patch?.active) continue;
@@ -242,12 +255,17 @@ export function tellNeighbours(world: World, v: Villager): void {
         const full = theirs.portionsSeen <= 0 && m.portionsSeen > 0;
         theirs.portionsSeen = m.portionsSeen;
         theirs.tickSeen = m.tickSeen;
+        delete theirs.scouted;
         if (!empty && !full) continue;
         // It was on its way there for nothing.
-        if (empty && n.task.kind === 'forage' && n.task.patchId === patch.id) helped = true;
+        if (empty && n.task.kind === 'forage' && n.task.patchId === patch.id) {
+          helped = true;
+          scouted ||= m.scouted === true;
+        }
         told ??= { patch, empty };
       } else if (m.portionsSeen > 0 && (lost || patch.kind === 'granary')) {
         remember(world, n, patch, m);
+        if (lost) scouted ||= m.scouted === true;
         told ??= { patch, empty: false };
       }
     }
@@ -255,7 +273,7 @@ export function tellNeighbours(world: World, v: Villager): void {
     v.mind.newsTold += 1;
     if (helped || (lost && knowsFood(world, n))) {
       v.mind.helped += 1;
-      v.mind.helpedSinceScout += 1;
+      if (scouted) v.mind.helpedSinceScout += 1;
     }
     record(n, {
       tick: world.tick,
@@ -266,6 +284,12 @@ export function tellNeighbours(world: World, v: Villager): void {
       empty: told.empty,
     });
   }
+}
+
+/** Fresher than what they remember of that food site, or a site with food they don't know. */
+function isNews(n: Villager, m: Memory): boolean {
+  for (const x of n.memory) if (x.patchId === m.patchId) return x.tickSeen < m.tickSeen;
+  return m.portionsSeen > 0;
 }
 
 /**
@@ -967,8 +991,12 @@ function recordDelivery(
   count: number,
   to: 'granary' | 'cottage' | 'campfire' = 'granary',
 ): void {
-  // Fetching firewood is nobody's trade.
-  if (to !== 'campfire') practise(world, v, item === 'wood' ? 'building' : 'farming');
+  // Fetching firewood takes no talent, only strength.
+  if (to !== 'campfire') {
+    const job = item === 'wood' ? 'building' : 'farming';
+    practise(world, v, job);
+    observe(v.mind.beliefs.brings[job], count);
+  }
   const last = v.events[v.events.length - 1];
   if (last?.kind === 'delivered' && last.item === item && last.to === to) {
     last.count += count;

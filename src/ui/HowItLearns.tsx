@@ -33,6 +33,8 @@ import {
   SKILL_RATE,
   SENSES,
   SEASON_DAYS,
+  TALENT_MAX,
+  TALENT_MIN,
   TALK_INTERVAL_TICKS,
   TICKS_PER_DAY,
   TOLD_WEIGHT,
@@ -179,10 +181,10 @@ export function HowItLearns() {
             none comes back until the villager is well. A mild one fades by about {ILLNESS_RECOVERY_PER_DAY} of 100
             points a day, or {ILLNESS_REST_RECOVERY_PER_DAY} while resting. From {SERIOUS_ILLNESS} points it is serious
             and does not fade: rest keeps it as it is, being up and about makes it worse, and only one of the herbs
-            lowers it, by {HERB_CURE} points or more a dose; which one, villagers have to find out. Healers see to the
-            seriously ill first. Illness does not spread from one villager to another, but it does from the dead: a body
-            left unburied for {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS}{' '}
-            cells ill.
+            lowers it, by about {HERB_CURE} points a dose, more or less by how good at it the giver is; which one,
+            villagers have to find out. Whoever heals sees to the seriously ill first. Illness does not spread from one
+            villager to another, but it does from the dead: a body left unburied for {BODY_SAFE_TICKS / TICKS_PER_DAY}{' '}
+            days begins to make people within {BODY_ILLNESS_RADIUS} cells ill.
           </p>
         </section>
 
@@ -212,9 +214,9 @@ export function HowItLearns() {
           <p>
             One fire burns beside the plaza in cold spells and storms, and whenever someone near it is chilled, as long
             as there is firewood on its pile. It keeps everyone within {FIRE_RADIUS} cells warm, in the open or in a
-            tent, and uses {FIRE_WOOD_PER_DAY} pieces a day. Anyone can gather fallen branches for it, whatever their
-            role. Nobody tells them to: at first they try it out of curiosity, and then they learn what a piece is worth
-            from what bad weather cost people with the fire burning and without it.
+            tent, and uses {FIRE_WOOD_PER_DAY} pieces a day. Anyone can gather fallen branches for it. Nobody tells them
+            to: at first they try it out of curiosity, and then they learn what a piece is worth from what bad weather
+            cost people with the fire burning and without it.
           </p>
         </section>
 
@@ -234,8 +236,8 @@ export function HowItLearns() {
             thing it could do, it predicts its hunger, tiredness and health a day ahead, and adds what the work pays
             later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS} days;
             a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared by the whole
-            village and worth less as the granary fills). Work for others counts by its sociability, and its strength
-            sets how much it brings a trip. It does what comes out best. When it has finished something,{' '}
+            village and worth less as the granary fills). Work for others counts by its sociability, and work of every
+            kind by what its own trips have brought. It does what comes out best. When it has finished something,{' '}
             {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something at random, and something it has never
             done counts a little higher; in the middle of a trip it only weighs what is left of it, and with a load in
             hand it delivers first unless the weather or an instinct interrupts. What a building is for is known; what
@@ -244,17 +246,13 @@ export function HowItLearns() {
           <p>
             Practice makes a villager better: each load of wood or grain, or dose of herbs, it delivers closes{' '}
             {share(SKILL_RATE)} of the way left to a full skill, times its intelligence, and a full skill makes it work
-            as if {1 + SKILL_BONUS}× as strong (or its herbs work that much better). Its plan counts its own loads, so
-            it comes to value its work more.
+            {1 + SKILL_BONUS}× as good at that work. Its plan counts what its own trips bring, so it comes to value its
+            work more.
           </p>
           <p>
-            Each villager has a role for life, set by its traits, not learned: builders (strength and stamina) cut wood
-            and build, farmers (sociability and little need for rest) harvest, foragers (curiosity and intelligence)
-            scout for food and tell awake neighbours which bushes they know are empty or full again, or where food is if
-            they know of none, and healers (sociability and intelligence) pick herbs beside the trees and take them to
-            the sick. Word of who is ill reaches every healer. Nobody can do another role&apos;s work. <em>When</em> to
-            do its own is still its choice, from its plan. Everyone finds its own food, rests, shelters and mends its
-            own tent.
+            Nobody is given a job: anyone may cut wood and build, harvest, pick herbs for the sick or scout for food.
+            Everyone who is awake tells neighbours nearby which bushes it knows are empty or full again, or where food
+            is if they know of none. Word of who is ill reaches everybody.
           </p>
           <p>
             Anyone may bury the dead: carry a body to the graveyard and dig a grave there, which takes days. Nobody
@@ -278,6 +276,18 @@ export function HowItLearns() {
             a meal, a portion of grain or a dose of herbs will work; from then on it believes what happened. What it
             does know from the start is how to do each job, how far places are, what a building needs and how long a
             grave takes to dig.
+          </p>
+        </section>
+
+        <section>
+          <h3>Finding out what it is good at</h3>
+          <p>
+            Every villager is better at some jobs than at others: it may bring as little as {TALENT_MIN} times the usual
+            result from building, harvesting, healing or scouting, or as much as {TALENT_MAX} times. The world&apos;s
+            seed decides, apart from the traits you can see. Neither the villager nor you are told. Of a first trip it
+            expects what its strength lets it carry, or what it has seen a herb do for others; from then on, what its
+            own trips brought. A scouting trip counts by the places with food it turned up and the neighbours that
+            helped. The villager panel shows what it has found out, under Work, and nothing else.
           </p>
         </section>
 
@@ -334,11 +344,11 @@ export function HowItLearns() {
           <h3>Finding the herb that heals</h3>
           <p>
             {HERBS.length} herbs grow by the trees: {listText(HERBS)}. One of them heals and the others do nothing, and
-            it isn&apos;t the same one in every world. Healers aren&apos;t told. One who knows no herb that helps takes
-            along {HERB_DOSES} different ones it knows nothing about and tries them on the ill; it doesn&apos;t try
-            again what did nothing, and once one works it gives that. The healer, the patient and anyone watching learn
-            what a herb did, and tell the others. The world card shows how far the village is, and a healer&apos;s panel
-            what it would give and why.
+            it isn&apos;t the same one in every world. Nobody is told. Whoever sets out to heal and knows no herb that
+            helps takes along {HERB_DOSES} different ones it knows nothing about and tries them on the ill; it
+            doesn&apos;t try again what did nothing, and once one works it gives that. The healer, the patient and
+            anyone watching learn what a herb did, and tell the others. The world card shows how far the village is, and
+            the panel of anyone who has set out to heal what it would give and why.
           </p>
         </section>
 
@@ -381,17 +391,19 @@ export function HowItLearns() {
               {share(S.drought.hardyShareLow)} of food choices when less hungry and {share(S.drought.hardyShareHigh)}{' '}
               when very hungry; the rest of the time they kept looking.
             </li>
-            <li data-testid="roles-result">
-              <strong>Roles</strong>: {one(S.roles.alive)} of 50 survived with work divided by role,{' '}
-              {one(S.roles.aliveEveryone)} when everyone could do everything, and {one(S.roles.aliveSilent)} when
-              foragers told nobody what they knew. Of builders {share(S.roles.survived.builder)} survived, of farmers{' '}
-              {share(S.roles.survived.farmer)}, of foragers {share(S.roles.survived.forager)} and of healers{' '}
-              {share(S.roles.survived.healer)}.
+            <li data-testid="work-result">
+              <strong>Finding out what it is good at</strong>: after a year {one(S.work.year.played)} of 50 were alive,
+              against {one(S.work.year.unlearned)} if villagers never learned what their own work brings (more in{' '}
+              {S.work.year.betterThanUnlearned} of {S.seeds} worlds, fewer in {S.work.year.worseThanUnlearned}) and{' '}
+              {one(S.work.year.divided)} if their traits decided what work each may do. It doesn&apos;t yet make
+              specialists: the third with the most talent did {share(S.work.jobs.building.best)} of the building,{' '}
+              {share(S.work.jobs.farming.best)} of the harvesting, {share(S.work.jobs.healing.best)} of the healing and{' '}
+              {share(S.work.jobs.foraging.best)} of the scouting, where a third would be chance.
             </li>
             <li data-testid="sickness-result">
-              <strong>Sickness</strong>: villagers were ill {share(S.sickness.ill)} of the time. {one(S.roles.alive)} of
-              50 survived with healers at work, {one(S.sickness.aliveUntreated)} without (more in {S.sickness.better} of{' '}
-              {S.seeds} worlds, fewer in {S.sickness.worse}).
+              <strong>Sickness</strong>: villagers were ill {share(S.sickness.ill)} of the time. {one(S.work.alive)} of
+              50 survived with the sick treated, {one(S.sickness.aliveUntreated)} without (more in {S.sickness.better}{' '}
+              of {S.seeds} worlds, fewer in {S.sickness.worse}).
             </li>
             <li data-testid="seasons-result">
               <strong>Seasons</strong>: of 50 villagers, {one(S.year.alive[0])} were alive at the end of spring,{' '}
@@ -420,16 +432,16 @@ export function HowItLearns() {
             <li data-testid="facts-result">
               <strong>Finding out for itself</strong>: {one(S.facts.alive[0])} were alive after {SEASON_DAYS} days and{' '}
               {one(S.facts.alive[1])} after a year, against {one(S.facts.told[0])} and {one(S.facts.told[1])} if
-              villagers were told the facts of life from the start (more after a year in {S.facts.better} of {S.seeds}{' '}
-              worlds, fewer in {S.facts.worse}).
+              villagers were told all of it, and their talents, from the start (more after a year in {S.facts.better} of{' '}
+              {S.seeds} worlds, fewer in {S.facts.worse}).
             </li>
             <li data-testid="herbs-result">
               <strong>Finding the herb that heals</strong>: a village found it on day {one(S.herbs.foundDay)} (median
               {S.herbs.never > 0 && `; in ${S.herbs.never} of ${S.seeds} worlds not within ${S.days} days`}), and gave{' '}
-              {one(S.herbs.useless)} doses that did nothing. On day {S.herbs.day}, {share(S.herbs.know[0])} of healers
-              knew it, against {share(S.herbs.know[1])} if nobody told anyone. {one(S.herbs.alive[0])} were alive after{' '}
-              {S.days} days and {one(S.herbs.alive[1])} after a year, against {one(S.herbs.told[0])} and{' '}
-              {one(S.herbs.told[1])} if healers were told.
+              {one(S.herbs.useless)} doses that did nothing. On day {S.herbs.day}, {share(S.herbs.know[0])} of the
+              living knew it, against {share(S.herbs.know[1])} if nobody told anyone. {one(S.herbs.alive[0])} were alive
+              after {S.days} days and {one(S.herbs.alive[1])} after a year, against {one(S.herbs.told[0])} and{' '}
+              {one(S.herbs.told[1])} if they were told.
             </li>
             <li data-testid="weighing-result">
               <strong>Weighing hunger against illness</strong>: {one(W.year.with)} were alive after a year, against{' '}
@@ -559,8 +571,8 @@ export function HowItLearns() {
               </li>
             )}
             <li>
-              Besides foragers&apos; news of food and what elders remember of the seasons, villagers can tell each other
-              about {TOPICS.length} things only. Nobody lies, and a story doesn&apos;t change as it is passed on.
+              Besides news of food and what elders remember of the seasons, villagers can tell each other about{' '}
+              {TOPICS.length} things only. Nobody lies, and a story doesn&apos;t change as it is passed on.
             </li>
             <li>
               Each network learns from a few dozen trips and the meals it sees in a lifetime, so its values are noisy.

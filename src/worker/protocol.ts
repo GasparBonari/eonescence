@@ -3,7 +3,6 @@ import type {
   HerbKind,
   Illness,
   Skills,
-  VillagerRole,
   BerryColour,
   BranchSample,
   ChallengeKind,
@@ -71,7 +70,6 @@ export interface VillagerInfo {
   clothing: number;
   hair: number;
   traits: Traits;
-  role: VillagerRole;
   /** Added by the player (Create a villager). */
   created: boolean;
   /** Remembers a year lived elsewhere (Villager.elder). */
@@ -112,7 +110,7 @@ export interface VillagerDetail {
   /** Its home, and whether the weather reaches it where it is now. */
   home: { kind: 'tent' | 'cottage'; condition: number } | null;
   place: Place;
-  /** What practice made it better at, how it has spent its life so far (ticks), and the news a forager has passed on. */
+  /** What practice made it better at, how it has spent its life so far (ticks), and the news of food it has passed on. Its talents are hidden: they stay in the engine. */
   skills: Skills;
   timeSpent: Record<ActivityKind, number>;
   news: { told: number; helped: number };

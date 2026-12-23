@@ -63,12 +63,10 @@ describe('wood and the granary', () => {
     const world = createWorld('riverbend', { activityPolicy: 'rules' });
     expect(world.granary.built).toBe(false);
     expect(granarySite(world).active).toBe(false);
-    // Only builders cut wood, and only farmers harvest once it stands, so this takes a while.
     for (let day = 0; day < 21 && !world.granary.built; day++) stepDays(world, 1);
     expect(world.granary.built).toBe(true);
     expect(world.granary.wood).toBe(GRANARY_WOOD);
-    const builder = world.villagers.find((v) => v.events.some((e) => e.kind === 'builtGranary'));
-    expect(builder?.role).toBe('builder');
+    expect(world.villagers.some((v) => v.skills.building.loads > 0)).toBe(true);
     for (let day = 0; day < 14 && world.granary.stored === 0; day++) stepDays(world, 1);
     expect(world.granary.stored).toBeGreaterThan(0);
     // Every portion stored came out of a field, and each was eaten from the granary at most once.
@@ -99,7 +97,7 @@ describe('wood and the granary', () => {
   });
 
   it('harvests a basket at a time and carries it to the granary', () => {
-    const world = createWorld('riverbend', { activityPolicy: 'rules' });
+    const world = createWorld('riverbend', { activityPolicy: 'rules', sameTalents: true });
     builtAndStocked(world, 0);
     // A drought stops the fields growing, so every portion taken can be counted.
     applyCommand(world, { type: 'setWeather', weather: 'drought' });

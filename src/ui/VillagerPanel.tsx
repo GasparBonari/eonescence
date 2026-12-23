@@ -5,7 +5,7 @@ import { dayOf, epitaph, eventText, legacyText, personalityText, taskText } from
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
-import { RoleSection } from './RoleSection';
+import { WorkSection } from './WorkSection';
 
 const TRAIT_LABELS = [
   ['curiosity', 'Curiosity'],
@@ -140,15 +140,15 @@ export function VillagerPanel() {
                     {isSerious(detail) ? 'Seriously ill' : 'Ill'} since day {dayOf(detail.sick.since)},{' '}
                     {ILLNESS_CAUSES[detail.sick.cause]}. It loses health until it is well.{' '}
                     {isSerious(detail)
-                      ? 'Only a healer’s herbs can make it better; rest keeps it from getting worse.'
-                      : 'Rest and a healer’s herbs help.'}
+                      ? 'Only the herb that heals can make it better; rest keeps it from getting worse.'
+                      : 'Rest and the herb that heals help.'}
                   </p>
                 </>
               )}
               {homeText && <p className="fine-print home-line">{homeText}</p>}
             </section>
           )}
-          <RoleSection info={info} detail={detail} />
+          <WorkSection detail={detail} />
           {detail.alive && (
             <ActivityPlan name={info.name} elder={info.elder} detail={detail} tick={tick} nameOf={nameOf} />
           )}

@@ -4,12 +4,12 @@ import { dosesToGive, herbsToGive } from './activity';
 import { catchIllness, giveHerbs, holdHerbs } from './illness';
 import { startWork } from './villager';
 
-/** A healer beside someone gravely ill, everyone else dead. */
+/** Someone about to heal beside someone gravely ill, everyone else dead. As good at it as the next, so doses take away HERB_CURE. */
 function pair(told: 'herbs'[] = []) {
-  const world = createWorld('riverbend', { told });
+  const world = createWorld('riverbend', { told, sameTalents: true });
   world.sky.nextEventTick = 1e9;
-  const healer = world.villagers.find((v) => v.role === 'healer')!;
-  const patient = world.villagers.find((v) => v.role === 'builder')!;
+  const healer = world.villagers[9]!;
+  const patient = world.villagers[0]!;
   for (const v of world.villagers) if (v !== healer && v !== patient) v.alive = false;
   patient.x = healer.x;
   patient.z = healer.z;
@@ -88,12 +88,12 @@ describe('finding out which herb heals', () => {
     expect(herbsToGive(world, healer)).toEqual({ herbs: [heals], cure: HERB_CURE });
   });
 
-  it('a village finds it out in its first weeks, and its healers all come to know', () => {
+  it('a village finds it out in its first weeks, and nearly everyone comes to know', () => {
     const world = createWorld('riverbend');
     for (let t = 0; t < 20 * TICKS_PER_DAY; t++) step(world);
     expect(world.herbs.found).not.toBeNull();
-    const healers = world.villagers.filter((v) => v.alive && v.role === 'healer');
-    const know = healers.filter((v) => herbsToGive(world, v).herbs[0] === world.herbs.heals);
-    expect(know.length).toBe(healers.length);
+    const living = world.villagers.filter((v) => v.alive);
+    const know = living.filter((v) => relief(v)[world.herbs.heals].count > 0);
+    expect(know.length).toBeGreaterThan(living.length * 0.9);
   });
 });

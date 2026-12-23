@@ -2,6 +2,33 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 43: anyone may do any job, and hidden talents ✅
+
+**Done** (details in DECISIONS.md; brief revision 30, engine version 30). This is step 1 of [ROLES_DESIGN.md](ROLES_DESIGN.md).
+
+- No more roles for life from the traits. Anyone may build, harvest, treat the sick or scout, and everyone passes on news of food.
+- Every villager has a hidden talent for each of these jobs, from 0.4 to 1.6 times the usual result. Nobody is told. It finds out from what its own trips bring, and plans with that instead of a number from the rules.
+- Scouting is valued by what a trip turns up, and a dose that made the patient well only counts if it did more than expected. Without these two, nobody could find out its talent for them.
+- The panel has a Work section instead of Role; the world card, graves and Create a villager no longer mention roles. How it learns has a section on it with the measured result, and section 9 of `npm run compare` is new.
+
+**Verified**
+
+- `npm run check`: 232 unit tests (8 more). The time limit for a test went from 15 to 60 seconds: with the slower engine two of them reached it when all ran at once on a hot laptop.
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. They now also check the Work section, what a healer has found out about itself, and the result in How it learns.
+- Watched in the built app: in "riverbend" Pippa finds the herb on day 5; by day 19 its panel says that a dose it gives takes away about 16 points, where 40 is usual, and it goes on to build a cottage.
+- Against engine 29 on 96 fresh worlds each: 45.3 alive as before in normal weather, 34.5 against 33.4 in The Long Dry's, 36.5 against 34.0 after a year. The sensible plan wins The Long Dry in 82 worlds instead of 79 and The Long Winter in 59 instead of 56.
+- All five reports made again (20 worlds each). The sensible plan wins The Long Dry 15 of 20 (17 before) and The Long Winter 14 of 20 (12 before); doing nothing wins neither.
+
+**Known issues / notes**
+
+- Learning its own talent makes no measurable difference to survival (+0.2 ± 0.6 over a year on 96 worlds). The +2.5 of the rough test in the design didn't hold up; the gain comes from open work and from how scouting is valued.
+- There are no specialists yet: the most talented third does 41 to 47% of the building, harvesting and scouting after a year, and 32% of the healing, where 33% is chance.
+- Building costs more lives in the first 30 days than before, and no longer helps in The Long Dry's weather (see DECISIONS).
+- The engine runs about 1,400 ticks a second instead of 1,900. `npm run bench` is still to do.
+- Saves from engine 29 don't open; the app says so and starts a new village.
+
+**Next:** step 2 of the design: learning who does a job better, and leaving it to them. Then names for the roles villagers found (step 3). Also open: learning which bushes are likely to be empty, a villager's diary.
+
 ## 2026-12-23 · Session 42: finding the herb that heals ✅
 
 **Done** (details in DECISIONS.md; brief revision 29, engine version 29)
@@ -27,7 +54,7 @@ Short log for continuing between sessions. Newest first. What is built and what 
 - Saves from engine 28 don't open; the app says so and starts a new village.
 - `npm run bench` is still to do. Drawing has only gained a sack colour.
 
-**Next:** finding their own role (needs a short design first, because it replaces the roles the user chose), learning which bushes are likely to be empty, a villager's diary.
+**Next:** finding their own role (the design is in [ROLES_DESIGN.md](ROLES_DESIGN.md)), learning which bushes are likely to be empty, a villager's diary.
 
 ## 2026-12-23 · Session 41: weighing hunger against illness ✅
 

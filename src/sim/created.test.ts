@@ -170,7 +170,7 @@ describe('traits change real rules', () => {
 
   it('strength sets how fast it cuts wood and how much it carries', () => {
     const cutting = (strength: number) => {
-      const world = createWorld('riverbend');
+      const world = createWorld('riverbend', { sameTalents: true });
       const v = add(world, 'Cutter', { strength });
       const spot = world.terrain.woodcuts[0]!;
       v.x = cellX(spot);

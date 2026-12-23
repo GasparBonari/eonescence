@@ -1,15 +1,18 @@
 /**
- * Roles, and skills that improve with practice (docs/BRIEF.md §3, roles). A
- * villager's traits set its role for life, and each role has work that only it
- * can do. When to do it is still the villager's own choice (activity.ts).
- * Every load it delivers makes it better at that work: it cuts or reaps faster
- * and carries more, so its plan comes to value that work more.
+ * Talents, and skills that improve with practice (docs/BRIEF.md §3, roles).
+ * Anyone may do any job, and is born better at some than at others. Nobody
+ * knows at which: a villager finds out from what its own trips bring
+ * (Beliefs.brings, activity.ts). Every load it delivers also makes it better at
+ * that work.
  */
-import { HERB_CURE, SKILL_BONUS, SKILL_RATE } from './constants';
+import { HERB_CURE, SKILL_BONUS, SKILL_RATE, TALENT_MAX, TALENT_MIN } from './constants';
+import { deriveRng, nextRange } from './rng';
 import {
   ACTIVITIES,
+  JOBS,
   ROLES,
   type ActivityKind,
+  type Job,
   type Skill,
   type Skills,
   type Traits,
@@ -22,18 +25,27 @@ export function createSkills(): Skills {
   return { building: { level: 0, loads: 0 }, farming: { level: 0, loads: 0 }, healing: { level: 0, loads: 0 } };
 }
 
+/** A villager's talents, from their own stream, so they change nothing else about a seed. */
+export function createTalents(seed: string, id: number, same = false): Record<Job, number> {
+  const rng = deriveRng(seed, `talents/${id}`);
+  return Object.fromEntries(JOBS.map((j) => [j, same ? 1 : nextRange(rng, TALENT_MIN, TALENT_MAX)])) as Record<
+    Job,
+    number
+  >;
+}
+
 export function createTimeSpent(): Record<ActivityKind, number> {
   return Object.fromEntries(ACTIVITIES.map((a) => [a, 0])) as Record<ActivityKind, number>;
 }
 
-/** Strength as it counts for this work: up to 1 + SKILL_BONUS times as much with practice. */
+/** Strength as it counts for this work: times its talent, and up to 1 + SKILL_BONUS times as much with practice. */
 export function abilityFor(v: Villager, skill: Skill): number {
-  return v.traits.strength * (1 + SKILL_BONUS * v.skills[skill].level);
+  return v.traits.strength * v.talents[skill] * (1 + SKILL_BONUS * v.skills[skill].level);
 }
 
-/** Points of illness one dose of this healer's herbs takes away: more with practice. */
+/** Points of illness one dose of this healer's herbs takes away: by its talent, and more with practice. */
 export function herbCure(healer: Villager): number {
-  return HERB_CURE * (1 + SKILL_BONUS * healer.skills.healing.level);
+  return HERB_CURE * healer.talents.healing * (1 + SKILL_BONUS * healer.skills.healing.level);
 }
 
 /** One load delivered. Closes SKILL_RATE × intelligence of the way that is left to a full skill. */
@@ -43,7 +55,7 @@ export function practise(world: World, v: Villager, skill: Skill): void {
   if (world.skills) s.level += SKILL_RATE * v.traits.intelligence * (1 - s.level);
 }
 
-/** The work only this role can do. Everyone eats, rests, shelters, wanders and mends their own tent. */
+/** The work of each kind. Under fixed roles (headless comparison only) nobody else can do it. */
 export const ROLE_WORK: Readonly<Record<VillagerRole, readonly ActivityKind[]>> = {
   builder: ['buildCottage', 'buildGranary'],
   farmer: ['harvest'],
@@ -66,14 +78,14 @@ export function roleFit(t: Traits): Record<VillagerRole, number> {
   };
 }
 
-/** The role these traits suit best; the first in ROLES when equal. */
+/** The role these traits suit best; the first in ROLES when equal. Headless comparison only. */
 export function roleFor(traits: Traits): VillagerRole {
   const fit = roleFit(traits);
   return ROLES.reduce((best, r) => (fit[r] > fit[best] + 1e-9 ? r : best));
 }
 
-/** Whether this villager can do this activity: work belonging to another role is not open to it. */
+/** Whether this villager may do this activity. In the app everyone may do everything. */
 export function canDo(world: World, v: Villager, kind: ActivityKind): boolean {
-  if (!world.dividedWork || ROLE_WORK[v.role].includes(kind)) return true;
+  if (!world.dividedWork || ROLE_WORK[roleFor(v.traits)].includes(kind)) return true;
   return !ROLES.some((r) => ROLE_WORK[r].includes(kind));
 }

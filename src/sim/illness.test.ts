@@ -34,11 +34,11 @@ const run = (world: World, v: Villager, ticks: number, resting: boolean) => {
   for (let t = 0; t < ticks && v.sick; t++, world.tick++) updateIllness(world, v, resting);
 };
 
-/** A healer and one other villager, alone in the village. */
+/** A healer and one other villager, alone in the village. Everyone is as good as the next with herbs. */
 function pair() {
-  const world = createWorld('riverbend');
-  const healer = world.villagers.find((v) => v.role === 'healer')!;
-  const patient = world.villagers.find((v) => v.role === 'builder')!;
+  const world = createWorld('riverbend', { sameTalents: true });
+  const healer = world.villagers[9]!;
+  const patient = world.villagers[0]!;
   for (const v of world.villagers) if (v !== healer && v !== patient) v.alive = false;
   for (const v of [healer, patient]) {
     v.hunger = 10;
@@ -185,7 +185,7 @@ describe('a serious illness', () => {
 describe('healers', () => {
   it('go to the seriously ill first, even past someone mildly ill', () => {
     const { world, healer, patient } = pair();
-    const near = world.villagers.find((v) => v.role === 'farmer')!;
+    const near = world.villagers[1]!;
     near.alive = true;
     near.x = healer.x;
     near.z = healer.z;
@@ -243,8 +243,7 @@ describe('healers', () => {
     expect(validActivities(world, healer)).not.toContain('heal');
     catchIllness(world, patient, 30, 'food');
     expect(validActivities(world, healer)).toContain('heal');
-    expect(validActivities(world, patient)).not.toContain('heal');
-    const second = world.villagers.find((v) => v.role === 'healer' && v !== healer)!;
+    const second = world.villagers[2]!;
     second.alive = true;
     second.task = { kind: 'treat', patientId: patient.id, destination: 0 };
     expect(nextPatient(world, healer)).toBeNull();

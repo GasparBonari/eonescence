@@ -57,8 +57,10 @@ import {
   GENERATED_TRAIT_MIN,
   TRAIT_KEYS,
   ACTIVITIES,
-  ROLES,
+  JOBS,
   ROLE_WORK,
+  TALENT_MAX,
+  TALENT_MIN,
   SKILL_BONUS,
   SKILL_RATE,
   HARDY_SICKNESS_CHANCE,
@@ -78,7 +80,8 @@ import {
   TOPICS,
   type Topic,
   type Villager,
-  type VillagerRole,
+  type ActivityKind,
+  type Job,
   applyCommand,
   createWorld,
   type ActivityPolicy,
@@ -103,8 +106,8 @@ import {
 import { perSeed } from './per-seed';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5. */
-const RUNS_PER_SEED = 47;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 8 and 3 a year long (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5. */
+const RUNS_PER_SEED = 53;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -335,7 +338,34 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
     stormHarm,
   };
 }
-// Section 9: roles.
+// Section 9: open work and hidden talents.
+const JOB_WORK: Record<Job, readonly ActivityKind[]> = {
+  building: ROLE_WORK.builder,
+  farming: ROLE_WORK.farmer,
+  healing: ROLE_WORK.healer,
+  foraging: ROLE_WORK.forager,
+};
+const JOB_UNITS: Record<Job, string> = {
+  building: 'loads of wood',
+  farming: 'loads of grain',
+  healing: 'doses that helped',
+  foraging: 'scouting trips',
+};
+/** For one villager and job: its talent, how often it did the job (loads, doses that helped, scouting trips), and what it believes a trip of its own brings (null: it hasn't found out). */
+type JobRecord = [talent: number, done: number, belief: number | null];
+type TalentWork = Record<Job, JobRecord[]>;
+function talentWork(world: World): TalentWork {
+  return Object.fromEntries(
+    JOBS.map((job) => [
+      job,
+      world.villagers.map((v): JobRecord => {
+        const own = v.mind.beliefs.brings[job];
+        const done = job === 'foraging' ? own.count : v.skills[job].loads;
+        return [v.talents[job], done, own.count > 0 ? own.mean : null];
+      }),
+    ]),
+  ) as TalentWork;
+}
 interface RoleRun {
   alive: number;
   cottages: number;
@@ -349,7 +379,9 @@ interface RoleRun {
   fromCold: number;
   doses: number;
   deaths: number;
-  roles: Record<VillagerRole, { n: number; alive: number; work: number; lived: number; done: number; helped: number }>;
+  /** Share of life spent on each job. */
+  time: Record<Job, number>;
+  work: TalentWork;
 }
 function roleRun(seed: string, options: WorldOptions): RoleRun {
   const world = createWorld(seed, options);
@@ -372,25 +404,13 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
       if (v.sick.cause === 'cold') t.fromCold += 1;
     }
   }
-  const roles = Object.fromEntries(
-    ROLES.map((r) => [r, { n: 0, alive: 0, work: 0, lived: 0, done: 0, helped: 0 }]),
-  ) as RoleRun['roles'];
-  for (const v of world.villagers) {
-    const g = roles[v.role];
-    g.n += 1;
-    if (v.alive) g.alive += 1;
-    for (const a of ACTIVITIES) g.lived += v.timeSpent[a];
-    for (const a of ROLE_WORK[v.role]) g.work += v.timeSpent[a];
-    g.done +=
-      v.role === 'builder'
-        ? v.skills.building.loads
-        : v.role === 'farmer'
-          ? v.skills.farming.loads
-          : v.role === 'healer'
-            ? v.skills.healing.loads
-            : v.mind.newsTold;
-    g.helped += v.mind.helped;
-  }
+  const lived = world.villagers.reduce((n, v) => n + ACTIVITIES.reduce((m, a) => m + v.timeSpent[a], 0), 0);
+  const time = Object.fromEntries(
+    JOBS.map((job) => [
+      job,
+      world.villagers.reduce((n, v) => n + JOB_WORK[job].reduce((m, a) => m + v.timeSpent[a], 0), 0) / lived,
+    ]),
+  ) as Record<Job, number>;
   return {
     alive: alive(world),
     cottages: world.plots.filter((p) => p.built).length,
@@ -399,14 +419,18 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
     ...t,
     doses: dosesOf(world),
     deaths: world.deaths.filter((d) => d.cause === 'sickness').length,
-    roles,
+    time,
+    work: talentWork(world),
   };
 }
 const ROLE_VARIANTS = [
-  ['played', 'Work divided by role (as played)', {}],
-  ['everyone', 'Everyone can do everything', { dividedWork: false }],
-  ['silent', 'Foragers tell nobody', { news: false }],
-  ['untreated', 'Healers treat nobody', { healing: false }],
+  ['played', 'Open work, hidden talents (as played)', {}],
+  ['unlearned', 'They never learn what their own work brings', { results: false }],
+  ['told', 'They know their talents from the start', { told: ['talents'] }],
+  ['same', 'Everyone is as good as the next at everything', { sameTalents: true }],
+  ['divided', 'Work divided by traits, as until engine 29', { dividedWork: true }],
+  ['silent', 'Nobody passes on news of food', { news: false }],
+  ['untreated', 'Nobody treats the sick', { healing: false }],
   ['unpractised', 'No skill from practice', { skills: false }],
 ] as const;
 type RoleVariant = (typeof ROLE_VARIANTS)[number][0];
@@ -434,6 +458,7 @@ interface YearRun {
   waits: number[];
   /** Share of the living who knew anything about each topic, on each of KNOWING_DAYS. */
   knowing: Record<FactTopic, number>[];
+  work: TalentWork;
   /** At the end: people going by something found out by someone who has died, and times anyone told anyone anything. */
   outlived: number;
   told: number;
@@ -451,6 +476,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
     doses: 0,
     waits: [],
     knowing: [],
+    work: {} as TalentWork,
     outlived: 0,
     told: 0,
   };
@@ -484,6 +510,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
     FACT_TOPICS.some((t) => factsOn(v.mind.beliefs, t).some((f) => f.told && !world.villagers[f.told.from]?.alive));
   run.outlived = world.villagers.filter((v) => v.alive && foundOutByTheDead(v)).length;
   run.told = world.villagers.reduce((n, v) => n + v.mind.factsTold, 0);
+  run.work = talentWork(world);
   return run;
 }
 // Section 15: weighing hunger against illness, portion by portion, against eating until sated.
@@ -545,7 +572,7 @@ interface HerbRun {
   /** Days until the first dose, and until the first that helped (null: never). */
   first: number | null;
   found: number | null;
-  /** Share of living healers who knew which herb heals, on each of HERB_DAYS. */
+  /** Share of the living who knew which herb heals, on each of HERB_DAYS. */
   know: number[];
 }
 function herbRun(seed: string, longDry: boolean, options: WorldOptions): HerbRun {
@@ -557,8 +584,8 @@ function herbRun(seed: string, longDry: boolean, options: WorldOptions): HerbRun
     if (run.first === null && dosesOf(world) > 0) run.first = world.tick / TICKS_PER_DAY;
     if (!world.herbs.found) run.before = dosesOf(world);
     if (HERB_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
-      const healers = world.villagers.filter((v) => v.alive && v.role === 'healer');
-      run.know.push(healers.filter((v) => knowsHerb(world, v)).length / Math.max(1, healers.length));
+      const living = world.villagers.filter((v) => v.alive);
+      run.know.push(living.filter((v) => knowsHerb(world, v)).length / Math.max(1, living.length));
     }
   }
   run.alive = alive(world);
@@ -616,6 +643,9 @@ function runSeed(seed: string) {
       quiet: yearRun(seed, { talk: false }),
       unweighed: yearRun(seed, { weighing: false }),
       toldHerbs: yearRun(seed, { told: ['herbs'] }),
+      unlearned: yearRun(seed, { results: false }),
+      toldTalents: yearRun(seed, { told: ['talents'] }),
+      divided: yearRun(seed, { dividedWork: true }),
     },
     weighingRuns: {
       seed,
@@ -1085,16 +1115,18 @@ for (const r of activityRuns)
 out();
 out('</details>');
 out();
-out('## 9. Roles');
+out('## 9. Work and talents');
 out();
 out(
-  `Each villager has a role for life from its traits: builder (strength and stamina) cuts wood and builds, farmer (sociability and little need for rest) harvests, forager (curiosity and intelligence) scouts and tells awake neighbours which bushes they know are empty or full again, or where food is if they know of none, healer (sociability and intelligence) picks herbs and takes them to the sick. Nobody can do another role's work; everyone finds food, rests, shelters and mends its own tent. When to work is each villager's own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill multiplies strength (for healers, what their herbs do) by ${1 + SKILL_BONUS}. The other rows each switch one thing off for this comparison only. Normal weather, 30 days, no interventions.`,
+  `Anyone may build, harvest, treat the sick or scout for food, and everyone passes on fresher news of the bushes neighbours know. Each villager has a hidden talent for each of these jobs, from ${TALENT_MIN} to ${TALENT_MAX} times the usual result: how fast it cuts or reaps and how much it carries, how much a dose of its herbs takes away, how far off it spots food on a scouting trip. The seed draws them, apart from the traits. Nobody is told: a villager expects of a first trip what its strength lets it carry, and from then on what its own trips brought. When to do what is its own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill makes it ${1 + SKILL_BONUS} times as good. The other rows each change one thing for this comparison only. Normal weather, no interventions.`,
 );
 out();
 out(
-  '| Villagers | Survivors | As played minus this, per seed | Seeds as played did better / same / worse | Cottages built | Granary built | Grain stored |',
+  '| 30 days | Survivors | As played minus this, per seed | Seeds as played did better / same / worse | Cottages built | Granary built | Grain stored |',
 );
 out('|---|---|---|---|---|---|---|');
+const against = (d: number[]) =>
+  `${meanSd(d, (x) => num(x, 1))} | ${d.filter((x) => x > 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x < 0).length}`;
 for (const [key, label] of ROLE_VARIANTS) {
   const runs = roleRuns.map((r) => r[key]);
   const d = roleRuns.map((r) => r.played.alive - r[key].alive);
@@ -1102,39 +1134,82 @@ for (const [key, label] of ROLE_VARIANTS) {
     `| ${label} | ${meanSd(
       runs.map((r) => r.alive),
       (x) => x.toFixed(1),
-    )} | ${key === 'played' ? '–' : meanSd(d, (x) => num(x, 1))} | ${key === 'played' ? '–' : `${d.filter((x) => x > 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x < 0).length}`} | ${mean(runs.map((r) => r.cottages)).toFixed(1)} | ${runs.filter((r) => r.granary).length} of ${SEEDS.length} | ${mean(runs.map((r) => r.stored)).toFixed(0)} |`,
+    )} | ${key === 'played' ? '– | –' : against(d)} | ${mean(runs.map((r) => r.cottages)).toFixed(1)} | ${runs.filter((r) => r.granary).length} of ${SEEDS.length} | ${mean(runs.map((r) => r.stored)).toFixed(0)} |`,
   );
 }
-const roleTotal = (role: VillagerRole) => {
-  const t = { n: 0, alive: 0, work: 0, lived: 0, done: 0, helped: 0 };
-  for (const r of roleRuns) for (const k of Object.keys(t) as (keyof typeof t)[]) t[k] += r.played.roles[role][k];
-  return t;
-};
+/** Alive at the end of a year. */
+const yearAlive = (key: 'seasons' | 'unlearned' | 'toldTalents' | 'divided') =>
+  yearRuns.map((r) => r[key].alive.at(-1) ?? 0);
+const WORK_YEARS = [
+  ['seasons', 'Open work, hidden talents (as played)'],
+  ['unlearned', 'They never learn what their own work brings'],
+  ['toldTalents', 'They know their talents from the start'],
+  ['divided', 'Work divided by traits, as until engine 29'],
+] as const;
 out();
-out('By role, as played (pooled):');
-out();
-out('| Role | Villagers per world | Survived | Time on its work | What it did, each |');
+out(
+  '| A year | Survivors | As played minus this, per seed | Seeds as played did better / same / worse | Cottages built |',
+);
 out('|---|---|---|---|---|');
-for (const role of ROLES) {
-  const t = roleTotal(role);
-  const each = (x: number) => (x / t.n).toFixed(1);
-  const did =
-    role === 'builder'
-      ? `${each(t.done)} loads of wood`
-      : role === 'farmer'
-        ? `${each(t.done)} loads of grain`
-        : role === 'healer'
-          ? `${each(t.done)} doses of herbs given`
-          : `passed on news ${each(t.done)} times, ${each(t.helped)} of them to a neighbour heading for an empty bush or knowing of no food`;
+for (const [key, label] of WORK_YEARS)
   out(
-    `| ${role} | ${(t.n / SEEDS.length).toFixed(1)} | ${pct(t.alive / t.n)} (n = ${t.n}) | ${pct(t.work / t.lived)} | ${did} |`,
+    `| ${label} | ${meanSd(yearAlive(key), (x) => x.toFixed(1))} | ${key === 'seasons' ? '– | –' : against(yearAlive(key).map((x, i) => yearAlive('seasons')[i]! - x))} | ${mean(yearRuns.map((r) => r[key].cottages)).toFixed(1)} |`,
+  );
+/** How much of a job the third with the most talent for it did (a third would be chance), and how closely what villagers believe of their own trips follows their talent. */
+function byTalent(runs: TalentWork[], job: Job): { done: number; best: number; knowing: number; follows: number } {
+  const all = runs.flatMap((w) => w[job]);
+  const done = all.reduce((n, [, d]) => n + d, 0);
+  const third = [...all].sort((a, b) => b[0] - a[0]).slice(0, Math.round(all.length / 3));
+  const known = all.flatMap(([talent, , belief]) => (belief === null ? [] : [[talent, belief] as const]));
+  const [mt, mb] = [mean(known.map((k) => k[0])), mean(known.map((k) => k[1]))];
+  const cov = mean(known.map(([a, b]) => (a - mt) * (b - mb)));
+  const sdOf = (i: 0 | 1, m: number) => Math.sqrt(mean(known.map((k) => (k[i] - m) * (k[i] - m))));
+  return {
+    done: done / runs.length,
+    best: third.reduce((n, [, d]) => n + d, 0) / done,
+    knowing: known.length / all.length,
+    follows: cov / (sdOf(0, mt) * sdOf(1, mb)),
+  };
+}
+out();
+out(
+  'Who does the work, as played (pooled). "By the most talented third" is the share done by the third of all villagers with the most talent for it: a third would be chance. "Follows" is the correlation between a villager\'s talent and what it believes a trip of its own brings; 1 would be perfect.',
+);
+out();
+out(
+  '| Job | Time spent on it, 30 days | Done per world, 30 days / a year | By the most talented third, 30 days / a year | The same, if they know their talents | Have found out what theirs brings | Follows, 30 days / a year |',
+);
+out('|---|---|---|---|---|---|---|');
+for (const job of JOBS) {
+  const [month, year] = [
+    byTalent(
+      roleRuns.map((r) => r.played.work),
+      job,
+    ),
+    byTalent(
+      yearRuns.map((r) => r.seasons.work),
+      job,
+    ),
+  ];
+  const [monthTold, yearTold] = [
+    byTalent(
+      roleRuns.map((r) => r.told.work),
+      job,
+    ),
+    byTalent(
+      yearRuns.map((r) => r.toldTalents.work),
+      job,
+    ),
+  ];
+  out(
+    `| ${job} | ${pct(mean(roleRuns.map((r) => r.played.time[job])))} | ${month.done.toFixed(0)} / ${year.done.toFixed(0)} ${JOB_UNITS[job]} | ${pct(month.best)} / ${pct(year.best)} | ${pct(monthTold.best)} / ${pct(yearTold.best)} | ${pct(month.knowing)} / ${pct(year.knowing)} | ${month.follows.toFixed(2)} / ${year.follows.toFixed(2)} |`,
   );
 }
 out();
 out('## 10. Sickness');
 out();
 out(
-  `A portion of the hardy berry makes a villager ill ${pct(HARDY_SICKNESS_CHANCE)} of the time (${ILLNESS_PER_PORTION} points of 100), and so does cooling below warmth ${ILLNESS_WARMTH} (${ILLNESS_PER_CHILL} points). At 100 points an illness costs ${ILLNESS_HEALTH_PER_DAY} health a day, less in proportion below, and no health comes back until it is over. A mild one falls ${ILLNESS_RECOVERY_PER_DAY} points a day, ${ILLNESS_REST_RECOVERY_PER_DAY} while resting. From ${SERIOUS_ILLNESS} points it is serious: it doesn't fall, stays as it is while resting and rises ${SERIOUS_ILLNESS_WORSENS_PER_DAY} a day otherwise. A dose of the herb that heals takes ${HERB_CURE} points or more away at once; the others do nothing (section 16). The same runs as section 9: as played, against healers who treat nobody.`,
+  `A portion of the hardy berry makes a villager ill ${pct(HARDY_SICKNESS_CHANCE)} of the time (${ILLNESS_PER_PORTION} points of 100), and so does cooling below warmth ${ILLNESS_WARMTH} (${ILLNESS_PER_CHILL} points). At 100 points an illness costs ${ILLNESS_HEALTH_PER_DAY} health a day, less in proportion below, and no health comes back until it is over. A mild one falls ${ILLNESS_RECOVERY_PER_DAY} points a day, ${ILLNESS_REST_RECOVERY_PER_DAY} while resting. From ${SERIOUS_ILLNESS} points it is serious: it doesn't fall, stays as it is while resting and rises ${SERIOUS_ILLNESS_WORSENS_PER_DAY} a day otherwise. A dose of the herb that heals takes about ${HERB_CURE} points away at once, more or less by the talent and practice of whoever gives it; the others do nothing (section 16). The same runs as section 9: as played, against a village where nobody treats the sick.`,
 );
 out();
 out(
@@ -1142,8 +1217,8 @@ out(
 );
 out('|---|---|---|---|---|---|---|---|');
 for (const [key, label] of [
-  ['played', 'Healers at work (as played)'],
-  ['untreated', 'Healers treat nobody'],
+  ['played', 'The sick are treated (as played)'],
+  ['untreated', 'Nobody treats them'],
 ] as const) {
   const runs = roleRuns.map((r) => r[key]);
   const sum = (f: (r: RoleRun) => number) => runs.reduce((n, r) => n + f(r), 0);
@@ -1157,7 +1232,7 @@ for (const [key, label] of [
 const healed = roleRuns.map((r) => r.played.alive - r.untreated.alive);
 out();
 out(
-  `Survivors with healers at work minus without, per seed: ${meanSd(healed, (x) => num(x, 1))}; better on ${healed.filter((x) => x > 0).length}, the same on ${healed.filter((x) => x === 0).length}, worse on ${healed.filter((x) => x < 0).length} of ${SEEDS.length}.`,
+  `Survivors with the sick treated minus without, per seed: ${meanSd(healed, (x) => num(x, 1))}; better on ${healed.filter((x) => x > 0).length}, the same on ${healed.filter((x) => x === 0).length}, worse on ${healed.filter((x) => x < 0).length} of ${SEEDS.length}.`,
 );
 out();
 out('## 11. A year of seasons');
@@ -1241,7 +1316,7 @@ out();
 out('## 13. Finding out the facts of life');
 out();
 out(
-  'Until engine version 25 villagers were simply told some things: at what hunger starving begins and what it costs, how filling grain is, which herb heals and how much (since engine version 29; until then every herb did), how much wood the campfire burns, how long clouds, storms and cold spells last, that running out of energy costs a day, and that a neighbour deserves a grave. Now they find out: by starving or seeing a neighbour starve to death, eating, giving or taking herbs, watching the sky and the fire, and collapsing. Nothing replaces the wish to bury: burying is worth what it spares the village, once they have learned what an unburied body does. An untried meal, portion of grain or dose of herbs is hoped to work. The same worlds over a year, as played and with all of it told, as before:',
+  'Until engine version 25 villagers were simply told some things: at what hunger starving begins and what it costs, how filling grain is, which herb heals and how much (since engine version 29; until then every herb did), how much wood the campfire burns, how long clouds, storms and cold spells last, that running out of energy costs a day, and that a neighbour deserves a grave. Now they find out: by starving or seeing a neighbour starve to death, eating, giving or taking herbs, watching the sky and the fire, and collapsing. Nothing replaces the wish to bury: burying is worth what it spares the village, once they have learned what an unburied body does. An untried meal, portion of grain or dose of herbs is hoped to work. The same worlds over a year, as played and with all of it told, as before (and each villager told its talents as well, section 9):',
 );
 out();
 out('| End of | Alive, finding out (as played) | Alive, told | Difference, per seed | Seeds better / same / worse |');
@@ -1429,7 +1504,7 @@ out();
 out('## 16. Finding the herb that heals');
 out();
 out(
-  `${HERBS.length} herbs grow by the trees and one of them heals, a different one from world to world. A healer who knows none that helps takes ${HERB_DOSES} doses of different ones it knows nothing about and tries them on the ill. Healer, patient and whoever sees it learn what that herb did, and tell others (section 14). 30 days, no interventions.`,
+  `${HERBS.length} herbs grow by the trees and one of them heals, a different one from world to world. A villager that sets out to heal and knows none that helps takes ${HERB_DOSES} doses of different ones it knows nothing about and tries them on the ill. Healer, patient and whoever sees it learn what that herb did, and tell others (section 14). 30 days, no interventions.`,
 );
 out();
 type HerbWeather = 'normal' | 'longDry';
@@ -1444,7 +1519,7 @@ for (const [key, label] of [
   ['longDry', "The Long Dry's weather"],
 ] as const) {
   out(
-    `| ${label} | Alive | Died of sickness | First dose / first that helped (median day) | Never found | Doses, of them useless | Healers who know on day ${HERB_DAYS.join(' / ')} | Against as played, per seed |`,
+    `| ${label} | Alive | Died of sickness | First dose / first that helped (median day) | Never found | Doses, of them useless | The living who know on day ${HERB_DAYS.join(' / ')} | Against as played, per seed |`,
   );
   out('|---|---|---|---|---|---|---|---|');
   for (const [way, name] of HERB_VARIANTS) {
@@ -1522,14 +1597,27 @@ const summary = {
     betterThanRules: versus('rules').filter((x) => x > 0).length,
     worseThanRules: versus('rules').filter((x) => x < 0).length,
   },
-  roles: {
+  work: {
     alive: round(mean(roleRuns.map((r) => r.played.alive)), 1),
-    aliveEveryone: round(mean(roleRuns.map((r) => r.everyone.alive)), 1),
-    aliveSilent: round(mean(roleRuns.map((r) => r.silent.alive)), 1),
-    survived: Object.fromEntries(ROLES.map((r) => [r, round(roleTotal(r).alive / roleTotal(r).n, 3)])) as Record<
-      VillagerRole,
-      number
-    >,
+    /** Alive after a year: as played, never learning what their own work brings, knowing their talents, and with work divided by traits. */
+    year: {
+      played: round(mean(yearAlive('seasons')), 1),
+      unlearned: round(mean(yearAlive('unlearned')), 1),
+      told: round(mean(yearAlive('toldTalents')), 1),
+      divided: round(mean(yearAlive('divided')), 1),
+      betterThanUnlearned: yearAlive('seasons').filter((x, i) => x > yearAlive('unlearned')[i]!).length,
+      worseThanUnlearned: yearAlive('seasons').filter((x, i) => x < yearAlive('unlearned')[i]!).length,
+    },
+    /** After a year: the share of each job done by the third with the most talent for it, and how closely villagers' beliefs follow their talents. */
+    jobs: Object.fromEntries(
+      JOBS.map((job) => {
+        const { best, follows } = byTalent(
+          yearRuns.map((r) => r.seasons.work),
+          job,
+        );
+        return [job, { best: round(best, 3), follows: round(follows, 2) }];
+      }),
+    ) as Record<Job, { best: number; follows: number }>,
   },
   sickness: {
     ill: round(roleRuns.reduce((n, r) => n + r.played.ill, 0) / roleRuns.reduce((n, r) => n + r.played.lived, 0), 3),
@@ -1583,7 +1671,7 @@ const summary = {
       herbMean('normal', 'played', (r) => r.useless),
       1,
     ),
-    /** Healers who know which herb heals on this day, telling each other and not. */
+    /** Villagers who know which herb heals on this day, telling each other and not. */
     day: HERB_DAYS[1],
     know: (['played', 'quiet'] as const).map((way) =>
       round(

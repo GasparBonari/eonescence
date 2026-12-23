@@ -2,16 +2,7 @@ import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, FIRE_WOOD_CAPACITY, GRANARY_WOOD, TENT_CAPACITY } from './constants';
 import { housedShare } from './homes';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
-import {
-  HERBS,
-  type DeathCause,
-  type HerbKind,
-  type Sky,
-  type Season,
-  type VillagerRole,
-  type Weather,
-  type World,
-} from './types';
+import { HERBS, type DeathCause, type HerbKind, type Sky, type Season, type Weather, type World } from './types';
 
 export interface WorldStats {
   alive: number;
@@ -34,12 +25,10 @@ export interface WorldStats {
   unburied: number;
   /** Mean hunger of the living, 0–100. */
   meanHunger: number;
-  /** Living villagers in each role. */
-  roles: Record<VillagerRole, number>;
   /** Living villagers who are ill now. */
   sick: number;
-  /** Which herb heals, once someone has given it, and how many living healers know; and those given that did nothing. */
-  herbs: { found: { herb: HerbKind; by: number; tick: number } | null; healersKnow: number; useless: HerbKind[] };
+  /** Which herb heals, once someone has given it, and how many of the living know; and those given that did nothing. */
+  herbs: { found: { herb: HerbKind; by: number; tick: number } | null; know: number; useless: HerbKind[] };
   /** The granary, open to everyone. */
   granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
   /** The campfire: firewood on its pile, and whether it is burning. */
@@ -60,8 +49,6 @@ export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
   const { herbs } = world;
   const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
-  const roles: Record<VillagerRole, number> = { builder: 0, farmer: 0, forager: 0, healer: 0 };
-  for (const v of living) roles[v.role] += 1;
   const residents = world.homes.map(() => 0);
   for (const v of living) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const tents = world.homes.filter((h) => h.kind === 'tent');
@@ -83,11 +70,10 @@ export function worldStats(world: World): WorldStats {
     graves: world.deaths.flatMap((d) => (d.grave ? [d.grave.plot] : [])),
     unburied: world.deaths.filter((d) => !d.grave).length,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
-    roles,
     sick: living.filter((v) => v.sick).length,
     herbs: {
       found: herbs.found && { herb: herbs.heals, ...herbs.found },
-      healersKnow: living.filter((v) => v.role === 'healer' && v.mind.beliefs.herbRelief[herbs.heals].count > 0).length,
+      know: living.filter((v) => v.mind.beliefs.herbRelief[herbs.heals].count > 0).length,
       useless: HERBS.filter((h) => h !== herbs.heals && herbs.doses[h] > 0),
     },
     granary: {

@@ -79,7 +79,7 @@ describe('preparing for winter', () => {
     const site = world.patches[world.granary.patchId]!;
     site.active = true;
     site.portions = 60;
-    const farmer = world.villagers.find((v) => v.role === 'farmer')!;
+    const farmer = world.villagers[1]!;
     const b = farmer.mind.beliefs;
     b.foodShortage = { count: 10, mean: 0.4 };
     b.grainRelief = { count: 1, mean: 30 };

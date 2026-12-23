@@ -1,4 +1,4 @@
-import { CHALLENGES, ENGINE_VERSION, MAX_CREATED_VILLAGERS, ROLES, SEASON_DAYS, TICKS_PER_DAY, type Sky } from '../sim';
+import { CHALLENGES, ENGINE_VERSION, MAX_CREATED_VILLAGERS, SEASON_DAYS, TICKS_PER_DAY, type Sky } from '../sim';
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
@@ -89,15 +89,10 @@ export function WorldCard() {
           </span>
         )}
       </p>
-      <p className="stat-row" data-testid="roles">
-        <span className="muted">
-          {ROLES.map((r) => `${stats.roles[r]}\u00a0${r}${stats.roles[r] === 1 ? '' : 's'}`).join(' · ')}
-        </span>
-      </p>
       {(stats.herbs.found || stats.herbs.useless.length > 0) && (
         <p className="stat-row" data-testid="herbs">
           <span className="muted">
-            {herbText(stats.herbs, stats.roles.healer, (id) => world.villagers[id]?.name ?? 'someone')}
+            {herbText(stats.herbs, stats.alive, (id) => world.villagers[id]?.name ?? 'someone')}
           </span>
         </p>
       )}

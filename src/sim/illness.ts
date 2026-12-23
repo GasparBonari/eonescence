@@ -104,7 +104,7 @@ export function giveHerbs(world: World, healer: Villager, patient: Villager): vo
   const dose = { tick: world.tick, herb, points };
   if (patient.id !== healer.id) record(healer, { ...dose, kind: 'gaveHerbs', patientId: patient.id });
   record(patient, { ...dose, kind: 'tookHerbs', healerId: healer.id });
-  learnFromHerbs(world, healer, patient, herb, points);
+  learnFromHerbs(world, healer, patient, herb, points, points >= patient.sick.level);
   // It throws away what it now knows to be no use, or less use than another.
   holdHerbs(healer, rest);
   holdHerbs(healer, dosesToGive(world, healer));

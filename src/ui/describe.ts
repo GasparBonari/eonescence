@@ -35,7 +35,6 @@ import {
   type Topic,
   type WorldStats,
   type VillagerEvent,
-  type VillagerRole,
 } from '../sim';
 import type { PatchInfo, VillagerDetail, VillagerInfo } from '../worker/protocol';
 
@@ -155,7 +154,7 @@ export function epitaph(
   ].filter((x) => x !== false);
   const list = listText(did);
   return {
-    died: `${info.name}, ${info.role}${info.elder ? ' and elder' : ''}. Died of ${death.cause} ${REGIONS[death.region].phrase} on day ${dayOf(death.tick)}.`,
+    died: `${info.name}${info.elder ? ', elder' : ''}. Died of ${death.cause} ${REGIONS[death.region].phrase} on day ${dayOf(death.tick)}.`,
     deeds: list ? `${list.charAt(0).toUpperCase()}${list.slice(1)}.` : null,
   };
 }
@@ -260,39 +259,19 @@ export function eventText(
   }
 }
 
-// ── Roles ───────────────────────────────────────────────────────────────────
-
-export const ROLE_NAMES: Record<VillagerRole, string> = {
-  builder: 'Builder',
-  farmer: 'Farmer',
-  forager: 'Forager',
-  healer: 'Healer',
-};
-/** The traits that make a role (roleFit), and the work only it can do (ROLE_WORK). */
-export const ROLE_TRAITS: Record<VillagerRole, string> = {
-  builder: 'strength and stamina',
-  farmer: 'sociability and little need for rest',
-  forager: 'curiosity and intelligence',
-  healer: 'sociability and intelligence',
-};
-export const ROLE_JOBS: Record<VillagerRole, string> = {
-  builder: 'cut wood and build',
-  farmer: 'harvest grain for the granary',
-  forager: 'scout for food and tell others which bushes are empty or full',
-  healer: 'pick herbs and treat the sick',
-};
+// ── Herbs ───────────────────────────────────────────────────────────────────
 
 /** What the village has found out about its herbs so far. */
 export function herbText(
-  { found, healersKnow, useless }: WorldStats['herbs'],
-  healers: number,
+  { found, know, useless }: WorldStats['herbs'],
+  living: number,
   nameOf: (id: number) => string,
 ): string {
   if (!found) return `No herb found yet that heals · not ${listText(useless)}`;
-  return `${found.herb.charAt(0).toUpperCase()}${found.herb.slice(1)} heals: ${nameOf(found.by)} found out on day ${dayOf(found.tick)} · ${healersKnow} of ${healers} healers know`;
+  return `${found.herb.charAt(0).toUpperCase()}${found.herb.slice(1)} heals: ${nameOf(found.by)} found out on day ${dayOf(found.tick)} · ${know} of ${living} know`;
 }
 
-/** Which herb a healer gives and why, from what it has learned (herbsToGive). */
+/** Which herb a villager gives the sick and why, from what it has learned (herbsToGive). */
 export function herbChoiceText({ herbRelief: relief }: Beliefs): string {
   const tried = HERBS.filter((h) => relief[h].count > 0);
   const best = tried.reduce<HerbKind | null>((a, h) => (relief[h].mean > (a ? relief[a].mean : 0) ? h : a), null);

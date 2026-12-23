@@ -30,7 +30,7 @@ const costs = (f: Fact) => Array.from({ length: ILLNESS_BANDS }, () => ({ ...f }
 
 /** A world under a clear sky, with everyone but the first `awake` villagers far from sight and asleep. */
 function quietWorld(told: readonly FactOfLife[] = [], awake = 1): World {
-  const world = createWorld('riverbend', { told });
+  const world = createWorld('riverbend', { sameTalents: true, told });
   world.sky.nextEventTick = 1e9;
   const spot = world.terrain.plaza;
   for (const v of world.villagers) {
@@ -111,8 +111,8 @@ describe('facts of life are found out, not told', () => {
 
   it('a healer hopes untried herbs cure an illness outright, and believes its experience afterwards', () => {
     const world = quietWorld();
-    const healer = world.villagers.find((v) => v.role === 'healer')!;
-    const patient = world.villagers.find((v) => v.id !== healer.id)!;
+    const healer = world.villagers[9]!;
+    const patient = world.villagers[0]!;
     patient.sick = { level: 80, worst: 80, healthLost: 0, since: 0, cause: 'cold' };
     healer.mind.beliefs.illnessCost = costs({ mean: 1, count: 5 });
     const hoped = planFor(world, healer, 'heal').later;

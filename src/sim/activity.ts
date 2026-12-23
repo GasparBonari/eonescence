@@ -166,6 +166,7 @@ export function createBeliefs(tick: number): Beliefs {
     starvingPerDay: fact(),
     grainRelief: fact(),
     herbRelief: { yarrow: fact(), tansy: fact(), mallow: fact(), borage: fact() },
+    brings: { building: fact(), farming: fact(), healing: fact(), foraging: fact() },
     firewoodPerDay: fact(),
     skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
     collapseTicks: fact(),
@@ -193,6 +194,7 @@ export function createMind(seed: string, id: number, tick = 0, remembered?: Reco
     skySeen: 'clear',
     interrupted: false,
     helpedSinceScout: 0,
+    foundScouting: 0,
     helped: 0,
     newsTold: 0,
     factsTold: 0,
@@ -252,24 +254,50 @@ export function learnFromStarved(world: World, v: Villager): void {
   });
 }
 
-/** A dose of a herb took `points` of illness away, or none: the healer, the patient and whoever sees it learn what that herb does. */
+/**
+ * A dose of a herb took `points` of illness away, or none: the healer, the
+ * patient and whoever sees it learn what that herb does. One that made the
+ * patient well shows only that it takes away at least that much, so it says
+ * nothing to someone who expected more.
+ */
 export function learnFromHerbs(
   world: World,
   healer: Villager,
   patient: Villager,
   herb: HerbKind,
   points: number,
+  cured: boolean,
 ): void {
-  observe(healer.mind.beliefs.herbRelief[herb], points);
-  if (patient.id !== healer.id) observe(patient.mind.beliefs.herbRelief[herb], points);
-  forWatchers(world, patient, (n) => {
-    if (n.id !== healer.id) observe(n.mind.beliefs.herbRelief[herb], points, seenWeight(n));
-  });
+  const learn = (f: Fact, expected: number, weight = 1) => {
+    if (!cured || points > expected) observe(f, points, weight);
+  };
+  const { herbRelief, brings } = healer.mind.beliefs;
+  if (points > 0) learn(brings.healing, known(brings.healing, known(herbRelief[herb])));
+  learn(herbRelief[herb], known(herbRelief[herb]));
+  const teach = (n: Villager, weight = 1) => {
+    const relief = n.mind.beliefs.herbRelief[herb];
+    if (n.id !== healer.id) learn(relief, known(relief), weight);
+  };
+  teach(patient);
+  forWatchers(world, patient, (n) => teach(n, seenWeight(n)));
+}
+
+/**
+ * What one of its trips brings, as far as it knows: what its own have brought.
+ * Before the first it expects what its strength lets it carry. How good it is
+ * at the job it can't know yet.
+ */
+export function expectedLoad(world: World, v: Villager, item: 'wood' | 'grain'): number {
+  const job = item === 'wood' ? 'building' : 'farming';
+  if (world.told.includes('talents')) return loadOf(abilityFor(v, job), item);
+  const plain = loadOf(v.traits.strength, item);
+  return world.results ? known(v.mind.beliefs.brings[job], plain) : plain;
 }
 
 /**
  * The herbs a healer would give, by what it has learned, and the points of
- * illness it expects a dose to take away. It gives the one it knows to help
+ * illness it expects a dose to take away: what its own doses did, or else what
+ * it has seen or heard that herb does. It gives the one it knows to help
  * most. Knowing none that helps, it would try any it knows nothing about, and
  * hopes that one cures an illness outright, as it hopes a first meal takes away
  * all hunger.
@@ -278,7 +306,13 @@ export function herbsToGive(world: World, v: Villager): { herbs: readonly HerbKi
   if (world.told.includes('herbs')) return { herbs: [world.herbs.heals], cure: herbCure(v) };
   const relief = v.mind.beliefs.herbRelief;
   const best = HERBS.reduce((a, h) => (relief[h].mean > relief[a].mean ? h : a));
-  if (relief[best].mean > 0) return { herbs: [best], cure: relief[best].mean };
+  if (relief[best].mean > 0) {
+    if (world.told.includes('talents')) return { herbs: [best], cure: herbCure(v) };
+    return {
+      herbs: [best],
+      cure: world.results ? known(v.mind.beliefs.brings.healing, relief[best].mean) : relief[best].mean,
+    };
+  }
   const unknown = HERBS.filter((h) => relief[h].count === 0);
   return unknown.length > 0 ? { herbs: unknown, cure: 100 } : { herbs: HERBS, cure: 0 };
 }
@@ -423,6 +457,8 @@ function finishActivity(world: World, v: Villager, finished: boolean): void {
     if (started.kind === 'scout') {
       observe(v.mind.beliefs.helpedPerScout, v.mind.helpedSinceScout);
       v.mind.helpedSinceScout = 0;
+      observe(v.mind.beliefs.brings.foraging, v.mind.foundScouting);
+      v.mind.foundScouting = 0;
     }
   }
 }
@@ -740,9 +776,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
 
   // Longer-term payoffs.
   let later = 0;
-  // What a trip brings: what it already carries, or its usual load.
-  const load = (item: Exclude<Carried, 'body'>) =>
-    v.carrying === item ? v.carryCount : loadOf(abilityFor(v, item === 'wood' ? 'building' : 'farming'), item);
+  // What a trip brings: what it already carries, or what it expects of itself.
+  const load = (item: 'wood' | 'grain') => (v.carrying === item ? v.carryCount : expectedLoad(world, v, item));
   if (kind === 'buildCottage') {
     const self = home?.kind === 'tent' ? 1 : 0;
     // A cottage stands for good: what it spares counts over BUILDING_HORIZON_DAYS.
@@ -779,7 +814,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     let sites = 0;
     for (const m of v.memory) if (m.portionsSeen > 0) sites += 1;
     const trip = known(b.foodShortage) * known(b.mealRelief) * 0.5;
-    later = trip * (1 / (1 + sites) + care(v) * known(b.helpedPerScout));
+    // Before its first trip it hopes to turn up one.
+    const finds = world.results ? known(b.brings.foraging, 1) : 1;
+    later = trip * (finds / (1 + sites) + care(v) * known(b.helpedPerScout));
   }
   if (kind === 'heal') {
     // What the illness its herbs would take away has been seen to cost, where they spare the most.
@@ -790,7 +827,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
         return (illnessToll(b, level) - illnessToll(b, level - cure)) * (p.id === v.id ? 1 : care(v));
       })
       .sort((x, y) => y - x)
-      .slice(0, load('herbs'))
+      .slice(0, v.carrying === 'herbs' ? v.carryCount : HERB_DOSES)
       .reduce((sum, spared) => sum + spared, 0);
   }
   return { needs, later };
@@ -1074,6 +1111,8 @@ export function chooseActivity(world: World, v: Villager): ActivityChoice {
   if (!mind.tried.includes(chosen)) mind.tried.push(chosen);
   if (free || chosen !== mind.current) {
     finishActivity(world, v, free);
+    // What a trip it broke off turned up says nothing about the next one.
+    mind.foundScouting = 0;
     mind.started = {
       kind: chosen,
       tick: world.tick,

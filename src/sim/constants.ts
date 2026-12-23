@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 29;
+export const ENGINE_VERSION = 30;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -176,6 +176,9 @@ export const HARVEST_TICKS = 10;
 export const HARVEST_BASKET = 4;
 /** Villagers at least this strong carry two logs a trip instead of one. */
 export const TWO_LOG_STRENGTH = 1.2;
+/** Hidden talents, one for each job: how much of the usual result a villager gets, drawn uniformly between these. */
+export const TALENT_MIN = 0.4;
+export const TALENT_MAX = 1.6;
 /** A full skill multiplies strength by 1 + this for that work. */
 export const SKILL_BONUS = 0.5;
 /** Each load delivered closes this much of the way left to a full skill, times intelligence. */

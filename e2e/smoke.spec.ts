@@ -233,7 +233,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Ottilie');
   await dialog.getByRole('slider', { name: 'Stamina' }).fill('1.5');
   await expect(dialog.getByText('Walking costs 6.7 energy a day, standing 1.3.', { exact: false })).toBeVisible();
-  await expect(dialog.getByTestId('new-role')).toContainText('Role: Builder');
+  await expect(dialog).toContainText('what work it is good at: nobody knows that yet');
   await dialog.getByRole('slider', { name: 'Restfulness' }).fill('1.5');
   await expect(dialog.getByText('Weighs tiredness 0.4 points an energy point', { exact: false })).toBeVisible();
   await add.click();
@@ -244,7 +244,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
-  await expect(panel.getByRole('region', { name: 'Role' })).toContainText('Only a builder can cut wood and build');
+  await expect(panel.getByRole('region', { name: 'Work' })).toContainText('doesn’t know what it is good at');
   await panel.getByText("Ottilie's traits").click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
@@ -332,10 +332,10 @@ test('reloading resumes the saved world instead of starting over', async ({ page
 });
 
 /** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
-const FIRST_BURIED = '36';
+const FIRST_BURIED = '31';
 /** Someone alive then who has weighed a portion of berries, by id. */
 const WEIGHED = '12';
-/** The healer who by then has found the herb that heals, by id. */
+/** Someone who by then has treated the sick and seen which herb heals, by id. */
 const FOUND_HERB = '17';
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
@@ -345,7 +345,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
   await page.getByLabel('Villager to show').selectOption(FIRST_BURIED);
-  await expect(page.getByTestId('epitaph')).toHaveText(/^\w+, \w+\. Died of \w+ .+ on day \d+\./, {
+  await expect(page.getByTestId('epitaph')).toHaveText(/^\w+(, elder)?\. Died of \w+ .+ on day \d+\./, {
     timeout: 60_000,
   });
   await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ not buried yet/);
@@ -359,12 +359,14 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('weighing')).toContainText(
     /At hunger \d+, another portion of (amber|violet) berries was worth \+\d+\.\d points/,
   );
-  // One of its healers has found out which herb heals, and the others hear of it.
+  // Someone has found out which herb heals, and the others hear of it.
   await expect(page.getByTestId('herbs')).toHaveText(
-    /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ healers know$/,
+    /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,
   );
   await page.getByLabel('Villager to show').selectOption(FOUND_HERB);
   await expect(page.getByTestId('healer-herb')).toHaveText(/^Gives \w+: it has seen that help\.$/);
+  // What it is good at it finds out from its own work.
+  await expect(page.getByTestId('work')).toContainText(/Made the sick better (once|twice|\d+ times)/);
 });
 
 test('comparing worlds runs both branches while the village waits', async ({ page }) => {
@@ -453,7 +455,8 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('weighing-result')).toContainText(/\d+\.\d were alive after a year, against \d+\.\d/);
   await expect(dialog.getByTestId('talk-result')).toContainText(/on day 10, \d+% knew what starving costs/);
   await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
-  await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with healers at work/);
+  await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with the sick treated/);
+  await expect(dialog.getByTestId('work-result')).toContainText(/after a year \d+\.\d of 50 were alive/);
   await expect(dialog.getByTestId('social-learning-result')).toContainText(
     /Harmful choices: \d+\.\d% on days 1–5 with neighbours \(\d+\.\d% without\)/,
   );
@@ -472,8 +475,8 @@ test('world of the day starts The Long Dry on today’s shared world', async ({ 
 
 test('a finished Long Dry is kept as a personal best, and its share link replays the same run', async ({ page }) => {
   test.setTimeout(180_000);
-  // balance-6 is lost around day 20 even with a little help, so the run ends quickly at 4×.
-  await page.goto('/?seed=balance-6&mode=challenge');
+  // balance-18 is lost around day 16 even with help, so the run ends quickly at 4×.
+  await page.goto('/?seed=balance-18&mode=challenge');
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   const addFood = page.getByRole('button', { name: 'Add food' });
   await addFood.focus();

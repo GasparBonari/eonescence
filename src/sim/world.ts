@@ -26,7 +26,7 @@ import { createLearning } from './learning';
 import { createMind } from './activity';
 import { createCampfire } from './fire';
 import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
-import { createSkills, createTimeSpent, roleFor } from './skills';
+import { createSkills, createTalents, createTimeSpent } from './skills';
 import { firstDayOf } from './seasons';
 import { createSky } from './weather';
 import {
@@ -65,15 +65,19 @@ export interface WorldOptions {
   fire?: boolean;
   /** Practice makes villagers better at work. Always on in the app; false only for headless comparisons. */
   skills?: boolean;
-  /** Each role can only do its own work. Always on in the app; false only for headless comparisons. */
+  /** Everyone is as good as the next at each job. Never in the app; true only for headless comparisons. */
+  sameTalents?: boolean;
+  /** Villagers learn what their own trips bring. Always on in the app; false only for headless comparisons. */
+  results?: boolean;
+  /** Only some may do each job, by their traits, as until engine 29. Never in the app; true only for headless comparisons. */
   dividedWork?: boolean;
-  /** Foragers tell neighbours what they know about food. Always on in the app; false only for headless comparisons. */
+  /** Villagers tell neighbours what they know about food. Always on in the app; false only for headless comparisons. */
   news?: boolean;
   /** Villagers tell each other what they learned about the world. Always on in the app; false only for headless comparisons. */
   talk?: boolean;
   /** Villagers weigh hunger against illness, portion by portion. Always on in the app; false (they eat until sated, and count every point of illness the same) only for headless comparisons. */
   weighing?: boolean;
-  /** Healers treat the sick. Always on in the app; false only for headless comparisons. */
+  /** Villagers treat the sick. Always on in the app; false only for headless comparisons. */
   healing?: boolean;
   /** Villagers bury the dead. Always on in the app; false only for headless comparisons. */
   burial?: boolean;
@@ -114,7 +118,8 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   } as const;
   const patches = placePatches(terrain, gen);
   const homes = createHomes(terrain);
-  const villagers = createVillagers(seed, terrain, patches, gen, options.elders ?? ELDER_COUNT);
+  const sameTalents = options.sameTalents ?? false;
+  const villagers = createVillagers(seed, terrain, patches, gen, options.elders ?? ELDER_COUNT, sameTalents);
   // The granary's food site comes after the berry bushes; inactive until built.
   const granaryPatch = patches.length;
   patches.push({
@@ -163,7 +168,9 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     fire: options.fire ?? true,
     building: options.building ?? true,
     skills: options.skills ?? true,
-    dividedWork: options.dividedWork ?? true,
+    sameTalents,
+    results: options.results ?? true,
+    dividedWork: options.dividedWork ?? false,
     news: options.news ?? true,
     talk: options.talk ?? true,
     weighing: options.weighing ?? true,
@@ -240,6 +247,7 @@ function createVillagers(
   patches: FoodPatch[],
   gen: RngState,
   elders: number,
+  sameTalents: boolean,
 ): Villager[] {
   const villagers: Villager[] = [];
   // Stamina, sociability and restfulness have their own stream, so adding them left the world's layout as it was.
@@ -284,7 +292,7 @@ function createVillagers(
       clothing,
       hair,
       traits: own,
-      role: roleFor(own),
+      talents: createTalents(seed, id, sameTalents),
       created: false,
       elder: elderIds.has(id),
       home,
@@ -358,7 +366,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     clothing: looks?.clothing ?? id % CLOTHING_COLOURS,
     hair: looks?.hair ?? id % HAIR_COLOURS,
     traits: { ...traits },
-    role: roleFor(traits),
+    talents: createTalents(world.seed, id, world.sameTalents),
     created: true,
     elder: false,
     home,
