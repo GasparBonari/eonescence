@@ -2,9 +2,9 @@
 export const BURIALS_SUMMARY = {
   "alive": {
     "played": 38.6,
-    "unburied": 36.4,
-    "harmless": 39.4
+    "unburied": 37.7,
+    "harmless": 39.5
   },
-  "buriedShare": 0.87,
+  "buriedShare": 0.85,
   "medianWait": 8.5
 } as const;

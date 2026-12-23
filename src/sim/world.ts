@@ -69,6 +69,8 @@ export interface WorldOptions {
   sameTalents?: boolean;
   /** Villagers learn what their own trips bring. Always on in the app; false only for headless comparisons. */
   results?: boolean;
+  /** Whether villagers count what others do of the work they leave. On in the app; off only for headless comparisons. */
+  leaving?: boolean;
   /** Only some may do each job, by their traits, as until engine 29. Never in the app; true only for headless comparisons. */
   dividedWork?: boolean;
   /** Villagers tell neighbours what they know about food. Always on in the app; false only for headless comparisons. */
@@ -170,6 +172,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     skills: options.skills ?? true,
     sameTalents,
     results: options.results ?? true,
+    leaving: options.leaving ?? true,
     dividedWork: options.dividedWork ?? false,
     news: options.news ?? true,
     talk: options.talk ?? true,

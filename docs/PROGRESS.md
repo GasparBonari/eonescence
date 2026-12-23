@@ -2,6 +2,35 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 44: leaving work to others ✅
+
+**Done** (details in DECISIONS.md; brief revision 31, engine version 31). This is step 2 of [ROLES_DESIGN.md](ROLES_DESIGN.md).
+
+- A villager learns what its neighbours bring from each job by watching them, and learns whether, and how soon, others do the work it leaves. In its plan a job now counts for what its own work adds to that. So it leaves an ill neighbour to healers who usually come, and steps in where nobody does.
+- Before its first trip it expects to bring what it has seen others bring.
+- Work counts as done by others only when nothing of it is left. Counting any basket of grain made everybody rely on everybody else and cost lives in The Long Winter.
+- The panel's Work section shows what the others bring and what became of the work this villager left. How it learns has a paragraph on it with the measured result, and section 9 of `npm run compare` measures villages where nobody counts on others.
+- Pointing at two villagers who stand in one spot now always means the same one. Rounding used to decide, so a click could select another than the one whose name was shown. A browser test that failed about once in ten found it.
+
+**Verified**
+
+- `npm run check`: 242 unit tests (10 more). One burial test now waits for the first grave, 30 days at most, instead of a fixed 10 days.
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. They now also check what became of work left to others and the measured result in How it learns.
+- Watched in the built app: in "riverbend" Pippa's panel says after about three weeks that a dose it gives takes away about 16 points where the others' take about 51, and that both buildings it left to others were finished, the last by Vesna.
+- Against engine 30 on 96 worlds each: 45.3 alive as before in normal weather, 34.4 against 34.5 in The Long Dry's, 36.4 against 36.5 after a year. The sensible plan wins The Long Dry in 78 worlds instead of 82 and The Long Winter in 63 instead of 59. None of it is a clear difference.
+- These 96 worlds were run twice: the first time with a mistake in how a healer learns about itself, which is taken out (see DECISIONS).
+- All five reports made again (20 worlds each). The sensible plan wins The Long Dry 15 of 20 and The Long Winter 14 of 20, as before; doing nothing wins 2 and 0.
+
+**Known issues / notes**
+
+- It makes no specialists by talent. The most talented third does 45% of the building, 46% of the harvesting, 35% of the healing and 47% of the scouting over a year (96 worlds); the design asked for half. Even with every talent known exactly it would be 39% for building and 38% for healing. ROLES_DESIGN has the reasons.
+- A quarter fewer doses of herbs are given in a year. Whether that saves lives isn't clear: +0.9 ± 0.5 on 96 worlds, −0.3 on the 20 of the comparison.
+- Going by time spent, 59% of the living have a main kind of work in the second half of the year.
+- `npm run bench` is still to do. Drawing hasn't changed.
+- Saves from engine 30 don't open; the app says so and starts a new village.
+
+**Next:** a decision on step 3: names for what villagers spend their time on, or first a world where talent matters more, or no names. Also open: learning which bushes are likely to be empty, a villager's diary.
+
 ## 2026-12-23 · Session 43: anyone may do any job, and hidden talents ✅
 
 **Done** (details in DECISIONS.md; brief revision 30, engine version 30). This is step 1 of [ROLES_DESIGN.md](ROLES_DESIGN.md).

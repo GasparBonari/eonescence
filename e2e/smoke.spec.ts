@@ -145,7 +145,7 @@ test('villagers can be pointed at and clicked in the 3D view, with the mouse ove
 }) => {
   // A pointer over the view as the villagers appear used to fix their hit bounds before they
   // were placed, so no villager could ever be hovered or clicked.
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   // Only once the page has begun to load: a move sent while the browser switches to it can hang for good.
   await page.goto('/?seed=riverbend', { waitUntil: 'commit' });
   const population = page.getByTestId('population');
@@ -162,30 +162,42 @@ test('villagers can be pointed at and clicked in the 3D view, with the mouse ove
   await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
   await expect(population).toHaveText(/50 people/);
 
-  // Where a villager is on screen: its name tag while selected. Then nobody is selected, and the pointer looks below it.
-  await page.getByRole('button', { name: 'Meet a villager' }).click();
+  // The browser hands over a mouse move once per drawn frame, and software rendering draws only one or two a second.
+  // So wait for frames, not for milliseconds: otherwise the pointer skips villagers, and the tag is still a neighbour's.
+  const frames = (count: number) =>
+    page.evaluate(`new Promise((done) => {
+      const next = (left) => (left > 0 ? requestAnimationFrame(() => next(left - 1)) : done());
+      next(${count});
+    })`);
   const selected = page.locator('.name-tag.selected');
-  // The camera glides until the villager is in the middle of the view.
-  await expect
-    .poll(async () => {
-      const tag = await selected.boundingBox();
-      return tag ? Math.abs(tag.x + tag.width / 2 - VIEW_WIDTH / 2) : Infinity;
-    })
-    .toBeLessThan(1);
-  const box = await selected.boundingBox();
-  if (!box) throw new Error('The selected villager has no name tag');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.name-tag:visible')).toHaveCount(0);
   let found: { x: number; y: number } | null = null;
-  const x = box.x + box.width / 2;
-  for (let y = box.y + box.height + 4; y < box.y + box.height + 90 && !found; y += 6) {
-    await page.mouse.move(x, y);
-    await page.waitForTimeout(100);
-    if ((await page.locator('body').getAttribute('style'))?.includes('cursor: pointer')) found = { x, y };
+  // Now and then the villager met is one of the few inside a tent, who can't be pointed at. Then meet another.
+  for (let met = 0; met < 3 && !found; met++) {
+    // Where a villager is on screen: its name tag while selected. Then nobody is selected, and the pointer looks below it.
+    await page.getByRole('button', { name: 'Meet a villager' }).click();
+    // The tag is named at once, but only the next frame puts it where the villager is.
+    await expect(selected).toBeVisible();
+    await frames(2);
+    // The camera glides until the villager is in the middle of the view.
+    await expect
+      .poll(async () => {
+        const tag = await selected.boundingBox();
+        return tag ? Math.abs(tag.x + tag.width / 2 - VIEW_WIDTH / 2) : Infinity;
+      })
+      .toBeLessThan(1);
+    const box = await selected.boundingBox();
+    if (!box) throw new Error('The selected villager has no name tag');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.name-tag:visible')).toHaveCount(0);
+    const x = box.x + box.width / 2;
+    for (let y = box.y + box.height + 4; y < box.y + box.height + 90 && !found; y += 6) {
+      await page.mouse.move(x, y);
+      await frames(2);
+      if ((await page.locator('body').getAttribute('style'))?.includes('cursor: pointer')) found = { x, y };
+    }
   }
   expect(found).not.toBeNull();
-  // On a slow page the hover lags behind the pointer: until it catches up, the tag may be a neighbour's.
-  await page.waitForTimeout(500);
+  await frames(3);
   const tag = page.locator('.name-tag:visible');
   await expect(tag).toHaveCount(1);
   const name = (await tag.textContent()) ?? '';
@@ -332,14 +344,14 @@ test('reloading resumes the saved world instead of starting over', async ({ page
 });
 
 /** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
-const FIRST_BURIED = '31';
+const FIRST_BURIED = '0';
 /** Someone alive then who has weighed a portion of berries, by id. */
 const WEIGHED = '12';
 /** Someone who by then has treated the sick and seen which herb heals, by id. */
 const FOUND_HERB = '17';
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
-  // About twelve days of the village at 4×, in software rendering.
+  // About eighteen days of the village at 4×, in software rendering.
   test.setTimeout(150_000);
   await page.goto('/?seed=riverbend');
   await page.getByLabel('Simulation speed').selectOption('4');
@@ -367,6 +379,8 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('healer-herb')).toHaveText(/^Gives \w+: it has seen that help\.$/);
   // What it is good at it finds out from its own work.
   await expect(page.getByTestId('work')).toContainText(/Made the sick better (once|twice|\d+ times)/);
+  // And what others do it finds out from what became of the work it left.
+  await expect(page.getByTestId('left-to-others')).toContainText(/\d+ of \d+ ill neighbours were treated/);
 });
 
 test('comparing worlds runs both branches while the village waits', async ({ page }) => {
@@ -457,6 +471,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with the sick treated/);
   await expect(dialog.getByTestId('work-result')).toContainText(/after a year \d+\.\d of 50 were alive/);
+  await expect(dialog.getByTestId('leaving-result')).toContainText(/\d+\.\d if nobody counted on others/);
   await expect(dialog.getByTestId('social-learning-result')).toContainText(
     /Harmful choices: \d+\.\d% on days 1–5 with neighbours \(\d+\.\d% without\)/,
   );

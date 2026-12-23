@@ -72,6 +72,7 @@ import {
   weighPortion,
 } from './learning';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
+import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
@@ -245,6 +246,7 @@ export function tellNeighbours(world: World, v: Villager): void {
     let told: { patch: FoodPatch; empty: boolean } | null = null;
     let helped = false;
     let scouted = false;
+    let places = 0;
     for (const m of v.memory) {
       const patch = world.patches[m.patchId];
       if (!patch?.active) continue;
@@ -257,6 +259,7 @@ export function tellNeighbours(world: World, v: Villager): void {
         theirs.tickSeen = m.tickSeen;
         delete theirs.scouted;
         if (!empty && !full) continue;
+        if (full && m.scouted) places += 1;
         // It was on its way there for nothing.
         if (empty && n.task.kind === 'forage' && n.task.patchId === patch.id) {
           helped = true;
@@ -266,11 +269,17 @@ export function tellNeighbours(world: World, v: Villager): void {
       } else if (m.portionsSeen > 0 && (lost || patch.kind === 'granary')) {
         remember(world, n, patch, m);
         if (lost) scouted ||= m.scouted === true;
+        if (m.scouted) places += 1;
         told ??= { patch, empty: false };
       }
     }
     if (!told) continue;
     v.mind.newsTold += 1;
+    // What a neighbour's scouting turned up, it needn't go and look for.
+    if (places > 0) {
+      observe(n.mind.beliefs.others.foraging.brings, places);
+      seeDone(world, n, v, 'foraging');
+    }
     if (helped || (lost && knowsFood(world, n))) {
       v.mind.helped += 1;
       if (scouted) v.mind.helpedSinceScout += 1;
@@ -943,6 +952,7 @@ function deliver(world: World, v: Villager): void {
     if (addLogs(world, v, plot, logs)) {
       const region = plotRegion(world, plot);
       record(v, { tick: world.tick, kind: 'builtCottage', region });
+      wordOfWork(world, v, 'building', plot);
       for (const { villager, built } of moveIn(world, plot)) {
         record(villager, { tick: world.tick, kind: 'movedIn', region, built });
         // Anyone inside the old home goes to the new one at its next choice.
@@ -963,6 +973,7 @@ function deliver(world: World, v: Villager): void {
       g.builtTick = world.tick;
       site.active = true;
       record(v, { tick: world.tick, kind: 'builtGranary' });
+      wordOfWork(world, v, 'building', GRANARY);
     }
   } else if (item === 'grain' && g.built && site.portions < site.capacity) {
     dropCarried(v);
@@ -971,6 +982,7 @@ function deliver(world: World, v: Villager): void {
     g.stored += added;
     site.portions += added;
     recordDelivery(world, v, item, added);
+    if (site.portions >= site.capacity) wordOfWork(world, v, 'farming');
   } else if (item === 'grain') {
     dropCarried(v);
   }
@@ -996,6 +1008,7 @@ function recordDelivery(
     const job = item === 'wood' ? 'building' : 'farming';
     practise(world, v, job);
     observe(v.mind.beliefs.brings[job], count);
+    learnFromDelivery(world, v, job, count);
   }
   const last = v.events[v.events.length - 1];
   if (last?.kind === 'delivered' && last.item === item && last.to === to) {
@@ -1223,6 +1236,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
       field.grain -= taken;
       v.carrying = 'grain';
       v.carryCount = taken;
+      if (world.fields.every((f) => f.grain < 1)) wordOfWork(world, v, 'farming');
     }
     takeBreak(world, v);
     return;

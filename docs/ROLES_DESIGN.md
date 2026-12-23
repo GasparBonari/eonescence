@@ -1,6 +1,6 @@
 # Design: villagers find their own role
 
-Proposal of 2026-12-23. The user agreed that the fixed roles may go and that talents are hidden. **Step 1 is built** (brief revision 30, engine version 30): open work, hidden talents, and learning what one's own work brings. **Steps 2 to 4 are not.**
+Proposal of 2026-12-23. The user agreed that the fixed roles may go and that talents are hidden. **Step 1 is built** (brief revision 30, engine version 30): open work, hidden talents, and learning what one's own work brings. **So is step 2** (revision 31, engine version 31): learning what others bring and whether they step in, and leaving work to them. It costs no lives we can measure, but it doesn't make specialists ([below](#what-step-2-showed)). **Step 3 isn't built** and is waiting on a decision.
 
 ## In short
 
@@ -42,7 +42,28 @@ Measured on 96 fresh worlds after it was finished (details in [DECISIONS.md](DEC
 - **Learning one's own talent isn't what does it**: +0.2 ± 0.6 over a year against villagers who never learn it. The rough test below promised +2.5 ± 1.1 on 24 worlds, and that didn't hold up. The gain comes from the open work and from valuing scouting by what it finds.
 - **There are no specialists yet**, as the rough test said. After a year the third with the most talent does 41 to 47% of the building, harvesting and scouting and 32% of the healing (20 worlds); a third would be chance.
 
-So step 2 should be judged by whether roles appear without costing lives. We have no sign that it will save any.
+So step 2 was to be judged by whether roles appear without costing lives. There was no sign that it would save any.
+
+## What step 2 showed
+
+Measured on 96 fresh worlds after it was finished (details in [DECISIONS.md](DECISIONS.md)), against what this design asked for:
+
+| Good enough if                                                         | Result                                                                                                                                                                         | Met      |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| No fewer alive after a month, a year and in both challenges            | No clear difference: −0.1 ± 0.2 after a month, −0.2 ± 0.5 after a year. The sensible plan wins The Long Dry in 78 worlds instead of 82 and The Long Winter in 63 instead of 59 | Yes      |
+| The best third does at least half of each kind of work after a year    | 45% of the building, 46% of the harvesting, 35% of the healing, 47% of the scouting; a third would be chance                                                                   | **No**   |
+| Most of the living have a role, and no role has more than half of them | Going by the time they spent in the second half of the year: 23% healers, 17% farmers, 13% foragers, 6% builders. 16% do a bit of everything and 25% hardly any of this work   | Yes, 59% |
+| The granary, the herb and the graves still get done                    | The granary stands on day 7 and the herb is found on day 4 (medians), in every world. 85% of the dead are buried (20 worlds)                                                   | Yes      |
+
+- **Villagers do leave work to others.** A quarter fewer doses of herbs are given over a year (109 a world instead of 147), and on these worlds no more people die for it.
+- **But not to the more talented.** Those shares were 44, 44, 34 and 47% before. The rough test below got 56% for grain and 52% for herbs, because there everyone knew how good the others were, and how often they step in was a fixed number.
+- **Knowing more wouldn't reach half either.** Where everyone knew every talent exactly, the best third still did only 39% of the building and 38% of the healing (16 development worlds). In this world talent matters too little: hardly any building is worth starting after the first month, most illnesses are mild enough for a weak dose, there is more grain than hands at harvest, and in a year half the villagers never deliver a log and nearly half never a basket of grain, so they can't find out how good they are at it.
+
+So names for roles would be true as "what this villager spends its time on", but not as "what it is best at". There are three ways to go on:
+
+1. **Names for what they do** (step 3 as planned), saying plainly that it is about time spent.
+2. **Make talent matter first**: shorter trips for wood, buildings that keep paying, more illnesses that need a good healer. This changes the balance of the whole game and has to be measured again.
+3. **No role names.** The Work section already shows what each villager does and has found out.
 
 ## What the rough test showed
 
@@ -70,13 +91,13 @@ Done before step 1 was built: talents for building, farming and healing only, in
 ## Steps
 
 1. ✅ Open work, talents, and learning one's own results. Measure.
-2. Learning what others bring, and leaving work to them. Measure.
-3. Names, panel, world card, graves, Create a villager and How it learns.
+2. ✅ Learning what others bring, and leaving work to them. Measure.
+3. Waiting on a decision: names, panel, world card, graves, Create a villager and How it learns.
 4. All reports again, and the brief, decisions and roadmap.
 
 **It is good enough if**, on 96 fresh worlds, no fewer are alive than today after a month, after a year and in both challenges; after a year the best third does at least half of each kind of work; most of the living have a role, and no role has more than half of them; and the granary, the herb and the graves still get done. If step 2 fails that, the choice is to keep step 1 without role names, or to keep today's roles.
 
 ## Decided by the user (2026-12-23)
 
-1. **The fixed roles may go.** They were chosen on 2026-12-22 so that not everyone does everything. With this design everyone may, and most won't once step 2 is built.
+1. **The fixed roles may go.** They were chosen on 2026-12-22 so that not everyone does everything. With this design everyone may. After step 2, 59% of the living spend at least half of their working time on one kind.
 2. **Talents are hidden and not tied to the traits.** Without them there is nothing to find out. Tied to the traits, a player could read the answer from the panel on day 1.

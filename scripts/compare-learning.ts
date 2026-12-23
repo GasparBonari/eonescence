@@ -107,7 +107,7 @@ import { perSeed } from './per-seed';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
 /** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 8 and 3 a year long (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5. */
-const RUNS_PER_SEED = 53;
+const RUNS_PER_SEED = 55;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -426,6 +426,7 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
 const ROLE_VARIANTS = [
   ['played', 'Open work, hidden talents (as played)', {}],
   ['unlearned', 'They never learn what their own work brings', { results: false }],
+  ['alone', 'Nobody counts on others for the work it leaves', { leaving: false }],
   ['told', 'They know their talents from the start', { told: ['talents'] }],
   ['same', 'Everyone is as good as the next at everything', { sameTalents: true }],
   ['divided', 'Work divided by traits, as until engine 29', { dividedWork: true }],
@@ -459,6 +460,8 @@ interface YearRun {
   /** Share of the living who knew anything about each topic, on each of KNOWING_DAYS. */
   knowing: Record<FactTopic, number>[];
   work: TalentWork;
+  /** Work left to others over the year: how often, and how often others had done it within LONG_HORIZON_DAYS. */
+  left: Record<Job, { times: number; done: number }>;
   /** At the end: people going by something found out by someone who has died, and times anyone told anyone anything. */
   outlived: number;
   told: number;
@@ -477,6 +480,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
     waits: [],
     knowing: [],
     work: {} as TalentWork,
+    left: {} as YearRun['left'],
     outlived: 0,
     told: 0,
   };
@@ -511,6 +515,10 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
   run.outlived = world.villagers.filter((v) => v.alive && foundOutByTheDead(v)).length;
   run.told = world.villagers.reduce((n, v) => n + v.mind.factsTold, 0);
   run.work = talentWork(world);
+  const sumLeft = (job: Job, key: 'times' | 'done') => world.villagers.reduce((n, v) => n + v.mind.left[job][key], 0);
+  run.left = Object.fromEntries(
+    JOBS.map((job) => [job, { times: sumLeft(job, 'times'), done: sumLeft(job, 'done') }]),
+  ) as YearRun['left'];
   return run;
 }
 // Section 15: weighing hunger against illness, portion by portion, against eating until sated.
@@ -644,6 +652,7 @@ function runSeed(seed: string) {
       unweighed: yearRun(seed, { weighing: false }),
       toldHerbs: yearRun(seed, { told: ['herbs'] }),
       unlearned: yearRun(seed, { results: false }),
+      alone: yearRun(seed, { leaving: false }),
       toldTalents: yearRun(seed, { told: ['talents'] }),
       divided: yearRun(seed, { dividedWork: true }),
     },
@@ -1118,7 +1127,7 @@ out();
 out('## 9. Work and talents');
 out();
 out(
-  `Anyone may build, harvest, treat the sick or scout for food, and everyone passes on fresher news of the bushes neighbours know. Each villager has a hidden talent for each of these jobs, from ${TALENT_MIN} to ${TALENT_MAX} times the usual result: how fast it cuts or reaps and how much it carries, how much a dose of its herbs takes away, how far off it spots food on a scouting trip. The seed draws them, apart from the traits. Nobody is told: a villager expects of a first trip what its strength lets it carry, and from then on what its own trips brought. When to do what is its own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill makes it ${1 + SKILL_BONUS} times as good. The other rows each change one thing for this comparison only. Normal weather, no interventions.`,
+  `Anyone may build, harvest, treat the sick or scout for food, and everyone passes on fresher news of the bushes neighbours know. Each villager has a hidden talent for each of these jobs, from ${TALENT_MIN} to ${TALENT_MAX} times the usual result: how fast it cuts or reaps and how much it carries, how much a dose of its herbs takes away, how far off it spots food on a scouting trip. The seed draws them, apart from the traits. Nobody is told: a villager expects of a first trip what it has seen neighbours bring, or else what its strength lets it carry, and from then on what its own trips brought. It also learns how soon others do work it left, and counts for a job only what its own work adds to that. When to do what is its own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill makes it ${1 + SKILL_BONUS} times as good. The other rows each change one thing for this comparison only. Normal weather, no interventions.`,
 );
 out();
 out(
@@ -1138,11 +1147,12 @@ for (const [key, label] of ROLE_VARIANTS) {
   );
 }
 /** Alive at the end of a year. */
-const yearAlive = (key: 'seasons' | 'unlearned' | 'toldTalents' | 'divided') =>
+const yearAlive = (key: 'seasons' | 'unlearned' | 'alone' | 'toldTalents' | 'divided') =>
   yearRuns.map((r) => r[key].alive.at(-1) ?? 0);
 const WORK_YEARS = [
   ['seasons', 'Open work, hidden talents (as played)'],
   ['unlearned', 'They never learn what their own work brings'],
+  ['alone', 'Nobody counts on others for the work it leaves'],
   ['toldTalents', 'They know their talents from the start'],
   ['divided', 'Work divided by traits, as until engine 29'],
 ] as const;
@@ -1204,6 +1214,18 @@ for (const job of JOBS) {
   out(
     `| ${job} | ${pct(mean(roleRuns.map((r) => r.played.time[job])))} | ${month.done.toFixed(0)} / ${year.done.toFixed(0)} ${JOB_UNITS[job]} | ${pct(month.best)} / ${pct(year.best)} | ${pct(monthTold.best)} / ${pct(yearTold.best)} | ${pct(month.knowing)} / ${pct(year.knowing)} | ${month.follows.toFixed(2)} / ${year.follows.toFixed(2)} |`,
   );
+}
+out();
+out(
+  `What became of work villagers left to others over the year. It counts as done once nothing of it is left to do within ${LONG_HORIZON_DAYS} days: the ill neighbour treated, the building finished, the fields bare or the granary full, or a neighbour's news of food its scouting had found. With this, ${mean(yearRuns.map((r) => r.seasons.doses)).toFixed(0)} doses of herbs were given a world; where nobody counts on others, ${mean(yearRuns.map((r) => r.alone.doses)).toFixed(0)}.`,
+);
+out();
+out('| Job | Left to others, per villager | Others did it |');
+out('|---|---|---|');
+for (const job of JOBS) {
+  const sum = (key: 'times' | 'done') => yearRuns.reduce((n, r) => n + r.seasons.left[job][key], 0);
+  const people = yearRuns.reduce((n, r) => n + r.seasons.work[job].length, 0);
+  out(`| ${job} | ${(sum('times') / people).toFixed(1)} times | ${pct(sum('done') / sum('times'))} |`);
 }
 out();
 out('## 10. Sickness');
@@ -1599,14 +1621,22 @@ const summary = {
   },
   work: {
     alive: round(mean(roleRuns.map((r) => r.played.alive)), 1),
-    /** Alive after a year: as played, never learning what their own work brings, knowing their talents, and with work divided by traits. */
+    /** Alive after a year: as played, never learning what their own work brings, not counting on others, knowing their talents, and with work divided by traits. */
     year: {
       played: round(mean(yearAlive('seasons')), 1),
       unlearned: round(mean(yearAlive('unlearned')), 1),
+      alone: round(mean(yearAlive('alone')), 1),
       told: round(mean(yearAlive('toldTalents')), 1),
       divided: round(mean(yearAlive('divided')), 1),
       betterThanUnlearned: yearAlive('seasons').filter((x, i) => x > yearAlive('unlearned')[i]!).length,
       worseThanUnlearned: yearAlive('seasons').filter((x, i) => x < yearAlive('unlearned')[i]!).length,
+      betterThanAlone: yearAlive('seasons').filter((x, i) => x > yearAlive('alone')[i]!).length,
+      worseThanAlone: yearAlive('seasons').filter((x, i) => x < yearAlive('alone')[i]!).length,
+    },
+    /** Doses of herbs given in a year: as played, and where nobody counts on others. */
+    doses: {
+      played: round(mean(yearRuns.map((r) => r.seasons.doses)), 0),
+      alone: round(mean(yearRuns.map((r) => r.alone.doses)), 0),
     },
     /** After a year: the share of each job done by the third with the most talent for it, and how closely villagers' beliefs follow their talents. */
     jobs: Object.fromEntries(

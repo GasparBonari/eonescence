@@ -17,6 +17,7 @@ import type {
   Carried,
   PatchKind,
   Memory,
+  Mind,
   ActivityChoice,
   ActivityKind,
   Beliefs,
@@ -119,6 +120,7 @@ export interface VillagerDetail {
     current: ActivityKind | null;
     lastChoice: ActivityChoice | null;
     beliefs: Beliefs;
+    left: Mind['left'];
     choices: number;
     instincts: number;
   };

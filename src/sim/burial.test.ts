@@ -132,12 +132,13 @@ describe('a burial', () => {
     for (const v of live.villagers.slice(0, 6)) die(live, v);
     stepUntil(live, () => live.deaths.some((d) => d.carrier !== null), 20 * TICKS_PER_DAY);
     const restored = structuredClone(live);
-    for (let t = 0; t < 10 * TICKS_PER_DAY; t++) {
+    const buried = () => live.deaths.some((d) => d.grave);
+    for (let t = 0; t < 30 * TICKS_PER_DAY && !buried(); t++) {
       step(live);
       step(restored);
     }
+    expect(buried()).toBe(true);
     expect(restored).toEqual(live);
-    expect(live.deaths.filter((d) => d.grave).length).toBeGreaterThan(0);
   });
 
   it('never happens in a headless comparison without it', () => {

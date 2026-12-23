@@ -148,7 +148,7 @@ export function VillagerPanel() {
               {homeText && <p className="fine-print home-line">{homeText}</p>}
             </section>
           )}
-          <WorkSection detail={detail} />
+          <WorkSection detail={detail} nameOf={nameOf} />
           {detail.alive && (
             <ActivityPlan name={info.name} elder={info.elder} detail={detail} tick={tick} nameOf={nameOf} />
           )}

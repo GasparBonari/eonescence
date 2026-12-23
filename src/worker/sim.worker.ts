@@ -151,6 +151,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
       current: v.mind.current,
       lastChoice: v.mind.lastChoice,
       beliefs: v.mind.beliefs,
+      left: v.mind.left,
       choices: v.mind.choices,
       instincts: v.mind.instincts,
     },

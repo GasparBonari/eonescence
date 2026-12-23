@@ -87,6 +87,7 @@ import { foodGrowth } from './food';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
 import { isSerious } from './illness';
 import { hungerCost } from './learning';
+import { added, createLeft, createOthers, noteLeft } from './others';
 import { deriveRng, nextFloat, nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
 import { abilityFor, canDo, herbCure } from './skills';
@@ -123,7 +124,7 @@ export function loadOf(ability: number, item: Exclude<Carried, 'body'>): number 
 }
 
 /** How much what a villager sees happen to a neighbour counts among its facts. */
-function seenWeight(v: Villager): number {
+export function seenWeight(v: Villager): number {
   return SEEN_WEIGHT * v.traits.intelligence;
 }
 
@@ -167,6 +168,7 @@ export function createBeliefs(tick: number): Beliefs {
     grainRelief: fact(),
     herbRelief: { yarrow: fact(), tansy: fact(), mallow: fact(), borage: fact() },
     brings: { building: fact(), farming: fact(), healing: fact(), foraging: fact() },
+    others: createOthers(),
     firewoodPerDay: fact(),
     skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
     collapseTicks: fact(),
@@ -198,6 +200,7 @@ export function createMind(seed: string, id: number, tick = 0, remembered?: Reco
     helped: 0,
     newsTold: 0,
     factsTold: 0,
+    left: createLeft(),
     tried: [],
   };
 }
@@ -275,8 +278,11 @@ export function learnFromHerbs(
   if (points > 0) learn(brings.healing, known(brings.healing, known(herbRelief[herb])));
   learn(herbRelief[herb], known(herbRelief[herb]));
   const teach = (n: Villager, weight = 1) => {
+    if (n.id === healer.id) return;
     const relief = n.mind.beliefs.herbRelief[herb];
-    if (n.id !== healer.id) learn(relief, known(relief), weight);
+    learn(relief, known(relief), weight);
+    const theirs = n.mind.beliefs.others.healing.brings;
+    if (points > 0) learn(theirs, known(theirs), weight);
   };
   teach(patient);
   forWatchers(world, patient, (n) => teach(n, seenWeight(n)));
@@ -284,14 +290,15 @@ export function learnFromHerbs(
 
 /**
  * What one of its trips brings, as far as it knows: what its own have brought.
- * Before the first it expects what its strength lets it carry. How good it is
- * at the job it can't know yet.
+ * Before the first it expects what it has seen neighbours bring, or else what
+ * its strength lets it carry. How good it is at the job it can't know yet.
  */
 export function expectedLoad(world: World, v: Villager, item: 'wood' | 'grain'): number {
   const job = item === 'wood' ? 'building' : 'farming';
   if (world.told.includes('talents')) return loadOf(abilityFor(v, job), item);
-  const plain = loadOf(v.traits.strength, item);
-  return world.results ? known(v.mind.beliefs.brings[job], plain) : plain;
+  const { brings, others } = v.mind.beliefs;
+  const carries = loadOf(v.traits.strength, item);
+  return world.results ? known(brings[job], known(others[job].brings, carries)) : carries;
 }
 
 /**
@@ -349,7 +356,7 @@ export function learnFromDay(world: World): void {
 }
 
 /** Awake villagers outside within sight of `v` (SOCIAL_NOTICE_RADIUS × their sociability), in id order. */
-function forWatchers(world: World, v: Villager, fn: (n: Villager) => void): void {
+export function forWatchers(world: World, v: Villager, fn: (n: Villager) => void): void {
   const here = cellAt(v.x, v.z);
   for (const n of world.villagers) {
     if (n.id === v.id || !n.alive || isInside(world, n)) continue;
@@ -776,8 +783,11 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
 
   // Longer-term payoffs.
   let later = 0;
-  // What a trip brings: what it already carries, or what it expects of itself.
-  const load = (item: 'wood' | 'grain') => (v.carrying === item ? v.carryCount : expectedLoad(world, v, item));
+  // What a trip brings: what it already carries, or what it expects its own to add to what others would bring.
+  const load = (item: 'wood' | 'grain') =>
+    v.carrying === item
+      ? v.carryCount
+      : added(world, v, item === 'wood' ? 'building' : 'farming', expectedLoad(world, v, item), (n) => n);
   if (kind === 'buildCottage') {
     const self = home?.kind === 'tent' ? 1 : 0;
     // A cottage stands for good: what it spares counts over BUILDING_HORIZON_DAYS.
@@ -815,7 +825,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     for (const m of v.memory) if (m.portionsSeen > 0) sites += 1;
     const trip = known(b.foodShortage) * known(b.mealRelief) * 0.5;
     // Before its first trip it hopes to turn up one.
-    const finds = world.results ? known(b.brings.foraging, 1) : 1;
+    const finds = added(world, v, 'foraging', world.results ? known(b.brings.foraging, 1) : 1, (n) => n);
     later = trip * (finds / (1 + sites) + care(v) * known(b.helpedPerScout));
   }
   if (kind === 'heal') {
@@ -824,7 +834,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     later = patientsFor(world, v)
       .map((p) => {
         const level = p.sick?.level ?? 0;
-        return (illnessToll(b, level) - illnessToll(b, level - cure)) * (p.id === v.id ? 1 : care(v));
+        const spares = (dose: number) => illnessToll(b, level) - illnessToll(b, level - dose);
+        const adds = v.carrying === 'herbs' ? spares(cure) : added(world, v, 'healing', cure, spares);
+        return adds * (p.id === v.id ? 1 : care(v));
       })
       .sort((x, y) => y - x)
       .slice(0, v.carrying === 'herbs' ? v.carryCount : HERB_DOSES)
@@ -1122,6 +1134,7 @@ export function chooseActivity(world: World, v: Villager): ActivityChoice {
       collapsed: reason === 'instinct' && chosen === 'rest',
     };
   }
+  if (world.leaving) noteLeft(world, v, valid, chosen);
   mind.choices += 1;
   if (reason === 'instinct') mind.instincts += 1;
   const choice: ActivityChoice = { tick: world.tick, values, chosen, reason };

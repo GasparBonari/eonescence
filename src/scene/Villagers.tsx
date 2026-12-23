@@ -262,6 +262,23 @@ function carryMatrices(log: Kit, sack: Kit) {
   };
 }
 
+/** How much nearer someone must be to count as standing in front (m). */
+const IN_FRONT = 0.05;
+
+/**
+ * The villager under the pointer: the nearest, and of those standing in one spot always the same one. Rounding
+ * and their swaying would decide it otherwise, and a click could take another than the one whose name is shown.
+ */
+function pointedAt(event: ThreeEvent<PointerEvent | MouseEvent>): number | null {
+  let id: number | null = null;
+  for (const hit of event.intersections) {
+    if (hit.object !== event.object || hit.instanceId === undefined || hit.distance > event.distance + IN_FRONT)
+      continue;
+    if (id === null || hit.instanceId < id) id = hit.instanceId;
+  }
+  return id;
+}
+
 /**
  * Villagers as animated low-poly people (two CC0 character models). Each
  * model is a few instanced meshes; poses come from the activity in each
@@ -490,14 +507,14 @@ export function Villagers() {
     const { tool, view } = useAppStore.getState();
     if (tool !== 'select' || view !== 'world') return;
     event.stopPropagation();
-    useAppStore.getState().select(event.instanceId);
+    useAppStore.getState().select(pointedAt(event));
   };
 
   // Hovering shows the villager's name (Selection.tsx); only changes of villager reach the store.
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     if (event.instanceId === undefined || useAppStore.getState().view !== 'world') return;
     event.stopPropagation();
-    useAppStore.getState().setHovered(event.instanceId);
+    useAppStore.getState().setHovered(pointedAt(event));
     document.body.style.cursor = 'pointer';
   };
   const onPointerOut = () => {

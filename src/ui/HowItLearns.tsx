@@ -9,6 +9,7 @@ import {
   HERB_DOSES,
   HERBS,
   ILLNESS_FELT_COST,
+  LONG_HORIZON_DAYS,
   LONG_WINTER,
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
@@ -285,9 +286,17 @@ export function HowItLearns() {
             Every villager is better at some jobs than at others: it may bring as little as {TALENT_MIN} times the usual
             result from building, harvesting, healing or scouting, or as much as {TALENT_MAX} times. The world&apos;s
             seed decides, apart from the traits you can see. Neither the villager nor you are told. Of a first trip it
-            expects what its strength lets it carry, or what it has seen a herb do for others; from then on, what its
+            expects what it has seen neighbours bring, or else what its strength lets it carry; from then on, what its
             own trips brought. A scouting trip counts by the places with food it turned up and the neighbours that
             helped. The villager panel shows what it has found out, under Work, and nothing else.
+          </p>
+          <p>
+            It also learns what others do. It sees what neighbours bring, and what becomes of work it leaves: whether
+            somebody treats the ill neighbour, finishes the building, reaps the fields bare or tells it where food is,
+            and how soon, within {LONG_HORIZON_DAYS} days. A job then counts for what its own work adds: what its own
+            trip brings, less what the others would bring anyway. So it leaves a patient to healers who usually come,
+            above all if theirs do more than its own, and steps in where nobody does. (In machine learning this is
+            called a difference reward.)
           </p>
         </section>
 
@@ -396,9 +405,15 @@ export function HowItLearns() {
               against {one(S.work.year.unlearned)} if villagers never learned what their own work brings (more in{' '}
               {S.work.year.betterThanUnlearned} of {S.seeds} worlds, fewer in {S.work.year.worseThanUnlearned}) and{' '}
               {one(S.work.year.divided)} if their traits decided what work each may do. It doesn&apos;t yet make
-              specialists: the third with the most talent did {share(S.work.jobs.building.best)} of the building,{' '}
-              {share(S.work.jobs.farming.best)} of the harvesting, {share(S.work.jobs.healing.best)} of the healing and{' '}
-              {share(S.work.jobs.foraging.best)} of the scouting, where a third would be chance.
+              specialists: the third with the most talent for a job did {share(S.work.jobs.building.best)} of the
+              building, {share(S.work.jobs.farming.best)} of the harvesting, {share(S.work.jobs.healing.best)} of the
+              healing and {share(S.work.jobs.foraging.best)} of the scouting, where a third would be chance.
+            </li>
+            <li data-testid="leaving-result">
+              <strong>Leaving work to others</strong>: after a year {one(S.work.year.played)} were alive, against{' '}
+              {one(S.work.year.alone)} if nobody counted on others (more in {S.work.year.betterThanAlone} of {S.seeds}{' '}
+              worlds, fewer in {S.work.year.worseThanAlone}). They gave the sick {S.work.doses.played.toFixed(0)} doses
+              of herbs a world instead of {S.work.doses.alone.toFixed(0)}.
             </li>
             <li data-testid="sickness-result">
               <strong>Sickness</strong>: villagers were ill {share(S.sickness.ill)} of the time. {one(S.work.alive)} of

@@ -2,6 +2,53 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-23 · Leaving work to others (brief revision 31, engine version 31)
+
+The user chose this: step 2 of [the design for roles villagers find themselves](ROLES_DESIGN.md).
+
+| Decision                                                                                                                                                                                                                    | Reason                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In a plan, a job counts for **what the villager's own work adds**: its own trip, less what a neighbour's would bring, by how soon somebody usually steps in.                                                                | Known in machine learning as a difference reward. Without it everyone runs for the same ill neighbour, because each counts the whole cure as its own doing.                                                                                                 |
+| What neighbours bring is **learned by watching**: a basket or a log delivered nearby, a dose seen given, news heard from somebody who was scouting.                                                                         | A villager can see this for itself, so it finds it out.                                                                                                                                                                                                     |
+| Before its first trip, a villager expects to bring **what it has seen others bring**. It used to go by its strength alone.                                                                                                  | Same reason. With nothing seen yet it still goes by its strength.                                                                                                                                                                                           |
+| Whether others step in is **learned from what became of the work it left**. Done at once counts as 1, not done within 10 days as 0, and in between by how long it took.                                                     | 10 days is as far ahead as plans already look. Within one day hardly anything gets done, so nobody would ever count on anybody.                                                                                                                             |
+| Work counts as done **only when nothing of it is left**: that patient treated, that building finished, the fields bare or the granary full, somebody's scouting news heard. A patient who got well alone counts as nothing. | The first version counted any basket brought as "the others do it". Everyone came to rely on everyone else, less grain was stored, and in The Long Winter 1.5 ± 0.7 fewer were alive (24 development worlds). Psychologists call this the bystander effect. |
+| A load or herbs already in hand count in full.                                                                                                                                                                              | The trip is made; leaving it to others would waste it.                                                                                                                                                                                                      |
+| The panel's Work section says what the others bring, and what became of the work this villager left. How it learns has the measured result.                                                                                 | So you can watch it. All of it comes from the state and events.                                                                                                                                                                                             |
+| Always on. `leaving: false` exists for headless comparisons only.                                                                                                                                                           | Learning has no off switch in the app.                                                                                                                                                                                                                      |
+| Engine version 31: saves from 30 don't open.                                                                                                                                                                                | They don't have these beliefs.                                                                                                                                                                                                                              |
+
+**Against engine 30, on 96 fresh worlds each** (`fresh-1` … `fresh-96`), alive of 50:
+
+| Setting                                  | Engine 30 | Engine 31 | Difference | Better / worse |
+| ---------------------------------------- | --------- | --------- | ---------- | -------------- |
+| 30 days, normal weather                  | 45.3      | 45.3      | −0.1 ± 0.2 | 31 / 38        |
+| 30 days, The Long Dry's weather, no help | 34.5      | 34.4      | −0.1 ± 0.3 | 38 / 42        |
+| A year                                   | 36.5      | 36.4      | −0.2 ± 0.5 | 45 / 45        |
+| The Long Dry, sensible plan              | 82 wins   | 78 wins   | −0.3 ± 0.2 | 31 / 38        |
+| The Long Winter, sensible plan           | 59 wins   | 63 wins   | +0.4 ± 0.4 | 42 / 23        |
+
+± is the standard error of the difference. None of these differences is clear.
+
+**These worlds were run twice.** The first run had a mistake in it: a cure replaced what a healer believed of its own herbs instead of being averaged in, so beliefs about healing followed the real talent worse (correlation 0.31 instead of 0.58). I noticed it only in the results, took it out and repeated everything. The numbers here are from the second run, so these 96 worlds were no longer entirely unseen.
+
+**Fewer needless trips to the sick.** Over a year 109 doses of herbs are given a world, instead of 147 when nobody counts on others. On the 96 worlds 0.9 ± 0.5 more are alive with it (better in 54, worse in 35). On the 20 worlds of the comparison it is 38.6 against 39.0 (better in 7, worse in 9), so whether it saves lives isn't clear. Compared with engine 30 a few more die ill in a year, 4.3 a world instead of 3.7, and a few fewer starve, 5.2 instead of 5.5.
+
+**It doesn't make specialists.** The most talented third brings 45% of the wood and 46% of the grain over a year, gives 35% of the doses that help and does 47% of the scouting. Without leaving work it was 44, 44, 34 and 47%. A third would be chance, and the design asked for half. More of this won't get there: over 16 development worlds where everyone knew every talent exactly, the best third did 61% of the harvesting and 53% of the scouting, but 39% of the building and 38% of the healing (by time, second half of the year). The reasons lie in the world:
+
+- After the first month a building is worth next to nothing in anyone's plan. Mostly curiosity starts one.
+- Most illnesses are mild, so a weak dose cures as well as a strong one.
+- At harvest there is more grain than hands, so leaving it to a better farmer only leaves it standing.
+- A trip for wood takes 2.5 to 3 days and many are given up on the way. In a year 51% of the villagers never deliver a log, 46% never a basket of grain and 25% neither, so they can't find out how good they are at it.
+
+**Tried and taken out** (development worlds, a year):
+
+| Idea                                               | Result                                                                                          |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| A trip given up counts as one that brought nothing | −5.5 ± 2.0 alive. Most are given up while still walking there, which says nothing about talent. |
+| Work is worth its result for each day it takes     | −2.1 ± 1.8 alive.                                                                               |
+| Plans count the walk to the work                   | No difference.                                                                                  |
+
 ## 2026-12-23 · Anyone may do any job, and hidden talents (brief revision 30, engine version 30)
 
 The user chose this: step 1 of [the design for roles villagers find themselves](ROLES_DESIGN.md). It takes back the fixed roles of brief revision 17, which were chosen on 2026-12-22 so that not everyone does everything.

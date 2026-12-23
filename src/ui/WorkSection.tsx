@@ -1,17 +1,25 @@
-import { ACTIVITIES, SKILL_BONUS, SKILLS, type Skill } from '../sim';
+import { ACTIVITIES, JOBS, LONG_HORIZON_DAYS, SKILL_BONUS, SKILLS, type Job, type Skill } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import { herbChoiceText, listText } from './describe';
 
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+/** What became of the work it left to others: how many there were, how many others did, and who did the last. */
+const LEFT_WORDS: Record<Job, (left: number, done: number, by: string) => string> = {
+  building: (n, d, by) => `${d} of ${n} buildings were finished${d > 0 ? `, the last by ${by}` : ''}`,
+  farming: (n, d) => `the harvest was all brought in ${d} of ${n} times`,
+  healing: (n, d, by) => `${d} of ${n} ill neighbours were treated${d > 0 ? `, the last by ${by}` : ''}`,
+  foraging: (n, d, by) => `a neighbour told it of new food ${d} of ${n} times${d > 0 ? `, last ${by}` : ''}`,
+};
 const SKILL_WORDS: Record<Skill, string> = { building: 'building', farming: 'harvesting', healing: 'healing' };
 
 /**
- * The work a villager has done so far, and how good it has found itself to be at
- * it: only what its own trips brought, never its hidden talents.
+ * The work a villager has done so far, and how good it has found itself and
+ * the others to be at it: only what trips brought, never the hidden talents.
  */
-export function WorkSection({ detail }: { detail: VillagerDetail }) {
+export function WorkSection({ detail, nameOf }: { detail: VillagerDetail; nameOf: (id: number) => string }) {
   const { skills, timeSpent, news } = detail;
-  const { brings } = detail.mind.beliefs;
+  const { brings, others } = detail.mind.beliefs;
+  const { left } = detail.mind;
   const lived = ACTIVITIES.reduce((sum, a) => sum + timeSpent[a], 0);
   const share = (ticks: number) => `${lived > 0 ? Math.round((ticks / lived) * 100) : 0}%`;
   const worked = timeSpent.buildCottage + timeSpent.buildGranary + timeSpent.harvest + timeSpent.heal + timeSpent.scout;
@@ -19,19 +27,26 @@ export function WorkSection({ detail }: { detail: VillagerDetail }) {
     const n = x.toFixed(1).replace(/\.0$/, '');
     return `about ${n} ${n === '1' ? one : many}`;
   };
+  // What it has seen others bring, beside its own.
+  const theirs = (job: Job, text: (x: number) => string) =>
+    others[job].brings.count > 0 ? `; the others it has seen, ${text(others[job].brings.mean)}` : '';
   const results = [
     skills.building.loads > 0 &&
-      `Brought wood ${times(skills.building.loads)}: ${about(brings.building.mean, 'log', 'logs')} a trip.`,
+      `Brought wood ${times(skills.building.loads)}: ${about(brings.building.mean, 'log', 'logs')} a trip${theirs('building', (x) => about(x, 'log', 'logs'))}.`,
     skills.farming.loads > 0 &&
-      `Brought grain ${times(skills.farming.loads)}: ${about(brings.farming.mean, 'portion', 'portions')} a trip.`,
+      `Brought grain ${times(skills.farming.loads)}: ${about(brings.farming.mean, 'portion', 'portions')} a trip${theirs('farming', (x) => about(x, 'portion', 'portions'))}.`,
     skills.healing.loads > 0 &&
       `Made the sick better ${times(skills.healing.loads)}` +
         (brings.healing.count > 0
-          ? `: a dose it gives takes away about ${Math.round(brings.healing.mean)} points of sickness.`
+          ? `: a dose it gives takes away about ${Math.round(brings.healing.mean)} points of sickness${theirs('healing', (x) => `about ${Math.round(x)}`)}.`
           : ', but nobody ill enough to tell how much its doses do.'),
     brings.foraging.count > 0 &&
       `Scouted for food ${times(brings.foraging.count)}: a trip turns up ${about(brings.foraging.mean, 'place', 'places')} it didn’t know had any.`,
   ].filter((x) => x !== false);
+  const leftToOthers = JOBS.filter((job) => left[job].times > 0).map((job) => {
+    const { times: n, done, by } = left[job];
+    return LEFT_WORDS[job](n, done, by === null ? 'a neighbour' : nameOf(by));
+  });
   const practised = SKILLS.filter((s) => skills[s].level > 0).map(
     (s) => `${(1 + SKILL_BONUS * skills[s].level).toFixed(1)}× as good at ${SKILL_WORDS[s]}`,
   );
@@ -49,6 +64,11 @@ export function WorkSection({ detail }: { detail: VillagerDetail }) {
         ))}
         {timeSpent.heal > 0 && <li data-testid="healer-herb">{herbChoiceText(detail.mind.beliefs)}</li>}
         {practised.length > 0 && <li>Practice makes it {listText(practised)}.</li>}
+        {leftToOthers.length > 0 && (
+          <li data-testid="left-to-others">
+            Of the work it left to others, within {LONG_HORIZON_DAYS} days: {leftToOthers.join('; ')}.
+          </li>
+        )}
         {news.told > 0 && (
           <li>
             Passed on news about food {times(news.told)}

@@ -607,6 +607,11 @@ export interface Beliefs {
    * places with food a scouting trip turned up that it didn't know had any. Own.
    */
   brings: Record<Job, Fact>;
+  /**
+   * The others: what a trip of theirs brings, seen (or, of scouting, heard), and how soon somebody does a job it left,
+   * from 1 (at once) to 0 (not within LONG_HORIZON_DAYS). Own.
+   */
+  others: Record<Job, { brings: Fact; stepIn: Fact }>;
   /** Neighbours saved a trip for nothing by what it saw scouting, per scouting trip. Own. */
   helpedPerScout: Fact;
   /**
@@ -717,6 +722,14 @@ export interface Mind {
   newsTold: number;
   /** Times it told a neighbour something about the world the neighbour didn't know. */
   factsTold: number;
+  /**
+   * Work it could have done and left (others.ts). `open`: what it is waiting to see others do, since when, and which
+   * patient (id) or building it is about. Of those before, how many there were, how many others did, and who did the last.
+   */
+  left: Record<
+    Job,
+    { open: { tick: number; about: number | null } | null; times: number; done: number; by: number | null }
+  >;
   /** Activities it has done at least once. */
   tried: ActivityKind[];
 }
@@ -862,6 +875,8 @@ export interface World {
   readonly sameTalents: boolean;
   /** Villagers learn what their own trips bring. Always true in the app; false (they expect what their strength lets them carry) only for headless comparisons. */
   readonly results: boolean;
+  /** Villagers count what others do of the work they leave (others.ts). Always true in the app; false only for headless comparisons. */
+  readonly leaving: boolean;
   /** Only some may do each job, by their traits (roleFor), as until engine 29. Always false in the app; true only for headless comparisons. */
   readonly dividedWork: boolean;
   /** Villagers pass on news about food. Always true in the app; false only for headless comparisons. */

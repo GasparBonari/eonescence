@@ -113,6 +113,20 @@ describe('finding out what it is good at', () => {
     expect(healer.skills.healing.loads).toBe(3);
   });
 
+  it('learns nothing of itself from a mild first case, if it has seen others do more', () => {
+    const world = createWorld('riverbend');
+    const [healer, patient] = [world.villagers[9]!, world.villagers[0]!];
+    const { heals } = world.herbs;
+    const { herbRelief, brings } = healer.mind.beliefs;
+    herbRelief[heals] = { mean: 40, count: 3 };
+    catchIllness(world, patient, 10, 'food');
+    holdHerbs(healer, [heals]);
+    giveHerbs(world, healer, patient);
+    expect(patient.sick).toBeNull();
+    expect(brings.healing.count).toBe(0);
+    expect(herbsToGive(world, healer).cure).toBe(40);
+  });
+
   it('a good scout sees further on a scouting trip, and only there', () => {
     const world = createWorld('riverbend');
     const v = world.villagers[3]!;
