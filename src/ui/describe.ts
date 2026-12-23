@@ -8,6 +8,7 @@ import {
   DROUGHT_END_TICK,
   DROUGHT_START_TICK,
   FORAGE_ACTIONS,
+  HERBS,
   HUNGER_BANDS,
   RANDOM_TRY_CHANCE,
   REGIONS,
@@ -15,6 +16,8 @@ import {
   type ChallengeState,
   type DeathCause,
   type FoodKind,
+  type Beliefs,
+  type HerbKind,
   type PatchKind,
   type PortionChoice,
   type ForageAction,
@@ -79,10 +82,10 @@ export function taskText(
       return `Looking for food ${placePhrase(terrain, task.destination)}`;
     case 'pickHerbs':
       return task.untilTick === null
-        ? `Walking to pick herbs ${placePhrase(terrain, task.destination)}`
-        : `Picking herbs ${placePhrase(terrain, task.destination)}`;
+        ? `Walking to pick ${herbsText(task.herbs)} ${placePhrase(terrain, task.destination)}`
+        : `Picking ${herbsText(task.herbs)} ${placePhrase(terrain, task.destination)}`;
     case 'treat':
-      return `Taking herbs to ${nameOf(task.patientId)}`;
+      return `Taking ${herbsText(v.herbs)} to ${nameOf(task.patientId)}`;
     case 'rest':
       if (v.sick) return task.resting ? 'Resting to get well' : 'Walking home to rest, ill';
       return task.resting ? 'Resting' : 'Walking home to rest';
@@ -116,6 +119,17 @@ export function taskText(
   }
 }
 
+/** Doses of herbs by name: several kinds are taken along to try. */
+function herbsText(doses: readonly HerbKind[]): string {
+  const kinds = [...new Set(doses)];
+  return kinds.length > 1 ? `${listText(kinds)} to try` : (kinds[0] ?? 'herbs');
+}
+
+/** What a dose of a herb did. */
+function doseText(points: number): string {
+  return points > 0 ? `it took away ${Math.round(points)} points of illness` : 'it did nothing';
+}
+
 /** What has become of someone who died. */
 function bodyText({ death }: VillagerDetail, nameOf: (id: number) => string): string {
   if (!death) return 'Dead';
@@ -133,8 +147,9 @@ export function epitaph(
   { death, deeds }: VillagerDetail,
 ): { died: string; deeds: string | null } | null {
   if (!death) return null;
-  const { cottages, burials } = deeds;
+  const { cottages, burials, herb } = deeds;
   const did = [
+    herb !== null && `was the first to heal with ${herb}`,
     cottages > 0 && `helped build ${plural(cottages, 'cottage', 'cottages')}`,
     burials > 0 && `buried ${plural(burials, 'neighbour', 'neighbours')}`,
   ].filter((x) => x !== false);
@@ -235,9 +250,9 @@ export function eventText(
     case 'recovered':
       return `Got well again after ${e.days < 0.95 ? 'less than a day' : plural(Math.round(e.days), 'day', 'days')}`;
     case 'gaveHerbs':
-      return `Gave herbs to ${nameOf(e.patientId)}`;
+      return `Gave ${e.herb} to ${nameOf(e.patientId)}: ${doseText(e.points)}`;
     case 'tookHerbs':
-      return e.healerId === ownId ? 'Took its own herbs' : `Was given herbs by ${nameOf(e.healerId)}`;
+      return `${e.healerId === ownId ? `Took ${e.herb}` : `Was given ${e.herb} by ${nameOf(e.healerId)}`}: ${doseText(e.points)}`;
     case 'mended':
       return 'Mended its tent';
     case 'tentDamaged':
@@ -266,6 +281,25 @@ export const ROLE_JOBS: Record<VillagerRole, string> = {
   forager: 'scout for food and tell others which bushes are empty or full',
   healer: 'pick herbs and treat the sick',
 };
+
+/** What the village has found out about its herbs so far. */
+export function herbText(
+  { found, healersKnow, useless }: WorldStats['herbs'],
+  healers: number,
+  nameOf: (id: number) => string,
+): string {
+  if (!found) return `No herb found yet that heals · not ${listText(useless)}`;
+  return `${found.herb.charAt(0).toUpperCase()}${found.herb.slice(1)} heals: ${nameOf(found.by)} found out on day ${dayOf(found.tick)} · ${healersKnow} of ${healers} healers know`;
+}
+
+/** Which herb a healer gives and why, from what it has learned (herbsToGive). */
+export function herbChoiceText({ herbRelief: relief }: Beliefs): string {
+  const tried = HERBS.filter((h) => relief[h].count > 0);
+  const best = tried.reduce<HerbKind | null>((a, h) => (relief[h].mean > (a ? relief[a].mean : 0) ? h : a), null);
+  if (best) return `Gives ${best}: ${relief[best].told ? 'it was told that helps' : 'it has seen that help'}.`;
+  if (tried.length === 0) return 'Doesn’t know yet which herb helps: it will try different ones.';
+  return `Doesn’t know yet which herb helps, only that ${listText(tried)} ${tried.length === 1 ? 'does' : 'do'} nothing: it will try the others.`;
+}
 
 // ── Learning ────────────────────────────────────────────────────────────────
 

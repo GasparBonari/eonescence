@@ -1,12 +1,14 @@
 import {
   ACTIVITIES,
   illnessToll,
+  HERBS,
   ILLNESS_BANDS,
   TICKS_PER_DAY,
   type ActivityKind,
   type ActivityReason,
   type Beliefs,
   type Fact,
+  type HerbKind,
   type Place,
   SEASONS,
   type Season,
@@ -134,11 +136,21 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: num
     );
     add(`An illness costs about this much health: ${parts.join(', ')} (of 100).`, ...bands.map((x) => x.cost));
   }
-  if (has(b.herbRelief))
+  const [helps, useless] = [true, false].map((good) =>
+    HERBS.filter((h) => has(b.herbRelief[h]) && b.herbRelief[h].mean > 0 === good),
+  ) as [HerbKind[], HerbKind[]];
+  for (const herb of helps)
     add(
-      `A dose of a healer's herbs takes away about ${Math.round(b.herbRelief.mean)} points of sickness.`,
-      b.herbRelief,
+      `A dose of ${herb} takes away about ${Math.round(b.herbRelief[herb].mean)} points of sickness.`,
+      b.herbRelief[herb],
     );
+  if (useless.length > 0) {
+    const names = listText(useless);
+    add(
+      `${names.charAt(0).toUpperCase()}${names.slice(1)} ${useless.length === 1 ? 'does' : 'do'} nothing for the sick.`,
+      ...useless.map((h) => b.herbRelief[h]),
+    );
+  }
   if (has(b.bodyIllness))
     add(
       `Once a body left unburied begins to make people ill, it brings on about ${Math.round(b.bodyIllness.mean)} points of sickness a day around it.`,

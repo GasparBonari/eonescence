@@ -30,6 +30,7 @@ import { createSkills, createTimeSpent, roleFor } from './skills';
 import { firstDayOf } from './seasons';
 import { createSky } from './weather';
 import {
+  HERBS,
   Region,
   type BerryColour,
   type ActivityPolicy,
@@ -88,6 +89,17 @@ export interface WorldOptions {
   challenge?: ChallengeKind;
   /** The season day 1 begins. Spring in the sandbox, the challenge's own in a challenge; headless comparisons of The Long Dry's weather start in summer. */
   startSeason?: Season;
+}
+
+/** Which herb heals in this world. Its own stream, so it changes nothing else about a seed. */
+function createHerbs(seed: string): World['herbs'] {
+  const picks = deriveRng(seed, 'herbs');
+  return {
+    heals: HERBS[nextInt(picks, HERBS.length)]!,
+    doses: { yarrow: 0, tansy: 0, mallow: 0, borage: 0 },
+    found: null,
+    picks,
+  };
 }
 
 /** Creates the initial world for a seed. The same seed always gives the same world. */
@@ -159,7 +171,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     burial: options.burial ?? true,
     bodiesSpread: options.bodiesSpread ?? true,
     told: options.told ?? [],
-    illness: { doses: 0 },
+    herbs: createHerbs(seed),
     streams: { claims: deriveRng(seed, 'claims'), sky, bodies: deriveRng(seed, 'bodies') },
   };
 }
@@ -291,6 +303,7 @@ function createVillagers(
       memory,
       events: [],
       carrying: null,
+      herbs: [],
       carryCount: 0,
       lastHarm: null,
       healthLost: 0,
@@ -364,6 +377,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     memory,
     events: [{ tick: world.tick, kind: 'joined', region: (terrain.regions[start] ?? Region.None) as RegionId }],
     carrying: null,
+    herbs: [],
     carryCount: 0,
     lastHarm: null,
     healthLost: 0,

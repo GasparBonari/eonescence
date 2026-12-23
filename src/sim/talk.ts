@@ -16,7 +16,7 @@
 import { LISTEN_TO_EXPERIENCE, SOCIAL_NOTICE_RADIUS, TALK_INTERVAL_TICKS, TOLD_WEIGHT } from './constants';
 import { cellDistance } from './grid';
 import { hearOfBerry, knowsBerryBetter } from './learning';
-import { TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
+import { HERBS, TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
 import { currentCell, isAsleep, record, sense } from './villager';
 
 const BERRIES = ['amber', 'violet'] as const;
@@ -39,7 +39,7 @@ export function factsOn(b: Beliefs, topic: Topic): Fact[] {
     case 'illness':
       return [...b.illnessCost, b.recoverResting, b.recoverActive, b.seriousResting, b.seriousActive];
     case 'herbs':
-      return [b.herbRelief];
+      return HERBS.map((herb) => b.herbRelief[herb]);
     case 'bodies':
       return [b.bodyIllness];
     case 'storms':

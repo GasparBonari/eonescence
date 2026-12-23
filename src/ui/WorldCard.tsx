@@ -2,7 +2,7 @@ import { CHALLENGES, ENGINE_VERSION, MAX_CREATED_VILLAGERS, ROLES, SEASON_DAYS, 
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { HowItLearnsButton } from './HowItLearns';
-import { challengeWeatherText, dayOf, SEASON_NAMES, seasonText } from './describe';
+import { challengeWeatherText, dayOf, herbText, SEASON_NAMES, seasonText } from './describe';
 import { CHALLENGE_KINDS, CHALLENGE_TEXT } from './challenges';
 import { PeopleIcon } from './icons';
 import { dailyLabel, dailySeed, resultText } from './runs';
@@ -94,6 +94,13 @@ export function WorldCard() {
           {ROLES.map((r) => `${stats.roles[r]}\u00a0${r}${stats.roles[r] === 1 ? '' : 's'}`).join(' · ')}
         </span>
       </p>
+      {(stats.herbs.found || stats.herbs.useless.length > 0) && (
+        <p className="stat-row" data-testid="herbs">
+          <span className="muted">
+            {herbText(stats.herbs, stats.roles.healer, (id) => world.villagers[id]?.name ?? 'someone')}
+          </span>
+        </p>
+      )}
       <p className="stat-row" data-testid="food">
         <span className="stat">
           <span className="dot amber" aria-hidden="true" /> {food.amber} amber

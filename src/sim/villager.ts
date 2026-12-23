@@ -42,7 +42,9 @@ import {
 } from './constants';
 import {
   chooseActivity,
+  dosesToGive,
   freeGrain,
+  herbsToGive,
   isDecisionPoint,
   known,
   learnFromIllness,
@@ -59,7 +61,7 @@ import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './b
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
 import { eat } from './food';
-import { giveHerbs, updateIllness } from './illness';
+import { giveHerbs, holdHerbs, updateIllness } from './illness';
 import {
   beginChoice,
   chooseAction,
@@ -80,6 +82,7 @@ import {
   type BerryColour,
   type Carried,
   type ForageAction,
+  type HerbKind,
   type FoodPatch,
   type Memory,
   type RegionId,
@@ -158,6 +161,7 @@ export function die(world: World, v: Villager): void {
   v.health = 0;
   v.carrying = null;
   v.carryCount = 0;
+  v.herbs = [];
   v.task = { kind: 'dead' };
   v.path = [];
   v.pathIndex = 0;
@@ -742,12 +746,19 @@ function startGather(world: World, v: Villager): boolean {
   return true;
 }
 
-/** Herbs grow beside the trees, where wood is cut. */
+/** The doses a healer picks: all of the herb it knows to help, or else of different ones it knows nothing about, to try. */
+function chooseHerbs(world: World, v: Villager): HerbKind[] {
+  const { herbs } = herbsToGive(world, v);
+  const first = herbs.length > 1 ? nextInt(world.herbs.picks, herbs.length) : 0;
+  return Array.from({ length: loadOf(1, 'herbs') }, (_, i) => herbs[(first + i) % herbs.length]!);
+}
+
+/** Herbs of every kind grow beside the trees, where wood is cut. */
 function startPickHerbs(world: World, v: Villager): boolean {
   const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
   if (!route) return false;
   const untilTick = route.path.length === 0 ? world.tick + PICK_HERBS_TICKS : null;
-  v.task = { kind: 'pickHerbs', destination: route.spot, untilTick };
+  v.task = { kind: 'pickHerbs', herbs: chooseHerbs(world, v), destination: route.spot, untilTick };
   setRoute(v, route.path);
   return true;
 }
@@ -853,6 +864,8 @@ export function startWork(world: World, v: Villager, kind: ActivityKind): void {
     started = v.carrying === 'firewood' ? startDelivery(world, v, 'campfire') : startGather(world, v);
   } else if (kind === 'heal') {
     if (v.carrying !== null && v.carrying !== 'herbs') dropCarried(v);
+    // It may have heard since that some are no use.
+    if (v.carrying === 'herbs') holdHerbs(v, dosesToGive(world, v));
     started = v.carrying === 'herbs' ? startTreat(world, v) : startPickHerbs(world, v);
   } else if (kind === 'harvest') {
     if (v.carrying !== null && v.carrying !== 'grain') dropCarried(v);
@@ -869,6 +882,7 @@ export function startWork(world: World, v: Villager, kind: ActivityKind): void {
 function dropCarried(v: Villager): void {
   v.carrying = null;
   v.carryCount = 0;
+  v.herbs = [];
 }
 
 /**
@@ -1146,8 +1160,9 @@ export function finishTimedTasks(world: World, v: Villager): void {
   }
   if (v.task.kind === 'pickHerbs') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
-    v.carrying = 'herbs';
-    v.carryCount = loadOf(1, 'herbs');
+    holdHerbs(v, v.task.herbs);
+    // Every kind grows here: if it learned better on the way, it picks that.
+    if (dosesToGive(world, v).length < v.herbs.length) holdHerbs(v, chooseHerbs(world, v));
     takeBreak(world, v);
     return;
   }

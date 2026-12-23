@@ -116,14 +116,17 @@ export const ACTIVITY_CODES: Record<Activity, number> = {
 };
 /** What a villager carries. */
 export type Carried = 'wood' | 'grain' | 'herbs' | 'firewood' | 'body';
-/** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. */
-export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, herbs: 3, firewood: 4, body: 5 };
+/** The herbs that grow by the trees. One of them heals, not the same one in every world (World.herbs). */
+export const HERBS = ['yarrow', 'tansy', 'mallow', 'borage'] as const;
+export type HerbKind = (typeof HERBS)[number];
+/** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. Herbs add their index in HERBS to theirs, the last one. */
+export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, firewood: 3, body: 4, herbs: 5 };
 export const CARRY_CODE_STEP = 8;
 /** What has become of a body. The dead carry nothing, so in a snapshot this takes the place of their carry code. */
 export type BodyState = 'lying' | 'carried' | 'atGrave' | 'buried';
 export const BODY_CODES: Record<BodyState, number> = { lying: 0, carried: 1, atGrave: 2, buried: 3 };
 /** Added to the snapshot activity code while the villager is ill. */
-export const SICK_CODE = 64;
+export const SICK_CODE = 128;
 
 export type Task =
   | { kind: 'idle'; untilTick: number }
@@ -144,8 +147,8 @@ export type Task =
   | { kind: 'harvest'; field: number; destination: number; untilTick: number | null }
   /** Carrying wood or grain to the granary, wood to a cottage plot (index into World.plots), or firewood to the campfire. */
   | { kind: 'deliver'; destination: number; to: 'granary' | 'campfire' | number }
-  /** A healer picking herbs: walking to a spot by a tree, then picking until `untilTick` (null while walking). */
-  | { kind: 'pickHerbs'; destination: number; untilTick: number | null }
+  /** A healer picking herbs, these doses: walking to a spot by a tree, then picking until `untilTick` (null while walking). */
+  | { kind: 'pickHerbs'; herbs: HerbKind[]; destination: number; untilTick: number | null }
   /** Taking herbs to a sick villager. */
   | { kind: 'treat'; patientId: number; destination: number }
   /** Walking to a body that lies unburied. */
@@ -206,8 +209,9 @@ export type VillagerEvent =
   | { tick: number; kind: 'mended' }
   | { tick: number; kind: 'caughtCold' }
   | { tick: number; kind: 'recovered'; days: number }
-  | { tick: number; kind: 'gaveHerbs'; patientId: number }
-  | { tick: number; kind: 'tookHerbs'; healerId: number }
+  /** A dose of a herb given or taken, and the points of illness it took away: 0 if that herb does nothing. */
+  | { tick: number; kind: 'gaveHerbs'; patientId: number; herb: HerbKind; points: number }
+  | { tick: number; kind: 'tookHerbs'; healerId: number; herb: HerbKind; points: number }
   | { tick: number; kind: 'tentDamaged' }
   /** Fell ill from being near a body left unburied. */
   | { tick: number; kind: 'caughtFromBody'; bodyId: number }
@@ -283,7 +287,7 @@ export const TRAIT_KEYS: readonly (keyof Traits)[] = [
 /** Work a villager gets better at by doing it. building: cutting and carrying wood. farming: reaping and carrying grain. healing: how much its herbs help. */
 export const SKILLS = ['building', 'farming', 'healing'] as const;
 export type Skill = (typeof SKILLS)[number];
-/** level: 0 (no practice) to 1. loads: how many it has delivered (doses of herbs given, for healing). */
+/** level: 0 (no practice) to 1. loads: how many it has delivered (doses of herbs that helped, for healing). */
 export type Skills = Record<Skill, { level: number; loads: number }>;
 /** Set for life by a villager's traits (roleFor): which work it can do (ROLE_WORK). */
 export const ROLES = ['builder', 'farmer', 'forager', 'healer'] as const;
@@ -324,6 +328,8 @@ export interface Villager {
   carrying: Carried | null;
   /** How many logs or portions of grain: at most loadOf(). */
   carryCount: number;
+  /** The doses of herbs it carries, in the order it gives them; empty unless it carries herbs. */
+  herbs: HerbKind[];
   /** What last cost health, used to name the cause of death. */
   lastHarm: DeathCause | null;
   /** Health lost from sickness and starvation over the villager's life. */
@@ -531,8 +537,8 @@ export type Topic = (typeof TOPICS)[number];
 
 /**
  * Facts of life villagers used to be told, and now find out (docs/DECISIONS.md, "Finding out"):
- * at what hunger starving begins and what it costs, how filling grain is, how much a dose of
- * herbs helps, how fast the campfire burns wood, how long bad weather lasts, how long a collapse
+ * at what hunger starving begins and what it costs, how filling grain is, which herb heals and how
+ * much, how fast the campfire burns wood, how long bad weather lasts, how long a collapse
  * takes, and that the dead deserve a grave (told only: nothing teaches it but the illness bodies bring).
  */
 export const FACTS_OF_LIFE = ['starving', 'grain', 'herbs', 'firewood', 'weather', 'collapse', 'graves'] as const;
@@ -605,8 +611,8 @@ export interface Beliefs {
   starvingPerDay: Fact;
   /** Hunger a portion of grain takes away. Own and seen. */
   grainRelief: Fact;
-  /** Points of illness a dose of herbs takes away: given, taken or seen given. */
-  herbRelief: Fact;
+  /** Points of illness a dose of each herb takes away: given, taken or seen given. */
+  herbRelief: Record<HerbKind, Fact>;
   /** Firewood the campfire burns in a day. Everyone sees the pile. */
   firewoodPerDay: Fact;
   /** How long clouds, a cold spell and a storm last, in ticks. Everyone sees the sky. */
@@ -843,8 +849,16 @@ export interface World {
   readonly bodiesSpread: boolean;
   /** Facts of life villagers are told instead of finding them out. Always none in the app; others only in headless comparisons. */
   readonly told: readonly FactOfLife[];
-  /** Doses of herbs given over the world's life. */
-  illness: { doses: number };
+  /**
+   * The herb that heals in this world: villagers find out which (activity.ts, herbsToGive). Doses given of each,
+   * who first gave the one that heals, and the stream for which unknown herb a healer tries.
+   */
+  herbs: {
+    readonly heals: HerbKind;
+    doses: Record<HerbKind, number>;
+    found: { by: number; tick: number } | null;
+    picks: RngState;
+  };
   streams: {
     /** Seeded order for resolving competing claims on food. */
     claims: RngState;

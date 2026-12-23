@@ -92,6 +92,7 @@ import { comingSeason, seasonOf } from './seasons';
 import { abilityFor, canDo, herbCure } from './skills';
 import {
   SEASONS,
+  HERBS,
   WORK_KINDS,
   type ActivityChoice,
   type ActivityKind,
@@ -99,6 +100,7 @@ import {
   type Beliefs,
   type Carried,
   type Fact,
+  type HerbKind,
   type FoodKind,
   type Mind,
   type BerryColour,
@@ -163,7 +165,7 @@ export function createBeliefs(tick: number): Beliefs {
     starvingAt: fact(),
     starvingPerDay: fact(),
     grainRelief: fact(),
-    herbRelief: fact(),
+    herbRelief: { yarrow: fact(), tansy: fact(), mallow: fact(), borage: fact() },
     firewoodPerDay: fact(),
     skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
     collapseTicks: fact(),
@@ -250,13 +252,42 @@ export function learnFromStarved(world: World, v: Villager): void {
   });
 }
 
-/** A dose of herbs took `points` of illness away: the healer, the patient and whoever sees it learn what herbs do. */
-export function learnFromHerbs(world: World, healer: Villager, patient: Villager, points: number): void {
-  observe(healer.mind.beliefs.herbRelief, points);
-  if (patient.id !== healer.id) observe(patient.mind.beliefs.herbRelief, points);
+/** A dose of a herb took `points` of illness away, or none: the healer, the patient and whoever sees it learn what that herb does. */
+export function learnFromHerbs(
+  world: World,
+  healer: Villager,
+  patient: Villager,
+  herb: HerbKind,
+  points: number,
+): void {
+  observe(healer.mind.beliefs.herbRelief[herb], points);
+  if (patient.id !== healer.id) observe(patient.mind.beliefs.herbRelief[herb], points);
   forWatchers(world, patient, (n) => {
-    if (n.id !== healer.id) observe(n.mind.beliefs.herbRelief, points, seenWeight(n));
+    if (n.id !== healer.id) observe(n.mind.beliefs.herbRelief[herb], points, seenWeight(n));
   });
+}
+
+/**
+ * The herbs a healer would give, by what it has learned, and the points of
+ * illness it expects a dose to take away. It gives the one it knows to help
+ * most. Knowing none that helps, it would try any it knows nothing about, and
+ * hopes that one cures an illness outright, as it hopes a first meal takes away
+ * all hunger.
+ */
+export function herbsToGive(world: World, v: Villager): { herbs: readonly HerbKind[]; cure: number } {
+  if (world.told.includes('herbs')) return { herbs: [world.herbs.heals], cure: herbCure(v) };
+  const relief = v.mind.beliefs.herbRelief;
+  const best = HERBS.reduce((a, h) => (relief[h].mean > relief[a].mean ? h : a));
+  if (relief[best].mean > 0) return { herbs: [best], cure: relief[best].mean };
+  const unknown = HERBS.filter((h) => relief[h].count === 0);
+  return unknown.length > 0 ? { herbs: unknown, cure: 100 } : { herbs: HERBS, cure: 0 };
+}
+
+/** The doses in its hands that it would still give, now that it knows what it knows. */
+export function dosesToGive(world: World, v: Villager): HerbKind[] {
+  if (v.herbs.length === 0) return [];
+  const { herbs } = herbsToGive(world, v);
+  return v.herbs.filter((h) => herbs.includes(h));
 }
 
 /** Food eaten (and points of illness it brought on) during the activity in progress. */
@@ -752,8 +783,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   }
   if (kind === 'heal') {
     // What the illness its herbs would take away has been seen to cost, where they spare the most.
-    // Before it has seen a dose work, it hopes one cures an illness outright, as it hopes a first meal takes away all hunger.
-    const cure = world.told.includes('herbs') ? herbCure(v) : known(b.herbRelief, 100);
+    const { cure } = herbsToGive(world, v);
     later = patientsFor(world, v)
       .map((p) => {
         const level = p.sick?.level ?? 0;
@@ -842,7 +872,8 @@ function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
   }
   if (v.carrying === 'firewood') return kind === 'gatherWood' && firewoodFits(world);
   if (v.carrying === 'body') return kind === 'bury';
-  if (v.carrying === 'herbs') return kind === 'heal' && patientsFor(world, v).length > 0;
+  if (v.carrying === 'herbs')
+    return kind === 'heal' && dosesToGive(world, v).length > 0 && patientsFor(world, v).length > 0;
   return v.carrying === 'grain' && kind === 'harvest' && harvestPossible(world);
 }
 

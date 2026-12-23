@@ -6,6 +6,8 @@ import {
   BODY_ILLNESS_RADIUS,
   BODY_SAFE_TICKS,
   HERB_CURE,
+  HERB_DOSES,
+  HERBS,
   ILLNESS_FELT_COST,
   LONG_WINTER,
   ILLNESS_RECOVERY_PER_DAY,
@@ -45,6 +47,7 @@ import {
   URGENT_HUNGER,
 } from '../sim';
 import { useAppStore } from '../state/store';
+import { listText } from './describe';
 
 const W = S.weighing;
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -175,10 +178,11 @@ export function HowItLearns() {
             Bad berries, and getting nearly frozen, make a villager ill. An illness lasts: it costs health every day and
             none comes back until the villager is well. A mild one fades by about {ILLNESS_RECOVERY_PER_DAY} of 100
             points a day, or {ILLNESS_REST_RECOVERY_PER_DAY} while resting. From {SERIOUS_ILLNESS} points it is serious
-            and does not fade: rest keeps it as it is, being up and about makes it worse, and only a healer&apos;s herbs
-            lower it, by {HERB_CURE} points or more a dose. Healers see to the seriously ill first. Illness does not
-            spread from one villager to another, but it does from the dead: a body left unburied for{' '}
-            {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS} cells ill.
+            and does not fade: rest keeps it as it is, being up and about makes it worse, and only one of the herbs
+            lowers it, by {HERB_CURE} points or more a dose; which one, villagers have to find out. Healers see to the
+            seriously ill first. Illness does not spread from one villager to another, but it does from the dead: a body
+            left unburied for {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS}{' '}
+            cells ill.
           </p>
         </section>
 
@@ -268,12 +272,12 @@ export function HowItLearns() {
           <h3>Finding out for itself</h3>
           <p>
             The facts of life are found out too. At what hunger starving begins and what it costs, a villager learns by
-            starving, or by seeing a neighbour starve to death. How filling grain is, by eating it. What a dose of herbs
-            does, by giving it, taking it or seeing it given. How long bad weather lasts and how fast the campfire burns
-            wood, by watching. What running out of energy costs, by collapsing once. Before the first try it hopes a
-            meal, a portion of grain or a dose of herbs will work; from then on it believes what happened. What it does
-            know from the start is how to do each job, how far places are, what a building needs and how long a grave
-            takes to dig.
+            starving, or by seeing a neighbour starve to death. How filling grain is, by eating it. Which herb heals and
+            how much, by giving it, taking it or seeing it given. How long bad weather lasts and how fast the campfire
+            burns wood, by watching. What running out of energy costs, by collapsing once. Before the first try it hopes
+            a meal, a portion of grain or a dose of herbs will work; from then on it believes what happened. What it
+            does know from the start is how to do each job, how far places are, what a building needs and how long a
+            grave takes to dig.
           </p>
         </section>
 
@@ -323,6 +327,18 @@ export function HowItLearns() {
             stochastic gradient descent on squared error, with ε-greedy exploration. With the hidden units that are
             active, a value is exactly a sum of one part per sense plus a baseline: the villager panel shows those parts
             for each decision and the value it changed.
+          </p>
+        </section>
+
+        <section>
+          <h3>Finding the herb that heals</h3>
+          <p>
+            {HERBS.length} herbs grow by the trees: {listText(HERBS)}. One of them heals and the others do nothing, and
+            it isn&apos;t the same one in every world. Healers aren&apos;t told. One who knows no herb that helps takes
+            along {HERB_DOSES} different ones it knows nothing about and tries them on the ill; it doesn&apos;t try
+            again what did nothing, and once one works it gives that. The healer, the patient and anyone watching learn
+            what a herb did, and tell the others. The world card shows how far the village is, and a healer&apos;s panel
+            what it would give and why.
           </p>
         </section>
 
@@ -407,6 +423,14 @@ export function HowItLearns() {
               villagers were told the facts of life from the start (more after a year in {S.facts.better} of {S.seeds}{' '}
               worlds, fewer in {S.facts.worse}).
             </li>
+            <li data-testid="herbs-result">
+              <strong>Finding the herb that heals</strong>: a village found it on day {one(S.herbs.foundDay)} (median
+              {S.herbs.never > 0 && `; in ${S.herbs.never} of ${S.seeds} worlds not within ${S.days} days`}), and gave{' '}
+              {one(S.herbs.useless)} doses that did nothing. On day {S.herbs.day}, {share(S.herbs.know[0])} of healers
+              knew it, against {share(S.herbs.know[1])} if nobody told anyone. {one(S.herbs.alive[0])} were alive after{' '}
+              {S.days} days and {one(S.herbs.alive[1])} after a year, against {one(S.herbs.told[0])} and{' '}
+              {one(S.herbs.told[1])} if healers were told.
+            </li>
             <li data-testid="weighing-result">
               <strong>Weighing hunger against illness</strong>: {one(W.year.with)} were alive after a year, against{' '}
               {one(W.year.without)} if villagers ate until they were full and counted every point of illness the same (
@@ -420,7 +444,7 @@ export function HowItLearns() {
             <li data-testid="talk-result">
               <strong>Telling each other</strong>: on day {S.talk.day}, {share(S.talk.know.starving[0])} knew what
               starving costs, against {share(S.talk.know.starving[1])} if nobody told anyone, and{' '}
-              {share(S.talk.know.herbs[0])} what herbs do, against {share(S.talk.know.herbs[1])}. On days{' '}
+              {share(S.talk.know.herbs[0])} which herb heals, against {share(S.talk.know.herbs[1])}. On days{' '}
               {S.talk.harmful.days} they chose the harmful berry {pct(S.talk.harmful.talk)} of the time instead of{' '}
               {pct(S.talk.harmful.quiet)}. After a year {one(S.talk.alive[1])} were alive, against{' '}
               {one(S.talk.quiet[1])} without telling (more in {S.talk.better} of {S.seeds} worlds, fewer in{' '}

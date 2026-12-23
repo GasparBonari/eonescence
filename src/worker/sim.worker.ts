@@ -10,6 +10,7 @@ import {
   SICK_CODE,
   EXPERIMENT_TICKS,
   FORAGE_ACTIONS,
+  HERBS,
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   applyCommand,
@@ -159,10 +160,12 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     deeds: {
       cottages: w.plots.filter((p) => p.built && p.builders.some((b) => b.id === v.id)).length,
       burials: w.deaths.filter((d) => d.grave?.by === v.id).length,
+      herb: w.herbs.found?.by === v.id ? w.herbs.heals : null,
     },
     telling: { times: v.mind.factsTold, ...legacyOf(w, v.id) },
     carrying: v.carrying,
     carryCount: v.carryCount,
+    herbs: v.herbs,
     known: knownColours(w, v),
     learning: {
       now: { senses, values, parts },
@@ -187,7 +190,7 @@ function packPositions(w: World): Float32Array {
     positions[o + 1] = v.z;
     positions[o + 2] =
       ACTIVITY_CODES[activityOf(w, v)] +
-      (v.carrying ? CARRY_CODE_STEP * CARRY_CODES[v.carrying] : 0) +
+      (v.carrying ? CARRY_CODE_STEP * (CARRY_CODES[v.carrying] + (v.herbs[0] ? HERBS.indexOf(v.herbs[0]) : 0)) : 0) +
       (v.alive && v.sick ? SICK_CODE : 0);
   }
   for (const d of w.deaths) positions[d.id * SNAPSHOT_STRIDE + 2]! += CARRY_CODE_STEP * BODY_CODES[bodyState(w, d)];

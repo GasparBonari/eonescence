@@ -11,7 +11,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { ACTIVITY_CODES, BODY_CODES, CARRY_CODES, CARRY_CODE_STEP, SICK_CODE } from '../sim';
+import { ACTIVITY_CODES, BODY_CODES, CARRY_CODES, CARRY_CODE_STEP, HERBS, SICK_CODE } from '../sim';
 import type { VillagerInfo } from '../worker/protocol';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
@@ -20,7 +20,7 @@ import { SNAPSHOT_STRIDE } from '../worker/protocol';
 import { GRIPS, LOG } from './carrying';
 import { GRIP_FRAMES, partMaterials, useCharacter, type Character, type Clip } from './characters';
 import { useKit, type Kit } from './kit';
-import { CLOTHING, ELDER_HAIR, HAIR, SKIN, WHEAT, WOOD } from './palette';
+import { CLOTHING, ELDER_HAIR, HAIR, HERB_COLOURS, SKIN, WHEAT, WOOD } from './palette';
 import { interpolatedPosition } from './positions';
 
 /** Pointer travel in pixels above which a release counts as a drag, not a click. */
@@ -36,8 +36,8 @@ const euler = new Euler();
 const position = new Vector3();
 const skin = new Color();
 const SICKLY = new Color('#a9c98a');
-const WHEAT_COLOUR = new Color(WHEAT);
-const HERB_COLOUR = new Color('#6fae4e');
+/** Sack colours by what is in it: grain, then each herb in HERBS order. */
+const SACK_COLOURS = [new Color(WHEAT), ...HERBS.map((h) => new Color(HERB_COLOURS[h]))];
 /** Stockier and a little taller than the model, so villagers read at the usual zoom. */
 const BUILD = new Vector3(1.3, 1.2, 1.3);
 const NO_VILLAGERS: never[] = [];
@@ -283,8 +283,8 @@ export function Villagers() {
   // Per-frame scratch state lives in refs: the frame loop mutates it.
   const motion = useRef<Motion | null>(null);
   const point = useRef({ x: 0, z: 0 });
-  /** What is painted now, for these meshes: who looks ill, and whose sack is green with herbs (2: not painted yet). */
-  const painted = useRef<{ rigs: unknown; sick: Uint8Array; herbs: Uint8Array } | null>(null);
+  /** What is painted now, for these meshes: who looks ill, and what each sack holds (SACK_COLOURS; 255: not painted yet). */
+  const painted = useRef<{ rigs: unknown; sick: Uint8Array; sack: Uint8Array } | null>(null);
 
   const rigs = useMemo(() => {
     const ids: number[][] = [[], []];
@@ -327,7 +327,7 @@ export function Villagers() {
       painted.current = {
         rigs,
         sick: new Uint8Array(villagers.length),
-        herbs: new Uint8Array(villagers.length).fill(2),
+        sack: new Uint8Array(villagers.length).fill(255),
       };
     const look = painted.current;
     const animate = !reducedMotion && !paused;
@@ -460,16 +460,17 @@ export function Villagers() {
           ? part.multiplyMatrices(figure, carry.log)
           : HIDDEN;
       for (const mesh of logs.current) mesh.setMatrixAt(id, log);
-      // Herbs go in the same sack, smaller and green.
-      const herbs = carrying === CARRY_CODES.herbs;
+      // Herbs go in the same sack, smaller and in the colour of their flowers.
+      const herbs = carrying >= CARRY_CODES.herbs;
       const sack =
         (carrying === CARRY_CODES.grain || herbs) && down < 0.01
           ? part.multiplyMatrices(figure, herbs ? carry.herbs : carry.sack)
           : HIDDEN;
       for (const mesh of sacks.current) mesh.setMatrixAt(id, sack);
-      if (look.herbs[id] !== (herbs ? 1 : 0)) {
-        look.herbs[id] = herbs ? 1 : 0;
-        for (const mesh of sacks.current) paint(mesh, id, herbs ? HERB_COLOUR : WHEAT_COLOUR);
+      const holds = herbs ? 1 + carrying - CARRY_CODES.herbs : 0;
+      if (look.sack[id] !== holds) {
+        look.sack[id] = holds;
+        for (const mesh of sacks.current) paint(mesh, id, SACK_COLOURS[holds]!);
       }
       const stool = rest > 0.5 && down < 0.01 ? part.multiplyMatrices(figure, carry.stool) : HIDDEN;
       for (const mesh of stools.current) mesh.setMatrixAt(id, stool);

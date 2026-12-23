@@ -38,7 +38,7 @@ function speak(world: World, v: Villager): void {
   world.tick += 1;
 }
 
-const herbs = (v: Villager) => v.mind.beliefs.herbRelief;
+const herbs = (v: Villager) => v.mind.beliefs.herbRelief.yarrow;
 
 describe('villagers tell each other what they learned', () => {
   it('whoever is awake in earshot believes a neighbour about something new, and remembers who told it', () => {

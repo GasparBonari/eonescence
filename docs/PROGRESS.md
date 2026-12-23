@@ -2,6 +2,33 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 42: finding the herb that heals ✅
+
+**Done** (details in DECISIONS.md; brief revision 29, engine version 29)
+
+- Four herbs grow by the trees: yarrow, tansy, mallow and borage. The seed decides which one heals; the others do nothing. Healers find out by trying them on the sick, three different ones a trip, and give what they know helps best.
+- Healer, patient and whoever watches learn what a herb did, and tell it on. Only a dose that helps counts as practice.
+- The world card says which herb heals, who found out and how many healers know. A healer's panel says what it would give and why, events and graves tell the story, and the sack has the colour of the herb's flowers.
+- How it learns has a section on it with the measured result, and `npm run compare` a section 16.
+
+**Verified**
+
+- `npm run check`: 224 unit tests (8 more).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. They now also check the herb line on the world card, a healer's panel and the result in How it learns.
+- Watched in the built app: in "riverbend" Halle's three herbs do nothing for Isolde on day 6, Pippa finds on day 8 that mallow heals, and on day 9 all eight healers know.
+- Against engine 28 on 96 fresh worlds each: 45.3 alive against 45.8 in normal weather, 33.4 against 33.6 in The Long Dry's, 34.0 against 33.9 after a year. The sensible plan wins The Long Dry in 79 worlds instead of 85 and The Long Winter in 56, as before.
+- All five reports made again (20 worlds each). The sensible plan wins The Long Dry 17 of 20 and The Long Winter 12 of 20; doing nothing wins 2 and 0.
+
+**Known issues / notes**
+
+- Finding out costs about half a life of 50 in the first 30 days. The first version, three doses of the same unknown herb a trip, cost more.
+- In The Long Dry's weather villages where nobody tells anybody anything do better (34.9 against 33.0 alive, 13 of 20 worlds). Telling cost a little there in engine 27 too.
+- Whether elders save lives over two winters isn't clear again (30.1 against 28.5, better in 11 of 20 worlds, worse in 9).
+- Saves from engine 28 don't open; the app says so and starts a new village.
+- `npm run bench` is still to do. Drawing has only gained a sack colour.
+
+**Next:** finding their own role (needs a short design first, because it replaces the roles the user chose), learning which bushes are likely to be empty, a villager's diary.
+
 ## 2026-12-23 · Session 41: weighing hunger against illness ✅
 
 **Done** (details in DECISIONS.md; brief revision 28, engine version 28)

@@ -2,7 +2,16 @@ import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, FIRE_WOOD_CAPACITY, GRANARY_WOOD, TENT_CAPACITY } from './constants';
 import { housedShare } from './homes';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
-import type { DeathCause, Sky, Season, VillagerRole, Weather, World } from './types';
+import {
+  HERBS,
+  type DeathCause,
+  type HerbKind,
+  type Sky,
+  type Season,
+  type VillagerRole,
+  type Weather,
+  type World,
+} from './types';
 
 export interface WorldStats {
   alive: number;
@@ -27,9 +36,10 @@ export interface WorldStats {
   meanHunger: number;
   /** Living villagers in each role. */
   roles: Record<VillagerRole, number>;
-  /** Living villagers who are ill now, and doses of herbs given so far. */
+  /** Living villagers who are ill now. */
   sick: number;
-  herbsGiven: number;
+  /** Which herb heals, once someone has given it, and how many living healers know; and those given that did nothing. */
+  herbs: { found: { herb: HerbKind; by: number; tick: number } | null; healersKnow: number; useless: HerbKind[] };
   /** The granary, open to everyone. */
   granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
   /** The campfire: firewood on its pile, and whether it is burning. */
@@ -48,6 +58,7 @@ export interface WorldStats {
 
 export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
+  const { herbs } = world;
   const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
   const roles: Record<VillagerRole, number> = { builder: 0, farmer: 0, forager: 0, healer: 0 };
   for (const v of living) roles[v.role] += 1;
@@ -74,7 +85,11 @@ export function worldStats(world: World): WorldStats {
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
     roles,
     sick: living.filter((v) => v.sick).length,
-    herbsGiven: world.illness.doses,
+    herbs: {
+      found: herbs.found && { herb: herbs.heals, ...herbs.found },
+      healersKnow: living.filter((v) => v.role === 'healer' && v.mind.beliefs.herbRelief[herbs.heals].count > 0).length,
+      useless: HERBS.filter((h) => h !== herbs.heals && herbs.doses[h] > 0),
+    },
     granary: {
       built: world.granary.built,
       wood: world.granary.wood,

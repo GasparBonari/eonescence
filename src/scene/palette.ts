@@ -1,3 +1,5 @@
+import type { HerbKind } from '../sim';
+
 /** Scene colours. Starting values from docs/ART_DIRECTION.md; tune against the references. */
 export const MINT = '#63c39b';
 export const INVALID = '#e86a5a';
@@ -24,6 +26,13 @@ export const REED_DRY = '#c2a35c';
 /** Small flowers on the river's banks. */
 export const FLOWERS = ['#a06be0', '#c98bea', '#f4d14a', '#ffffff'];
 export const WHEAT = '#e8b23a';
+/** The flowers of each herb, on the sack of whoever carries them. */
+export const HERB_COLOURS: Record<HerbKind, string> = {
+  yarrow: '#f1ecdc',
+  tansy: '#f0d21e',
+  mallow: '#d977b4',
+  borage: '#5f7fe0',
+};
 export const WHEAT_DRY = '#9c7a45';
 export const THATCH = '#d9a441';
 export const PLASTER = '#efe3c8';

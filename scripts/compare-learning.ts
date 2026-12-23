@@ -63,6 +63,8 @@ import {
   SKILL_RATE,
   HARDY_SICKNESS_CHANCE,
   HERB_CURE,
+  HERB_DOSES,
+  HERBS,
   ILLNESS_HEALTH_PER_DAY,
   ILLNESS_PER_CHILL,
   ILLNESS_PER_PORTION,
@@ -102,7 +104,7 @@ import { perSeed } from './per-seed';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
 /** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5. */
-const RUNS_PER_SEED = 40;
+const RUNS_PER_SEED = 47;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -395,7 +397,7 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
     granary: world.granary.built,
     stored: world.granary.stored,
     ...t,
-    doses: world.illness.doses,
+    doses: dosesOf(world),
     deaths: world.deaths.filter((d) => d.cause === 'sickness').length,
     roles,
   };
@@ -408,11 +410,15 @@ const ROLE_VARIANTS = [
   ['unpractised', 'No skill from practice', { skills: false }],
 ] as const;
 type RoleVariant = (typeof ROLE_VARIANTS)[number][0];
-// Sections 11 to 14: a year of seasons, against a year that stays in the middle of summer, one without a campfire, one where villagers are told the facts of life, and one where they tell each other nothing.
+// Sections 11 to 16: a year of seasons, against a year that stays in the middle of summer, one without a campfire, one where villagers are told the facts of life, and one where they tell each other nothing.
 type FactTopic = Exclude<Topic, 'berries'>;
 const FACT_TOPICS = TOPICS.filter((t): t is FactTopic => t !== 'berries');
 const KNOWING_DAYS = [10, 30, 60] as const;
-const knowsOf = (v: Villager, t: FactTopic) => factsOn(v.mind.beliefs, t).some((f) => f.count > 0);
+/** Knows anything of a topic; of herbs, which one heals. */
+const knowsOf = (world: World, v: Villager, t: FactTopic) =>
+  t === 'herbs' ? knowsHerb(world, v) : factsOn(v.mind.beliefs, t).some((f) => f.count > 0);
+const knowsHerb = (world: World, v: Villager) => v.mind.beliefs.herbRelief[world.herbs.heals].count > 0;
+const dosesOf = (world: World) => HERBS.reduce((n, h) => n + world.herbs.doses[h], 0);
 interface YearRun {
   /** At the end of each season. */
   alive: number[];
@@ -457,7 +463,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
       step(world);
       if (KNOWING_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
         const living = world.villagers.filter((v) => v.alive);
-        const share = (t: FactTopic) => living.filter((v) => knowsOf(v, t)).length / living.length;
+        const share = (t: FactTopic) => living.filter((v) => knowsOf(world, v, t)).length / living.length;
         run.knowing.push(Object.fromEntries(FACT_TOPICS.map((t) => [t, share(t)])) as Record<FactTopic, number>);
       }
       if (world.sky.kind !== 'cold' && world.sky.kind !== 'storm') continue;
@@ -472,7 +478,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
   }
   run.cottages = world.plots.filter((p) => p.built).length;
   run.firewood = world.campfire.brought;
-  run.doses = world.illness.doses;
+  run.doses = dosesOf(world);
   run.waits = world.deaths.flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : []));
   const foundOutByTheDead = (v: Villager) =>
     FACT_TOPICS.some((t) => factsOn(v.mind.beliefs, t).some((f) => f.told && !world.villagers[f.told.from]?.alive));
@@ -521,6 +527,50 @@ function weighingRun(seed: string, longDry: boolean, weighing: boolean): Weighin
   return run;
 }
 
+// Section 16: finding out which herb heals, against being told and against nobody telling anybody anything.
+const HERB_VARIANTS = [
+  ['played', 'Finding out (as played)', {}],
+  ['told', 'Told which herb heals', { told: ['herbs'] }],
+  ['quiet', 'Finding out, nobody tells anybody', { talk: false }],
+] as const;
+type HerbVariant = (typeof HERB_VARIANTS)[number][0];
+const HERB_DAYS = [5, 10, 20, 30] as const;
+interface HerbRun {
+  alive: number;
+  sickness: number;
+  /** Doses given, those that did nothing, and those given before the first that helped. */
+  doses: number;
+  useless: number;
+  before: number;
+  /** Days until the first dose, and until the first that helped (null: never). */
+  first: number | null;
+  found: number | null;
+  /** Share of living healers who knew which herb heals, on each of HERB_DAYS. */
+  know: number[];
+}
+function herbRun(seed: string, longDry: boolean, options: WorldOptions): HerbRun {
+  const world = createWorld(seed, { ...options, startSeason: longDry ? 'summer' : 'spring' });
+  const run: HerbRun = { alive: 0, sickness: 0, doses: 0, useless: 0, before: 0, first: null, found: null, know: [] };
+  for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
+    if (longDry && t % TICKS_PER_DAY === 0) LONG_DRY_WEATHER[day(t)]?.(world);
+    step(world);
+    if (run.first === null && dosesOf(world) > 0) run.first = world.tick / TICKS_PER_DAY;
+    if (!world.herbs.found) run.before = dosesOf(world);
+    if (HERB_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
+      const healers = world.villagers.filter((v) => v.alive && v.role === 'healer');
+      run.know.push(healers.filter((v) => knowsHerb(world, v)).length / Math.max(1, healers.length));
+    }
+  }
+  run.alive = alive(world);
+  run.sickness = world.deaths.filter((d) => d.cause === 'sickness').length;
+  run.doses = dosesOf(world);
+  run.useless = run.doses - world.herbs.doses[world.herbs.heals];
+  run.found = world.herbs.found && world.herbs.found.tick / TICKS_PER_DAY;
+  return run;
+}
+const herbRunsOf = (seed: string, longDry: boolean) =>
+  Object.fromEntries(HERB_VARIANTS.map(([k, , o]) => [k, herbRun(seed, longDry, o)])) as Record<HerbVariant, HerbRun>;
+
 // ── Run ─────────────────────────────────────────────────────────────────────
 
 /** Every simulated run of one seed. */
@@ -565,12 +615,14 @@ function runSeed(seed: string) {
       told: yearRun(seed, { told: FACTS_OF_LIFE }),
       quiet: yearRun(seed, { talk: false }),
       unweighed: yearRun(seed, { weighing: false }),
+      toldHerbs: yearRun(seed, { told: ['herbs'] }),
     },
     weighingRuns: {
       seed,
       normal: { with: weighingRun(seed, false, true), without: weighingRun(seed, false, false) },
       longDry: { with: weighingRun(seed, true, true), without: weighingRun(seed, true, false) },
     },
+    herbRuns: { seed, normal: herbRunsOf(seed, false), longDry: herbRunsOf(seed, true) },
     quietRuns: learningSpeed(seed, true, false),
     activityRuns: {
       seed,
@@ -593,6 +645,7 @@ const roleRuns = runs.map((r) => r.roleRuns);
 const yearRuns = runs.map((r) => r.yearRuns);
 const quietRuns = runs.map((r) => r.quietRuns);
 const weighingRuns = runs.map((r) => r.weighingRuns);
+const herbRuns = runs.map((r) => r.herbRuns);
 const activityRuns = runs.map((r) => r.activityRuns);
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
@@ -1081,7 +1134,7 @@ out();
 out('## 10. Sickness');
 out();
 out(
-  `A portion of the hardy berry makes a villager ill ${pct(HARDY_SICKNESS_CHANCE)} of the time (${ILLNESS_PER_PORTION} points of 100), and so does cooling below warmth ${ILLNESS_WARMTH} (${ILLNESS_PER_CHILL} points). At 100 points an illness costs ${ILLNESS_HEALTH_PER_DAY} health a day, less in proportion below, and no health comes back until it is over. A mild one falls ${ILLNESS_RECOVERY_PER_DAY} points a day, ${ILLNESS_REST_RECOVERY_PER_DAY} while resting. From ${SERIOUS_ILLNESS} points it is serious: it doesn't fall, stays as it is while resting and rises ${SERIOUS_ILLNESS_WORSENS_PER_DAY} a day otherwise. A dose of herbs takes ${HERB_CURE} points or more away at once. The same runs as section 9: as played, against healers who treat nobody.`,
+  `A portion of the hardy berry makes a villager ill ${pct(HARDY_SICKNESS_CHANCE)} of the time (${ILLNESS_PER_PORTION} points of 100), and so does cooling below warmth ${ILLNESS_WARMTH} (${ILLNESS_PER_CHILL} points). At 100 points an illness costs ${ILLNESS_HEALTH_PER_DAY} health a day, less in proportion below, and no health comes back until it is over. A mild one falls ${ILLNESS_RECOVERY_PER_DAY} points a day, ${ILLNESS_REST_RECOVERY_PER_DAY} while resting. From ${SERIOUS_ILLNESS} points it is serious: it doesn't fall, stays as it is while resting and rises ${SERIOUS_ILLNESS_WORSENS_PER_DAY} a day otherwise. A dose of the herb that heals takes ${HERB_CURE} points or more away at once; the others do nothing (section 16). The same runs as section 9: as played, against healers who treat nobody.`,
 );
 out();
 out(
@@ -1188,7 +1241,7 @@ out();
 out('## 13. Finding out the facts of life');
 out();
 out(
-  'Until engine version 25 villagers were simply told some things: at what hunger starving begins and what it costs, how filling grain is, how much a dose of herbs helps, how much wood the campfire burns, how long clouds, storms and cold spells last, that running out of energy costs a day, and that a neighbour deserves a grave. Now they find out: by starving or seeing a neighbour starve to death, eating, giving or taking herbs, watching the sky and the fire, and collapsing. Nothing replaces the wish to bury: burying is worth what it spares the village, once they have learned what an unburied body does. An untried meal, portion of grain or dose of herbs is hoped to work. The same worlds over a year, as played and with all of it told, as before:',
+  'Until engine version 25 villagers were simply told some things: at what hunger starving begins and what it costs, how filling grain is, which herb heals and how much (since engine version 29; until then every herb did), how much wood the campfire burns, how long clouds, storms and cold spells last, that running out of energy costs a day, and that a neighbour deserves a grave. Now they find out: by starving or seeing a neighbour starve to death, eating, giving or taking herbs, watching the sky and the fire, and collapsing. Nothing replaces the wish to bury: burying is worth what it spares the village, once they have learned what an unburied body does. An untried meal, portion of grain or dose of herbs is hoped to work. The same worlds over a year, as played and with all of it told, as before:',
 );
 out();
 out('| End of | Alive, finding out (as played) | Alive, told | Difference, per seed | Seeds better / same / worse |');
@@ -1247,7 +1300,7 @@ const TOPIC_LABELS: Record<FactTopic, string> = {
   starving: 'What starving costs',
   collapse: 'What running out of energy costs',
   illness: 'What an illness costs',
-  herbs: 'What herbs do',
+  herbs: 'Which herb heals',
   bodies: 'What an unburied body does',
   storms: 'What storms do',
   coldSpells: 'What cold spells do',
@@ -1372,6 +1425,59 @@ weighingRuns.forEach((r, i) => {
 out();
 out('</details>');
 out();
+// 16
+out('## 16. Finding the herb that heals');
+out();
+out(
+  `${HERBS.length} herbs grow by the trees and one of them heals, a different one from world to world. A healer who knows none that helps takes ${HERB_DOSES} doses of different ones it knows nothing about and tries them on the ill. Healer, patient and whoever sees it learn what that herb did, and tell others (section 14). 30 days, no interventions.`,
+);
+out();
+type HerbWeather = 'normal' | 'longDry';
+const herbMean = (key: HerbWeather, way: HerbVariant, f: (r: HerbRun) => number) =>
+  mean(herbRuns.map((r) => f(r[key][way])));
+const herbMedian = (key: HerbWeather, way: HerbVariant, f: (r: HerbRun) => number | null) => {
+  const xs = herbRuns.map((r) => f(r[key][way]) ?? Infinity).sort((a, b) => a - b);
+  return xs[Math.floor(xs.length / 2)]!;
+};
+for (const [key, label] of [
+  ['normal', 'Normal weather'],
+  ['longDry', "The Long Dry's weather"],
+] as const) {
+  out(
+    `| ${label} | Alive | Died of sickness | First dose / first that helped (median day) | Never found | Doses, of them useless | Healers who know on day ${HERB_DAYS.join(' / ')} | Against as played, per seed |`,
+  );
+  out('|---|---|---|---|---|---|---|---|');
+  for (const [way, name] of HERB_VARIANTS) {
+    const d = herbRuns.map((r) => r[key][way].alive - r[key].played.alive);
+    const n = (f: (x: number) => boolean) => d.filter(f).length;
+    out(
+      `| ${name} | ${meanSd(
+        herbRuns.map((r) => r[key][way].alive),
+        (x) => x.toFixed(1),
+      )} | ${herbMean(key, way, (r) => r.sickness).toFixed(1)} | ${herbMedian(key, way, (r) => r.first).toFixed(1)} / ${herbMedian(key, way, (r) => r.found).toFixed(1)} | ${herbRuns.filter((r) => r[key][way].found === null).length} of ${SEEDS.length} | ${herbMean(key, way, (r) => r.doses).toFixed(1)}, ${herbMean(key, way, (r) => r.useless).toFixed(1)} | ${HERB_DAYS.map((_, i) => pct(herbMean(key, way, (r) => r.know[i]!))).join(' / ')} | ${way === 'played' ? '–' : `${num(mean(d), 1)} ± ${sd(d).toFixed(1)} (better ${n((x) => x > 0)}, worse ${n((x) => x < 0)})`} |`,
+    );
+  }
+  out();
+}
+const herbYear = yearRuns.map((r) => (r.seasons.alive[3] ?? 0) - (r.toldHerbs.alive[3] ?? 0));
+out(
+  `After a year ${mean(yearRuns.map((r) => r.seasons.alive[3] ?? 0)).toFixed(1)} are alive, against ${mean(yearRuns.map((r) => r.toldHerbs.alive[3] ?? 0)).toFixed(1)} when told which herb heals (${num(mean(herbYear), 1)} ± ${sd(herbYear).toFixed(1)}; better on ${herbYear.filter((x) => x > 0).length}, worse on ${herbYear.filter((x) => x < 0).length} of ${SEEDS.length}).`,
+);
+out();
+out('<details><summary>Every seed: the herb that heals, day found, and alive finding out / told</summary>');
+out();
+out("| Seed | Heals | Found, normal weather | Alive | Found, The Long Dry's weather | Alive |");
+out('|---|---|---|---|---|---|');
+for (const r of herbRuns) {
+  const found = (x: HerbRun) => (x.found === null ? 'never' : `day ${x.found.toFixed(1)}`);
+  const both = (x: Record<HerbVariant, HerbRun>) => `${x.played.alive} / ${x.told.alive}`;
+  out(
+    `| ${r.seed} | ${createWorld(r.seed).herbs.heals} | ${found(r.normal.played)} | ${both(r.normal)} | ${found(r.longDry.played)} | ${both(r.longDry)} |`,
+  );
+}
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -1464,6 +1570,42 @@ const summary = {
     quiet: [0, 3].map((i) => round(mean(yearRuns.map((r) => r.quiet.alive[i] ?? 0)), 1)),
     better: talkDiffs(3).filter((x) => x > 0).length,
     worse: talkDiffs(3).filter((x) => x < 0).length,
+  },
+  herbs: {
+    kinds: HERBS.length,
+    /** In normal weather: median day of the first dose that helped, worlds where none did, and useless doses a world. */
+    foundDay: round(
+      herbMedian('normal', 'played', (r) => r.found),
+      1,
+    ),
+    never: herbRuns.filter((r) => r.normal.played.found === null).length,
+    useless: round(
+      herbMean('normal', 'played', (r) => r.useless),
+      1,
+    ),
+    /** Healers who know which herb heals on this day, telling each other and not. */
+    day: HERB_DAYS[1],
+    know: (['played', 'quiet'] as const).map((way) =>
+      round(
+        herbMean('normal', way, (r) => r.know[1]!),
+        3,
+      ),
+    ),
+    /** Alive after 30 days and after a year, finding out and told. */
+    alive: [
+      round(
+        herbMean('normal', 'played', (r) => r.alive),
+        1,
+      ),
+      round(mean(yearRuns.map((r) => r.seasons.alive[3] ?? 0)), 1),
+    ],
+    told: [
+      round(
+        herbMean('normal', 'told', (r) => r.alive),
+        1,
+      ),
+      round(mean(yearRuns.map((r) => r.toldHerbs.alive[3] ?? 0)), 1),
+    ],
   },
   weighing: {
     /** Alive with weighing and without, and on how many seeds it did better or worse. */

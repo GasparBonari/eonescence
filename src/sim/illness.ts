@@ -3,7 +3,8 @@
  * dangerous cold make a villager ill. An illness has a level (0–100) and
  * lasts: while ill it loses health in proportion to the level and recovers
  * none. A mild illness falls slowly while it is up and about, faster while it
- * rests, and at once when a healer gives it herbs. A serious one
+ * rests, and at once when a healer gives it the herb that heals, which
+ * villagers have to find out (herbsToGive). A serious one
  * (SERIOUS_ILLNESS) doesn't fall without herbs: rest only keeps it from
  * getting worse. The living don't pass it on; a body left unburied makes people
  * near it ill (burial.ts).
@@ -12,7 +13,7 @@
  * from their own illnesses and from neighbours they see get over theirs or die
  * of them.
  */
-import { learnFromHerbs, learnFromIllness, observe } from './activity';
+import { dosesToGive, learnFromHerbs, learnFromIllness, observe } from './activity';
 import {
   ILLNESS_HEALTH_PER_DAY,
   ILLNESS_RECOVERY_PER_DAY,
@@ -23,7 +24,7 @@ import {
   TICKS_PER_DAY,
 } from './constants';
 import { herbCure, practise } from './skills';
-import type { IllnessCause, Villager, VillagerEvent, World } from './types';
+import type { HerbKind, IllnessCause, Villager, VillagerEvent, World } from './types';
 
 function record(v: Villager, event: VillagerEvent): void {
   v.events.push(event);
@@ -81,19 +82,31 @@ function lower(world: World, v: Villager, points: number): void {
   v.sick = null;
 }
 
-/** A healer gives one dose of its herbs to a sick villager, or takes it itself. */
+/** What a healer carries now: these doses of herbs, or nothing. */
+export function holdHerbs(healer: Villager, herbs: HerbKind[]): void {
+  healer.herbs = herbs;
+  healer.carrying = herbs.length > 0 ? 'herbs' : null;
+  healer.carryCount = herbs.length;
+}
+
+/** A healer gives one dose of its herbs to a sick villager, or takes it itself. Only one kind of herb does anything. */
 export function giveHerbs(world: World, healer: Villager, patient: Villager): void {
-  if (healer.carrying !== 'herbs' || !patient.sick) return;
-  healer.carryCount -= 1;
-  if (healer.carryCount <= 0) {
-    healer.carrying = null;
-    healer.carryCount = 0;
+  const [herb, ...rest] = dosesToGive(world, healer);
+  if (!herb || !patient.sick) return;
+  const heals = herb === world.herbs.heals;
+  const points = heals ? Math.min(patient.sick.level, herbCure(healer)) : 0;
+  world.herbs.doses[herb] += 1;
+  if (heals) {
+    // Giving what does nothing teaches it no skill.
+    practise(world, healer, 'healing');
+    world.herbs.found ??= { by: healer.id, tick: world.tick };
   }
-  const points = Math.min(patient.sick.level, herbCure(healer));
-  practise(world, healer, 'healing');
-  world.illness.doses += 1;
-  if (patient.id !== healer.id) record(healer, { tick: world.tick, kind: 'gaveHerbs', patientId: patient.id });
-  record(patient, { tick: world.tick, kind: 'tookHerbs', healerId: healer.id });
-  learnFromHerbs(world, healer, patient, points);
-  lower(world, patient, points);
+  const dose = { tick: world.tick, herb, points };
+  if (patient.id !== healer.id) record(healer, { ...dose, kind: 'gaveHerbs', patientId: patient.id });
+  record(patient, { ...dose, kind: 'tookHerbs', healerId: healer.id });
+  learnFromHerbs(world, healer, patient, herb, points);
+  // It throws away what it now knows to be no use, or less use than another.
+  holdHerbs(healer, rest);
+  holdHerbs(healer, dosesToGive(world, healer));
+  if (points > 0) lower(world, patient, points);
 }

@@ -1,5 +1,6 @@
 /** Typed messages between the main thread and the simulation worker. */
 import type {
+  HerbKind,
   Illness,
   Skills,
   VillagerRole,
@@ -128,11 +129,14 @@ export interface VillagerDetail {
   /** For the dead: how, where and when, and what has become of the body. */
   death: (Death & { state: BodyState }) | null;
   /** What it has done for others that is on record: cottages it brought logs to, now built, and neighbours it buried. */
-  deeds: { cottages: number; burials: number };
+  /** What it did for others. herb: the herb that heals, if it was the first to give it. */
+  deeds: { cottages: number; burials: number; herb: HerbKind | null };
   /** Times it told a neighbour something new, and who still goes by what it found out. */
   telling: { times: number; people: number; topics: Topic[] };
   carrying: Carried | null;
   carryCount: number;
+  /** The doses of herbs it carries. */
+  herbs: HerbKind[];
   /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
   known: BerryColour[];
   learning: {

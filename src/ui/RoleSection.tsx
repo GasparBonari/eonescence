@@ -1,6 +1,6 @@
 import { ACTIVITIES, SKILL_BONUS } from '../sim';
 import type { VillagerDetail, VillagerInfo } from '../worker/protocol';
-import { ROLE_JOBS, ROLE_NAMES, ROLE_TRAITS } from './describe';
+import { herbChoiceText, ROLE_JOBS, ROLE_NAMES, ROLE_TRAITS } from './describe';
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -29,7 +29,7 @@ export function RoleSection({ info, detail }: { info: VillagerInfo; detail: Vill
         <li>
           {role === 'builder' && `Delivered ${count(skills.building.loads, 'load', 'loads')} of wood.`}
           {role === 'farmer' && `Delivered ${count(skills.farming.loads, 'load', 'loads')} of grain.`}
-          {role === 'healer' && `Gave herbs to the sick ${count(skills.healing.loads, 'time', 'times')}.`}
+          {role === 'healer' && `Made the sick better with herbs ${count(skills.healing.loads, 'time', 'times')}.`}
           {role === 'forager' &&
             `Passed on news about food ${count(news.told, 'time', 'times')}; ${news.helped} of them reached a neighbour heading for an empty bush or knowing of no food.`}
         </li>
@@ -37,6 +37,7 @@ export function RoleSection({ info, detail }: { info: VillagerInfo; detail: Vill
           Time so far: {share(work.time)} on its work, {share(timeSpent.eat)} seeking food,{' '}
           {share(timeSpent.rest + timeSpent.shelter)} resting or sheltering.
         </li>
+        {role === 'healer' && <li data-testid="healer-herb">{herbChoiceText(detail.mind.beliefs)}</li>}
         {work.level > 0 && (
           <li>
             {role === 'healer'

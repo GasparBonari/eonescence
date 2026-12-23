@@ -15,15 +15,17 @@ import {
   SKILL_BONUS,
   TICKS_PER_DAY,
 } from './constants';
-import { catchIllness, giveHerbs, updateIllness } from './illness';
+import { catchIllness, giveHerbs, holdHerbs, updateIllness } from './illness';
 import { step } from './step';
-import type { Fact, Villager, World } from './types';
+import { HERBS, type Fact, type HerbKind, type Villager, type World } from './types';
 import { startWork } from './villager';
 import { updateWarmth } from './weather';
 import { createWorld } from './world';
 
 /** The same cost a point, however bad the illness. */
 const costs = (f: Fact) => Array.from({ length: ILLNESS_BANDS }, () => ({ ...f }));
+
+const dosesGiven = (world: World) => HERBS.reduce((sum, h) => sum + world.herbs.doses[h], 0);
 
 /** As ill as can be and still get well without herbs. */
 const MILD = SERIOUS_ILLNESS - 1;
@@ -151,8 +153,7 @@ describe('a serious illness', () => {
   it('kills in the end without herbs, and fades away once they have made it mild', () => {
     const { world, patient, healer } = pair();
     catchIllness(world, patient, SERIOUS_ILLNESS + 10, 'food');
-    healer.carrying = 'herbs';
-    healer.carryCount = 1;
+    holdHerbs(healer, [world.herbs.heals]);
     const other = structuredClone({ world, id: patient.id });
     giveHerbs(world, healer, patient);
     run(world, patient, 5 * TICKS_PER_DAY, true);
@@ -202,6 +203,7 @@ describe('healers', () => {
     world.sky.nextEventTick = Infinity;
     catchIllness(world, patient, 60, 'food');
     healer.mind.beliefs.illnessCost = costs({ mean: 0.5, count: 5 });
+    healer.mind.beliefs.herbRelief[world.herbs.heals] = { mean: HERB_CURE, count: 1 };
     healer.mind.current = 'heal';
     healer.mind.lastChoice = { tick: 0, values: {}, chosen: 'heal', reason: 'learned' };
     startWork(world, healer, 'heal');
@@ -214,14 +216,13 @@ describe('healers', () => {
     expect(treated).toBe(true);
     expect(healer.events.some((e) => e.kind === 'gaveHerbs' && e.patientId === patient.id)).toBe(true);
     expect(healer.skills.healing.loads).toBeGreaterThan(0);
-    expect(world.illness.doses).toBeGreaterThan(0);
+    expect(dosesGiven(world)).toBeGreaterThan(0);
   });
 
   it('one dose takes HERB_CURE points away, more with practice, and is used up', () => {
     const { world, healer, patient } = pair();
     catchIllness(world, patient, 100, 'food');
-    healer.carrying = 'herbs';
-    healer.carryCount = HERB_DOSES;
+    holdHerbs(healer, new Array<HerbKind>(HERB_DOSES).fill(world.herbs.heals));
     giveHerbs(world, healer, patient);
     expect(patient.sick?.level).toBeCloseTo(100 - HERB_CURE);
     expect(healer.carryCount).toBe(HERB_DOSES - 1);
@@ -232,7 +233,7 @@ describe('healers', () => {
     giveHerbs(world, healer, patient);
     expect(healer.carrying).toBeNull();
     giveHerbs(world, healer, patient);
-    expect(world.illness.doses).toBe(HERB_DOSES);
+    expect(dosesGiven(world)).toBe(HERB_DOSES);
   });
 
   it('have work only when someone is ill enough that no other healer is going to', () => {
@@ -252,8 +253,7 @@ describe('healers', () => {
   it('with herbs in hand, see it through before thinking again', () => {
     const { world, healer, patient } = pair();
     catchIllness(world, patient, 60, 'food');
-    healer.carrying = 'herbs';
-    healer.carryCount = 1;
+    holdHerbs(healer, [world.herbs.heals]);
     healer.mind.current = 'heal';
     healer.mind.lastChoice = { tick: world.tick - 2 * TICKS_PER_DAY, values: {}, chosen: 'heal', reason: 'learned' };
     healer.task = { kind: 'treat', patientId: patient.id, destination: 0 };
@@ -263,7 +263,7 @@ describe('healers', () => {
   it('do nothing for the sick only in a headless comparison', () => {
     const world = createWorld('riverbend', { healing: false });
     for (let t = 0; t < 12 * TICKS_PER_DAY; t++) step(world);
-    expect(world.illness.doses).toBe(0);
+    expect(dosesGiven(world)).toBe(0);
     for (const v of world.villagers) expect(v.timeSpent.heal).toBe(0);
   });
 });

@@ -9,6 +9,7 @@ import {
   FIRE_WOOD_PER_DAY,
   GRAIN_HUNGER_RELIEF,
   HERB_CURE,
+  HERBS,
   ILLNESS_BANDS,
   STARVATION_HEALTH_PER_DAY,
   STARVING_HUNGER,
@@ -20,7 +21,7 @@ import {
   type World,
 } from '.';
 import { chooseActivity, planFor } from './activity';
-import { giveHerbs } from './illness';
+import { giveHerbs, holdHerbs } from './illness';
 import { die, updateNeeds } from './villager';
 import { startStorm } from './weather';
 
@@ -52,7 +53,14 @@ describe('facts of life are found out, not told', () => {
     expect(world.told).toEqual([]);
     for (const { mind } of world.villagers) {
       const b = mind.beliefs;
-      const unknown = [b.starvingAt, b.starvingPerDay, b.grainRelief, b.herbRelief, b.firewoodPerDay, b.collapseTicks];
+      const unknown = [
+        b.starvingAt,
+        b.starvingPerDay,
+        b.grainRelief,
+        ...Object.values(b.herbRelief),
+        b.firewoodPerDay,
+        b.collapseTicks,
+      ];
       for (const f of [...unknown, ...Object.values(b.skyTicks)]) expect(f.count).toBe(0);
     }
   });
@@ -86,13 +94,19 @@ describe('facts of life are found out, not told', () => {
   it('a dose of herbs teaches the healer, the patient and whoever watches what herbs do', () => {
     const world = quietWorld([], 3);
     const [healer, patient] = world.villagers as [World['villagers'][0], World['villagers'][0]];
-    healer.carrying = 'herbs';
-    healer.carryCount = 1;
+    const { heals } = world.herbs;
+    const other = HERBS.find((h) => h !== heals)!;
+    holdHerbs(healer, [other, heals]);
     patient.sick = { level: 80, worst: 80, healthLost: 0, since: 0, cause: 'cold' };
     giveHerbs(world, healer, patient);
-    for (const id of [0, 1, 2]) expect(facts(world, id).herbRelief.mean).toBeCloseTo(HERB_CURE, 6);
-    expect(facts(world, 2).herbRelief.count).toBeLessThan(facts(world, 0).herbRelief.count);
-    expect(facts(world, 3).herbRelief.count).toBe(0);
+    giveHerbs(world, healer, patient);
+    for (const id of [0, 1, 2]) {
+      expect(facts(world, id).herbRelief[heals].mean).toBeCloseTo(HERB_CURE, 6);
+      expect(facts(world, id).herbRelief[other].mean).toBe(0);
+      expect(facts(world, id).herbRelief[other].count).toBeGreaterThan(0);
+    }
+    expect(facts(world, 2).herbRelief[heals].count).toBeLessThan(facts(world, 0).herbRelief[heals].count);
+    expect(facts(world, 3).herbRelief[heals].count).toBe(0);
   });
 
   it('a healer hopes untried herbs cure an illness outright, and believes its experience afterwards', () => {
@@ -102,9 +116,10 @@ describe('facts of life are found out, not told', () => {
     patient.sick = { level: 80, worst: 80, healthLost: 0, since: 0, cause: 'cold' };
     healer.mind.beliefs.illnessCost = costs({ mean: 1, count: 5 });
     const hoped = planFor(world, healer, 'heal').later;
-    healer.mind.beliefs.herbRelief = { mean: HERB_CURE, count: 1 };
+    const { herbRelief } = healer.mind.beliefs;
+    herbRelief[world.herbs.heals] = { mean: HERB_CURE, count: 1 };
     expect(planFor(world, healer, 'heal').later).toBeCloseTo((hoped * HERB_CURE) / 80, 6);
-    healer.mind.beliefs.herbRelief = { mean: 0, count: 1 };
+    for (const herb of HERBS) herbRelief[herb] = { mean: 0, count: 1 };
     expect(planFor(world, healer, 'heal').later).toBe(0);
   });
 
