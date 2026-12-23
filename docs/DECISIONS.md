@@ -2,6 +2,26 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-23 · A planned village (engine version 24, no change to the brief)
+
+The user asked for better places for the fields, the mill and the rest, towards the references in ART_DIRECTION.md. Over 200 worlds the mill stood 21 cells from the wheat, no path led to the fields in nearly every world, cottages were scattered at random, and a fifth of the path cells touched only at a corner.
+
+| Decision                                                                                                        | Reason                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The village follows a **fixed plan** round two crossing ways; the seed varies the details.                      | Random spots made ragged paths. In 3,000 worlds nothing overlaps and every door is on a street.                                                                                                                        |
+| **One farm** south of the village: two fields either side of a lane, the **granary** between it and the square. | The way from field to granary goes from 9 steps to 3.                                                                                                                                                                  |
+| The **mill** stands between the wheat and the river.                                                            | As in the reference. At the farm's west end it was hidden behind the world card.                                                                                                                                       |
+| Cottages stand **along three streets**, tents round the **campfire's square**.                                  | The camp opens into a village green as tents are taken down.                                                                                                                                                           |
+| Diagonal steps in a path tread the corner too, and the road past the bridge is straight.                        | No more zigzags.                                                                                                                                                                                                       |
+| **Engine version 24, but a sandbox saved by 23 still loads.**                                                   | The rules are the same and a save holds its own map. A challenge from 23 doesn't load: its share link would replay on another map. Share links from 23 say they come from another version, as after any engine change. |
+| No rule or tuning value was changed.                                                                            | The challenges still meet the brief's pattern.                                                                                                                                                                         |
+
+**What it did to the results** (report worlds, engine 23 → 24): alive after 30 days 45.4 → 46.0, after a year 32.5 → 37.6. The campfire helps in 20 of 20 worlds instead of 13. The granary is built later (day 8.8 → 10.6; over 100 other worlds 10.9 → 11.5), because trees are a cell or two further, and more grain is brought in (67 → 78 in 40 days). Learners build fewer cottages in 30 days (1.7 → 1.1).
+
+**Challenges, wins for doing nothing / random play / the plan.** The Long Dry over 200 worlds: 6 / 140 / 175 → 17 / 151 / 174. The Long Winter over 60: 0 / 13 / 30 → 0 / 31 / 41, so it is easier, for random play most of all. Reports (20 worlds): The Long Dry 2 / 16 / 17, The Long Winter 0 / 12 / 14.
+
+**Also fixed:** a tent's dark door flap stayed on the grass after the tent was taken down.
+
 ## 2026-12-23 · A better-looking river (no change to the brief or the engine)
 
 The user's request, towards the reference in ART_DIRECTION.md. Only the drawing changed: river cells, paths and results are the same.

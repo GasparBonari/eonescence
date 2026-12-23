@@ -144,6 +144,8 @@ describe('learning', () => {
   it('forgets an unreachable site and records the trip as failed', () => {
     const { world, v } = soloWorld();
     const violet = firstOf(world, 'violet');
+    // The only bush there is, or it might see another on the way.
+    for (const p of world.patches) p.active = p === violet;
     // Wall the patch in with rocks.
     for (let di = -1; di <= 1; di++)
       for (let dj = -1; dj <= 1; dj++) {

@@ -103,14 +103,14 @@ describe('wood and the granary', () => {
     builtAndStocked(world, 0);
     // A drought stops the fields growing, so every portion taken can be counted.
     applyCommand(world, { type: 'setWeather', weather: 'drought' });
-    stepDays(world, 1);
+    for (let t = 0; t < 14 * TICKS_PER_DAY && world.granary.stored === 0; t++) step(world);
+    expect(world.granary.stored).toBeGreaterThan(0);
     const carriers = world.villagers.filter((v) => v.carrying === 'grain');
     for (const v of carriers) {
       expect(v.carryCount).toBeGreaterThanOrEqual(1);
       expect(v.carryCount).toBeLessThanOrEqual(loadOf(v.traits.strength, 'grain'));
     }
     const harvested = world.fields.length * FIELD_CAPACITY - world.fields.reduce((s, f) => s + f.grain, 0);
-    expect(harvested).toBeGreaterThan(0);
     const carried = carriers.reduce((s, v) => s + v.carryCount, 0);
     expect(world.granary.stored + carried).toBe(harvested);
   });

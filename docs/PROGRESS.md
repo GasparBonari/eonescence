@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 36: a planned village ✅
+
+**Done** (details in DECISIONS.md; engine version 24, no change to the brief)
+
+- New worlds have a square round the campfire, cottages along streets, a straight main street to the bridge, and one farm: two fields either side of a lane, the granary close by and the mill between the wheat and the river.
+- A sandbox village saved before this still opens, on its own old map. New world shows the new plan.
+- A tent's door flap no longer stays behind when the tent is taken down.
+
+**Verified**
+
+- `npm run check`: 167 unit tests (3 new: the plan holds in 66 worlds, and which old saves load). Two tests that hung on one world's map no longer do.
+- `npm run test:e2e`: 21 of 22 in the full run. The other expected one of the panel's two wordings for what a value is made of; it now accepts both, and passed 3 of 3 alone.
+- A script over 3,000 worlds: nothing overlaps, every door is on a street and can be reached.
+- `compare`, `elders`, `balance` and `balance:winter` rerun. After a year 37.6 of 50 are alive (32.5 before).
+- Pictures in Chrome of three new worlds, in spring, summer and autumn, and of a village saved by engine 23.
+
+**Known issues / notes**
+
+- The Long Winter got easier, for random play most of all: 12 of 20 worlds (5 before), the plan 14 (12 before).
+- `npm run bench` with the GPU free is still to do.
+
+**Next:** births are set aside for now. Open: a harder Long Winter and Long Dry, making buildings pay off early, a villager's diary.
+
 ## 2026-12-23 · Session 35: a better-looking river ✅
 
 **Done** (details in DECISIONS.md; no change to the brief or the engine)

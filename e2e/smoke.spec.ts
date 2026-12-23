@@ -206,8 +206,10 @@ test("a villager's learned preferences show a real decision and the value it cha
     timeout: 45_000,
   });
   await expect(learned.getByTestId('decision')).toContainText(/Result: .* → /, { timeout: 45_000 });
-  // What the best value is made of, sense by sense, from Mira's own network.
-  await expect(learned.getByTestId('value-parts')).toContainText(/right now: .*from its baseline and other senses/);
+  // What the best value is made of, sense by sense, from Mira's own network; early on, no sense may stand out yet.
+  await expect(learned.getByTestId('value-parts')).toContainText(
+    /right now: .*(from its baseline and other senses|with no sense standing out)/,
+  );
 });
 
 test('a created villager joins with the chosen traits, labelled and selected', async ({ page }) => {

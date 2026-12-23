@@ -83,11 +83,11 @@ export function Tents({ terrain }: { terrain: Terrain }) {
             receiveShadow
           >
             <meshLambertMaterial color={CANVAS} flatShading onBeforeCompile={snowy} />
-          </mesh>
-          {/* The flap: a dark opening on the south face. */}
-          <mesh position={[0, 0.2, 0.505]}>
-            <planeGeometry args={[0.24, 0.4]} />
-            <meshLambertMaterial color={FLAP} />
+            {/* The flap: a dark opening on the south face. Part of the tent, so it sags and goes with it. */}
+            <mesh position={[0, 0.2, 0.505]}>
+              <planeGeometry args={[0.24, 0.4]} />
+              <meshLambertMaterial color={FLAP} />
+            </mesh>
           </mesh>
         </group>
       ))}

@@ -81,10 +81,20 @@ export async function loadWorld(): Promise<LoadResult> {
     return { kind: 'unavailable' };
   }
   if (!record) return { kind: 'none' };
-  if (record.engineVersion !== ENGINE_VERSION || record.world?.engineVersion !== ENGINE_VERSION) {
-    return { kind: 'incompatible', engineVersion: record.engineVersion };
-  }
-  return { kind: 'loaded', world: withChallengeKind(record.world) };
+  const world = savedWorld(record);
+  return world ? { kind: 'loaded', world } : { kind: 'incompatible', engineVersion: record.engineVersion };
+}
+
+/**
+ * The world in a save, or null if this engine can't go on with it. Engine 24
+ * only lays out new worlds differently, and a saved world keeps its own map, so
+ * a sandbox from 23 still loads. A challenge doesn't: its result and share link
+ * are replayed from the seed, which now gives another map.
+ */
+export function savedWorld({ engineVersion, world }: SaveRecord): World | null {
+  if (!world || world.engineVersion !== engineVersion) return null;
+  if (engineVersion === ENGINE_VERSION) return withChallengeKind(world);
+  return engineVersion === 23 && !world.challenge ? { ...world, engineVersion: ENGINE_VERSION } : null;
 }
 
 /** A challenge saved before there were two of them is The Long Dry, with its rain under older names. */

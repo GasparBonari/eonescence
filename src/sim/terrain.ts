@@ -10,26 +10,63 @@ function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
 }
 
+/** Where a building's footprint starts, in cells east and south of the plaza. Doors open south, onto a street. */
+type Site = readonly [east: number, south: number];
+
 /**
- * Generates Riverbend's layout: a river winding north–south east of the
- * village, one bridge, fenced fields, a mill, the settlers' tents around the
- * plaza, plots for cottages and the granary, paths, woods and rocks.
- * The composition is fixed; the seed varies the details.
+ * The village's plan, in cells from the plaza, where its two main ways cross:
+ * the main street, east to the bridge, and the lane, from the cottages in the
+ * north past the granary to the farm in the south.
+ */
+const BACK_STREET = -7;
+const FARM_ROAD = 7;
+const FIRE: Site = [-2, -2];
+/** Trodden ground this far round the campfire: the village square. */
+const SQUARE_RADIUS = 2.3;
+const GRANARY: Site = [2, 2];
+const MILL: Site = [9, FARM_ROAD - 2];
+/** The two fields lie south of the farm road, either side of the lane. */
+const FIELDS: readonly Site[] = [
+  [-6, FARM_ROAD + 1],
+  [1, FARM_ROAD + 1],
+];
+const FIELD_WIDTH = 6;
+const FIELD_DEPTH = 4;
+/** One more than PLOT_COUNT, so worlds differ in which stays empty. */
+const COTTAGE_SITES: readonly Site[] = [
+  ...[-9, -5, -1, 3, 7].map((east): Site => [east, BACK_STREET - 2]),
+  ...[-9, 5, 9].map((east): Site => [east, -2]),
+  ...[-9, -5, 5].map((east): Site => [east, FARM_ROAD - 2]),
+];
+/** The plan's reach: columns east of the plaza, and rows north and south of it. */
+const REACH = { east: 14, north: 10, south: 13 };
+
+/**
+ * Generates Riverbend's layout: a river winding north–south, one bridge, and
+ * west of it the village: a square round the campfire, the settlers' tents,
+ * plots for cottages along the streets, the granary's plot, and a farm of two
+ * fenced fields with the mill between them and the river. Then woods and rocks.
+ * The plan is fixed; the seed varies the details.
  */
 export function generateTerrain(rng: RngState): Terrain {
   const cells = new Uint8Array(GRID_SIZE * GRID_SIZE); // all grass
   const riverCentre = carveRiver(cells, rng);
   const bridge = buildBridge(cells, riverCentre, rng);
-  const plaza = cellIndex(13 + nextInt(rng, 3), 22 + nextInt(rng, 5));
-  const fields = placeFields(cells, rng);
-  const mill = placeMill(cells, rng);
-  const plots = placePlots(cells, plaza, rng);
-  const granary = placeGranary(cells, plaza);
-  const tents = pitchTents(cells, plaza);
-  layPaths(cells, plaza, mill, [...plots, granary], bridge);
+  const plaza = choosePlaza(riverCentre, bridge, rng);
+  const at = ([east, south]: Site): number => cellIndex(cellI(plaza) + east, cellJ(plaza) + south);
+  const fields = FIELDS.map((site) => ({ cell: at(site), width: FIELD_WIDTH, depth: FIELD_DEPTH }));
+  for (const f of fields) fillRect(cells, cellI(f.cell), cellJ(f.cell), f.width, f.depth, Cell.Field);
+  const mill = build(cells, at(MILL));
+  const granary = build(cells, at(GRANARY));
+  const plots = chooseSites(rng)
+    .map((site) => build(cells, at(site)))
+    // Nearest the plaza first: the order they are built in.
+    .sort((a, b) => cellDistance(a.door, plaza) - cellDistance(b.door, plaza) || a.cell - b.cell);
+  const campfire = at(FIRE);
+  layStreets(cells, plaza, [mill, granary, ...plots], campfire, bridge);
+  const tents = pitchTents(cells, campfire);
   const clusters = plantTrees(cells, plaza, bridge, rng);
   placeRocks(cells, rng);
-  const campfire = placeCampfire(cells, plaza, [mill, granary, ...plots, ...tents]);
   const regions = assignRegions(cells, riverCentre, plaza, mill, bridge, clusters);
   const reachable = reachableFrom(cells, plaza);
   return {
@@ -48,52 +85,28 @@ export function generateTerrain(rng: RngState): Terrain {
 }
 
 /**
- * The granary's plot: the clear 2×2 footprint nearest the plaza, with its door
- * row and a one-cell gap all round. No random draws, so the rest of the layout
- * keeps its streams.
+ * The plaza: near the bridge's row, and as far east as the plan fits beside the
+ * river, but never so far that the village leaves the middle of the map.
  */
-function placeGranary(cells: Uint8Array, plaza: number): Building {
-  let best: Building | null = null;
-  let bestDistance = Infinity;
-  const pi = cellI(plaza);
-  const pj = cellJ(plaza);
-  for (let j = pj - 8; j <= pj + 8; j++) {
-    for (let i = pi - 8; i <= pi + 8; i++) {
-      if (!inBounds(i, j) || !rectIsClear(cells, i, j, 2, 3, 1)) continue;
-      const distance = cellDistance(cellIndex(i + 1, j + 1), plaza);
-      if (distance < 3 || distance >= bestDistance) continue;
-      best = { cell: cellIndex(i, j), door: cellIndex(i, j + 2) };
-      bestDistance = distance;
-    }
-  }
-  if (!best) throw new Error('No room for the granary');
-  fillRect(cells, cellI(best.cell), cellJ(best.cell), 2, 2, Cell.Building);
-  return best;
+function choosePlaza(riverCentre: number[], bridge: number[], rng: RngState): number {
+  const j = cellJ(bridge[0] ?? 0) + nextInt(rng, 3) - 1;
+  const nearest = Math.min(...riverCentre.slice(j - REACH.north, j + REACH.south + 1));
+  return cellIndex(Math.min(18, nearest - 1 - REACH.east), j);
 }
 
-/**
- * The campfire: the cell nearest the plaza, but not on it, that can be walked
- * round on every side, so it never blocks a way. No random draws.
- */
-function placeCampfire(cells: Uint8Array, plaza: number, doors: readonly { door: number }[]): number {
-  const pi = cellI(plaza);
-  const pj = cellJ(plaza);
-  let best = -1;
-  for (let j = pj - 6; j <= pj + 6; j++) {
-    for (let i = pi - 6; i <= pi + 6; i++) {
-      if (!inBounds(i - 1, j - 1) || !inBounds(i + 1, j + 1)) continue;
-      const c = cellIndex(i, j);
-      if (c === plaza || doors.some((d) => d.door === c)) continue;
-      if (best >= 0 && cellDistance(c, plaza) >= cellDistance(best, plaza)) continue;
-      let clear = true;
-      for (let dj = -1; dj <= 1; dj++)
-        for (let di = -1; di <= 1; di++) clear &&= isWalkableType(cells[cellIndex(i + di, j + dj)] ?? Cell.Water);
-      if (clear) best = c;
-    }
-  }
-  if (best < 0) throw new Error('No room for the campfire');
-  cells[best] = Cell.Building;
-  return best;
+/** Marks a 2×2 building with its door cell south of its left half. */
+function build(cells: Uint8Array, cell: number): Building {
+  const i = cellI(cell);
+  const j = cellJ(cell);
+  fillRect(cells, i, j, 2, 2, Cell.Building);
+  return { cell, door: cellIndex(i, j + 2) };
+}
+
+/** PLOT_COUNT of the cottage sites, each up to a cell along its street from where the plan has it. */
+function chooseSites(rng: RngState): Site[] {
+  const sites = COTTAGE_SITES.slice();
+  while (sites.length > PLOT_COUNT) sites.splice(nextInt(rng, sites.length), 1);
+  return sites.map(([east, south]) => [east + nextInt(rng, 2), south]);
 }
 
 /** Where to sit by the fire: reachable cells close round it. */
@@ -168,94 +181,69 @@ function fillRect(cells: Uint8Array, i0: number, j0: number, w: number, d: numbe
   for (let j = j0; j < j0 + d; j++) for (let i = i0; i < i0 + w; i++) cells[cellIndex(i, j)] = type;
 }
 
-function placeFields(cells: Uint8Array, rng: RngState): { cell: number; width: number; depth: number }[] {
-  const i0 = 4 + nextInt(rng, 3);
-  const j0 = 32 + nextInt(rng, 3);
-  const fields = [
-    { i: i0, j: j0, w: 6, d: 4 },
-    { i: i0 + 8, j: j0 - 1 + nextInt(rng, 3), w: 6, d: 4 },
-  ];
-  for (const f of fields) fillRect(cells, f.i, f.j, f.w, f.d, Cell.Field);
-  return fields.map((f) => ({ cell: cellIndex(f.i, f.j), width: f.w, depth: f.d }));
-}
-
-function placeMill(cells: Uint8Array, rng: RngState): Building {
-  const i = 6 + nextInt(rng, 4);
-  const j = 7 + nextInt(rng, 4);
-  fillRect(cells, i, j, 2, 2, Cell.Building);
-  return { cell: cellIndex(i, j), door: cellIndex(i, j + 2) };
-}
-
-/** Is every cell in the rectangle, grown by `margin`, plain grass? */
-function rectIsClear(cells: Uint8Array, i0: number, j0: number, w: number, d: number, margin: number): boolean {
-  for (let j = j0 - margin; j < j0 + d + margin; j++) {
-    for (let i = i0 - margin; i < i0 + w + margin; i++) {
-      if (!inBounds(i, j) || cells[cellIndex(i, j)] !== Cell.Grass) return false;
-    }
-  }
-  return true;
-}
-
-/** Cottage plots: 2×2 footprints 4–10 cells from the plaza. */
-function placePlots(cells: Uint8Array, plaza: number, rng: RngState): Building[] {
-  const pi = cellI(plaza);
-  const pj = cellJ(plaza);
-  const cottages: Building[] = [];
-  for (let attempt = 0; attempt < 600 && cottages.length < PLOT_COUNT; attempt++) {
-    const i = pi + nextInt(rng, 21) - 10;
-    const j = pj + nextInt(rng, 21) - 10;
-    const distance = cellDistance(cellIndex(i + 1, j + 1), plaza);
-    if (distance < 4 || distance > 10) continue;
-    // 2×2 footprint plus its door row, with a one-cell gap all round.
-    if (!rectIsClear(cells, i, j, 2, 3, 1)) continue;
-    fillRect(cells, i, j, 2, 2, Cell.Building);
-    cottages.push({ cell: cellIndex(i, j), door: cellIndex(i, j + 2) });
-  }
-  // Nearest the plaza first.
-  return cottages.sort((a, b) => cellDistance(a.door, plaza) - cellDistance(b.door, plaza) || a.cell - b.cell);
-}
-
 /**
- * The camp: TENT_COUNT one-cell pitches nearest the plaza (but not on it),
- * each with its flap cell in front and clear grass all round, so paths pass
- * between them. No random draws.
+ * The camp: TENT_COUNT one-cell pitches nearest the campfire, each with its
+ * flap cell in front and open ground all round, so people pass between them.
+ * No random draws.
  */
-function pitchTents(cells: Uint8Array, plaza: number): Pitch[] {
-  const pi = cellI(plaza);
-  const pj = cellJ(plaza);
+function pitchTents(cells: Uint8Array, campfire: number): Pitch[] {
   const candidates: number[] = [];
-  for (let j = pj - 9; j <= pj + 9; j++) {
-    for (let i = pi - 9; i <= pi + 9; i++) {
-      if (inBounds(i, j) && cellDistance(cellIndex(i, j), plaza) >= 2) candidates.push(cellIndex(i, j));
-    }
-  }
-  candidates.sort((a, b) => cellDistance(a, plaza) - cellDistance(b, plaza) || a - b);
+  for (let c = 0; c < cells.length; c++) if (cellDistance(c, campfire) <= 12) candidates.push(c);
+  candidates.sort((a, b) => cellDistance(a, campfire) - cellDistance(b, campfire) || a - b);
   const tents: Pitch[] = [];
   for (const c of candidates) {
     if (tents.length >= TENT_COUNT) break;
-    const i = cellI(c);
-    const j = cellJ(c);
-    if (!rectIsClear(cells, i, j, 1, 2, 1)) continue;
+    if (!canPitch(cells, cellI(c), cellJ(c))) continue;
+    const door = cellIndex(cellI(c), cellJ(c) + 1);
     cells[c] = Cell.Building;
-    tents.push({ cell: c, door: cellIndex(i, j + 1) });
+    tents.push({ cell: c, door });
   }
   if (tents.length < TENT_COUNT) throw new Error('No room for the camp');
   return tents;
 }
 
-function markPath(cells: Uint8Array, route: number[] | null): void {
-  for (const c of route ?? []) if (cells[c] === Cell.Grass) cells[c] = Cell.Path;
+/** Grass for the tent and its flap cell, and grass or paths round them. */
+function canPitch(cells: Uint8Array, i: number, j: number): boolean {
+  for (let dj = -1; dj <= 2; dj++) {
+    for (let di = -1; di <= 1; di++) {
+      if (!inBounds(i + di, j + dj)) return false;
+      const type = cells[cellIndex(i + di, j + dj)] ?? Cell.Water;
+      const own = di === 0 && (dj === 0 || dj === 1);
+      if (own ? type !== Cell.Grass : !isWalkableType(type)) return false;
+    }
+  }
+  return true;
 }
 
-function layPaths(cells: Uint8Array, plaza: number, mill: Building, cottages: Building[], bridge: number[]): void {
-  const westEnd = bridge[0] ?? plaza;
+/** Treads a route into the grass. Where it steps diagonally the corner is trodden too, so paths never touch only at a corner. */
+function markPath(cells: Uint8Array, route: number[] | null): void {
+  let last = -1;
+  for (const c of route ?? []) {
+    const corner = last >= 0 ? cellIndex(cellI(c), cellJ(last)) : c;
+    for (const cell of [corner, c]) if (cells[cell] === Cell.Grass) cells[cell] = Cell.Path;
+    last = c;
+  }
+}
+
+/** A straight street between two cells of a row or a column. */
+function street(cells: Uint8Array, from: number, to: number): void {
+  const route: number[] = [];
+  const across = cellJ(from) === cellJ(to) ? 1 : GRID_SIZE;
+  for (let c = Math.min(from, to); c <= Math.max(from, to); c += across) route.push(c);
+  markPath(cells, route);
+}
+
+/** The square, the lane, the three streets along the doors, and the road over the bridge. */
+function layStreets(cells: Uint8Array, plaza: number, buildings: Building[], campfire: number, bridge: number[]): void {
+  const row = (south: number) => plaza + south * GRID_SIZE;
+  cells[campfire] = Cell.Building;
+  for (let c = 0; c < cells.length; c++) if (cellDistance(c, campfire) <= SQUARE_RADIUS) markPath(cells, [c]);
+  street(cells, row(BACK_STREET), row(FARM_ROAD + FIELD_DEPTH + 1));
+  // Each door joins the lane along its own row.
+  for (const { door } of buildings) street(cells, door, row(cellJ(door) - cellJ(plaza)));
   const eastEnd = bridge[bridge.length - 1] ?? plaza;
-  if (cells[plaza] === Cell.Grass) cells[plaza] = Cell.Path;
-  markPath(cells, findPath(cells, plaza, westEnd));
-  markPath(cells, findPath(cells, plaza, mill.door));
-  const eastTarget = cellIndex(LAST - 4, cellJ(eastEnd) - 3);
-  markPath(cells, findPath(cells, eastEnd, eastTarget));
-  for (const cottage of cottages) markPath(cells, findPath(cells, plaza, cottage.door));
+  markPath(cells, findPath(cells, plaza, bridge[0] ?? plaza));
+  street(cells, eastEnd, cellIndex(LAST - 4, cellJ(eastEnd)));
 }
 
 interface Cluster {
