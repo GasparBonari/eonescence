@@ -8,17 +8,20 @@ import {
   DataTexture,
   FloatType,
   LoopRepeat,
+  Matrix4,
   MeshDepthMaterial,
   MeshLambertMaterial,
   type MeshStandardMaterial,
   RGBADepthPacking,
   RGBAFormat,
   Vector3,
-  type AnimationClip,
+  type Bone,
+  type Object3D,
   type SkinnedMesh,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { goLimp, GRIPS, hold, type Grip } from './carrying';
 import { TROUSERS } from './palette';
 
 /**
@@ -46,7 +49,7 @@ const PART_OF: Record<string, PartName> = {
 /** Colours of the parts every villager shares, by material name; others keep the model's own. */
 const FIXED_COLOURS: Record<string, string> = { Pants: TROUSERS, Eyes: '#1b1410' };
 
-export type ClipName = 'walk' | 'idle' | 'sit' | 'death' | 'swing';
+export type ClipName = 'walk' | 'idle' | 'sit' | 'death' | 'swing' | 'carried';
 /** Which animation each pose samples (by name suffix), and how many frames. */
 const SAMPLES: Record<ClipName, { suffix: string; frames: number; loop: boolean; at?: number }> = {
   walk: { suffix: 'Walk', frames: 12, loop: true },
@@ -55,8 +58,16 @@ const SAMPLES: Record<ClipName, { suffix: string; frames: number; loop: boolean;
   sit: { suffix: 'Sitting', frames: 1, loop: false, at: 1.5 },
   death: { suffix: 'Death', frames: 8, loop: false },
   swing: { suffix: 'SwordSlash', frames: 10, loop: true },
+  // A body lying across a neighbour's arms: bent from the standing pose (carrying.ts).
+  carried: { suffix: 'Idle', frames: 1, loop: false },
 };
-const CLIP_ORDER: ClipName[] = ['walk', 'idle', 'sit', 'death', 'swing'];
+/** Baked in this order. Walking and standing come once per grip, one after another, so changing grip is an offset. */
+const BAKES: { name: ClipName; grip: Grip }[] = [
+  ...GRIPS.flatMap((grip) => [{ name: 'walk', grip } as const, { name: 'idle', grip } as const]),
+  ...(['sit', 'death', 'swing', 'carried'] as const).map((name) => ({ name, grip: 'none' }) as const),
+];
+/** Frames from a walking or standing pose to the same pose with the next grip. */
+export const GRIP_FRAMES = SAMPLES.walk.frames + SAMPLES.idle.frames;
 
 /** Height of a standing villager in cells (top of the hair). */
 export const VILLAGER_HEIGHT = 1.1;
@@ -135,66 +146,71 @@ export function bakeCharacter(gltf: GLTF): Character {
     triangles.set(part, order);
   });
 
-  const clipsByName = new Map<ClipName, AnimationClip>();
-  for (const name of CLIP_ORDER) {
-    const clip = gltf.animations.find((a) => a.name.endsWith(SAMPLES[name].suffix));
-    if (clip) clipsByName.set(name, clip);
-  }
-
+  const bones: Object3D[] = [];
+  root.traverse((node) => {
+    if ((node as Bone).isBone) bones.push(node);
+  });
   const mixer = new AnimationMixer(root);
   const point = new Vector3();
+  /** Poses the model `share` of the way through a clip, or at its fixed time. */
+  const poseAt = (name: ClipName, share: number) => {
+    const { suffix, at } = SAMPLES[name];
+    const clip = gltf.animations.find((a) => a.name.endsWith(suffix));
+    mixer.stopAllAction();
+    if (clip) {
+      const action = mixer.clipAction(clip).reset().setLoop(LoopRepeat, Infinity).play();
+      action.time = at ?? Math.min(share * clip.duration, clip.duration - 1e-3);
+      mixer.update(0);
+    }
+    root.updateMatrixWorld(true);
+  };
+  /** Where every corner is in the current pose. */
+  const sample = (fit: Matrix4) => {
+    const sampled = new Map<PartName, Float32Array>();
+    for (const [part, list] of sources) {
+      const out = new Float32Array(list.length * 3);
+      list.forEach(({ mesh, index }, i) => {
+        point.fromBufferAttribute(mesh.geometry.getAttribute('position'), index);
+        mesh.applyBoneTransform(index, point);
+        point
+          .applyMatrix4(mesh.matrixWorld)
+          .applyMatrix4(fit)
+          .toArray(out, i * 3);
+      });
+      sampled.set(part, out);
+    }
+    return sampled;
+  };
+
+  // Stand the first idle frame on y = 0, centred, VILLAGER_HEIGHT tall; every frame moves with it.
+  poseAt('idle', 0);
+  const box = new Box3();
+  for (const positions of sample(new Matrix4()).values())
+    for (let i = 0; i < positions.length; i += 3) box.expandByPoint(point.fromArray(positions, i));
+  const scale = VILLAGER_HEIGHT / Math.max(box.max.y - box.min.y, 1e-6);
+  const fit = new Matrix4()
+    .makeScale(scale, scale, scale)
+    .multiply(new Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
+  const toWorld = fit.clone().invert();
+
   const frames: Map<PartName, Float32Array>[] = [];
   const clips = {} as Record<ClipName, Clip>;
-  for (const name of CLIP_ORDER) {
-    const { frames: count, loop, at } = SAMPLES[name];
-    const clip = clipsByName.get(name);
-    clips[name] = { start: frames.length, frames: count };
-    mixer.stopAllAction();
-    const action = clip ? mixer.clipAction(clip) : null;
-    action?.reset().setLoop(LoopRepeat, Infinity).play();
+  for (const { name, grip } of BAKES) {
+    const { frames: count, loop } = SAMPLES[name];
+    if (grip === 'none') clips[name] = { start: frames.length, frames: count };
     for (let f = 0; f < count; f++) {
-      if (action && clip) {
-        // Loops leave out the last frame (it equals the first); a single frame is taken at `at`.
-        const share = loop ? f / count : f / Math.max(count - 1, 1);
-        action.time = at ?? Math.min(share * clip.duration, clip.duration - 1e-3);
-        mixer.update(0);
-      }
-      root.updateMatrixWorld(true);
-      const sampled = new Map<PartName, Float32Array>();
-      for (const [part, list] of sources) {
-        const out = new Float32Array(list.length * 3);
-        list.forEach(({ mesh, index }, i) => {
-          point.fromBufferAttribute(mesh.geometry.getAttribute('position'), index);
-          mesh.applyBoneTransform(index, point);
-          point.applyMatrix4(mesh.matrixWorld);
-          out[i * 3] = point.x;
-          out[i * 3 + 1] = point.y;
-          out[i * 3 + 2] = point.z;
-        });
-        sampled.set(part, out);
-      }
-      frames.push(sampled);
+      // Loops leave out the last frame (it equals the first).
+      poseAt(name, loop ? f / count : f / Math.max(count - 1, 1));
+      // The mixer only writes bones whose value changed, so bones bent by hand are put back afterwards.
+      const animated = bones.map((b) => b.matrix.clone());
+      hold(root, grip, toWorld);
+      frames.push(sample(name === 'carried' ? goLimp(root, toWorld).multiply(fit) : fit));
+      bones.forEach((b, i) => animated[i]?.decompose(b.position, b.quaternion, b.scale));
     }
   }
   mixer.stopAllAction();
   mixer.uncacheRoot(root);
-
-  // Stand the first idle frame on y = 0, centred, VILLAGER_HEIGHT tall; every frame moves with it.
-  const box = new Box3();
   const rest = frames[clips.idle.start];
-  for (const positions of rest?.values() ?? [])
-    for (let i = 0; i < positions.length; i += 3)
-      box.expandByPoint(point.set(positions[i] ?? 0, positions[i + 1] ?? 0, positions[i + 2] ?? 0));
-  const scale = VILLAGER_HEIGHT / Math.max(box.max.y - box.min.y, 1e-6);
-  const cx = (box.min.x + box.max.x) / 2;
-  const cz = (box.min.z + box.max.z) / 2;
-  for (const frame of frames)
-    for (const positions of frame.values())
-      for (let i = 0; i < positions.length; i += 3) {
-        positions[i] = ((positions[i] ?? 0) - cx) * scale;
-        positions[i + 1] = ((positions[i + 1] ?? 0) - box.min.y) * scale;
-        positions[i + 2] = ((positions[i + 2] ?? 0) - cz) * scale;
-      }
 
   const parts: BakedPart[] = [];
   for (const [name, list] of sources) {

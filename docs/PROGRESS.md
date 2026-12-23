@@ -2,6 +2,27 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 38: carrying wood and the dead ✅
+
+**Done** (details in DECISIONS.md; no change to the brief or the engine)
+
+- Wood lies along one shoulder with a hand on it. It used to float level with the chin.
+- A body lies face up across its bearer's arms, knees bent, instead of hanging in the air in front of them.
+- Arms ease into the hold when a load is taken up and out of it when it is put down. A click on a carried body selects the dead, a click on the bearer the bearer.
+
+**Verified**
+
+- `npm run check`: 187 unit tests (10 more, 5 for each model: a hand on the log and both hands under the body in every step, the body off the ground, and no hold left in the other poses).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome.
+- The five animations the villagers had come out of the new bake as they were, to within rounding.
+- Pictures in Chrome with the GPU: both models with both loads from five sides, and in a running village wood carriers, a body picked up, carried round corners and laid at its grave.
+
+**Known issues / notes**
+
+- `npm run bench` is still to do. The extra poses add no draw calls.
+
+**Next:** births are set aside for now. Open: life stories beyond the words on a grave, making buildings pay off early, a villager's diary.
+
 ## 2026-12-23 · Session 37: burying the dead ✅
 
 **Done** (details in DECISIONS.md; brief revision 24, engine version 25)

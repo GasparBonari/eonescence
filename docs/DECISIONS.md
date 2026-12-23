@@ -2,6 +2,19 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-23 · Carrying wood and the dead (no change to the brief or the engine)
+
+The user sent pictures of a body hanging in the air in front of its bearer and a log level with a villager's chin, and asked for a better way to carry both. The arms swung as if empty: the models have no carrying animation.
+
+| Decision                                                                                                | Reason                                                                                                              |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Wood** lies along one shoulder, pointing the way the villager walks, with that arm raised to hold it. | It is how people carry a log, it clears the head, and it reads from above. The log is longer: 0.85 instead of 0.62. |
+| **A body** lies face up across both arms, knees bent, one arm hanging, the bearer's hands under it.     | Clear from the usual height, and gentler than over the shoulder.                                                    |
+| The arms are **bent when the model is baked**, not taken from another animation.                        | No new model files, and the hands meet the load in every step. It costs no draw calls and nothing per frame.        |
+| Sacks of grain and herbs stay on the back.                                                              | Not asked for, and they already look carried.                                                                       |
+
+Baking takes about 16 ms for each of the two models and 4.8 MB of texture each, with 74 frames instead of 37.
+
 ## 2026-12-23 · Burying the dead (brief revision 24, engine version 25)
 
 The user didn't want the dead left lying on the grass, and chose four of seven ideas: a village graveyard, real burials, illness from bodies left unburied, and graves that tell who lies there. Not chosen, so not built: a grave where they fell, mourning, flowers on the graves.

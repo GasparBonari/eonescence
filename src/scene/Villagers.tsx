@@ -17,7 +17,8 @@ import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
-import { partMaterials, useCharacter, type Character, type Clip } from './characters';
+import { GRIPS, LOG } from './carrying';
+import { GRIP_FRAMES, partMaterials, useCharacter, type Character, type Clip } from './characters';
 import { useKit, type Kit } from './kit';
 import { CLOTHING, ELDER_HAIR, HAIR, SKIN, WHEAT, WOOD } from './palette';
 import { interpolatedPosition } from './positions';
@@ -51,9 +52,12 @@ const HIT_BOX = new Matrix4().compose(new Vector3(0, 0.55, 0), new Quaternion(),
 
 /** The same over a grave: its stone and mound (Graveyard.tsx). */
 const GRAVE_BOX = new Matrix4().compose(new Vector3(0, 0.25, 0), new Quaternion(), new Vector3(0.46, 0.5, 0.95));
-/** How high, and how far in front, a neighbour holds a body it carries. */
-const CARRY_HEIGHT = 0.7;
-const CARRY_REACH = 0.25;
+/** And over a body in a neighbour's arms (carrying.ts). */
+const CARRIED_BOX = new Matrix4().compose(
+  new Vector3(0.05, 0.75, 0.28),
+  new Quaternion(),
+  new Vector3(0.95, 0.35, 0.36),
+);
 /** The death pose falls forward from where it stood: this far ahead (model units) is the middle of the body. */
 const BODY_MIDDLE = 0.5;
 
@@ -78,6 +82,19 @@ function oncePose(clip: Clip, share: number): void {
   pose.t = f - k;
 }
 
+/** The frame nearest to the current pose. */
+const nearest = () => (pose.t < 0.5 ? pose.a : pose.b);
+
+/** What the arms hold for each load; a sack hangs on the back. */
+const gripOf = (carrying: number) =>
+  GRIPS.indexOf(
+    carrying === CARRY_CODES.wood || carrying === CARRY_CODES.firewood
+      ? 'log'
+      : carrying === CARRY_CODES.body
+        ? 'body'
+        : 'none',
+  );
+
 /** Walking at WALK_SPEED_PER_SECOND (1.8) gives about 9 radians of stride per second, as before. */
 const STRIDE_PER_UNIT = 5;
 /** A jump larger than this between frames (a resumed save, a new world) isn't walking. */
@@ -101,6 +118,9 @@ interface Motion {
   dead: Float32Array;
   /** How far a neighbour has lifted the body, 0–1. */
   lift: Float32Array;
+  /** How far the arms are in the hold of `grip`, 0–1, and which hold it is (an index into GRIPS). */
+  hold: Float32Array;
+  grip: Uint8Array;
   /** 1 until the first frame, which takes the current pose without easing. */
   fresh: Uint8Array;
 }
@@ -119,6 +139,8 @@ function createMotion(count: number): Motion {
     work: f(),
     dead: f(),
     lift: f(),
+    hold: f(),
+    grip: new Uint8Array(count),
     fresh: new Uint8Array(count).fill(1),
   };
 }
@@ -213,13 +235,13 @@ function uploadRig(rig: Rig): void {
   rig.frames.needsUpdate = true;
 }
 
-/** Matrices that carry a log across the shoulder and a sack on the back, from the models' sizes. */
+/** Matrices that lay a log along the shoulder and a sack on the back, from the models' sizes. */
 function carryMatrices(log: Kit, sack: Kit) {
   return {
     log: new Matrix4().compose(
-      new Vector3(0.05, 0.78, 0.02),
-      new Quaternion().setFromEuler(new Euler(0, 0.2, -0.25)),
-      new Vector3(0.62 / log.size.x, 0.12 / log.size.y, 0.12 / log.size.z),
+      LOG.at,
+      new Quaternion().setFromEuler(new Euler(LOG.dip, Math.PI / 2, 0, 'XYZ')),
+      new Vector3(LOG.length / log.size.x, LOG.thickness / log.size.y, LOG.thickness / log.size.z),
     ),
     sack: new Matrix4().compose(
       new Vector3(0, 0.5, -0.22),
@@ -368,27 +390,49 @@ export function Villagers() {
       m.work[id] = ease(m.work[id], working ? 1 : 0, fresh ? 1 : blend);
       m.dead[id] = ease(m.dead[id], dead ? 1 : 0, fresh ? 1 : fall);
       m.lift[id] = ease(m.lift[id], body === BODY_CODES.carried ? 1 : 0, fresh ? 1 : blend);
+      // Only the walking and standing poses come with the arms in a hold; put down, the arms ease back from the last one.
+      const grip = resting || working ? 0 : gripOf(carrying);
+      if (grip > 0) m.grip[id] = grip;
+      m.hold[id] = resting || working ? 0 : ease(m.hold[id], grip > 0 ? 1 : 0, fresh ? 1 : blend);
       const walk = reducedMotion ? 0 : (m.walk[id] ?? 0);
       const rest = m.rest[id] ?? 0;
       const eat = m.eat[id] ?? 0;
       const down = m.dead[id] ?? 0;
+      const lift = m.lift[id] ?? 0;
+      const hold = m.hold[id] ?? 0;
       const clockTime = animate ? time + id * 0.37 : 0;
 
       // The pose: falling or fallen; else the activity's pose, mixed with the walk cycle while starting or stopping.
       if (down > 0.01) {
         oncePose(clips.death, down);
+        // Lifted from the ground into a neighbour's arms, or laid down again.
+        if (lift > 0.01) {
+          pose.a = nearest();
+          pose.b = clips.carried.start;
+          pose.t = lift;
+        }
       } else {
         if (resting) oncePose(clips.sit, 1);
         else if (working) loopPose(clips.swing, clockTime / SWING_SECONDS);
         else loopPose(clips.idle, clockTime / IDLE_SECONDS);
         if (walk > 0.01) {
-          const base = pose.t < 0.5 ? pose.a : pose.b;
+          const base = nearest();
           loopPose(clips.walk, ((m.phase[id] ?? 0) + id) / (2 * Math.PI));
           if (walk < 0.99) {
-            pose.a = pose.t < 0.5 ? pose.a : pose.b;
+            pose.a = nearest();
             pose.b = base;
             pose.t = 1 - walk;
           }
+        }
+        // The same frames again with the arms round the load.
+        const held = (m.grip[id] ?? 0) * GRIP_FRAMES;
+        if (hold > 0.99) {
+          pose.a += held;
+          pose.b += held;
+        } else if (hold > 0.01) {
+          pose.a = nearest();
+          pose.b = pose.a + held;
+          pose.t = hold;
         }
       }
       rig.frames.setXYZ(slot, pose.a, pose.b, pose.t);
@@ -397,15 +441,11 @@ export function Villagers() {
       const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
       position.set(x, 0, z);
       rotation.setFromEuler(euler.set(eat * nod, heading, 0, 'YXZ'));
-      const lift = m.lift[id] ?? 0;
-      if (lift > 0.01 || body === BODY_CODES.atGrave) {
-        // Across the arms of whoever carries it, or in its grave: the middle of the body is where it is, not its feet.
-        const across = heading + (lift * Math.PI) / 2;
-        const ahead = BODY_MIDDLE * BUILD.z * (body === BODY_CODES.atGrave ? 1 : lift);
-        rotation.setFromEuler(euler.set(0, across, 0, 'YXZ'));
-        position.x += Math.sin(heading) * CARRY_REACH * lift - Math.sin(across) * ahead;
-        position.z += Math.cos(heading) * CARRY_REACH * lift - Math.cos(across) * ahead;
-        position.y = CARRY_HEIGHT * lift;
+      // In its grave the middle of the body is where it is, not its feet. (Carried, it is where its bearer is,
+      // facing the same way: the pose itself lies across the bearer's arms.)
+      if (body === BODY_CODES.atGrave) {
+        position.x -= Math.sin(heading) * BODY_MIDDLE * BUILD.z;
+        position.z -= Math.cos(heading) * BODY_MIDDLE * BUILD.z;
       }
       figure.compose(position, rotation, BUILD);
       // Buried, only its grave shows (Graveyard.tsx).
@@ -413,7 +453,7 @@ export function Villagers() {
       figure.toArray(rig.matrices.array, slot * 16);
 
       if (body === BODY_CODES.buried) part.copy(GRAVE_BOX).premultiply(place.makeTranslation(x, 0, z));
-      else part.multiplyMatrices(figure, HIT_BOX);
+      else part.multiplyMatrices(figure, lift > 0.5 ? CARRIED_BOX : HIT_BOX);
       hits.current?.setMatrixAt(id, part);
       const log =
         (carrying === CARRY_CODES.wood || carrying === CARRY_CODES.firewood) && down < 0.01
