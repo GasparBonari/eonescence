@@ -15,6 +15,7 @@ import { dirname, resolve } from 'node:path';
 import {
   BUILDING_HORIZON_DAYS,
   ENGINE_VERSION,
+  FACTS_OF_LIFE,
   FIELD_CAPACITY,
   FIELD_GRAIN_PER_DAY,
   FIRE_RADIUS,
@@ -65,6 +66,13 @@ import {
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
   ILLNESS_WARMTH,
+  factsOn,
+  LISTEN_TO_EXPERIENCE,
+  TALK_INTERVAL_TICKS,
+  TOLD_WEIGHT,
+  TOPICS,
+  type Topic,
+  type Villager,
   type VillagerRole,
   applyCommand,
   createWorld,
@@ -87,8 +95,8 @@ import {
 } from '../src/sim/experiments';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2. */
-const RUNS_PER_SEED = 32;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 5 (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2. */
+const RUNS_PER_SEED = 35;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -202,9 +210,9 @@ const SPEED_WINDOWS = [
   [21, 30],
 ] as const;
 
-/** Harmful-choice counts per window in the controlled test, with or without social learning. */
-function learningSpeed(seed: string, socialLearning: boolean): Window[] {
-  const world = createWorld(seed, { policy: 'learning', socialLearning, building: false });
+/** Harmful-choice counts per window in the controlled test, with or without social learning, or without telling each other. */
+function learningSpeed(seed: string, socialLearning: boolean, talk = true): Window[] {
+  const world = createWorld(seed, { policy: 'learning', socialLearning, talk, building: false });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   const windows = SPEED_WINDOWS.map(() => ({ harmful: 0, total: 0 }));
@@ -218,7 +226,7 @@ function learningSpeed(seed: string, socialLearning: boolean): Window[] {
     if (c.action === hardy) w.harmful += 1;
   });
   for (const v of world.villagers) seen += v.learning.seen.low[hardy] + v.learning.seen.high[hardy];
-  socialSeen.set(`${seed}/${socialLearning}`, seen);
+  if (talk) socialSeen.set(`${seed}/${socialLearning}`, seen);
   return windows;
 }
 const socialSeen = new Map<string, number>();
@@ -436,7 +444,11 @@ const roleRuns = SEEDS.map((seed) => ({
   ...(Object.fromEntries(ROLE_VARIANTS.map(([k, , o]) => [k, roleRun(seed, o)])) as Record<RoleVariant, RoleRun>),
 }));
 
-// Sections 11 and 12: a year of seasons, against a year that stays in the middle of summer, and one without a campfire.
+// Sections 11 to 14: a year of seasons, against a year that stays in the middle of summer, one without a campfire, one where villagers are told the facts of life, and one where they tell each other nothing.
+type FactTopic = Exclude<Topic, 'berries'>;
+const FACT_TOPICS = TOPICS.filter((t): t is FactTopic => t !== 'berries');
+const KNOWING_DAYS = [10, 30, 60] as const;
+const knowsOf = (v: Villager, t: FactTopic) => factsOn(v.mind.beliefs, t).some((f) => f.count > 0);
 interface YearRun {
   /** At the end of each season. */
   alive: number[];
@@ -447,10 +459,31 @@ interface YearRun {
   firewood: number;
   badDays: number;
   litDays: number;
+  /** Doses of herbs given, and days from death to grave for everyone buried. */
+  doses: number;
+  waits: number[];
+  /** Share of the living who knew anything about each topic, on each of KNOWING_DAYS. */
+  knowing: Record<FactTopic, number>[];
+  /** At the end: people going by something found out by someone who has died, and times anyone told anyone anything. */
+  outlived: number;
+  told: number;
 }
-function yearRun(seed: string, { endlessSummer = false, fire = true } = {}): YearRun {
-  const world = createWorld(seed, { fire });
-  const run: YearRun = { alive: [], grain: [], deaths: [], cottages: 0, firewood: 0, badDays: 0, litDays: 0 };
+function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptions & { endlessSummer?: boolean } = {}) {
+  const world = createWorld(seed, options);
+  const run: YearRun = {
+    alive: [],
+    grain: [],
+    deaths: [],
+    cottages: 0,
+    firewood: 0,
+    badDays: 0,
+    litDays: 0,
+    doses: 0,
+    waits: [],
+    knowing: [],
+    outlived: 0,
+    told: 0,
+  };
   while (run.alive.length < SEASONS.length) {
     const start = world.tick;
     while (world.tick < start + SEASON_DAYS * TICKS_PER_DAY) {
@@ -458,6 +491,11 @@ function yearRun(seed: string, { endlessSummer = false, fire = true } = {}): Yea
         (world as { firstYearDay: number }).firstYearDay =
           firstDayOf('summer') + SEASON_DAYS / 2 + YEAR_DAYS - world.tick / TICKS_PER_DAY;
       step(world);
+      if (KNOWING_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
+        const living = world.villagers.filter((v) => v.alive);
+        const share = (t: FactTopic) => living.filter((v) => knowsOf(v, t)).length / living.length;
+        run.knowing.push(Object.fromEntries(FACT_TOPICS.map((t) => [t, share(t)])) as Record<FactTopic, number>);
+      }
       if (world.sky.kind !== 'cold' && world.sky.kind !== 'storm') continue;
       run.badDays += 1 / TICKS_PER_DAY;
       if (world.campfire.burning) run.litDays += 1 / TICKS_PER_DAY;
@@ -470,6 +508,12 @@ function yearRun(seed: string, { endlessSummer = false, fire = true } = {}): Yea
   }
   run.cottages = world.plots.filter((p) => p.built).length;
   run.firewood = world.campfire.brought;
+  run.doses = world.illness.doses;
+  run.waits = world.deaths.flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : []));
+  const foundOutByTheDead = (v: Villager) =>
+    FACT_TOPICS.some((t) => factsOn(v.mind.beliefs, t).some((f) => f.told && !world.villagers[f.told.from]?.alive));
+  run.outlived = world.villagers.filter((v) => v.alive && foundOutByTheDead(v)).length;
+  run.told = world.villagers.reduce((n, v) => n + v.mind.factsTold, 0);
   return run;
 }
 const yearRuns = SEEDS.map((seed) => ({
@@ -477,7 +521,10 @@ const yearRuns = SEEDS.map((seed) => ({
   seasons: yearRun(seed),
   summer: yearRun(seed, { endlessSummer: true }),
   noFire: yearRun(seed, { fire: false }),
+  told: yearRun(seed, { told: FACTS_OF_LIFE }),
+  quiet: yearRun(seed, { talk: false }),
 }));
+const quietRuns = SEEDS.map((seed) => learningSpeed(seed, true, false));
 
 const activityRuns = SEEDS.map((seed) => ({
   seed,
@@ -622,7 +669,7 @@ out();
 out('## 4. What learning from neighbours adds');
 out();
 out(
-  `Part of how villagers learn, in the sandbox and The Long Dry. When a villager eats berries, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells train their own network on the eater's situation and measured reward for that berry, at rate ${NETWORK_SOCIAL_LEARNING_RATE} (own meals: ${NETWORK_LEARNING_RATE}). Good meals and illness are both noticed. "With neighbours" is the game as played and the learning column of sections 1–3; "without" switches it off for this comparison only. Same seeds and rules otherwise.`,
+  `Part of how villagers learn, in the sandbox and The Long Dry. When a villager eats berries, awake villagers within ${SOCIAL_NOTICE_RADIUS} cells train their own network on the eater's situation and measured reward for that berry, at rate ${NETWORK_SOCIAL_LEARNING_RATE} (own meals: ${NETWORK_LEARNING_RATE}). Good meals and illness are both noticed. They also tell each other what a berry is worth (section 14). "With neighbours" is the game as played and the learning column of sections 1–3; "without" switches both off for this comparison only. Same seeds and rules otherwise.`,
 );
 out();
 out('### Learning speed: harmful choices with equal access to both foods');
@@ -1075,6 +1122,126 @@ for (const r of yearRuns) out(`| ${r.seed} | ${r.seasons.alive.join(' / ')} | ${
 out();
 out('</details>');
 out();
+out('## 13. Finding out the facts of life');
+out();
+out(
+  'Until engine version 25 villagers were simply told some things: at what hunger starving begins and what it costs, how filling grain is, how much a dose of herbs helps, how much wood the campfire burns, how long clouds, storms and cold spells last, that running out of energy costs a day, and that a neighbour deserves a grave. Now they find out: by starving or seeing a neighbour starve to death, eating, giving or taking herbs, watching the sky and the fire, and collapsing. Nothing replaces the wish to bury: burying is worth what it spares the village, once they have learned what an unburied body does. An untried meal, portion of grain or dose of herbs is hoped to work. The same worlds over a year, as played and with all of it told, as before:',
+);
+out();
+out('| End of | Alive, finding out (as played) | Alive, told | Difference, per seed | Seeds better / same / worse |');
+out('|---|---|---|---|---|');
+const toldDiffs = (i: number) => yearRuns.map((r) => (r.seasons.alive[i] ?? 0) - (r.told.alive[i] ?? 0));
+SEASONS.forEach((season, i) => {
+  const d = toldDiffs(i);
+  const n = (f: (x: number) => boolean) => d.filter(f).length;
+  const at = (key: 'seasons' | 'told') =>
+    meanSd(
+      yearRuns.map((r) => r[key].alive[i] ?? 0),
+      (x) => x.toFixed(1),
+    );
+  out(
+    `| ${season} (day ${(i + 1) * SEASON_DAYS}) | ${at('seasons')} | ${at('told')} | ${mean(d) >= 0 ? '+' : '−'}${Math.abs(mean(d)).toFixed(1)} ± ${sd(d).toFixed(1)} | ${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)} |`,
+  );
+});
+out();
+const toldMean = (key: 'seasons' | 'told', f: (r: YearRun) => number) =>
+  mean(yearRuns.map((r) => f(r[key]))).toFixed(1);
+const medianWait = (key: 'seasons' | 'told') => {
+  const waits = yearRuns.flatMap((r) => r[key].waits).sort((a, b) => a - b);
+  return (waits[Math.floor(waits.length / 2)] ?? 0).toFixed(1);
+};
+const causes = (key: 'seasons' | 'told') =>
+  (['starvation', 'sickness', 'cold'] as const)
+    .map((c) => toldMean(key, (r) => r.deaths.reduce((t, d) => t + d[c], 0)))
+    .join(' / ');
+out('| Over the year, per run | Finding out | Told |');
+out('|---|---|---|');
+out(`| Died of starvation / sickness / cold | ${causes('seasons')} | ${causes('told')} |`);
+out(`| Doses of herbs given | ${toldMean('seasons', (r) => r.doses)} | ${toldMean('told', (r) => r.doses)} |`);
+out(
+  `| Buried / median days until the grave | ${toldMean('seasons', (r) => r.waits.length)} / ${medianWait('seasons')} | ${toldMean('told', (r) => r.waits.length)} / ${medianWait('told')} |`,
+);
+out();
+out('<details><summary>Every seed: alive at the end of each season, finding out / told</summary>');
+out();
+out(`| Seed | Finding out (${SEASONS.join(' / ')}) | Told |`);
+out('|---|---|---|');
+for (const r of yearRuns) out(`| ${r.seed} | ${r.seasons.alive.join(' / ')} | ${r.told.alive.join(' / ')} |`);
+out();
+out('</details>');
+out();
+out('## 14. Telling each other what they learned');
+out();
+out(
+  `${TICKS_PER_DAY / TALK_INTERVAL_TICKS} times a day an awake villager tells whoever is in earshot (${SOCIAL_NOTICE_RADIUS} cells × its sociability) about the topic that is news to the most of them. A fact only heard counts ${TOLD_WEIGHT} of one lived through, times intelligence, and is passed on; of two stories the one with ${LISTEN_TO_EXPERIENCE}× the experience behind it wins. About a berry, the listener's network takes one step toward what the teller's expects, if the teller has learned from ${LISTEN_TO_EXPERIENCE}× as many meals of it. The same worlds as played and with nobody telling anybody anything:`,
+);
+out();
+out(`| Knows something of it | ${KNOWING_DAYS.map((d) => `day ${d}, telling / not`).join(' | ')} |`);
+out(`|---|${KNOWING_DAYS.map(() => '---|').join('')}`);
+const knowing = (key: 'seasons' | 'quiet', t: FactTopic, i: number) =>
+  mean(yearRuns.map((r) => r[key].knowing[i]?.[t] ?? 0));
+const TOPIC_LABELS: Record<FactTopic, string> = {
+  starving: 'What starving costs',
+  collapse: 'What running out of energy costs',
+  illness: 'What an illness costs',
+  herbs: 'What herbs do',
+  bodies: 'What an unburied body does',
+  storms: 'What storms do',
+  coldSpells: 'What cold spells do',
+  campfire: 'How fast the campfire burns',
+  grain: 'How filling grain is',
+};
+for (const t of FACT_TOPICS)
+  out(
+    `| ${TOPIC_LABELS[t]} | ${KNOWING_DAYS.map((_, i) => `${pct(knowing('seasons', t, i))} / ${pct(knowing('quiet', t, i))}`).join(' | ')} |`,
+  );
+out();
+out('Harmful choices with equal access to both foods (the test of section 4):');
+out();
+out('| Days | Telling (as played) | Not telling | Seeds lower / higher when telling |');
+out('|---|---|---|---|');
+const quietWindow = (k: number) => {
+  const ws = quietRuns.map((w) => w[k]!);
+  return ws.reduce((t, w) => t + w.harmful, 0) / ws.reduce((t, w) => t + w.total, 0);
+};
+SPEED_WINDOWS.forEach(([a, b], k) => {
+  const d = socialRuns.map((r, i) => rate(r.speed.social[k]!) - rate(quietRuns[i]![k]!));
+  out(
+    `| ${a}–${b} | ${pct(windowRate('social', k).pooled)} | ${pct(quietWindow(k))} | ${d.filter((x) => x < 0).length} / ${d.filter((x) => x > 0).length} |`,
+  );
+});
+out();
+out(
+  '| End of | Alive, telling (as played) | Alive, not telling | Difference, per seed | Seeds better / same / worse |',
+);
+out('|---|---|---|---|---|');
+const talkDiffs = (i: number) => yearRuns.map((r) => (r.seasons.alive[i] ?? 0) - (r.quiet.alive[i] ?? 0));
+SEASONS.forEach((season, i) => {
+  const d = talkDiffs(i);
+  const n = (f: (x: number) => boolean) => d.filter(f).length;
+  const at = (key: 'seasons' | 'quiet') =>
+    meanSd(
+      yearRuns.map((r) => r[key].alive[i] ?? 0),
+      (x) => x.toFixed(1),
+    );
+  out(
+    `| ${season} (day ${(i + 1) * SEASON_DAYS}) | ${at('seasons')} | ${at('quiet')} | ${mean(d) >= 0 ? '+' : '−'}${Math.abs(mean(d)).toFixed(1)} ± ${sd(d).toFixed(1)} | ${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)} |`,
+  );
+});
+out();
+const quietWaits = yearRuns.flatMap((r) => r.quiet.waits).sort((a, b) => a - b);
+out(
+  `Over a year ${mean(yearRuns.map((r) => r.seasons.told)).toFixed(0)} times someone told a neighbour something new. At its end ${mean(yearRuns.map((r) => r.seasons.outlived)).toFixed(1)} of the ${mean(yearRuns.map((r) => r.seasons.alive[3] ?? 0)).toFixed(1)} alive still went by something found out by someone who had died since. The dead who were buried waited ${medianWait('seasons')} days for it (median), against ${(quietWaits[Math.floor(quietWaits.length / 2)] ?? 0).toFixed(1)} without telling.`,
+);
+out();
+out('<details><summary>Every seed: alive at the end of each season, telling / not telling</summary>');
+out();
+out(`| Seed | Telling (${SEASONS.join(' / ')}) | Not telling |`);
+out('|---|---|---|');
+for (const r of yearRuns) out(`| ${r.seed} | ${r.seasons.alive.join(' / ')} | ${r.quiet.alive.join(' / ')} |`);
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -1142,6 +1309,31 @@ const summary = {
     worse: fireDiffs(3).filter((x) => x < 0).length,
     cottages: round(mean(yearRuns.map((r) => r.seasons.cottages)), 1),
     cottagesWithout: round(mean(yearRuns.map((r) => r.noFire.cottages)), 1),
+  },
+  facts: {
+    /** Alive after the first season and after a year, finding the facts of life out and told them; and on how many seeds finding out did better or worse over the year. */
+    alive: [0, 3].map((i) => round(mean(yearRuns.map((r) => r.seasons.alive[i] ?? 0)), 1)),
+    told: [0, 3].map((i) => round(mean(yearRuns.map((r) => r.told.alive[i] ?? 0)), 1)),
+    better: toldDiffs(3).filter((x) => x > 0).length,
+    worse: toldDiffs(3).filter((x) => x < 0).length,
+  },
+  talk: {
+    /** On this day, who knew what starving costs and what herbs do: telling each other, and not. */
+    day: KNOWING_DAYS[0],
+    know: {
+      starving: (['seasons', 'quiet'] as const).map((key) => round(knowing(key, 'starving', 0), 3)),
+      herbs: (['seasons', 'quiet'] as const).map((key) => round(knowing(key, 'herbs', 0), 3)),
+    },
+    harmful: {
+      days: SPEED_WINDOWS[0].join('–'),
+      talk: round(windowRate('social', 0).pooled, 3),
+      quiet: round(quietWindow(0), 3),
+    },
+    /** Alive after the first season and after a year, telling and not; and on how many seeds telling did better or worse over the year. */
+    alive: [0, 3].map((i) => round(mean(yearRuns.map((r) => r.seasons.alive[i] ?? 0)), 1)),
+    quiet: [0, 3].map((i) => round(mean(yearRuns.map((r) => r.quiet.alive[i] ?? 0)), 1)),
+    better: talkDiffs(3).filter((x) => x > 0).length,
+    worse: talkDiffs(3).filter((x) => x < 0).length,
   },
   year: {
     days: YEAR_DAYS,

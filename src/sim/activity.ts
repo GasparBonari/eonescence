@@ -8,9 +8,11 @@
  * Each villager learns facts from its own experience and from what it sees
  * happen to neighbours (Beliefs): what a food trip brings, how fast hunger
  * rises and rest restores, how long work takes, how much health a storm or a
- * cold spell costs outside, in a tent or in a cottage, how often storms come,
- * how often food runs short. Nothing is known at the start; a fact with no
- * observations counts as nothing.
+ * cold spell costs outside, in a tent or in a cottage, how often storms come and
+ * how long they last, how often food runs short, what starving and collapsing
+ * cost, how filling grain is, what herbs do. Nothing is known at the start; a
+ * fact with no observations counts as nothing, except that an untried remedy
+ * (a meal, a portion of grain, a dose of herbs) is hoped to work.
  *
  * At each choice it plans with those facts: for every possible activity it
  * predicts its needs a day ahead (hunger, tiredness, health) and adds the
@@ -95,6 +97,7 @@ import {
   type Beliefs,
   type Carried,
   type Fact,
+  type FoodKind,
   type Mind,
   type Season,
   type Place,
@@ -151,7 +154,14 @@ export function createBeliefs(tick: number): Beliefs {
     withFire: { cold: fact(), storm: fact() },
     withoutFire: { cold: fact(), storm: fact() },
     bodyIllness: fact(),
-    sky: { since: tick, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
+    starvingAt: fact(),
+    starvingPerDay: fact(),
+    grainRelief: fact(),
+    herbRelief: fact(),
+    firewoodPerDay: fact(),
+    skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
+    collapseTicks: fact(),
+    sky: { since: tick, changed: null, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
 }
 
@@ -177,12 +187,14 @@ export function createMind(seed: string, id: number, tick = 0, remembered?: Reco
     helpedSinceScout: 0,
     helped: 0,
     newsTold: 0,
+    factsTold: 0,
     tried: [],
   };
 }
 
-/** Adds an observation: the fact moves toward it by weight / (observations so far, at most FACT_MEMORY). */
+/** Adds an observation: the fact moves toward it by weight / (observations so far, at most FACT_MEMORY). It is no longer only heard. */
 export function observe(f: Fact, x: number, weight = 1): void {
+  if (f.told) delete f.told;
   f.count += weight;
   f.mean += (weight * (x - f.mean)) / Math.min(f.count, FACT_MEMORY);
 }
@@ -216,8 +228,37 @@ export function learnFromTick(v: Villager, hungerChange: number, energyChange: n
   else if (!resting && v.energy > 0) observe(b.activePerTick, -energyChange);
 }
 
+/** One tick of starving: at what hunger it began, and how fast it costs health. */
+export function learnFromStarving(v: Villager, healthLost: number, began: boolean): void {
+  const b = v.mind.beliefs;
+  if (began) observe(b.starvingAt, v.hunger);
+  observe(b.starvingPerDay, healthLost * TICKS_PER_DAY);
+}
+
+/** It starved to death: whoever sees it learns what starving is. */
+export function learnFromStarved(world: World, v: Villager): void {
+  const { starvingAt, starvingPerDay } = v.mind.beliefs;
+  forWatchers(world, v, (n) => {
+    observe(n.mind.beliefs.starvingAt, known(starvingAt), seenWeight(n));
+    observe(n.mind.beliefs.starvingPerDay, known(starvingPerDay), seenWeight(n));
+  });
+}
+
+/** A dose of herbs took `points` of illness away: the healer, the patient and whoever sees it learn what herbs do. */
+export function learnFromHerbs(world: World, healer: Villager, patient: Villager, points: number): void {
+  observe(healer.mind.beliefs.herbRelief, points);
+  if (patient.id !== healer.id) observe(patient.mind.beliefs.herbRelief, points);
+  forWatchers(world, patient, (n) => {
+    if (n.id !== healer.id) observe(n.mind.beliefs.herbRelief, points, seenWeight(n));
+  });
+}
+
 /** Food eaten (and points of illness it brought on) during the activity in progress. */
-export function noteMealEaten(v: Villager, relief: number, sickness: number): void {
+export function noteMealEaten(world: World, v: Villager, food: FoodKind, relief: number, sickness: number): void {
+  if (food === 'grain') {
+    observe(v.mind.beliefs.grainRelief, relief);
+    forWatchers(world, v, (n) => observe(n.mind.beliefs.grainRelief, relief, seenWeight(n)));
+  }
   const started = v.mind.started;
   if (!started || started.kind !== 'eat') return;
   started.relief += relief;
@@ -284,6 +325,7 @@ export function learnFromBodies(world: World): void {
 function finishActivity(world: World, v: Villager, finished: boolean): void {
   const started = v.mind.started;
   v.mind.started = null;
+  if (started?.collapsed) observe(v.mind.beliefs.collapseTicks, world.tick - started.tick);
   if (!started || !finished) return;
   const ticks = world.tick - started.tick;
   if (started.kind === 'eat') {
@@ -308,7 +350,9 @@ export function learnFromSky(world: World, before: Sky): void {
   const kind = world.sky.kind;
   for (const v of world.villagers) {
     if (!v.alive) continue;
-    const sky = v.mind.beliefs.sky;
+    const { sky, skyTicks } = v.mind.beliefs;
+    if (before !== 'clear' && sky.changed !== null) observe(skyTicks[before], world.tick - sky.changed);
+    sky.changed = world.tick;
     if (kind === 'clouds') sky.clouds += 1;
     if (kind === 'cold') {
       sky.coldSpells += 1;
@@ -325,10 +369,14 @@ export function learnFromSky(world: World, before: Sky): void {
         end: null,
         ticks: { outside: 0, tent: 0, tornTent: 0, cottage: 0 },
         fire: 0,
+        burnt: world.campfire.burnt,
         lost: 0,
       };
     } else if (v.mind.spell && v.mind.spell.end === null) {
       v.mind.spell.end = world.tick;
+      // The pile went down while the fire burned: everyone saw how fast.
+      const { fire, burnt } = v.mind.spell;
+      if (fire > 0) observe(v.mind.beliefs.firewoodPerDay, ((world.campfire.burnt - burnt) / fire) * TICKS_PER_DAY);
       // It counted as one day when it began; now its length is known.
       if (v.mind.spell.kind === 'cold') sky.coldDays += (world.tick - v.mind.spell.start) / TICKS_PER_DAY - 1;
     }
@@ -389,6 +437,14 @@ function skyRates(world: World, v: Villager): { storms: number; cold: number } {
   return { storms: sky.storms / days, cold: sky.coldDays / days };
 }
 
+/** Ticks it expects the clouds, cold spell or storm to last yet: as long as they usually do, less what has passed (at least a quarter of it). A day, the first time. */
+function skyLeft(world: World, v: Villager, kind: 'clouds' | 'cold' | 'storm'): number {
+  if (world.told.includes('weather')) return world.sky.untilTick - world.tick;
+  const { sky, skyTicks } = v.mind.beliefs;
+  const usual = known(skyTicks[kind], TICKS_PER_DAY);
+  return Math.max(usual - (world.tick - (sky.changed ?? world.tick)), usual / 4);
+}
+
 /** Health a resident is spared over LONG_HORIZON_DAYS by living in `to` rather than `from`, by what it has learned. */
 function spared(world: World, v: Villager, from: Place, to: Place, days = LONG_HORIZON_DAYS): number {
   const harm = v.mind.beliefs.harm;
@@ -428,7 +484,10 @@ function grainWorth(world: World, v: Villager): number {
   const now = known(v.mind.beliefs.seasonGrowth[seasonOf(world)]);
   const shortage = now > 0 ? 1 - (1 - usual) * (1 - comingLack(world, v) / (now * SEASON_DAYS)) : usual;
   // Hunger costs 0.2–1 point a point; grain is eaten by the hungry, so about halfway.
-  return GRAIN_HUNGER_RELIEF * 0.5 * shortage * villageShare(world, v);
+  // Before it has eaten or seen grain eaten, it hopes a portion fills as a meal does.
+  const { grainRelief, mealRelief } = v.mind.beliefs;
+  const relief = world.told.includes('grain') ? GRAIN_HUNGER_RELIEF : known(grainRelief, known(mealRelief));
+  return relief * 0.5 * shortage * villageShare(world, v);
 }
 
 /**
@@ -446,8 +505,12 @@ function firewoodWorth(world: World, v: Villager): number {
   const perDay = (rates.cold * spares('cold') + rates.storms * spares('storm')) / badDays;
   let n = 0;
   for (const x of world.villagers) if (x.alive) n += 1;
-  const needed = Math.min(1, (badDays * LONG_HORIZON_DAYS * FIRE_WOOD_PER_DAY) / (firewoodComing(world, v) + 1));
-  return (perDay / FIRE_WOOD_PER_DAY) * needed * (1 + care(v) * (n - 1));
+  // Before it has seen the fire burn, it guesses that a load lasts a day.
+  const burns = world.told.includes('firewood')
+    ? FIRE_WOOD_PER_DAY
+    : known(b.firewoodPerDay, loadOf(v.traits.strength, 'firewood'));
+  const needed = Math.min(1, (badDays * LONG_HORIZON_DAYS * burns) / (firewoodComing(world, v) + 1));
+  return (perDay / burns) * needed * (1 + care(v) * (n - 1));
 }
 
 /** Ticks until the body it carries, or the nearest lying unburied, is in its grave: the walk there and to the graveyard, and the digging. */
@@ -545,11 +608,11 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   let chance = 1;
   if (sky.kind === 'cold' || sky.kind === 'storm') {
     weather = sky.kind;
-    to = sky.untilTick - world.tick;
+    to = skyLeft(world, v, sky.kind);
   } else if (sky.kind === 'clouds' && b.sky.clouds > 0) {
     weather = 'storm';
-    from = sky.untilTick - world.tick;
-    to = from + TICKS_PER_DAY;
+    from = skyLeft(world, v, 'clouds');
+    to = from + (world.told.includes('weather') ? TICKS_PER_DAY : known(b.skyTicks.storm, TICKS_PER_DAY));
     chance = b.sky.cloudsThenStorm / b.sky.clouds;
   }
   // The bad weather counts to its end, past the day if need be: clouds warn of a storm a day ahead.
@@ -560,19 +623,26 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     health -= (chance * (known(harm.outside) * outside + known(harm[atHome]) * inside)) / TICKS_PER_DAY;
   }
   // Starving before the next meal can be had: after this activity and a food trip, or after this trip.
-  if (hungerRate > 0) {
+  // It fears starving once it has starved or seen a neighbour starve.
+  const toldStarving = world.told.includes('starving');
+  const starvingPerDay = toldStarving ? STARVATION_HEALTH_PER_DAY : known(b.starvingPerDay);
+  if (hungerRate > 0 && starvingPerDay > 0) {
+    const starvingAt = toldStarving ? STARVING_HUNGER : known(b.starvingAt);
     const mealTicks = known(b.mealTicks, FIRST_GUESS_TICKS);
     const fedAt = kind === 'eat' ? mealTicks : Math.min(d, H) + mealTicks;
-    const starving = Math.max(0, fedAt - Math.max(0, (STARVING_HUNGER - v.hunger) / hungerRate));
-    health -= (starving * STARVATION_HEALTH_PER_DAY) / TICKS_PER_DAY;
+    const starving = Math.max(0, fedAt - Math.max(0, (starvingAt - v.hunger) / hungerRate));
+    health -= (starving * starvingPerDay) / TICKS_PER_DAY;
   }
 
   const now = wellbeing(v.hunger, v.energy, v.health, v.traits.restfulness);
   let needs = wellbeing(clamp100(hunger), energy, clamp100(health), v.traits.restfulness) - now;
-  // Exhaustion forces a rest of about a day: the hunger that day adds counts against this option.
+  // Exhaustion forces a rest: the hunger it adds counts against this option, once it knows how long that takes.
   if (energy <= INSTINCT_ENERGY && kind !== 'rest' && kind !== 'shelter') {
     const after = clamp100(hunger);
-    needs -= hungerCost(clamp100(after + hungerRate * TICKS_PER_DAY)) - hungerCost(after);
+    needs -=
+      hungerCost(
+        clamp100(after + hungerRate * (world.told.includes('collapse') ? TICKS_PER_DAY : known(b.collapseTicks))),
+      ) - hungerCost(after);
   }
 
   // Longer-term payoffs.
@@ -608,7 +678,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     // Other trips take about a day, and this one several: what it is worth is spread over them.
     later =
       (known(b.bodyIllness) * LONG_HORIZON_DAYS * known(b.illnessCost) * villageShare(world, v) +
-        BURIAL_CARE * v.traits.sociability) /
+        (world.told.includes('graves') ? BURIAL_CARE * v.traits.sociability : 0)) /
       Math.max(1, burialTicks(world, v) / H);
   } else if (kind === 'scout') {
     // Knowing where food is saves a trip that comes to nothing. For itself, one more site matters less the more it
@@ -620,8 +690,10 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   }
   if (kind === 'heal') {
     // The illness its herbs would take away, the most ill first, at what a point has been seen to cost.
+    // Before it has seen a dose work, it hopes one cures an illness outright, as it hopes a first meal takes away all hunger.
+    const cure = world.told.includes('herbs') ? herbCure(v) : known(b.herbRelief, 100);
     const levels = patientsFor(world, v)
-      .map((p) => ({ points: Math.min(p.sick?.level ?? 0, herbCure(v)), share: p.id === v.id ? 1 : care(v) }))
+      .map((p) => ({ points: Math.min(p.sick?.level ?? 0, cure), share: p.id === v.id ? 1 : care(v) }))
       .sort((x, y) => y.points * y.share - x.points * x.share)
       .slice(0, load('herbs'));
     later = known(b.illnessCost) * levels.reduce((sum, p) => sum + p.points * p.share, 0);
@@ -906,7 +978,14 @@ export function chooseActivity(world: World, v: Villager): ActivityChoice {
   if (!mind.tried.includes(chosen)) mind.tried.push(chosen);
   if (free || chosen !== mind.current) {
     finishActivity(world, v, free);
-    mind.started = { kind: chosen, tick: world.tick, relief: 0, sickness: 0, loaded: usesLoad(world, v, chosen) };
+    mind.started = {
+      kind: chosen,
+      tick: world.tick,
+      relief: 0,
+      sickness: 0,
+      loaded: usesLoad(world, v, chosen),
+      collapsed: reason === 'instinct' && chosen === 'rest',
+    };
   }
   mind.choices += 1;
   if (reason === 'instinct') mind.instincts += 1;

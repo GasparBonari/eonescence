@@ -35,6 +35,7 @@ import {
   type ActivityPolicy,
   type ChallengeKind,
   type ChoicePolicy,
+  type FactOfLife,
   type Learner,
   type FoodPatch,
   type Memory,
@@ -67,12 +68,16 @@ export interface WorldOptions {
   dividedWork?: boolean;
   /** Foragers tell neighbours what they know about food. Always on in the app; false only for headless comparisons. */
   news?: boolean;
+  /** Villagers tell each other what they learned about the world. Always on in the app; false only for headless comparisons. */
+  talk?: boolean;
   /** Healers treat the sick. Always on in the app; false only for headless comparisons. */
   healing?: boolean;
   /** Villagers bury the dead. Always on in the app; false only for headless comparisons. */
   burial?: boolean;
   /** Bodies left unburied make people ill. Always on in the app; false only for headless comparisons. */
   bodiesSpread?: boolean;
+  /** Facts of life villagers are told instead of finding them out. None in the app; others only for headless comparisons. */
+  told?: readonly FactOfLife[];
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
   activityPolicy?: ActivityPolicy;
   /** How many settlers are elders. ELDER_COUNT in the app; other numbers only for headless comparisons. */
@@ -146,9 +151,11 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     skills: options.skills ?? true,
     dividedWork: options.dividedWork ?? true,
     news: options.news ?? true,
+    talk: options.talk ?? true,
     healing: options.healing ?? true,
     burial: options.burial ?? true,
     bodiesSpread: options.bodiesSpread ?? true,
+    told: options.told ?? [],
     illness: { doses: 0 },
     streams: { claims: deriveRng(seed, 'claims'), sky, bodies: deriveRng(seed, 'bodies') },
   };

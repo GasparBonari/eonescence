@@ -42,6 +42,7 @@ describe('skills', () => {
     const v = world.villagers[3]!;
     v.traits.strength = 1;
     v.mind.beliefs.foodShortage = { mean: 0.5, count: 4 };
+    v.mind.beliefs.grainRelief = { mean: 30, count: 1 };
     const before = planFor(world, v, 'harvest').later;
     v.skills.farming.level = 1;
     expect(before).toBeGreaterThan(0);
@@ -54,6 +55,7 @@ describe('skills', () => {
     const site = world.patches[world.granary.patchId]!;
     const v = world.villagers[3]!;
     v.mind.beliefs.foodShortage = { mean: 0.5, count: 4 };
+    v.mind.beliefs.grainRelief = { mean: 30, count: 1 };
     const empty = planFor(world, v, 'harvest').later;
     site.portions = site.capacity / 2;
     expect(planFor(world, v, 'harvest').later).toBeCloseTo(empty / 2);

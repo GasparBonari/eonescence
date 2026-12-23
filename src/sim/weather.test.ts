@@ -204,7 +204,14 @@ describe('choosing in the middle of an activity', () => {
       v.path = [patch.cell];
       v.pathIndex = 0;
       v.mind.current = 'eat';
-      v.mind.started = { kind: 'eat', tick: world.tick - TICKS_PER_DAY, relief: 0, sickness: 0, loaded: false };
+      v.mind.started = {
+        kind: 'eat',
+        tick: world.tick - TICKS_PER_DAY,
+        relief: 0,
+        sickness: 0,
+        loaded: false,
+        collapsed: false,
+      };
       v.mind.tried = ['eat'];
       const choice = chooseActivity(world, v);
       expect(choice.reason).not.toBe('curious');

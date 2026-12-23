@@ -18,6 +18,7 @@ import {
   FIRE_WOOD_PER_DAY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
+  LISTEN_TO_EXPERIENCE,
   HIDDEN_UNITS,
   INSTINCT_ENERGY,
   INSTINCT_HUNGER,
@@ -28,7 +29,10 @@ import {
   SKILL_RATE,
   SENSES,
   SEASON_DAYS,
+  TALK_INTERVAL_TICKS,
   TICKS_PER_DAY,
+  TOLD_WEIGHT,
+  TOPICS,
   SEASON_RULES,
   SERIOUS_ILLNESS,
   SOCIAL_NOTICE_RADIUS,
@@ -45,17 +49,22 @@ const share = (x: number) => `${Math.round(x * 100)}%`;
 const one = (x: number) => x.toFixed(1);
 const weight = (x: number) => (x === 1 ? '' : `${x} × `);
 
-/** Learning vs random survival in words; "about the same" when the gap is inside the spread between seeds. */
+/** Whether an average gap over all worlds is more than chance: at least twice its standard error. */
+function isClear(gap: number, differenceSd: number): boolean {
+  return Math.abs(gap) >= (2 * differenceSd) / Math.sqrt(S.seeds);
+}
+
+/** Learning vs random survival in words. */
 function survivalPhrase(s: { learning: number; random: number; differenceSd: number }): string {
   const gap = s.learning - s.random;
-  if (Math.abs(gap) < s.differenceSd) return 'about the same as random choosers';
+  if (!isClear(gap, s.differenceSd)) return 'not clearly different from random choosers';
   return gap > 0 ? `${gap.toFixed(1)} more than random choosers` : `${(-gap).toFixed(1)} fewer than random choosers`;
 }
 
-/** Network vs the old table in words; "about the same" when the gap is inside the spread between seeds. */
+/** Network vs the old table in words; "about the same" when the gap could be chance. */
 function tablePhrase(s: { network: number; table: number; differenceSd: number }): string {
   const gap = s.network - s.table;
-  if (Math.abs(gap) < s.differenceSd) return 'about the same';
+  if (!isClear(gap, s.differenceSd)) return 'about the same';
   return gap > 0 ? `${gap.toFixed(1)} more` : `${(-gap).toFixed(1)} fewer`;
 }
 
@@ -98,12 +107,11 @@ export function HowItLearns() {
   const c = S.controlled;
   const normal = S.survival.normal;
   const dry = S.survival.longDry;
-  const survivalSimilar = [normal, dry].every((s) => Math.abs(s.learning - s.random) < s.differenceSd);
   const social = S.social;
   const firstWindow = social.windows[0];
   const lastWindow = social.windows[social.windows.length - 1];
-  const droughtWorse = dry.random - dry.learning >= dry.differenceSd;
-  const tableSimilar = S.table.survival.every((t) => Math.abs(t.network - t.table) < t.differenceSd);
+  const droughtHelped = dry.learning > dry.random && isClear(dry.learning - dry.random, dry.differenceSd);
+  const tableSimilar = S.table.survival.every((t) => !isClear(t.network - t.table, t.differenceSd));
   const builtDay = S.granary.find((g) => g.weather === 'normal')?.builtDay ?? null;
   const socialWary =
     social.drought.hardyShareHigh < social.drought.hardyShareHighWithout &&
@@ -146,7 +154,9 @@ export function HowItLearns() {
             Villagers also learn from each other. When a villager eats berries, awake villagers within{' '}
             {SOCIAL_NOTICE_RADIUS} cells train their own network on the eater&apos;s situation and reward, at{' '}
             {NETWORK_SOCIAL_LEARNING_RATE} instead of {NETWORK_LEARNING_RATE}. They notice good meals and illness alike.
-            Both rates are multiplied by the villager&apos;s intelligence.
+            Both rates are multiplied by the villager&apos;s intelligence. And they tell each other: a villager who has
+            learned from at least {LISTEN_TO_EXPERIENCE}× as many meals of a berry passes on what its own network
+            expects of it, and the listener&apos;s network takes one step toward that, as if it had seen a meal.
           </p>
           <p>
             A food drop a villager knows about is always taken. Anyone may eat from the granary, once hungry (
@@ -203,9 +213,9 @@ export function HowItLearns() {
             learned too, in a different way. A villager starts knowing nothing about food, weather or work. It learns
             facts from what happens to it and to neighbours it sees: what a food trip brings and how long it takes, how
             fast hunger grows and rest restores, how long each job takes, how much health a day of storm or cold spell
-            costs outside, in a tent, in a torn tent or in a cottage, how often storms come, how often food runs short,
-            what an illness costs and how much rest helps. What it sees counts {share(SEEN_WEIGHT)} as much as what
-            happens to it, times its intelligence.
+            costs outside, in a tent, in a torn tent or in a cottage, how often storms come and how long they last, how
+            often food runs short, what an illness costs and how much rest helps. What it sees counts{' '}
+            {share(SEEN_WEIGHT)} as much as what happens to it, times its intelligence.
           </p>
           <p>
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
@@ -235,14 +245,41 @@ export function HowItLearns() {
             own tent.
           </p>
           <p>
-            Anyone may bury the dead: carry a body to the graveyard and dig a grave there, which takes days. Laying a
-            neighbour to rest is worth something to a villager from the start, more the more sociable it is. That is
-            built in, not learned. How much illness a body brings on is learned, and adds to it. The words on a grave
-            come from what is on record about whoever lies there.
+            Anyone may bury the dead: carry a body to the graveyard and dig a grave there, which takes days. Nobody
+            tells them to. At first someone tries it out of curiosity; it becomes worth doing once they have fallen ill
+            from an unburied body, or have seen one make neighbours ill. The words on a grave come from what is on
+            record about whoever lies there.
           </p>
           <p>
             Instincts, labelled as such: a starving villager (hunger {INSTINCT_HUNGER}+) looks for food and an exhausted
             one (energy {INSTINCT_ENERGY} or less) rests, whatever its plan says.
+          </p>
+        </section>
+
+        <section>
+          <h3>Finding out for itself</h3>
+          <p>
+            The facts of life are found out too. At what hunger starving begins and what it costs, a villager learns by
+            starving, or by seeing a neighbour starve to death. How filling grain is, by eating it. What a dose of herbs
+            does, by giving it, taking it or seeing it given. How long bad weather lasts and how fast the campfire burns
+            wood, by watching. What running out of energy costs, by collapsing once. Before the first try it hopes a
+            meal, a portion of grain or a dose of herbs will work; from then on it believes what happened. What it does
+            know from the start is how to do each job, how far places are, what a building needs and how long a grave
+            takes to dig.
+          </p>
+        </section>
+
+        <section>
+          <h3>Telling each other</h3>
+          <p>
+            What one villager finds out doesn&apos;t die with it. {TICKS_PER_DAY / TALK_INTERVAL_TICKS} times a day,
+            whoever is awake tells the neighbours in earshot ({SOCIAL_NOTICE_RADIUS} cells, times its sociability) one
+            thing it has learned: whatever is news to the most of them. They believe it and pass it on, until they live
+            through it or see it themselves; what was only heard counts {share(TOLD_WEIGHT)} as much as what happens to
+            them, times their intelligence, so experience soon outweighs it. Of two stories they believe the one with
+            more experience behind it. The villager panel says who told a villager what, and who found it out. Nobody
+            passes on what is only its own: its hunger and tiredness, how long its trips and work take, and its luck
+            with food.
           </p>
         </section>
 
@@ -295,8 +332,9 @@ export function HowItLearns() {
             </li>
             <li>
               <strong>Survival</strong> after {S.days} days without help: {one(normal.learning)} of 50 in normal
-              weather, {survivalPhrase(normal)} ({one(normal.random)}); {one(dry.learning)} in The Long Dry&apos;s
-              weather, {survivalPhrase(dry)} ({one(dry.random)}).
+              weather, {survivalPhrase(normal)} ({one(normal.random)}; more in {normal.better} of {S.seeds} worlds,
+              fewer in {normal.worse}); {one(dry.learning)} in The Long Dry&apos;s weather, {survivalPhrase(dry)} (
+              {one(dry.random)}; more in {dry.better}, fewer in {dry.worse}).
             </li>
             <li>
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
@@ -338,6 +376,21 @@ export function HowItLearns() {
               if nobody was ever buried and {one(B.alive.harmless)} if nobody was and bodies did no harm.{' '}
               {share(B.buriedShare)} of the dead were buried within the year, half of them within {one(B.medianWait)}{' '}
               days.
+            </li>
+            <li data-testid="facts-result">
+              <strong>Finding out for itself</strong>: {one(S.facts.alive[0])} were alive after {SEASON_DAYS} days and{' '}
+              {one(S.facts.alive[1])} after a year, against {one(S.facts.told[0])} and {one(S.facts.told[1])} if
+              villagers were told the facts of life from the start (more after a year in {S.facts.better} of {S.seeds}{' '}
+              worlds, fewer in {S.facts.worse}).
+            </li>
+            <li data-testid="talk-result">
+              <strong>Telling each other</strong>: on day {S.talk.day}, {share(S.talk.know.starving[0])} knew what
+              starving costs, against {share(S.talk.know.starving[1])} if nobody told anyone, and{' '}
+              {share(S.talk.know.herbs[0])} what herbs do, against {share(S.talk.know.herbs[1])}. On days{' '}
+              {S.talk.harmful.days} they chose the harmful berry {pct(S.talk.harmful.talk)} of the time instead of{' '}
+              {pct(S.talk.harmful.quiet)}. After a year {one(S.talk.alive[1])} were alive, against{' '}
+              {one(S.talk.quiet[1])} without telling (more in {S.talk.better} of {S.seeds} worlds, fewer in{' '}
+              {S.talk.worse}).
             </li>
             <li data-testid="activity-result">
               <strong>What to do</strong>, with storms and cold spells: villagers planning from learned facts kept{' '}
@@ -440,21 +493,16 @@ export function HowItLearns() {
         <section>
           <h3>Limits</h3>
           <ul>
-            {survivalSimilar && (
+            {!droughtHelped && (
               <li>
-                Learning makes villagers avoid the harmful berry, but it barely changes how many survive. Preferring one
-                berry means longer walks, and time spent walking costs lives too.
-              </li>
-            )}
-            {droughtWorse && (
-              <li>
-                In The Long Dry&apos;s weather, learning villagers survive worse than random choosers. They learn to
-                avoid the hardy berry, which in a drought is often the only food left.
+                Learning which berry is harmful doesn&apos;t help in The Long Dry&apos;s weather: more learning
+                villagers than random choosers were alive in {dry.better} of {S.seeds} worlds, fewer in {dry.worse}.
+                They avoid the hardy berry, which in a drought is often the only food left.
               </li>
             )}
             <li>
-              Villagers learn from what happens to them and to neighbours they see. The only thing they tell each other
-              is foragers&apos; news of food.
+              Besides foragers&apos; news of food and what elders remember of the seasons, villagers can tell each other
+              about {TOPICS.length} things only. Nobody lies, and a story doesn&apos;t change as it is passed on.
             </li>
             <li>
               Each network learns from a few dozen trips and the meals it sees in a lifetime, so its values are noisy.

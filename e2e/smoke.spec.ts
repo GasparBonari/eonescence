@@ -184,6 +184,8 @@ test('villagers can be pointed at and clicked in the 3D view, with the mouse ove
     if ((await page.locator('body').getAttribute('style'))?.includes('cursor: pointer')) found = { x, y };
   }
   expect(found).not.toBeNull();
+  // On a slow page the hover lags behind the pointer: until it catches up, the tag may be a neighbour's.
+  await page.waitForTimeout(500);
   const tag = page.locator('.name-tag:visible');
   await expect(tag).toHaveCount(1);
   const name = (await tag.textContent()) ?? '';
@@ -329,22 +331,25 @@ test('reloading resumes the saved world instead of starting over', async ({ page
   await expect.poll(async () => Number(await day.getAttribute('data-tick'))).toBeGreaterThanOrEqual(savedTick);
 });
 
-/** The first to die in seed "riverbend", by id. Update it if a rule change gives the village another life. */
-const FIRST_LOST = '36';
+/** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
+const FIRST_BURIED = '26';
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
-  // About eleven days of the village at 4×, in software rendering.
+  // About twelve days of the village at 4×, in software rendering.
   test.setTimeout(90_000);
   await page.goto('/?seed=riverbend');
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
-  await page.getByLabel('Villager to show').selectOption(FIRST_LOST);
-  await expect(page.getByTestId('epitaph')).toHaveText(/^\w+, builder\. Died of \w+ .+ on day \d+\./, {
+  await page.getByLabel('Villager to show').selectOption(FIRST_BURIED);
+  await expect(page.getByTestId('epitaph')).toHaveText(/^\w+, \w+\. Died of \w+ .+ on day \d+\./, {
     timeout: 60_000,
   });
   await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ not buried yet/);
   await expect(page.getByTestId('task')).toHaveText(/^Buried by \w+ on day \d+$/, { timeout: 60_000 });
   await expect(page.locator('.events')).toContainText('Was buried by');
+  // By then the living have told each other what they found out.
+  await page.getByRole('button', { name: 'Meet another villager' }).click();
+  await expect(page.getByTestId('telling')).toHaveText(/^Told neighbours something new \d+ times?\./);
 });
 
 test('comparing worlds runs both branches while the village waits', async ({ page }) => {
@@ -428,6 +433,8 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog).toContainText('They notice good meals and illness alike.');
   await expect(dialog.getByTestId('seasons-result')).toContainText(/\d+\.\d after winter/);
   await expect(dialog.getByTestId('campfire-result')).toContainText(/\d+\.\d of 50 were alive with it/);
+  await expect(dialog.getByTestId('facts-result')).toContainText(/\d+\.\d were alive after 30 days/);
+  await expect(dialog.getByTestId('talk-result')).toContainText(/on day 10, \d+% knew what starving costs/);
   await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with healers at work/);
   await expect(dialog.getByTestId('social-learning-result')).toContainText(

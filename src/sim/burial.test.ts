@@ -192,9 +192,20 @@ describe('a body left unburied', () => {
     expect(worth(40)).toBeGreaterThan(worth(5));
   });
 
+  it('is worth burying only to someone who knows what bodies do', () => {
+    const { world, living } = mourners(1);
+    const v = living[0]!;
+    v.mind.beliefs.illnessCost = { mean: 0.5, count: 5 };
+    expect(planFor(world, v, 'bury').later).toBe(0);
+    v.mind.beliefs.bodyIllness = { mean: 20, count: 1 };
+    expect(planFor(world, v, 'bury').later).toBeGreaterThan(0);
+  });
+
   it('is worth less the more days of walking it takes to bury', () => {
     const { world, living, dead } = mourners(1);
     const v = living[0]!;
+    v.mind.beliefs.illnessCost = { mean: 0.5, count: 5 };
+    v.mind.beliefs.bodyIllness = { mean: 20, count: 1 };
     const worth = () => planFor(world, v, 'bury').later;
     const near = worth();
     dead.x = -dead.x;

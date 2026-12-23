@@ -1,6 +1,10 @@
 # Eonescence
 
-Browser village simulator (Vite, React 19, strict TypeScript, React Three Fiber, Web Worker engine). Read before working:
+Browser village simulator (Vite, React 19, strict TypeScript, React Three Fiber, Web Worker engine).
+
+**Main goal:** an AI and machine learning project where you watch villagers learn and act by themselves. Whatever a villager can find out for itself, it finds out.
+
+Read before working:
 
 1. `docs/PROGRESS.md`: what each session did and verified. Update it at the end of every session.
    `docs/ROADMAP.md`: what is built and what is left. Update it when a feature's status changes.
@@ -20,6 +24,7 @@ Browser village simulator (Vite, React 19, strict TypeScript, React Three Fiber,
 
 ## Rules
 
+- Villagers learn as much as they can by themselves. Anything new they react to starts unknown to them and is found out by living through it, seeing it happen to a neighbour, or hearing it from someone who learned it. Their choices read learned `Beliefs`, never a rule's constant, and no built-in wish makes them do something. Every exception needs a reason in `docs/DECISIONS.md`. The full rule is "The main goal" in `docs/BRIEF.md`; the code pattern is "Finding out" in `docs/ARCHITECTURE.md`.
 - `src/sim` stays pure and deterministic: no DOM, React or Three, no `Math.random` or wall-clock time, no `sin`/`cos`/`exp`/`pow`/`log`/`**`. Lint and `tsconfig.sim.json` enforce this. Don't disable them; move the code to the renderer instead.
 - All randomness goes through named seeded streams (`deriveRng`). Add a new stream rather than drawing from an existing one when adding a system.
 - World state is plain data (structured-clone safe). No classes, functions or Maps in `World`.

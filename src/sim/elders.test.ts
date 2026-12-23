@@ -82,6 +82,7 @@ describe('preparing for winter', () => {
     const farmer = world.villagers.find((v) => v.role === 'farmer')!;
     const b = farmer.mind.beliefs;
     b.foodShortage = { count: 10, mean: 0.4 };
+    b.grainRelief = { count: 1, mean: 30 };
     b.seasonGrowth.autumn = { count: 10, mean: 17 };
     const unaware = planFor(world, farmer, 'harvest').later;
     b.seasonGrowth.winter = { count: 1, mean: 9 };

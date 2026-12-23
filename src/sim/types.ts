@@ -189,6 +189,10 @@ export type VillagerEvent =
   | { tick: number; kind: 'told'; neighbourId: number; food: PatchKind; region: RegionId; empty: boolean }
   /** An elder told it that less food grows in the season to come. */
   | { tick: number; kind: 'toldSeason'; neighbourId: number; season: Season }
+  /** A neighbour told it something about the world it didn't know, and who had found that out. */
+  | { tick: number; kind: 'toldFact'; neighbourId: number; topic: Exclude<Topic, 'berries'>; from: number }
+  /** A neighbour told it what a berry is worth, in reward points: what the neighbour's own network expects of it. */
+  | { tick: number; kind: 'toldBerry'; neighbourId: number; food: BerryColour; value: number }
   | { tick: number; kind: 'died'; cause: DeathCause }
   /** Consecutive deliveries of the same thing are counted in one event. */
   | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' | 'campfire' }
@@ -442,6 +446,8 @@ export interface Learning {
   lastSeen: LearningUpdate | null;
   /** Foraging choices made so far. */
   decisions: number;
+  /** How often neighbours told it what each berry is worth, and who did last. */
+  heard: Record<BerryColour, { times: number; by: number | null }>;
   /** Portions of each berry eaten, and how many made the villager ill. */
   eaten: Record<BerryColour, { portions: number; ill: number }>;
   /** Random stream for choices only, so the learning and random policies draw alike. */
@@ -496,9 +502,35 @@ export const PLACES: readonly Place[] = ['outside', 'tent', 'tornTent', 'cottage
 /** Something learned: the mean of the latest observations (about FACT_MEMORY of them), and how many there were. */
 export interface Fact {
   mean: number;
-  /** Observations so far; what was seen happen to neighbours counts SEEN_WEIGHT each. */
+  /** Observations so far; what was seen happen to neighbours counts SEEN_WEIGHT each, and what was only heard TOLD_WEIGHT. */
   count: number;
+  /** Only heard, not yet lived through or seen: who told it, who found it out, and how often that one had observed it. */
+  told?: { by: number; from: number; seen: number };
 }
+
+/** What villagers tell each other about (talk.ts): what holds for anyone, not for one's own body, luck or trade. */
+export const TOPICS = [
+  'berries',
+  'starving',
+  'collapse',
+  'illness',
+  'herbs',
+  'bodies',
+  'storms',
+  'coldSpells',
+  'campfire',
+  'grain',
+] as const;
+export type Topic = (typeof TOPICS)[number];
+
+/**
+ * Facts of life villagers used to be told, and now find out (docs/DECISIONS.md, "Finding out"):
+ * at what hunger starving begins and what it costs, how filling grain is, how much a dose of
+ * herbs helps, how fast the campfire burns wood, how long bad weather lasts, how long a collapse
+ * takes, and that the dead deserve a grave (told only: nothing teaches it but the illness bodies bring).
+ */
+export const FACTS_OF_LIFE = ['starving', 'grain', 'herbs', 'firewood', 'weather', 'collapse', 'graves'] as const;
+export type FactOfLife = (typeof FACTS_OF_LIFE)[number];
 
 /** What a villager has learned about the world from its own experience and what it saw. */
 export interface Beliefs {
@@ -536,9 +568,24 @@ export interface Beliefs {
   withoutFire: Record<'cold' | 'storm', Fact>;
   /** Points of illness a body left unburied brings on in a day. Own (it fell ill from it) and seen. */
   bodyIllness: Fact;
+  /** The hunger at which it began to lose health, and the health starving costs a day. Own, and seen when a neighbour starves to death. */
+  starvingAt: Fact;
+  starvingPerDay: Fact;
+  /** Hunger a portion of grain takes away. Own and seen. */
+  grainRelief: Fact;
+  /** Points of illness a dose of herbs takes away: given, taken or seen given. */
+  herbRelief: Fact;
+  /** Firewood the campfire burns in a day. Everyone sees the pile. */
+  firewoodPerDay: Fact;
+  /** How long clouds, a cold spell and a storm last, in ticks. Everyone sees the sky. */
+  skyTicks: Record<'clouds' | 'cold' | 'storm', Fact>;
+  /** Ticks it had to rest after running out of energy. Own. */
+  collapseTicks: Fact;
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
   sky: {
     since: number;
+    /** When the sky last changed, or null if it hasn't since it arrived. */
+    changed: number | null;
     storms: number;
     coldSpells: number;
     coldDays: number;
@@ -571,15 +618,24 @@ export interface Mind {
    * eaten and sickness so far, and whether it started with a load in hand (then
    * its length says nothing about a whole trip).
    */
-  started: { kind: ActivityKind; tick: number; relief: number; sickness: number; loaded: boolean } | null;
+  started: {
+    kind: ActivityKind;
+    tick: number;
+    relief: number;
+    sickness: number;
+    loaded: boolean;
+    /** It is resting because it ran out of energy. */
+    collapsed: boolean;
+  } | null;
   /** The cold spell or storm being measured: ticks spent in each place, and health lost to cold (illness it brought on counted at ILLNESS_FELT_COST). */
   spell: {
     kind: 'cold' | 'storm';
     start: number;
     end: number | null;
     ticks: Record<Place, number>;
-    /** Ticks of it the campfire burned. */
+    /** Ticks of it the campfire burned, and the wood the fire had burnt before it. */
     fire: number;
+    burnt: number;
     lost: number;
   } | null;
   /** Random stream for activity choices only. */
@@ -596,6 +652,8 @@ export interface Mind {
   helped: number;
   /** Times it told a neighbour something new about food. */
   newsTold: number;
+  /** Times it told a neighbour something about the world the neighbour didn't know. */
+  factsTold: number;
   /** Activities it has done at least once. */
   tried: ActivityKind[];
 }
@@ -741,12 +799,16 @@ export interface World {
   readonly dividedWork: boolean;
   /** Foragers pass on news about food. Always true in the app; false only for headless comparisons. */
   readonly news: boolean;
+  /** Villagers tell each other what they learned about the world. Always true in the app; false only for headless comparisons. */
+  readonly talk: boolean;
   /** Healers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
   readonly healing: boolean;
   /** Villagers bury the dead. Always true in the app; false only for headless comparisons. */
   readonly burial: boolean;
   /** Bodies left unburied make people ill. Always true in the app; false only for headless comparisons. */
   readonly bodiesSpread: boolean;
+  /** Facts of life villagers are told instead of finding them out. Always none in the app; others only in headless comparisons. */
+  readonly told: readonly FactOfLife[];
   /** Doses of herbs given over the world's life. */
   illness: { doses: number };
   streams: {

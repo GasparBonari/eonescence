@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 25;
+export const ENGINE_VERSION = 27;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -288,6 +288,12 @@ export const BUILDING_HORIZON_DAYS = 30;
 export const FACT_MEMORY = 20;
 /** What a villager sees happen to a neighbour counts this much of what happens to itself. */
 export const SEEN_WEIGHT = 0.5;
+/** What a villager has only heard counts this much: living through it once soon outweighs it. */
+export const TOLD_WEIGHT = 0.25;
+/** Villagers listen to whoever has seen at least this many times as much of something as they have. */
+export const LISTEN_TO_EXPERIENCE = 2;
+/** How often a villager finds something to tell whoever is in earshot. */
+export const TALK_INTERVAL_TICKS = TICKS_PER_DAY / 2;
 /** Health lost to cold is still counted toward a cold spell or storm this long after it ends. */
 export const HARM_TAIL_TICKS = TICKS_PER_DAY / 2;
 /** A tent below this condition counts as torn. */

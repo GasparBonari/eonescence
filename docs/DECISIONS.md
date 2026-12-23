@@ -2,6 +2,85 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-23 · Telling each other what they learned (brief revision 27, engine version 27)
+
+The user chose this as the first step under the new main goal: until now a villager learned from its own life and from what it saw, and what it knew died with it.
+
+| Decision                                                                                                                                                                                                                          | Reason                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **One topic, twice a day**, to everyone awake in earshot: the one that is news to the most of them.                                                                                                                               | One rule, no randomness and no list of what matters most: what gets told follows from what people lack.                                                                                              |
+| What was heard **counts a quarter** of what was lived (`TOLD_WEIGHT`; seen counts half) and is passed on unchanged.                                                                                                               | One experience of its own outweighs it, and a story doesn't drift as it travels.                                                                                                                     |
+| Of two stories, they believe the one with **twice the experience** behind it (`LISTEN_TO_EXPERIENCE`).                                                                                                                            | When the first story won, one lucky case near a body spread as "bodies do no harm": 25% believed that on day 60, against 14% with this rule.                                                         |
+| Someone with **experience of its own** isn't talked out of it, except about berries.                                                                                                                                              | Letting everyone correct everyone made 21,000 tellings a year instead of 2,900, for nothing (−1.1 ± 0.8 alive).                                                                                      |
+| About a **berry**, the listener's network takes one step toward what the teller's network expects in the listener's situation, the same step as for a meal seen. Beyond 20 meals (`FACT_MEMORY`), more experience counts no more. | What a villager knows of berries is in its network, not in a fact. On day 5 only 36% knew both berries. Without the limit a newcomer was told about one berry 66 times in ten days, and little else. |
+| Not told: its own hunger and tiredness, how long its trips and work take, its luck with food. Seasons stay with the elders and food sites with the foragers.                                                                      | They hold only for the teller, or already have their own rules.                                                                                                                                      |
+| The panel says who told a villager what and who found it out; the panel and the grave say how many still go by what someone found out.                                                                                            | The point of the feature is to see knowledge travel and outlive people.                                                                                                                              |
+| "No neighbours" in Compare worlds also stops the telling.                                                                                                                                                                         | It asks what happens if villagers ignore each other.                                                                                                                                                 |
+| How it learns calls a gap between two averages **clear from twice its standard error**, and shows in how many worlds it went each way.                                                                                            | It compared the gap with the spread between single worlds, and so called 45.0 against 41.1 alive, better in 15 of 20 worlds, "about the same".                                                       |
+| Engine version 27: saves from 26 don't open.                                                                                                                                                                                      | They lack what villagers now remember.                                                                                                                                                               |
+
+**On development worlds** (`dev-0` … `dev-79`): harmful berry choices on days 1–5 fall from 37.9% to 33.0% and from 35.2% to 29.0% (two sets of 40), on days 6–10 from 13.0% to 8.2% and from 14.1% to 8.6%. Telling only some of the topics, in four groups, changed who survived a year no more than chance would.
+
+**It doesn't get the dead buried sooner**, though that was one hope for it. By day 60 everyone has heard what an unburied body does, and the wait stays about ten days. Knowing isn't what holds it up: whoever knows the danger values a burial at about 2 points in its plan (16 worlds), and picks food or rest in 70% of those choices. The harm falls on whoever is near the body, and a villager counts what others are spared at a fifth of its own.
+
+**What it changes, measured** (20 report worlds, with telling and without; every report was made again)
+
+| Measure                                                  | Not telling   | Telling                                   |
+| -------------------------------------------------------- | ------------- | ----------------------------------------- |
+| Know what starving costs, day 10 / 30                    | 7.7% / 33.4%  | 84.9% / 100%                              |
+| Know what an unburied body does, day 30 / 60             | 57.6% / 75.9% | 94.7% / 100%                              |
+| Harmful berry chosen, days 1–5                           | 26.4%         | 21.4% (lower in 17 worlds, higher in 3)   |
+| Alive after a year                                       | 33.9          | 34.4 (better in 8, same in 4, worse in 8) |
+| Of those, going by what someone now dead found out       | –             | 30.6                                      |
+| Median days until the grave                              | 9.6           | 9.0                                       |
+| Sensible plan wins The Long Dry / The Long Winter, of 20 | 18 / 10       | 14 / 11                                   |
+
+**It costs a little in a drought.** Over 192 fresh worlds of The Long Dry the sensible plan wins 145 with telling and 154 without, with 0.7 ± 0.2 fewer alive; in The Long Winter 107 and 118, which could be chance. Goals unchanged. In The Long Dry's weather learners do no better than random food choosers (32.4 against 33.9, better in 6 of 20 worlds and worse in 14; the gap is under twice its standard error, so it could be chance). Telling only the facts, without berries and herbs, cost nothing there (0.0 ± 0.2, 96 worlds): learning faster that a berry is harmful hurts when it is the one that still grows, and a healer who has heard what a dose really does no longer hopes it cures outright.
+
+**Tried against that, and dropped,** because neither helped: a teller's experience counting only if it comes from the listener's own hunger band (−0.9 ± 0.3 against not telling, 96 worlds), and never telling someone about a berry they have eaten or seen eaten (−0.6 ± 0.2, 192 worlds). The next place to look is how an illness is weighed against hunger, not who tells whom.
+
+## 2026-12-23 · Learning by themselves is the main goal (brief revision 26)
+
+The user asked to keep the pattern below for everything built later: villagers learn as much as they can by themselves, because seeing how they learn and act is the main goal of the project. The rule is in [BRIEF.md](BRIEF.md) ("The main goal") and, shorter, in CLAUDE.md, which is read at the start of every session. What is still built in, and why, is in the table of the next entry, and the elders' memory of a year in their own. Those exceptions are open to being replaced by learning; roles and elders were the user's choice, so ask first.
+
+## 2026-12-23 · Finding out the facts of life (brief revision 25, engine version 26)
+
+The user asked for villagers to "learn as much as possible by their own, same as how they learn which berry makes people ill". A network that learns what to do from nothing was tried on 2026-12-21 and never beat random choice, so the plan stays and what it is fed changes: these are now things a villager lives through or sees.
+
+| Told until now                                               | Found out by                                                                                 |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| At what hunger starving begins, and what it costs            | Starving, or seeing a neighbour starve to death                                              |
+| How filling a portion of grain is                            | Eating it, or seeing it eaten                                                                |
+| How much illness a dose of herbs takes away                  | Giving it, taking it, or seeing it given                                                     |
+| How long clouds, a storm or a cold spell last, to the minute | Watching the sky                                                                             |
+| How much firewood the campfire burns                         | Watching the pile                                                                            |
+| That running out of energy costs a day of rest               | Collapsing                                                                                   |
+| That a neighbour deserves a grave (`BURIAL_CARE`)            | Nothing: burying is worth the illness it spares the village, once a body has made people ill |
+
+| Decision                                                                                                                                                                                                                    | Reason                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An untried portion of grain or dose of herbs is **hoped to work**: as filling as a meal, a cure outright.                                                                                                                   | The rule an untried meal already followed. Without it healers waited to see herbs work: over 120 fresh worlds hope saves 1.3 ± 0.3 lives in the first 30 days, and makes no difference after a year (−0.3 ± 0.9, 40 worlds).                              |
+| The two **instincts stay**.                                                                                                                                                                                                 | Without the starving one, 30.8 alive after a year instead of 32.4, and 8.1 starved instead of 5.6 (40 worlds).                                                                                                                                            |
+| Still built in: **how** to do each job, what a job is for, how much hunger, tiredness and health matter, how far places are, what a building needs and holds, what one can carry, how long a grave takes to dig, and roles. | The first two take lifetimes to learn; the third is what they learn from, like the taste of a berry; the next four can be seen or felt before starting, except the digging, which is left for later; roles for life were the user's choice (revision 17). |
+| Engine version 26: saves from 25 don't open.                                                                                                                                                                                | They lack what villagers now remember, and would go on under other rules.                                                                                                                                                                                 |
+
+**What each costs, found out alone** (`dev-0` … `dev-39`, alive after a year against being told everything, ± standard error): starving −0.8 ± 0.6, grain −1.1 ± 0.7, herbs −1.3 ± 0.7 (before hope), weather −0.3 ± 0.3, collapse −0.5 ± 0.5, graves −0.5 ± 0.6, firewood 0. All together −1.8 ± 0.7 before hope and −2.1 ± 0.8 with it. With everything told, three worlds ran to the same state as engine 25.
+
+**What it costs, measured** (20 report worlds, engine 25's rules against these; every report was made again)
+
+| Measure                                                  | Told               | Finding out                                |
+| -------------------------------------------------------- | ------------------ | ------------------------------------------ |
+| Alive after spring / summer / autumn                     | 45.4 / 44.0 / 40.2 | 44.7 / 42.9 / 38.0                         |
+| Alive after a year                                       | 35.8               | 33.9 (better in 4, same in 5, worse in 11) |
+| Died of starvation / sickness / cold, a year             | 5.3 / 4.8 / 4.1    | 4.5 / 7.4 / 4.2                            |
+| Doses of herbs a year                                    | 80.5               | 62.7                                       |
+| Median days until the grave                              | 6.4                | 9.6                                        |
+| Sensible plan wins The Long Dry / The Long Winter, of 20 | 14 / 13            | 18 / 10                                    |
+
+- **The challenges are as hard as before.** 20 worlds are too few to tell: over 96 fresh ones the sensible plan wins The Long Dry 77 times against 82 when told, and The Long Winter 61 against 58. Goals unchanged.
+- **More die of sickness**, 7.4 a year instead of 4.8: healers give fewer doses, and bodies lie longer. How much each adds wasn't measured in the report worlds.
+- **Bodies lie longer** before anyone sees a reason to bury them: one in ten waits more than 21 days, 104 at most. Accepted for now, since burying is now something they learn the use of; putting `BURIAL_CARE` back is one line.
+
 ## 2026-12-23 · Carrying wood and the dead (no change to the brief or the engine)
 
 The user sent pictures of a body hanging in the air in front of its bearer and a log level with a villager's chin, and asked for a better way to carry both. The arms swung as if empty: the models have no carrying animation.

@@ -2,6 +2,57 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 · Session 40: telling each other what they learned ✅
+
+**Done** (details in DECISIONS.md; brief revision 27, engine version 27)
+
+- Twice a day an awake villager tells whoever is in earshot one thing it has learned: about berries, starving, running out of energy, illness, herbs, unburied bodies, storms, cold spells, the campfire or grain. They pass it on, and experience of their own replaces it.
+- The panel says who told a villager each thing and who found it out, and how many neighbours still go by what it found out. So does the grave.
+- How it learns has a section on it with the measured result, and `npm run compare` a section 14. Its Limits no longer say villagers only tell each other about food, and its survival line now says that learning clearly helps in normal weather and not in The Long Dry's.
+
+**Verified**
+
+- `npm run check`: 205 unit tests (8 more).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. The burial test now also checks that the living have told each other something.
+- All five reports made again (20 worlds each): on day 10, 85% know what starving costs instead of 8%; the harmful berry is chosen 21.4% of the time in the first five days instead of 26.4%; 34.4 alive after a year against 33.9 without telling (better in 8, worse in 8). The sensible plan wins The Long Dry 14 of 20 and The Long Winter 11 of 20.
+- 192 fresh worlds of each challenge: 145 wins against 154 without telling in The Long Dry (0.7 ± 0.2 fewer alive), 107 against 118 in The Long Winter (could be chance).
+
+**Known issues / notes**
+
+- Telling costs a little in a drought, where learners do no better than random food choosers (32.4 against 33.9 alive, worse in 14 of 20 worlds; the gap could be chance). Two fixes were tried and dropped: see DECISIONS.md.
+- The dead are hardly buried any sooner (9.0 days, was 9.6).
+- Saves from engine 26 don't open; the app says so and starts a new village.
+- `npm run compare` takes about 14 minutes next to other work; it runs in one process.
+- `npm run bench` is still to do. Nothing drawn has changed; telling adds work to the engine twice a day per villager.
+
+**Next:** several herbs of which one heals, finding a role by trying work, learning how long a burial takes, a villager's diary.
+
+## 2026-12-23 · Session 39: finding out the facts of life ✅
+
+**Done** (details in DECISIONS.md; brief revisions 25 and 26, engine version 26)
+
+- Villagers find out seven things they used to be told: when starving begins and what it costs, how filling grain is, what a dose of herbs does, how long bad weather lasts, how fast the campfire burns wood, what collapsing costs, and that an unburied body is worth burying. They learn by living through it and, for most, by seeing neighbours do so.
+- An untried portion of grain or dose of herbs is hoped to work, as an untried meal already was.
+- The villager panel says what each has found out. How it learns has a section on it, with the measured cost and what is still built in.
+- The rule for everything built later is written down: villagers learn as much as they can by themselves (brief revision 26, "The main goal", and the first rule in CLAUDE.md).
+- `npm run compare` has a section 13: finding out against being told (`WorldOptions.told`, headless only).
+
+**Verified**
+
+- `npm run check`: 197 unit tests (10 more). With everything told, three worlds ran 60 days to the same state as engine 25.
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time. With three or four at a time the software drawing overloads this laptop: 2 to 4 tests failed, mostly on time, and others each run. The pointing test could then read a neighbour's name tag; it now waits for the pointer to settle.
+- All five reports made again (20 worlds each): 33.9 alive after a year against 35.8 when told (better in 4, same in 5, worse in 11). The sensible plan wins The Long Dry 18 of 20 and The Long Winter 10 of 20.
+- 96 fresh worlds for the challenges, because 20 are too few: 77 wins against 82 when told in The Long Dry, 61 against 58 in The Long Winter. No real change.
+
+**Known issues / notes**
+
+- The dead wait longer for a grave: half of those buried more than 9.6 days (6.4 when told), one in ten more than 21.
+- More die of sickness: 7.4 a year against 4.8 when told.
+- Saves from engine 25 don't open; the app says so and starts a new village.
+- `npm run bench` is still to do. Nothing drawn has changed.
+
+**Next:** births are set aside for now. Open: several herbs of which one heals, telling each other what they learned, finding a role by trying work, a villager's diary.
+
 ## 2026-12-23 · Session 38: carrying wood and the dead ✅
 
 **Done** (details in DECISIONS.md; no change to the brief or the engine)

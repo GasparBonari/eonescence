@@ -10,7 +10,7 @@ import {
   type Season,
 } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
-import { dayOf } from './describe';
+import { dayOf, legacyText, listText } from './describe';
 
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   eat: 'Seek food',
@@ -55,14 +55,29 @@ function reasonText(reason: ActivityReason, chosen: ActivityKind): string {
 
 const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
 const has = (f: Fact) => f.count > 0;
+const days = (f: Fact) => {
+  const n = (f.mean / TICKS_PER_DAY).toFixed(1);
+  return `${n} ${n === '1.0' ? 'day' : 'days'}`;
+};
 
-/** What it has learned, one sentence per fact it has observed. Nothing it hasn't. */
-function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
+/** What it has learned, one sentence per fact it has observed or been told. Nothing it hasn't. */
+function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: number) => string): string[] {
   const facts: string[] = [];
-  if (has(b.mealRelief)) {
-    const days = b.mealTicks.mean / TICKS_PER_DAY;
+  /** Adds a sentence, and who told it what it hasn't seen itself of the facts behind it. */
+  const add = (sentence: string, ...behind: Fact[]) => {
+    const known = behind.filter(has);
+    const told = known.flatMap((f) => f.told ?? []);
+    const names = (ids: number[]) => listText([...new Set(ids)].map(nameOf));
+    if (told.length === 0) return facts.push(sentence);
+    const finders = told.filter((t) => t.from !== t.by).map((t) => t.from);
+    const found = finders.length > 0 ? `; ${names(finders)} found it out` : '';
     facts.push(
-      `A food trip takes away about ${Math.round(b.mealRelief.mean)} hunger and takes about ${days.toFixed(1)} ${days === 1 ? 'day' : 'days'}` +
+      `${sentence} (${told.length < known.length ? 'Partly heard' : 'Heard'} from ${names(told.map((t) => t.by))}${found}.)`,
+    );
+  };
+  if (has(b.mealRelief)) {
+    facts.push(
+      `A food trip takes away about ${Math.round(b.mealRelief.mean)} hunger and takes about ${days(b.mealTicks)}` +
         (b.mealSickness.mean >= 0.5
           ? `, and brings on about ${b.mealSickness.mean.toFixed(1)} points of sickness.`
           : '.'),
@@ -70,6 +85,19 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
   }
   if (has(b.foodShortage))
     facts.push(`Food was gone or not found on ${Math.round(b.foodShortage.mean * 100)}% of its food choices.`);
+  if (has(b.starvingPerDay))
+    add(
+      `From a hunger of about ${Math.round(b.starvingAt.mean)}, starving costs about ${Math.round(b.starvingPerDay.mean)} health a day.`,
+      b.starvingAt,
+      b.starvingPerDay,
+    );
+  if (has(b.grainRelief))
+    add(`A portion of grain takes away about ${Math.round(b.grainRelief.mean)} hunger.`, b.grainRelief);
+  if (has(b.collapseTicks))
+    add(
+      `Running out of energy costs about ${days(b.collapseTicks)} of rest, whatever else is needed.`,
+      b.collapseTicks,
+    );
   // Under one observation, it has only been told.
   const seasons = SEASONS.filter((s) => has(b.seasonGrowth[s]));
   const lived = seasons.filter((s) => b.seasonGrowth[s].count >= 1);
@@ -84,12 +112,19 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
         `An elder told it that ${s} grows less. It expects about ${Math.round(b.seasonGrowth[s].mean)} a day.`,
       );
   if (has(b.illnessCost))
-    facts.push(
+    add(
       `An illness costs about ${(b.illnessCost.mean * 10).toFixed(1)} health for every 10 points of sickness.`,
+      b.illnessCost,
+    );
+  if (has(b.herbRelief))
+    add(
+      `A dose of a healer's herbs takes away about ${Math.round(b.herbRelief.mean)} points of sickness.`,
+      b.herbRelief,
     );
   if (has(b.bodyIllness))
-    facts.push(
+    add(
       `Once a body left unburied begins to make people ill, it brings on about ${Math.round(b.bodyIllness.mean)} points of sickness a day around it.`,
+      b.bodyIllness,
     );
   if (has(b.recoverResting) || has(b.recoverActive)) {
     const perDay = (f: Fact) => Math.round(f.mean * TICKS_PER_DAY);
@@ -97,14 +132,14 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
       has(b.recoverResting) && `${perDay(b.recoverResting)} a day resting`,
       has(b.recoverActive) && `${perDay(b.recoverActive)} up and about`,
     ].filter(Boolean);
-    facts.push(`When it is mildly ill, its sickness falls by about ${parts.join(' and ')}.`);
+    add(`A mild illness falls by about ${parts.join(' and ')}.`, b.recoverResting, b.recoverActive);
   }
   if (has(b.seriousResting) || has(b.seriousActive)) {
     const parts = [
-      has(b.seriousResting) && 'stayed as it was while it rested',
-      has(b.seriousActive) && `rose by about ${Math.round(-b.seriousActive.mean * TICKS_PER_DAY)} a day up and about`,
+      has(b.seriousResting) && 'stays as it is while resting',
+      has(b.seriousActive) && `rises by about ${Math.round(-b.seriousActive.mean * TICKS_PER_DAY)} a day up and about`,
     ].filter(Boolean);
-    facts.push(`When it was seriously ill, its sickness ${parts.join(' and ')}.`);
+    add(`A serious illness ${parts.join(' and ')}.`, b.seriousResting, b.seriousActive);
   }
   for (const kind of ['storm', 'cold'] as const) {
     const known = (Object.keys(PLACE_WORDS) as Place[]).filter((p) => has(b.harm[kind][p]));
@@ -112,25 +147,40 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean): string[] {
     const parts = known.map(
       (p, i) => `${Math.round(b.harm[kind][p].mean)}${i === 0 ? ' health' : ''} ${PLACE_WORDS[p]}`,
     );
-    facts.push(`A day of ${kind === 'storm' ? 'storm' : 'cold spell'} costs about ${parts.join(', ')}.`);
+    add(
+      `A day of ${kind === 'storm' ? 'storm' : 'cold spell'} costs about ${parts.join(', ')}.`,
+      ...known.map((p) => b.harm[kind][p]),
+    );
   }
   for (const kind of ['storm', 'cold'] as const) {
     const [lit, out] = [b.withFire[kind], b.withoutFire[kind]];
     if (!has(lit) && !has(out)) continue;
     const parts = [
       has(lit) && `${Math.round(lit.mean)} health with the campfire burning`,
-      has(out) && `${Math.round(out.mean)}${has(lit) ? '' : ' health'} without`,
+      has(out) && `${Math.round(out.mean)}${has(lit) ? ' without' : ' health without the campfire'}`,
     ].filter(Boolean);
-    facts.push(
+    add(
       `Wherever people were, a day of ${kind === 'storm' ? 'storm' : 'cold spell'} cost about ${parts.join(', ')}.`,
+      lit,
+      out,
     );
+  }
+  if (has(b.firewoodPerDay)) {
+    const pieces = Math.round(b.firewoodPerDay.mean);
+    add(`The campfire burns about ${pieces} ${pieces === 1 ? 'piece' : 'pieces'} of firewood a day.`, b.firewoodPerDay);
+  }
+  const lasts = (['clouds', 'storm', 'cold'] as const).filter((k) => has(b.skyTicks[k]));
+  if (lasts.length > 0) {
+    const names = { clouds: 'storm clouds', storm: 'a storm', cold: 'a cold spell' };
+    const parts = lasts.map((k) => `${names[k]} about ${days(b.skyTicks[k])}`);
+    add(`How long the weather lasts: ${parts.join(', ')}.`, ...lasts.map((k) => b.skyTicks[k]));
   }
   const sky = b.sky;
   if (sky.storms + sky.coldSpells + sky.clouds > 0) {
-    const days = Math.max(1, Math.round((tick - sky.since) / TICKS_PER_DAY));
+    const watched = Math.max(1, Math.round((tick - sky.since) / TICKS_PER_DAY));
     const clouds = sky.clouds > 0 ? `; clouds brought a storm ${sky.cloudsThenStorm} of ${sky.clouds} times` : '';
     facts.push(
-      `Has seen ${sky.storms} ${sky.storms === 1 ? 'storm' : 'storms'} and ${sky.coldSpells} cold ${sky.coldSpells === 1 ? 'spell' : 'spells'} in ${days} ${days === 1 ? 'day' : 'days'}${clouds}.`,
+      `Has seen ${sky.storms} ${sky.storms === 1 ? 'storm' : 'storms'} and ${sky.coldSpells} cold ${sky.coldSpells === 1 ? 'spell' : 'spells'} in ${watched} ${watched === 1 ? 'day' : 'days'}${clouds}.`,
     );
   }
   return facts;
@@ -146,14 +196,18 @@ export function ActivityPlan({
   elder,
   detail,
   tick,
+  nameOf,
 }: {
   name: string;
   elder: boolean;
   detail: VillagerDetail;
   tick: number;
+  nameOf: (id: number) => string;
 }) {
   const choice = detail.mind.lastChoice;
-  const facts = learnedFacts(detail.mind.beliefs, tick, elder);
+  const facts = learnedFacts(detail.mind.beliefs, tick, elder, nameOf);
+  const { times } = detail.telling;
+  const legacy = legacyText(name, detail.telling);
   const options = choice ? ACTIVITIES.filter((k) => choice.values[k]) : [];
   return (
     <section aria-label="Why it is doing this" className="activity-plan">
@@ -204,6 +258,11 @@ export function ActivityPlan({
             <li key={f}>{f}</li>
           ))}
         </ul>
+      )}
+      {times > 0 && (
+        <p className="fine-print" data-testid="telling">
+          Told neighbours something new {times} {times === 1 ? 'time' : 'times'}. {legacy}
+        </p>
       )}
     </section>
   );

@@ -11,7 +11,7 @@
  * What an illness costs and how much rest helps are facts villagers learn,
  * from their own illnesses and from neighbours they see get over theirs.
  */
-import { learnFromIllness, observe } from './activity';
+import { learnFromHerbs, learnFromIllness, observe } from './activity';
 import {
   ILLNESS_HEALTH_PER_DAY,
   ILLNESS_RECOVERY_PER_DAY,
@@ -92,5 +92,6 @@ export function giveHerbs(world: World, healer: Villager, patient: Villager): vo
   world.illness.doses += 1;
   if (patient.id !== healer.id) record(healer, { tick: world.tick, kind: 'gaveHerbs', patientId: patient.id });
   record(patient, { tick: world.tick, kind: 'tookHerbs', healerId: healer.id });
+  learnFromHerbs(world, healer, patient, points);
   lower(world, patient, points);
 }

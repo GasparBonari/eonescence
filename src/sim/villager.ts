@@ -45,6 +45,8 @@ import {
   freeGrain,
   isDecisionPoint,
   known,
+  learnFromStarved,
+  learnFromStarving,
   learnFromTick,
   loadOf,
   nextPatient,
@@ -125,6 +127,7 @@ export function updateNeeds(world: World, v: Villager): void {
     const lost = Math.min(v.health, STARVATION_HEALTH_PER_DAY / TICKS_PER_DAY);
     v.health -= lost;
     noteHealthLost(v, lost);
+    learnFromStarving(v, lost, !wasStarving);
     v.lastHarm = 'starvation';
   } else if (v.hunger < RECOVERY_MAX_HUNGER && !v.sick) {
     v.health = clamp100(v.health + HEALTH_RECOVERY_PER_DAY / TICKS_PER_DAY);
@@ -138,6 +141,7 @@ export function die(world: World, v: Villager): void {
   const cause = v.lastHarm ?? 'starvation';
   // The choice in progress resolves with the health lost so far; learning stops here.
   resolveChoice(world, v, 'died');
+  if (cause === 'starvation') learnFromStarved(world, v);
   if (v.carrying === 'body') layDown(world, v);
   v.alive = false;
   v.health = 0;
@@ -272,7 +276,7 @@ export function tellOfSeason(world: World, v: Villager): void {
   }
 }
 
-function isAsleep(v: Villager): boolean {
+export function isAsleep(v: Villager): boolean {
   return (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside && !v.task.fire);
 }
 
@@ -1063,7 +1067,7 @@ export function resolveClaims(world: World): void {
       const food = patch.kind === 'granary' ? 'grain' : patch.kind;
       const effect = eat(world, v, food);
       noteMeal(v, food, effect.illness);
-      noteMealEaten(v, effect.hungerRelief, effect.illness);
+      noteMealEaten(world, v, food, effect.hungerRelief, effect.illness);
       record(v, {
         tick: world.tick,
         kind: 'ate',
