@@ -87,6 +87,7 @@ import {
   applyCommand,
   createWorld,
   type ActivityPolicy,
+  type BushChoice,
   type ChoicePolicy,
   type DeathCause,
   type HungerBand,
@@ -108,8 +109,8 @@ import {
 import { perSeed } from './per-seed';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 8 and 3 a year long (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5. */
-const RUNS_PER_SEED = 55;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 8 and 3 a year long (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5, section 17 adds 5. */
+const RUNS_PER_SEED = 60;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -644,6 +645,43 @@ function herbRun(seed: string, longDry: boolean, options: WorldOptions): HerbRun
 const herbRunsOf = (seed: string, longDry: boolean) =>
   Object.fromEntries(HERB_VARIANTS.map(([k, , o]) => [k, herbRun(seed, longDry, o)])) as Record<HerbVariant, HerbRun>;
 
+// Section 17: learning which bush to walk to, against always the nearest one and an empty one again after a day.
+/** Trips to a bush that ended, and how: the chance expected in fifths, how many trips, and how many ended with food. */
+type TripsByChance = { trips: number; expected: number; ate: number }[];
+interface BushRun {
+  alive: number;
+  starved: number;
+  /** By berry: the harmful one, and the good one. */
+  trips: Record<'good' | 'harmful', TripsByChance>;
+}
+const CHANCE_BANDS = 5;
+function bushRun(seed: string, longDry: boolean, judging: boolean): BushRun {
+  const world = createWorld(seed, { judging, startSeason: longDry ? 'summer' : 'spring' });
+  const hardy = hardyColour(world);
+  const bands = () => Array.from({ length: CHANCE_BANDS }, () => ({ trips: 0, expected: 0, ate: 0 }));
+  const run: BushRun = { alive: 0, starved: 0, trips: { good: bands(), harmful: bands() } };
+  const counted = new Map<number, BushChoice>();
+  for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
+    if (longDry && t % TICKS_PER_DAY === 0) LONG_DRY_WEATHER[day(t)]?.(world);
+    step(world);
+    for (const v of world.villagers) {
+      const b = v.learning.lastBush;
+      if (!b || b.ate === null || counted.get(v.id) === b) continue;
+      counted.set(v.id, b);
+      const row =
+        run.trips[b.food === hardy ? 'harmful' : 'good'][
+          Math.min(CHANCE_BANDS - 1, Math.floor(b.chance * CHANCE_BANDS))
+        ]!;
+      row.trips += 1;
+      row.expected += b.chance;
+      if (b.ate) row.ate += 1;
+    }
+  }
+  run.alive = alive(world);
+  run.starved = world.deaths.filter((d) => d.cause === 'starvation').length;
+  return run;
+}
+
 // ── Run ─────────────────────────────────────────────────────────────────────
 
 /** Every simulated run of one seed. */
@@ -688,6 +726,7 @@ function runSeed(seed: string) {
       told: yearRun(seed, { told: FACTS_OF_LIFE }),
       quiet: yearRun(seed, { talk: false }),
       unweighed: yearRun(seed, { weighing: false }),
+      nearest: yearRun(seed, { judging: false }),
       toldHerbs: yearRun(seed, { told: ['herbs'] }),
       unlearned: yearRun(seed, { results: false }),
       alone: yearRun(seed, { leaving: false }),
@@ -700,6 +739,11 @@ function runSeed(seed: string) {
       longDry: { with: weighingRun(seed, true, true), without: weighingRun(seed, true, false) },
     },
     herbRuns: { seed, normal: herbRunsOf(seed, false), longDry: herbRunsOf(seed, true) },
+    bushRuns: {
+      seed,
+      normal: { with: bushRun(seed, false, true), without: bushRun(seed, false, false) },
+      longDry: { with: bushRun(seed, true, true), without: bushRun(seed, true, false) },
+    },
     quietRuns: learningSpeed(seed, true, false),
     activityRuns: {
       seed,
@@ -723,6 +767,7 @@ const yearRuns = runs.map((r) => r.yearRuns);
 const quietRuns = runs.map((r) => r.quietRuns);
 const weighingRuns = runs.map((r) => r.weighingRuns);
 const herbRuns = runs.map((r) => r.herbRuns);
+const bushRuns = runs.map((r) => r.bushRuns);
 const activityRuns = runs.map((r) => r.activityRuns);
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
@@ -1635,6 +1680,95 @@ for (const r of herbRuns) {
 out();
 out('</details>');
 out();
+// 17
+out('## 17. Which bush to walk to');
+out();
+out(
+  `A villager learns how likely a trip to a bush is to end with food, from what it last saw there and how long ago, by its own trips and those it sees neighbours make. It walks to the bush where it expects to eat soonest. Here against the same game where villagers walk to the nearest bush they remember, and to one seen empty again after a day, as until engine version 32. No interventions.`,
+);
+out();
+type BushKey = 'normal' | 'longDry';
+const bushAlive = (key: BushKey | 'year', way: 'with' | 'without') =>
+  key === 'year'
+    ? yearRuns.map((r) => r[way === 'with' ? 'seasons' : 'nearest'].alive[3] ?? 0)
+    : bushRuns.map((r) => r[key][way].alive);
+const bushDiffs = (key: BushKey | 'year') => {
+  const without = bushAlive(key, 'without');
+  return bushAlive(key, 'with').map((x, i) => x - without[i]!);
+};
+out(
+  '| Alive after | Learning which bush (as played) | The nearest bush | Difference, per seed | Seeds better / same / worse |',
+);
+out('|---|---|---|---|---|');
+for (const [key, label] of [
+  ['normal', '30 days, normal weather'],
+  ['longDry', "30 days, The Long Dry's weather"],
+  ['year', 'a year, normal weather'],
+] as const) {
+  const d = bushDiffs(key);
+  const n = (f: (x: number) => boolean) => d.filter(f).length;
+  const at = (way: 'with' | 'without') => meanSd(bushAlive(key, way), (x) => x.toFixed(1));
+  out(
+    `| ${label} | ${at('with')} | ${at('without')} | ${num(mean(d), 1)} ± ${sd(d).toFixed(1)} | ${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)} |`,
+  );
+}
+out();
+const starvedIn = (key: BushKey, way: 'with' | 'without') => mean(bushRuns.map((r) => r[key][way].starved)).toFixed(1);
+out(
+  `Starved, a world: ${starvedIn('normal', 'with')} learning against ${starvedIn('normal', 'without')} in normal weather, ${starvedIn('longDry', 'with')} against ${starvedIn('longDry', 'without')} in The Long Dry's.`,
+);
+out();
+const tripsOf = (key: BushKey, berry: 'good' | 'harmful') =>
+  Array.from({ length: CHANCE_BANDS }, (_, band) => {
+    const rows = bushRuns.map((r) => r[key].with.trips[berry][band]!);
+    const sum = (k: 'trips' | 'expected' | 'ate') => rows.reduce((n, r) => n + r[k], 0);
+    return { trips: sum('trips'), expected: sum('expected'), ate: sum('ate') };
+  });
+/** Of all trips to bushes: the chance expected on average, or the share that ended with food. */
+const tripShare = (key: BushKey, what: 'expected' | 'ate') => {
+  const rows = (['good', 'harmful'] as const).flatMap((berry) => tripsOf(key, berry));
+  return rows.reduce((n, r) => n + r[what], 0) / rows.reduce((n, r) => n + r.trips, 0);
+};
+out(
+  'Is what they expect right? Trips to a bush by the chance the villager expected as it set out, and how many ended with food (every trip of the month, the first ones included):',
+);
+out();
+out(
+  "| Expected chance | Good berry, normal | Harmful berry, normal | Good berry, The Long Dry's weather | Harmful berry, The Long Dry's weather |",
+);
+out('|---|---|---|---|---|');
+const bushColumns = (['normal', 'longDry'] as const).flatMap((key) =>
+  (['good', 'harmful'] as const).map((berry) => tripsOf(key, berry)),
+);
+for (let band = 0; band < CHANCE_BANDS; band++) {
+  const cells = bushColumns.map((rows) => {
+    const { trips, ate } = rows[band]!;
+    return trips === 0 ? '–' : `${pct(ate / trips)} of ${trips}`;
+  });
+  out(`| ${(band * 100) / CHANCE_BANDS}–${((band + 1) * 100) / CHANCE_BANDS}% | ${cells.join(' | ')} |`);
+}
+out(
+  `| All trips, expected / ate | ${bushColumns
+    .map((rows) => {
+      const sum = (k: 'trips' | 'expected' | 'ate') => rows.reduce((n, r) => n + r[k], 0);
+      return `${pct(sum('expected') / sum('trips'))} / ${pct(sum('ate') / sum('trips'))}`;
+    })
+    .join(' | ')} |`,
+);
+out();
+out('<details><summary>Every seed: alive, learning which bush / the nearest</summary>');
+out();
+out("| Seed | Normal weather | The Long Dry's weather | A year |");
+out('|---|---|---|---|');
+bushRuns.forEach((r, i) => {
+  const { seasons, nearest } = yearRuns[i]!;
+  out(
+    `| ${r.seed} | ${r.normal.with.alive} / ${r.normal.without.alive} | ${r.longDry.with.alive} / ${r.longDry.without.alive} | ${seasons.alive[3]} / ${nearest.alive[3]} |`,
+  );
+});
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -1791,6 +1925,26 @@ const summary = {
       ),
       round(mean(yearRuns.map((r) => r.toldHerbs.alive[3] ?? 0)), 1),
     ],
+  },
+  bushes: {
+    /** Alive learning which bush to walk to, and always walking to the nearest; and on how many seeds learning did better or worse. */
+    ...(Object.fromEntries(
+      (['normal', 'longDry', 'year'] as const).map((key) => [
+        key,
+        {
+          with: round(mean(bushAlive(key, 'with')), 1),
+          without: round(mean(bushAlive(key, 'without')), 1),
+          better: bushDiffs(key).filter((x) => x > 0).length,
+          worse: bushDiffs(key).filter((x) => x < 0).length,
+        },
+      ]),
+    ) as Record<BushKey | 'year', { with: number; without: number; better: number; worse: number }>),
+    /** Share of trips to a bush on which villagers expected to eat, and did. */
+    expected: {
+      normal: round(tripShare('normal', 'expected'), 3),
+      longDry: round(tripShare('longDry', 'expected'), 3),
+    },
+    ate: { normal: round(tripShare('normal', 'ate'), 3), longDry: round(tripShare('longDry', 'ate'), 3) },
   },
   weighing: {
     /** Alive with weighing and without, and on how many seeds it did better or worse. */

@@ -140,7 +140,13 @@ describe('wood and the granary', () => {
     v.x = cellX(site.cell);
     v.z = cellZ(site.cell);
     v.hunger = 80;
-    v.task = { kind: 'forage', patchId: site.id, destination: site.cell, secondHelping: false };
+    v.task = {
+      kind: 'forage',
+      patchId: site.id,
+      destination: site.cell,
+      secondHelping: false,
+      seen: { portionsSeen: 1, tickSeen: 0 },
+    };
     v.path = [];
     v.pathIndex = 0;
     step(world);

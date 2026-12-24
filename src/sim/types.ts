@@ -134,7 +134,14 @@ export type Task =
   /** Scouting: walking somewhere to see what food is there. */
   | { kind: 'scout'; destination: number }
   /** `secondHelping`: still hungry after a portion, so claiming another from the same food. */
-  | { kind: 'forage'; patchId: number; destination: number; secondHelping: boolean }
+  | {
+      kind: 'forage';
+      patchId: number;
+      destination: number;
+      secondHelping: boolean;
+      /** What it had last seen of that food, and when, as it set out. */
+      seen: Pick<Memory, 'portionsSeen' | 'tickSeen'>;
+    }
   /** A search for food that gives up at `giveUpTick`. */
   | { kind: 'explore'; destination: number; giveUpTick: number }
   | { kind: 'eat'; patchId: number; untilTick: number }
@@ -379,8 +386,8 @@ export const SENSES = [
   'energy',
   'amberNear',
   'violetNear',
-  'amberHadFood',
-  'violetHadFood',
+  'amberLikely',
+  'violetLikely',
   'dryLand',
   'sitesKnown',
   'granaryNear',
@@ -402,6 +409,8 @@ export interface ForageDecision {
   hunger: number;
   /** Valid actions: the berry colours the villager knew a site for, and explore. */
   valid: ForageAction[];
+  /** The berry colours it thought it knew food of. A search doesn't count finding those. */
+  expected: BerryColour[];
   /** The villager's values for this hunger band at the moment of choosing. */
   values: Record<ForageAction, number>;
   /** What the villager sensed (network inputs, in SENSES order). */
@@ -467,6 +476,8 @@ export interface Learning {
   decisions: number;
   /** How often neighbours told it what each berry is worth, and who did last. */
   heard: Record<BerryColour, { times: number; by: number | null }>;
+  /** The last bush it chose to walk to, or null. */
+  lastBush: BushChoice | null;
   /** The last time it weighed another portion of a berry, or null. */
   lastPortion: PortionChoice | null;
   /** Portions of each berry eaten, and how many made the villager ill. */
@@ -571,6 +582,36 @@ export interface PortionFacts {
   illness: Fact;
 }
 
+/**
+ * What a villager has learned of how likely a trip to a bush is to end with food (bushes.ts), 0–1: `start`, plus
+ * `berries` times how full it last saw the bush, plus `time` times how long ago that was.
+ */
+export interface BushSense {
+  start: number;
+  berries: number;
+  time: number;
+  /** Trips it has learned from: its own, and those it saw neighbours make. */
+  own: number;
+  seen: number;
+}
+
+/** A bush it set out for, and why that one (bushes.ts). */
+export interface BushChoice {
+  tick: number;
+  food: BerryColour;
+  patchId: number;
+  region: RegionId;
+  /** What it had last seen there, and how many ticks before. */
+  portionsSeen: number;
+  age: number;
+  /** The chance (0–1) it expected of eating there. */
+  chance: number;
+  /** The chance it expected at the nearest bush of that berry it knew, if it went past that one. */
+  nearer: number | null;
+  /** Whether it ate there; null until the trip is over, or if it broke it off. */
+  ate: boolean | null;
+}
+
 /** Another portion of a berry, weighed against the one just eaten (learning.ts, weighPortion). */
 export interface PortionChoice {
   tick: number;
@@ -623,6 +664,8 @@ export interface Beliefs {
   illnessCost: Fact[];
   /** What a portion of each berry does. Own and seen. */
   portion: Record<BerryColour, PortionFacts>;
+  /** How likely a trip to a bush of each berry is to end with food. Own trips and seen. */
+  bushes: Record<BerryColour, BushSense>;
   /** Points a mild illness falls per tick, resting and up and about. Own. */
   recoverResting: Fact;
   recoverActive: Fact;
@@ -887,6 +930,8 @@ export interface World {
   readonly talk: boolean;
   /** Villagers weigh each further portion of a berry, and judge illness by what they learned it costs. Always true in the app; false only for headless comparisons. */
   readonly weighing: boolean;
+  /** Villagers learn which bushes are likely to have food (bushes.ts). False only in headless comparisons. */
+  readonly judging: boolean;
   /** Villagers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
   readonly healing: boolean;
   /** Villagers bury the dead. Always true in the app; false only for headless comparisons. */

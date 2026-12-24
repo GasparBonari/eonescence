@@ -79,6 +79,8 @@ export interface WorldOptions {
   talk?: boolean;
   /** Villagers weigh hunger against illness, portion by portion. Always on in the app; false (they eat until sated, and count every point of illness the same) only for headless comparisons. */
   weighing?: boolean;
+  /** Villagers learn which bushes are likely to have food. Always on in the app; false (the nearest bush, and an empty one again after a day) only for headless comparisons. */
+  judging?: boolean;
   /** Villagers treat the sick. Always on in the app; false only for headless comparisons. */
   healing?: boolean;
   /** Villagers bury the dead. Always on in the app; false only for headless comparisons. */
@@ -177,6 +179,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     news: options.news ?? true,
     talk: options.talk ?? true,
     weighing: options.weighing ?? true,
+    judging: options.judging ?? true,
     healing: options.healing ?? true,
     burial: options.burial ?? true,
     bodiesSpread: options.bodiesSpread ?? true,

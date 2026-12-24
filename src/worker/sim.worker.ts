@@ -121,7 +121,7 @@ function patchInfo(w: World, id: number): PatchInfo {
 }
 
 function detailOf(w: World, v: Villager): VillagerDetail {
-  const { tries, seen, heard, lastDecision, pending, updates, lastSeen, lastPortion, eaten } = v.learning;
+  const { tries, seen, heard, lastDecision, pending, updates, lastSeen, lastBush, lastPortion, eaten } = v.learning;
   const senses = sense(w, v);
   const home = homeOf(w, v);
   const death = deathOf(w, v.id);
@@ -177,6 +177,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
       pending: pending !== null,
       updates,
       lastSeen,
+      lastBush,
       lastPortion,
       eaten,
     },

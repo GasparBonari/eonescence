@@ -200,7 +200,13 @@ describe('choosing in the middle of an activity', () => {
       world.tick = 2 * TICKS_PER_DAY + i;
       v.hunger = 40;
       v.energy = 90;
-      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: false };
+      v.task = {
+        kind: 'forage',
+        patchId: patch.id,
+        destination: patch.cell,
+        secondHelping: false,
+        seen: { portionsSeen: 1, tickSeen: 0 },
+      };
       v.path = [patch.cell];
       v.pathIndex = 0;
       v.mind.current = 'eat';

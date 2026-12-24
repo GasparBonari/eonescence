@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 32;
+export const ENGINE_VERSION = 33;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -93,7 +93,9 @@ export const SCOUTED_SITES = 3;
 /** How many food sites a villager can remember. */
 export const MEMORY_SIZE = 8;
 export const RECENT_EVENTS = 10;
-/** A site seen empty is worth checking again after this long, since it may have regrown. */
+/** How far one trip of its own moves the chance of food a villager expects of a bush like that one, toward how the trip ended (bushes.ts). */
+export const BUSH_LEARNING_RATE = 0.3;
+/** Headless comparisons only (WorldOptions.judging false): a bush seen empty is checked again after this long. */
 export const RECHECK_AFTER_TICKS = TICKS_PER_DAY;
 export const EAT_TICKS = 10;
 /** Villagers keep eating portions until hunger falls below this or the food runs out. */

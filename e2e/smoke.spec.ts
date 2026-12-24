@@ -344,11 +344,11 @@ test('reloading resumes the saved world instead of starting over', async ({ page
 });
 
 /** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
-const FIRST_BURIED = '33';
+const FIRST_BURIED = '1';
 /** Someone alive then who has weighed a portion of berries, by id. */
-const WEIGHED = '12';
+const WEIGHED = '2';
 /** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others, by id. */
-const FOUND_HERB = '28';
+const FOUND_HERB = '27';
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
   // About eighteen days of the village at 4×, in software rendering.
@@ -371,6 +371,11 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('weighing')).toContainText(
     /At hunger \d+, another portion of (amber|violet) berries was worth \+\d+\.\d points/,
   );
+  // And chose a bush by how likely it thought it was to eat there, which it learns from how trips end.
+  await expect(page.getByTestId('bush')).toContainText(
+    /set out for (amber|violet) berries .+ It expected a \d+% chance of eating there\./,
+  );
+  await expect(page.getByTestId('bush')).toContainText(/Learned from \d+ trips? of its own and \d+ it saw\./);
   // Someone has found out which herb heals, and the others hear of it.
   await expect(page.getByTestId('herbs')).toHaveText(
     /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,
@@ -467,6 +472,9 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('facts-result')).toContainText(/\d+\.\d were alive after 30 days/);
   await expect(dialog.getByTestId('herbs-result')).toContainText(/a village found it on day \d+\.\d/);
   await expect(dialog.getByTestId('weighing-result')).toContainText(/\d+\.\d were alive after a year, against \d+\.\d/);
+  await expect(dialog.getByTestId('bushes-result')).toContainText(
+    /villagers expected to eat on \d+% of their trips and did on \d+%/,
+  );
   await expect(dialog.getByTestId('talk-result')).toContainText(/on day 10, \d+% knew what starving costs/);
   await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with the sick treated/);
@@ -490,7 +498,7 @@ test('world of the day starts The Long Dry on today’s shared world', async ({ 
 
 test('a finished Long Dry is kept as a personal best, and its share link replays the same run', async ({ page }) => {
   test.setTimeout(180_000);
-  // balance-4 is lost around day 14 even with help, so the run ends quickly at 4×.
+  // balance-4 is lost around day 16 even with help, so the run ends quickly at 4×.
   await page.goto('/?seed=balance-4&mode=challenge');
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   const addFood = page.getByRole('button', { name: 'Add food' });

@@ -98,7 +98,11 @@ export function train(net: Network, x: readonly number[], output: number, target
  * output = baseline + Σ parts[i], where parts[i] = Σ over active units of
  * w2 × w1[i] × x[i]. Used to say what a value is made of.
  */
-export function contributions(net: Network, x: readonly number[], output: number): { baseline: number; parts: number[] } {
+export function contributions(
+  net: Network,
+  x: readonly number[],
+  output: number,
+): { baseline: number; parts: number[] } {
   const { hidden } = forward(net, x);
   const parts = new Array<number>(net.inputs).fill(0);
   let baseline = net.b2[output] ?? 0;

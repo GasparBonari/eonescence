@@ -46,7 +46,13 @@ describe('food', () => {
       v.x = cellX(patch.cell);
       v.z = cellZ(patch.cell);
       v.hunger = 60;
-      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: false };
+      v.task = {
+        kind: 'forage',
+        patchId: patch.id,
+        destination: patch.cell,
+        secondHelping: false,
+        seen: { portionsSeen: 1, tickSeen: 0 },
+      };
       v.path = [];
       v.pathIndex = 0;
     }
@@ -70,7 +76,13 @@ describe('food', () => {
         patch.portions = 1;
         v.x = cellX(patch.cell);
         v.z = cellZ(patch.cell);
-        v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: false };
+        v.task = {
+          kind: 'forage',
+          patchId: patch.id,
+          destination: patch.cell,
+          secondHelping: false,
+          seen: { portionsSeen: 1, tickSeen: 0 },
+        };
         v.path = [];
         resolveClaims(world);
         const key = patch.kind === hardy ? 'hardy' : 'nourishing';

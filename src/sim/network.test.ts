@@ -92,6 +92,7 @@ describe('the network learner in the world', () => {
       band: 'low',
       hunger: eater.hunger,
       valid: [...FORAGE_ACTIONS],
+      expected: [],
       values: networkValues(eater.learning, senses),
       senses,
       parts: valueParts(eater.learning, senses, hardy),

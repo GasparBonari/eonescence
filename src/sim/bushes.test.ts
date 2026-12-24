@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bushChance,
+  cellDistance,
+  cellX,
+  cellZ,
+  createWorld,
+  currentCell,
+  PATCH_CAPACITY,
+  PERCEPTION_RADIUS,
+  TICKS_PER_DAY,
+  type BerryColour,
+  type FoodPatch,
+  type Villager,
+  type World,
+  type WorldOptions,
+} from '.';
+import { bushOptions, createBushSense, expectsBerries, learnFromTrip } from './bushes';
+import { hardyColour, runDays } from './experiments';
+import { beginChoice, chooseAction } from './learning';
+import { decide, knownColours, sense, startForaging } from './villager';
+
+const DAY = TICKS_PER_DAY;
+
+/** One villager awake by the plaza, everyone else dead, remembering nothing. */
+function alone(options: WorldOptions = {}): { world: World; v: Villager } {
+  const world = createWorld('riverbend', options);
+  world.sky.nextEventTick = 1e9;
+  world.tick = 10 * DAY;
+  const v = world.villagers[0]!;
+  for (const o of world.villagers) if (o !== v) o.alive = false;
+  v.memory = [];
+  v.x = cellX(world.terrain.plaza);
+  v.z = cellZ(world.terrain.plaza);
+  return { world, v };
+}
+
+/** Bushes of one colour out of its sight, nearest first. */
+function bushesOf(world: World, v: Villager, colour: BerryColour): FoodPatch[] {
+  const far = (p: FoodPatch) => cellDistance(p.cell, currentCell(v));
+  return world.patches.filter((p) => p.kind === colour && far(p) > PERCEPTION_RADIUS).sort((a, b) => far(a) - far(b));
+}
+
+function trip(world: World, v: Villager, bush: FoodPatch, portionsSeen: number, age: number, ate: boolean): void {
+  v.task = {
+    kind: 'forage',
+    patchId: bush.id,
+    destination: bush.cell,
+    secondHelping: false,
+    seen: { portionsSeen, tickSeen: world.tick - age },
+  };
+  learnFromTrip(world, v, ate);
+}
+
+describe('learning which bush to walk to', () => {
+  it('starts with a plain guess in which time makes no difference', () => {
+    const { amber } = createBushSense();
+    expect(bushChance(amber, PATCH_CAPACITY, 0)).toBe(1);
+    expect(bushChance(amber, PATCH_CAPACITY, 5 * DAY)).toBe(1);
+    expect(bushChance(amber, 0, 0)).toBe(0.5);
+  });
+
+  it('learns from its trips that berries seen long ago are gone, without giving up on fresh ones', () => {
+    const { world, v } = alone();
+    const bush = bushesOf(world, v, 'amber')[0]!;
+    for (let k = 0; k < 15; k++) {
+      trip(world, v, bush, 6, 0.1 * DAY, true);
+      trip(world, v, bush, 6, 4 * DAY, false);
+    }
+    const s = v.mind.beliefs.bushes.amber;
+    expect(bushChance(s, 6, 0.1 * DAY)).toBeGreaterThan(0.7);
+    expect(bushChance(s, 6, 4 * DAY)).toBeLessThan(0.25);
+    expect(s).toMatchObject({ own: 30, seen: 0 });
+    // What it learned of one berry says nothing about the other.
+    expect(v.mind.beliefs.bushes.violet).toEqual(createBushSense().violet);
+  });
+
+  it('learns from a trip it sees a neighbour make, but less than from its own', () => {
+    const { world, v } = alone();
+    const n = world.villagers[1]!;
+    Object.assign(n, { alive: true, x: v.x, z: v.z, task: { kind: 'idle', untilTick: 1e9 } });
+    trip(world, v, bushesOf(world, v, 'amber')[0]!, 4, 2 * DAY, false);
+    const [own, seen] = [v, n].map((x) => bushChance(x.mind.beliefs.bushes.amber, 4, 2 * DAY)) as [number, number];
+    expect(own).toBeLessThan(seen);
+    expect(seen).toBeLessThan(0.75);
+    expect(n.mind.beliefs.bushes.amber).toMatchObject({ own: 0, seen: 1 });
+  });
+
+  it('does not learn from neighbours without social learning, or from a second helping', () => {
+    const { world, v } = alone({ socialLearning: false });
+    const n = world.villagers[1]!;
+    Object.assign(n, { alive: true, x: v.x, z: v.z, task: { kind: 'idle', untilTick: 1e9 } });
+    const bush = bushesOf(world, v, 'amber')[0]!;
+    trip(world, v, bush, 4, DAY, false);
+    expect(n.mind.beliefs.bushes.amber.seen).toBe(0);
+    const seen = { portionsSeen: 4, tickSeen: world.tick };
+    v.task = { kind: 'forage', patchId: bush.id, destination: bush.cell, secondHelping: true, seen };
+    learnFromTrip(world, v, true);
+    expect(v.mind.beliefs.bushes.amber.own).toBe(1);
+  });
+
+  it('goes past a nearer bush for one where it expects to eat sooner, and keeps why', () => {
+    const { world, v } = alone();
+    const [near, far] = bushesOf(world, v, 'amber') as [FoodPatch, FoodPatch];
+    v.memory = [
+      { patchId: near.id, portionsSeen: 0, tickSeen: world.tick - DAY },
+      { patchId: far.id, portionsSeen: PATCH_CAPACITY, tickSeen: world.tick - DAY },
+    ];
+    v.mind.beliefs.mealTicks = { mean: 6 * DAY, count: 5 };
+    expect(bushOptions(world, v, 'amber').map((o) => o.memory.patchId)).toEqual([far.id, near.id]);
+    // Every other choice ruled out: it knows of no violet bush, and values amber.
+    v.learning.network.b2 = [5, 0, 0, 0];
+    while (v.learning.lastDecision?.action !== 'amber') startForaging(world, v);
+    expect(v.task).toMatchObject({ kind: 'forage', patchId: far.id });
+    expect(v.learning.lastBush).toMatchObject({ patchId: far.id, chance: 1, nearer: 0.5, ate: null });
+  });
+
+  it('takes the near one when both look equally sure', () => {
+    const { world, v } = alone();
+    const [near, far] = bushesOf(world, v, 'amber') as [FoodPatch, FoodPatch];
+    v.memory = [far, near].map((p) => ({ patchId: p.id, portionsSeen: 5, tickSeen: world.tick - DAY }));
+    expect(bushOptions(world, v, 'amber')[0]!.memory.patchId).toBe(near.id);
+  });
+
+  it('may set out for a bush last seen empty, but not for one it sees empty right now', () => {
+    const { world, v } = alone();
+    const bush = bushesOf(world, v, 'amber')[0]!;
+    v.memory = [{ patchId: bush.id, portionsSeen: 0, tickSeen: world.tick }];
+    expect(knownColours(world, v)).toEqual([]);
+    v.memory[0]!.tickSeen = world.tick - DAY / 4;
+    expect(knownColours(world, v)).toEqual(['amber']);
+    expect(expectsBerries(world, v, 'amber')).toBe(true);
+    v.mind.beliefs.bushes.amber.start = 0.2;
+    expect(knownColours(world, v)).toEqual(['amber']);
+    expect(expectsBerries(world, v, 'amber')).toBe(false);
+  });
+
+  it('searching, takes berries it comes across unless it has learned to think less of them than of searching on', () => {
+    for (const worth of [1, -5]) {
+      const { world, v } = alone();
+      const bush = bushesOf(world, v, 'amber')[0]!;
+      bush.portions = 5;
+      v.hunger = 60;
+      v.mind.current = 'eat';
+      v.mind.skySeen = world.sky.kind;
+      v.mind.lastChoice = { tick: world.tick, values: {}, chosen: 'eat', reason: 'learned' };
+      beginChoice(v, { ...chooseAction(world, v, ['explore'], sense(world, v), []), action: 'explore' });
+      v.task = { kind: 'explore', destination: 0, giveUpTick: world.tick + DAY };
+      v.learning.network.b2 = [worth, 0, 0, 0];
+      v.x = cellX(bush.cell);
+      v.z = cellZ(bush.cell);
+      decide(world, v);
+      expect(v.task.kind).toBe(worth > 0 ? 'forage' : 'explore');
+    }
+  });
+
+  it('without it, goes to the nearest bush and learns nothing of them', () => {
+    const world = createWorld('riverbend', { judging: false });
+    runDays(world, 5);
+    for (const v of world.villagers) expect(v.mind.beliefs.bushes).toEqual(createBushSense());
+  });
+
+  it('villagers come to expect less of a bush seen days ago than of a fresh one', () => {
+    const world = createWorld('riverbend');
+    runDays(world, 15);
+    const learned = world.villagers.filter((v) => v.alive).map((v) => v.mind.beliefs.bushes);
+    const mean = (f: (b: (typeof learned)[number]) => number) => learned.reduce((n, b) => n + f(b), 0) / learned.length;
+    // The good berry: in 15 days few go for the other often enough to find out.
+    const good = hardyColour(world) === 'amber' ? 'violet' : 'amber';
+    expect(mean((b) => bushChance(b[good], 4, 3 * DAY))).toBeLessThan(mean((b) => bushChance(b[good], 4, 0)));
+  });
+});

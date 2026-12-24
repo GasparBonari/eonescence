@@ -69,10 +69,12 @@ import {
   noteHealthLost,
   noteMeal,
   resolveChoice,
+  valuesNow,
   weighPortion,
 } from './learning';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
+import { bushOptions, expectsBerries, isBush, learnFromTrip, type BushOption } from './bushes';
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
@@ -92,6 +94,8 @@ import {
   type VillagerEvent,
   type World,
 } from './types';
+
+const BERRIES = ['amber', 'violet'] as const;
 
 const STEP_DISTANCE = WALK_SPEED_PER_SECOND / TICKS_PER_SECOND;
 
@@ -395,11 +399,14 @@ export function decide(world: World, v: Villager): void {
       // The food turned out to be gone before arrival: a failed trip. Otherwise a drop
       // appeared, and the villager drops its plan for it.
       if (valid) endChoice(world, v);
-      else resolveChoice(world, v, 'failed');
+      else {
+        learnFromTrip(world, v, false);
+        resolveChoice(world, v, 'failed');
+      }
     } else if (v.task.kind === 'explore') {
       // A search goes on until it turns up new food, which it then eats as part of the
       // same choice, or until it runs out of time: a failed trip.
-      if (goToNearestSite(world, v, (p) => isNewFind(v, p))) return;
+      if (goToNearestSite(world, v, (p) => isNewFind(world, v, p))) return;
       if (world.tick < v.task.giveUpTick) return;
       resolveChoice(world, v, 'failed');
     } else {
@@ -453,7 +460,11 @@ function worthVisiting(world: World, m: Memory): boolean {
 
 function forageTargetStillValid(world: World, v: Villager, patchId: number): boolean {
   const memory = v.memory.find((m) => m.patchId === patchId);
-  return Boolean(memory && worthVisiting(world, memory));
+  if (!memory) return false;
+  // It may have set out hoping that an empty bush had grown some: until it sees or hears that it hasn't.
+  if (world.judging && isBush(world.patches[patchId]) && v.task.kind === 'forage')
+    return memory.portionsSeen > 0 || memory.tickSeen <= v.task.seen.tickSeen;
+  return worthVisiting(world, memory);
 }
 
 function knowsDrop(world: World, v: Villager): boolean {
@@ -462,15 +473,27 @@ function knowsDrop(world: World, v: Villager): boolean {
 
 /** Berry colours the villager knows a site worth visiting for: its valid berry actions. */
 export function knownColours(world: World, v: Villager): BerryColour[] {
-  return (['amber', 'violet'] as const).filter((colour) =>
+  if (world.judging) return BERRIES.filter((colour) => bushOptions(world, v, colour).length > 0);
+  return BERRIES.filter((colour) =>
     v.memory.some((m) => world.patches[m.patchId]?.kind === colour && worthVisiting(world, m)),
   );
+}
+
+/** Berry colours it thinks it knows food of. */
+function expectedColours(world: World, v: Villager): BerryColour[] {
+  return world.judging ? BERRIES.filter((colour) => expectsBerries(world, v, colour)) : knownColours(world, v);
 }
 
 /** What the villager senses when it chooses (SENSES order), each 0–1. */
 export function sense(world: World, v: Villager): number[] {
   const here = currentCell(v);
   const site = (colour: BerryColour) => {
+    if (world.judging) {
+      const best = bushOptions(world, v, colour)[0];
+      return best
+        ? { near: 1 - Math.min(best.distance, GRID_SIZE) / GRID_SIZE, likely: best.chance }
+        : { near: 0, likely: 0 };
+    }
     let nearest: Memory | null = null;
     let distance = Infinity;
     for (const m of v.memory) {
@@ -482,8 +505,8 @@ export function sense(world: World, v: Villager): number[] {
         distance = d;
       }
     }
-    if (!nearest) return { near: 0, hadFood: 0 };
-    return { near: 1 - Math.min(distance, GRID_SIZE) / GRID_SIZE, hadFood: nearest.portionsSeen > 0 ? 1 : 0 };
+    if (!nearest) return { near: 0, likely: 0 };
+    return { near: 1 - Math.min(distance, GRID_SIZE) / GRID_SIZE, likely: nearest.portionsSeen > 0 ? 1 : 0 };
   };
   const amber = site('amber');
   const violet = site('violet');
@@ -496,8 +519,8 @@ export function sense(world: World, v: Villager): number[] {
     v.energy / 100,
     amber.near,
     violet.near,
-    amber.hadFood,
-    violet.hadFood,
+    amber.likely,
+    violet.likely,
     world.droughtLevel,
     v.memory.length / MEMORY_SIZE,
     granaryKnown && granary ? 1 - Math.min(cellDistance(granary.cell, here), GRID_SIZE) / GRID_SIZE : 0,
@@ -521,7 +544,7 @@ export function knowsGranaryFood(world: World, v: Villager): boolean {
 
 /** It knows food worth walking to: a berry site, a drop, or grain in the granary. */
 export function knowsFood(world: World, v: Villager): boolean {
-  return knownColours(world, v).length > 0 || knowsDrop(world, v) || knowsGranaryFood(world, v);
+  return expectedColours(world, v).length > 0 || knowsDrop(world, v) || knowsGranaryFood(world, v);
 }
 
 export function validActions(world: World, v: Villager): ForageAction[] {
@@ -530,12 +553,23 @@ export function validActions(world: World, v: Villager): ForageAction[] {
 }
 
 /** Food a search was looking for: a drop, or a berry colour the villager had no site for when it chose. */
-function isNewFind(v: Villager, patch: FoodPatch): boolean {
+function isNewFind(world: World, v: Villager, patch: FoodPatch): boolean {
   if (patch.kind === 'drop') return true;
   // The granary is not something a search turns up: it is chosen, by the hungry, or not at all.
   if (patch.kind === 'granary') return false;
-  const chosenFrom: readonly ForageAction[] = v.learning.pending?.decision.valid ?? ['explore'];
-  return !chosenFrom.includes(patch.kind);
+  const decision = v.learning.pending?.decision;
+  // Food it has come across, or heard of, since it set out searching.
+  if (world.judging) {
+    const since = decision?.tick ?? 0;
+    if (!v.memory.some((m) => m.patchId === patch.id && m.portionsSeen > 0 && m.tickSeen >= since)) return false;
+  }
+  const expected: readonly BerryColour[] = decision?.expected ?? [];
+  // One of a berry it has learned to think less of than of searching on isn't what it was looking for.
+  if (world.judging && isBush(patch) && world.policy === 'learning') {
+    const now = valuesNow(world, v, sense(world, v));
+    if (now[patch.kind] < now.explore) return false;
+  }
+  return !expected.includes(patch.kind);
 }
 
 function setRoute(v: Villager, path: number[]): void {
@@ -553,13 +587,28 @@ function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) =
     .filter((m) => worthVisiting(world, m) && accept(world.patches[m.patchId] as FoodPatch))
     .map((m) => ({ m, distance: cellDistance(world.patches[m.patchId]?.cell ?? here, here) }))
     .sort((a, b) => a.distance - b.distance || a.m.patchId - b.m.patchId);
+  return goToFirst(
+    world,
+    v,
+    candidates.map(({ m }) => m),
+  );
+}
 
-  for (const { m } of candidates) {
+/** Walks to the first of these sites a route can be found to. Returns false if there is none. */
+function goToFirst(world: World, v: Villager, sites: readonly Memory[]): boolean {
+  const here = currentCell(v);
+  for (const m of sites) {
     const patch = world.patches[m.patchId];
     if (!patch) continue;
     const path = findPath(world.terrain.cells, here, patch.cell);
     if (path) {
-      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: false };
+      v.task = {
+        kind: 'forage',
+        patchId: patch.id,
+        destination: patch.cell,
+        secondHelping: false,
+        seen: { portionsSeen: m.portionsSeen, tickSeen: m.tickSeen },
+      };
       setRoute(v, path);
       return true;
     }
@@ -571,24 +620,60 @@ function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) =
 
 /**
  * Goes looking for food. A known food drop is always taken (a rule, not
- * learned). Otherwise the villager's learning picks amber, violet or explore
- * among the colours it knows a site for, and walks to the nearest such site.
+ * learned). Otherwise the villager's learning picks amber, violet, the granary or
+ * explore among what it knows a site for; of the bushes of that berry it goes to
+ * the one where it expects to eat soonest (bushes.ts).
  */
 export function startForaging(world: World, v: Villager): void {
   if (goToNearestSite(world, v, (p) => p.kind === 'drop')) return;
 
-  const decision = chooseAction(world, v, validActions(world, v), sense(world, v));
+  const decision = chooseAction(world, v, validActions(world, v), sense(world, v), expectedColours(world, v));
   beginChoice(v, decision);
   if (decision.action === 'explore') {
     startExplore(world, v, world.tick + SEARCH_TICKS);
     return;
   }
   const target = decision.action;
-  if (goToNearestSite(world, v, (p) => p.kind === target)) return;
+  if (target === 'granary') {
+    if (goToNearestSite(world, v, (p) => p.kind === target)) return;
+  } else {
+    const options = bushOptions(world, v, target);
+    const goes = world.judging
+      ? goToFirst(
+          world,
+          v,
+          options.map((o) => o.memory),
+        )
+      : goToNearestSite(world, v, (p) => p.kind === target);
+    if (goes) {
+      noteBush(world, v, target, options);
+      return;
+    }
+  }
   // Every known site of that kind turned out to be unreachable.
   resolveChoice(world, v, 'failed');
   v.task = { kind: 'idle', untilTick: world.tick + 1 };
   setRoute(v, []);
+}
+
+/** Keeps why it goes to this bush, for the panel and the headless comparison. */
+function noteBush(world: World, v: Villager, food: BerryColour, options: readonly BushOption[]): void {
+  if (v.task.kind !== 'forage') return;
+  const { patchId, destination, seen } = v.task;
+  const chosen = options.find((o) => o.memory.patchId === patchId);
+  if (!chosen) return;
+  const nearest = options.reduce((a, b) => (b.distance < a.distance ? b : a));
+  v.learning.lastBush = {
+    tick: world.tick,
+    food,
+    patchId,
+    region: regionAt(world, destination),
+    portionsSeen: seen.portionsSeen,
+    age: world.tick - seen.tickSeen,
+    chance: chosen.chance,
+    nearer: nearest.distance < chosen.distance ? nearest.chance : null,
+    ate: null,
+  };
 }
 
 function randomReachableCell(world: World, v: Villager, minDistance: number, maxDistance: number): number[] | null {
@@ -1124,6 +1209,7 @@ export function resolveClaims(world: World): void {
     if (!patch) continue;
     const region = regionAt(world, patch.cell);
     if (patch.active && patch.portions >= 1) {
+      learnFromTrip(world, v, true);
       patch.portions -= 1;
       if (patch.kind === 'drop' && patch.portions === 0) patch.active = false;
       if (patch.kind === 'granary') world.granary.eaten += 1;
@@ -1147,6 +1233,7 @@ export function resolveClaims(world: World): void {
       if (v.task.secondHelping) {
         resolveChoice(world, v, 'ate');
       } else {
+        learnFromTrip(world, v, false);
         record(v, { tick: world.tick, kind: 'emptyPatch', food: patch.kind, region });
         resolveChoice(world, v, 'failed');
       }
@@ -1242,7 +1329,13 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if (v.task.kind === 'eat') {
     const patch = world.patches[v.task.patchId];
     if (patch?.active && patch.portions >= 1 && v.hunger >= SATED_HUNGER && wantsMore(world, v, patch)) {
-      v.task = { kind: 'forage', patchId: patch.id, destination: patch.cell, secondHelping: true };
+      v.task = {
+        kind: 'forage',
+        patchId: patch.id,
+        destination: patch.cell,
+        secondHelping: true,
+        seen: { portionsSeen: patch.portions, tickSeen: world.tick },
+      };
       setRoute(v, []);
       return;
     }

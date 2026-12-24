@@ -3,6 +3,7 @@
  * recorded events; nothing here invents a villager's reasoning.
  */
 import {
+  bushChance,
   CHALLENGES,
   challengeEndTick,
   DROUGHT_END_TICK,
@@ -10,9 +11,13 @@ import {
   FORAGE_ACTIONS,
   HERBS,
   HUNGER_BANDS,
+  PATCH_CAPACITY,
   RANDOM_TRY_CHANCE,
   REGIONS,
   TICKS_PER_DAY,
+  type BerryColour,
+  type BushChoice,
+  type BushSense,
   type ChallengeState,
   type DeathCause,
   type FoodKind,
@@ -320,8 +325,8 @@ export const SENSE_LABELS: Record<Sense, string> = {
   energy: 'energy',
   amberNear: 'how near an amber site is',
   violetNear: 'how near a violet site is',
-  amberHadFood: 'amber site had food',
-  violetHadFood: 'violet site had food',
+  amberLikely: 'how likely it is to eat there',
+  violetLikely: 'how likely it is to eat there',
   dryLand: 'dry land',
   sitesKnown: 'food sites known',
   granaryNear: 'how near the granary is',
@@ -360,9 +365,9 @@ function plural(n: number, one: string, many: string): string {
 function knownText(valid: readonly ForageAction[]): string {
   const colours = valid.filter((a) => a === 'amber' || a === 'violet');
   const granary = valid.includes('granary') ? '; the granary had grain' : '';
-  if (colours.length === 0) return `knew of no berries${granary}`;
-  if (colours.length === 1) return `knew of ${colours[0]} berries only${granary}`;
-  return `knew of amber and violet berries${granary}`;
+  if (colours.length === 0) return `knew of no bush to try${granary}`;
+  if (colours.length === 1) return `knew of ${colours[0]} bushes only${granary}`;
+  return `knew of amber and violet bushes${granary}`;
 }
 
 type Lessons = Pick<VillagerDetail['learning'], 'tries' | 'seen' | 'heard'>;
@@ -430,7 +435,7 @@ export function choiceText(name: string, d: ForageDecision): { main: string; con
   const hunger = `Hunger ${Math.round(d.hunger)}, ${knownText(d.valid)}.`;
   if (d.valid.length === 1) {
     return {
-      main: `Searched for new food: ${name} knew of no berries, so there was nothing to choose between and nothing to learn.`,
+      main: `Searched for new food: ${name} knew of no bush to try, so there was nothing to choose between and nothing to learn.`,
       context: hunger,
     };
   }
@@ -497,6 +502,37 @@ export function portionText(name: string, c: PortionChoice): string {
   const worth = `At hunger ${Math.round(c.hunger)}, another portion of ${foodName(c.food)} was worth ${signed(c.gain)} points against its hunger`;
   if (c.cost < NOTABLE_PART) return `${worth}, and ${name} expected no harm from it. It ate on.`;
   return `${worth}, and the illness it might bring on ${signed(-c.cost)}. It ${c.ate ? 'ate on' : 'left the rest'}.`;
+}
+
+const percent = (x: number) => `${Math.round(x * 100)}%`;
+
+/** How long ago, in words: "just before", "0.5 days before". */
+function daysBefore(ticks: number): string {
+  const days = ticks / TICKS_PER_DAY;
+  return days < 0.05 ? 'just before' : `${days.toFixed(1)} days before`;
+}
+
+/** The last bush it set out for: what it had seen there, the chance it expected, and how the trip ended. */
+export function bushText(name: string, b: BushChoice, onItsWay: boolean): string {
+  const seen = b.portionsSeen > 0 ? plural(b.portionsSeen, 'portion', 'portions') : 'nothing';
+  const nearer = b.nearer === null ? '' : ` It went past a nearer bush, where it expected ${percent(b.nearer)}.`;
+  const end =
+    b.ate === true
+      ? 'It ate there.'
+      : b.ate === false
+        ? 'The bush turned out to be empty.'
+        : onItsWay
+          ? 'It is on its way.'
+          : 'It broke off the trip.';
+  return `${name} set out for ${foodName(b.food)} ${REGIONS[b.region].phrase}, where it had seen ${seen} ${daysBefore(b.age)}. It expected a ${percent(b.chance)} chance of eating there.${nearer} ${end}`;
+}
+
+/** What it has learned of trips to one berry's bushes, from its own weights; null before the first trip it learned from. */
+export function bushSenseText(food: BerryColour, s: BushSense): string | null {
+  if (s.own + s.seen === 0) return null;
+  const chances = (portions: number) =>
+    `${percent(bushChance(s, portions, 0))}, or ${percent(bushChance(s, portions, 2 * TICKS_PER_DAY))} two days later`;
+  return `${ACTION_LABELS[food]}: at a full bush it expects to eat ${chances(PATCH_CAPACITY)}; with 2 portions left, ${chances(2)}. Learned from ${plural(s.own, 'trip', 'trips')} of its own and ${s.seen} it saw.`;
 }
 
 // ── The challenges ────────────────────────────────────────────────────────────

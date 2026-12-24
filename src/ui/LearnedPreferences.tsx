@@ -4,6 +4,8 @@ import type { VillagerDetail } from '../worker/protocol';
 import {
   ACTION_LABELS,
   berryRecord,
+  bushSenseText,
+  bushText,
   choiceText,
   dayOf,
   lessons,
@@ -36,7 +38,7 @@ export function LearnedPreferences({
 }) {
   const headingId = useId();
   const learning = detail.learning;
-  const { now, tries, seen, heard, lastDecision, pending, updates, lastSeen, lastPortion, eaten } = learning;
+  const { now, tries, seen, heard, lastDecision, pending, updates, lastSeen, lastBush, lastPortion, eaten } = learning;
   const options: ForageAction[] = [...detail.known, 'explore'];
 
   const scale = Math.max(
@@ -54,6 +56,10 @@ export function LearnedPreferences({
   // The newest own update belongs to the last decision only if it came after it.
   const outcome = lastDecision && !pending && last && last.tick >= lastDecision.tick ? updateText(last) : null;
   const choice = lastDecision ? choiceText(name, lastDecision) : null;
+  const bushes = (['amber', 'violet'] as const)
+    .map((food) => bushSenseText(food, detail.mind.beliefs.bushes[food]))
+    .filter((text) => text !== null);
+  const onItsWay = detail.task.kind === 'forage' && detail.task.patchId === lastBush?.patchId;
   const fromNeighbour = lastSeen ? updateText(lastSeen, nameOf) : null;
 
   return (
@@ -80,7 +86,7 @@ export function LearnedPreferences({
                 : 'Not tried yet'
               : a === 'granary'
                 ? `${own > 0 ? `Ate there ${own} ${own === 1 ? 'time' : 'times'}` : 'Not tried yet'}${available ? '' : ` · open at hunger ${GRANARY_OPEN_HUNGER}+ when it has grain`}`
-                : `${berryRecord(eaten[a], watched, told)}${available ? '' : ' · no site known now'}`;
+                : `${berryRecord(eaten[a], watched, told)}${available ? '' : ' · no bush to try now'}`;
           return (
             <li
               key={a}
@@ -138,6 +144,18 @@ export function LearnedPreferences({
         </div>
       ) : (
         <p className="muted">No food choice yet. {name} goes for food when hunger outweighs resting and wandering.</p>
+      )}
+
+      {(lastBush || bushes.length > 0) && (
+        <div className="card" data-testid="bush">
+          <h4>Which bush?{lastBush && ` · Day ${dayOf(lastBush.tick)}`}</h4>
+          {lastBush && <p>{bushText(name, lastBush, onItsWay)}</p>}
+          {bushes.map((text) => (
+            <p key={text} className="muted">
+              {text}
+            </p>
+          ))}
+        </div>
       )}
 
       {lastPortion && (

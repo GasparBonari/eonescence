@@ -15,6 +15,7 @@ import {
   ILLNESS_REST_RECOVERY_PER_DAY,
   ACTIVITY_RANDOM_TRY_CHANCE,
   BUILDING_HORIZON_DAYS,
+  BUSH_LEARNING_RATE,
   ELDER_COUNT,
   FAILED_TRIP_PENALTY,
   FIRE_RADIUS,
@@ -154,11 +155,11 @@ export function HowItLearns() {
           <h3>What each villager learns</h3>
           <p>
             Every villager has its own small neural network. When it goes for food, the network takes {SENSES.length}{' '}
-            things it senses: its hunger (and how far above 50), health and energy; how near the closest amber and
-            violet sites and the granary are, and whether they had food when it last saw them; how many food sites it
-            knows; and whether the land is dry. It passes them through {HIDDEN_UNITS} hidden units and gives a value for
-            seeking amber berries, violet berries, grain from the granary, or exploring for something new. Every value
-            starts at 0.
+            things it senses: its hunger (and how far above 50), health and energy; how near the amber and violet bushes
+            it would go to are, and how likely it thinks it is to eat there; how near the granary is, and whether it
+            last had grain; how many food sites it knows; and whether the land is dry. It passes them through{' '}
+            {HIDDEN_UNITS} hidden units and gives a value for seeking amber berries, violet berries, grain from the
+            granary, or exploring for something new. Every value starts at 0.
           </p>
           <p>
             One berry is nourishing; the other is hardy (it keeps growing in a drought) but makes villagers ill. Which
@@ -364,6 +365,24 @@ export function HowItLearns() {
         </section>
 
         <section>
+          <h3>Which bush to walk to</h3>
+          <p>
+            A villager remembers what it last saw on a bush, but by the time it gets there others may have eaten it, or
+            more may have grown. How likely it is to eat there it learns from how trips end: its own, and by less those
+            it sees neighbours make. For each berry it keeps three weights: a starting chance, how much a fuller bush
+            adds, and what the time since it looked takes away or adds. Its first guess is that a full bush has food, an
+            empty one is as likely as not to have grown some, and time makes no difference. After each trip the weights
+            move so that the chance is {share(BUSH_LEARNING_RATE)} of the way nearer to how it ended.
+          </p>
+          <p>
+            It then goes where it expects to eat soonest: the walk, plus the time a food trip usually takes it times the
+            chance that it has to look elsewhere. So it goes past a near bush for a surer one. Nobody tells it how fast
+            berries grow, that a drought slows them, or how many others are after them. The villager panel shows the
+            last bush it chose and what it expected. (Technically: linear regression on two features, trained online.)
+          </p>
+        </section>
+
+        <section>
           <h3>Weighing hunger against illness</h3>
           <p>
             Nobody tells a villager how much of a harmful berry is too much. After each portion, still hungry (
@@ -401,6 +420,16 @@ export function HowItLearns() {
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
               {share(S.drought.hardyShareLow)} of food choices when less hungry and {share(S.drought.hardyShareHigh)}{' '}
               when very hungry; the rest of the time they kept looking.
+            </li>
+            <li data-testid="bushes-result">
+              <strong>Which bush to walk to</strong>, against always the nearest one, and an empty one again after a
+              day: {one(S.bushes.normal.with)} alive after {S.days} days instead of {one(S.bushes.normal.without)} (
+              {S.bushes.normal.better} of {S.seeds} worlds better, {S.bushes.normal.worse} worse),{' '}
+              {one(S.bushes.longDry.with)} instead of {one(S.bushes.longDry.without)} in The Long Dry&apos;s weather (
+              {S.bushes.longDry.better} better, {S.bushes.longDry.worse} worse), and {one(S.bushes.year.with)} instead
+              of {one(S.bushes.year.without)} after a year ({S.bushes.year.better} better, {S.bushes.year.worse} worse).
+              In The Long Dry&apos;s weather villagers expected to eat on {share(S.bushes.expected.longDry)} of their
+              trips and did on {share(S.bushes.ate.longDry)}.
             </li>
             <li data-testid="work-result">
               <strong>Finding out what it is good at</strong>: after a year {one(S.work.year.played)} of 50 were alive,

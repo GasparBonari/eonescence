@@ -150,7 +150,13 @@ describe('news of food', () => {
   it('saves a neighbour a walk to a bush that is empty by now', () => {
     const { world, teller, other } = meeting();
     other.memory = [saw(0, 5, 10), saw(1, 5, 10)];
-    other.task = { kind: 'forage', patchId: 0, destination: world.patches[0]!.cell, secondHelping: false };
+    other.task = {
+      kind: 'forage',
+      patchId: 0,
+      destination: world.patches[0]!.cell,
+      secondHelping: false,
+      seen: { portionsSeen: 1, tickSeen: 0 },
+    };
     teller.memory = [saw(0, 0, 90)];
     tellNeighbours(world, teller);
     expect(other.memory[0]).toEqual(saw(0, 0, 90));

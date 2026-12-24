@@ -57,7 +57,13 @@ function wise(v: Villager, food: BerryColour): void {
 function mealSize(world: World, v: Villager, bush: FoodPatch): number {
   const eaten = v.learning.eaten[bush.kind as BerryColour];
   const before = eaten.portions;
-  v.task = { kind: 'forage', patchId: bush.id, destination: bush.cell, secondHelping: false };
+  v.task = {
+    kind: 'forage',
+    patchId: bush.id,
+    destination: bush.cell,
+    secondHelping: false,
+    seen: { portionsSeen: 1, tickSeen: 0 },
+  };
   const atTheMeal = () => v.task.kind === 'forage' || v.task.kind === 'eat';
   for (let t = 0; t < TICKS_PER_DAY && atTheMeal(); t++) step(world);
   return eaten.portions - before;
@@ -193,6 +199,7 @@ describe('finding out what an illness costs', () => {
         band: 'high',
         hunger: 60,
         valid: [food, 'explore'],
+        expected: [],
         values: { amber: 0, violet: 0, explore: 0, granary: 0 },
         senses: new Array<number>(12).fill(0),
         parts: null,

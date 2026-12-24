@@ -54,6 +54,7 @@ function meal(
     band: 'low',
     hunger: 50,
     valid,
+    expected: [],
     values: { amber: 0, violet: 0, explore: 0, granary: 0 },
     senses: [],
     parts: null,

@@ -1,7 +1,7 @@
 /**
  * Individual preference learning: a contextual bandit (tabular Q-learning with
  * a discount of zero). It decides only *what* to forage for. Utility scores
- * decide *when* to look for food, and the nearest-site rule decides *where*.
+ * decide *when* to look for food, and what it has learned of bushes decides *where* (bushes.ts).
  *
  * Inputs are the villager's hunger band and which berry colours it knows a site
  * for. Which berry is harmful is never an input: it is learned from meals, and,
@@ -68,6 +68,7 @@ export function createLearning(seed: string, id: number): Learning {
     updates: [],
     lastSeen: null,
     decisions: 0,
+    lastBush: null,
     lastPortion: null,
     heard: { amber: { times: 0, by: null }, violet: { times: 0, by: null } },
     eaten: { amber: { portions: 0, ill: 0 }, violet: { portions: 0, ill: 0 } },
@@ -118,15 +119,23 @@ export function valueParts(learning: Learning, senses: readonly number[], action
   return { baseline: baseline * NETWORK_VALUE_SCALE, parts: parts.map((p) => p * NETWORK_VALUE_SCALE) };
 }
 
+/** What it expects of each option, in reward points, for what it senses: by its network, or by the table it replaced. */
+export function valuesNow(world: World, v: Villager, senses: readonly number[]): Record<ForageAction, number> {
+  return world.learner === 'network'
+    ? networkValues(v.learning, senses)
+    : { ...v.learning.values[hungerBand(v.hunger)] };
+}
+
 export function chooseAction(
   world: World,
   v: Villager,
   valid: readonly ForageAction[],
   senses: readonly number[],
+  expected: readonly BerryColour[],
 ): ForageDecision {
   const learning = v.learning;
   const band = hungerBand(v.hunger);
-  const values = world.learner === 'network' ? networkValues(learning, senses) : { ...learning.values[band] };
+  const values = valuesNow(world, v, senses);
   const pick = (options: readonly ForageAction[]): ForageAction =>
     options.length === 1
       ? (options[0] as ForageAction)
@@ -149,6 +158,7 @@ export function chooseAction(
     band,
     hunger: v.hunger,
     valid: [...valid],
+    expected: [...expected],
     values,
     senses: [...senses],
     parts: world.learner === 'network' ? valueParts(learning, senses, action) : null,

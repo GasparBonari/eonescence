@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 32 · 2026-12-24. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 33 · 2026-12-24. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -111,9 +111,10 @@ The learner is a **contextual bandit** whose values come from a **small neural n
 
 | Component | Design |
 |---|---|
-| Senses (network inputs, each 0–1) | Hunger, hunger above 50, health, energy; how near the closest known amber and violet sites are and whether each had food when last seen; how many food sites it knows; whether the land is dry. Which berry is harmful is never an input. |
+| Senses (network inputs, each 0–1) | Hunger, hunger above 50, health, energy; how near the amber and violet bushes it would go to are and how likely it thinks it is to eat there (revision 33; until then the closest one, and whether it had food when last seen); how near the granary is and whether it last had grain; how many food sites it knows; whether the land is dry. Which berry is harmful is never an input. |
+| Which bush (revision 33) | Where it expects to eat soonest: the walk, plus the time a food trip usually takes it times the chance that it has to look elsewhere. How likely a trip is to end with food it learns, for each berry, from how full it last saw the bush and how long ago, by its own trips and, at half weight times its intelligence, those it sees neighbours make: three weights, trained online. The first guess is that a full bush has food, an empty one is as likely as not to have grown some, and time makes no difference. Until then it always walked to the nearest one, and to one seen empty again after a day. |
 | Network | One hidden layer of 8 ReLU units, one output per action: the value of that action, in reward points. Hidden weights start small and random from the villager's own seeded stream; output weights start at zero, so every value starts at exactly 0. Plain arrays in the world state; only +, × and max, so it stays deterministic. |
-| Actions | Seek amber, seek violet or explore. Mask berry choices that are neither reachable nor remembered. Explore is always valid. Built so further actions (gathering, building) can be added as outputs. |
+| Actions | Seek amber, seek violet or explore. Mask berry choices that are neither reachable nor remembered, and a bush it sees empty right now. Explore is always valid. Built so further actions (gathering, building) can be added as outputs. |
 | Choice | With probability 0.1 explore among valid choices, otherwise choose the highest value. Break ties with the agent's seeded random stream. |
 | Reward | Measured from the villager's needs between decision and resolution: hunger cost removed − 1 × health lost to starvation − what the sickness caught should cost (revision 18: sickness costs its health over days, so it is judged when caught; revision 28: at what the villager has learned an illness that bad costs, and at 0.4 health a point until it knows). Hunger costs 0.2 a point, and 1 a point above 50, where health stops recovering. A failed trip adds −1. Apply once, on resolution. |
 | Update | One step of stochastic gradient descent on (value − reward)², for the action taken, from the senses at the moment of choosing: rate 0.1 for its own meals, 0.05 for a neighbour's meal seen (trained on the neighbour's senses and reward) and for being told about a berry (trained on the listener's own senses, toward what the teller's network expects of it). |

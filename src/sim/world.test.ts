@@ -130,13 +130,14 @@ describe('headless simulation', () => {
     for (let t = 0; t < 60 * TICKS_PER_SECOND; t++) {
       step(world);
       for (const v of world.villagers) {
+        // As they happen: a villager keeps only its latest events.
+        meals += v.events.filter((e) => e.kind === 'ate' && e.tick === world.tick - 1).length;
         const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
         expect(isWalkableType(world.terrain.cells[cell] ?? Cell.Water)).toBe(true);
       }
     }
-    for (const v of world.villagers) meals += v.events.filter((e) => e.kind === 'ate').length;
     const moved = world.villagers.filter((v, i) => v.x !== start[i]?.[0] || v.z !== start[i]?.[1]);
     expect(moved.length).toBeGreaterThan(VILLAGER_COUNT * 0.9);
-    expect(meals).toBeGreaterThan(20);
+    expect(meals).toBeGreaterThan(50);
   });
 });

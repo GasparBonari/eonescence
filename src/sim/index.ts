@@ -32,6 +32,7 @@ export {
   type BranchSample,
   type ExperimentScenario,
 } from './branches';
+export { bushChance } from './bushes';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
 export { illnessToll, known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';

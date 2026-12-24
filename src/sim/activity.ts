@@ -82,6 +82,7 @@ import {
   WORK_UTILITY,
 } from './constants';
 import { freePlot, isSpreading, nextBody } from './burial';
+import { bushChance, createBushSense, isBush } from './bushes';
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
@@ -138,6 +139,7 @@ export function createBeliefs(tick: number): Beliefs {
     mealSickness: fact(),
     illnessCost: Array.from({ length: ILLNESS_BANDS }, fact),
     portion: { amber: portionFacts(), violet: portionFacts() },
+    bushes: createBushSense(),
     recoverResting: fact(),
     recoverActive: fact(),
     seriousResting: fact(),
@@ -548,7 +550,8 @@ export function wellbeing(hunger: number, energy: number, health: number, restfu
   return -hungerCost(hunger) - FATIGUE_COST * (100 - energy) * restfulness + HEALTH_VALUE * health;
 }
 
-const STEP_PER_TICK = WALK_SPEED_PER_SECOND / TICKS_PER_SECOND;
+export const WALK_PER_TICK = WALK_SPEED_PER_SECOND / TICKS_PER_SECOND;
+const STEP_PER_TICK = WALK_PER_TICK;
 const REST_AT_HOME_TICKS = REST_AT_HOME_MAX_STEPS / STEP_PER_TICK;
 const clamp100 = (x: number) => (x < 0 ? 0 : x > 100 ? 100 : x);
 const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
@@ -823,7 +826,12 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     // Knowing where food is saves a trip that comes to nothing. For itself, one more site matters less the more it
     // knows; for others, it counts those it saved from such a trip.
     let sites = 0;
-    for (const m of v.memory) if (m.portionsSeen > 0) sites += 1;
+    for (const m of v.memory) {
+      const patch = world.patches[m.patchId];
+      if (world.judging && isBush(patch))
+        sites += bushChance(b.bushes[patch.kind], m.portionsSeen, world.tick - m.tickSeen);
+      else if (m.portionsSeen > 0) sites += 1;
+    }
     const trip = known(b.foodShortage) * known(b.mealRelief) * 0.5;
     // Before its first trip it hopes to turn up one.
     const finds = added(world, v, 'foraging', world.results ? known(b.brings.foraging, 1) : 1, (n) => n);

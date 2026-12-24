@@ -75,7 +75,7 @@ describe('learning', () => {
     const picks = { amber: 0, violet: 0, explore: 0, granary: 0 };
     let random = 0;
     for (let k = 0; k < 2000; k++) {
-      const d = chooseAction(world, v, ['amber', 'explore'], []);
+      const d = chooseAction(world, v, ['amber', 'explore'], [], []);
       picks[d.action] += 1;
       if (d.random) random += 1;
     }
@@ -90,7 +90,8 @@ describe('learning', () => {
     v.learning.values.low = { amber: 100, violet: 0, explore: -100, granary: 0 };
     v.hunger = 30;
     let amber = 0;
-    for (let k = 0; k < 2000; k++) if (chooseAction(world, v, ['amber', 'explore'], []).action === 'amber') amber += 1;
+    for (let k = 0; k < 2000; k++)
+      if (chooseAction(world, v, ['amber', 'explore'], [], []).action === 'amber') amber += 1;
     expect(amber / 2000).toBeGreaterThan(0.45);
     expect(amber / 2000).toBeLessThan(0.55);
   });
@@ -205,7 +206,7 @@ describe('learning', () => {
     v.task = { kind: 'idle', untilTick: world.tick };
     v.nextDecisionTick = world.tick;
     v.learning.pending = null;
-    const decision = chooseAction(world, v, ['amber', 'explore'], []);
+    const decision = chooseAction(world, v, ['amber', 'explore'], [], ['amber']);
     decision.action = 'explore';
     beginChoice(v, decision);
     v.task = { kind: 'explore', destination: 0, giveUpTick: world.tick + SEARCH_TICKS };

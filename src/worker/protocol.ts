@@ -153,6 +153,8 @@ export interface VillagerDetail {
     updates: LearningUpdate[];
     /** The latest update from seeing a neighbour's meal. */
     lastSeen: LearningUpdate | null;
+    /** The last bush it chose to walk to. */
+    lastBush: Learning['lastBush'];
     /** The last time it weighed another portion of a berry. */
     lastPortion: Learning['lastPortion'];
     eaten: Record<BerryColour, { portions: number; ill: number }>;
