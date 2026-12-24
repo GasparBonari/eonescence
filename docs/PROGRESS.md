@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-24 · Session 46: which bush to walk to ✅
+
+**Done** (details in DECISIONS.md; brief revision 33, engine version 33).
+
+- Villagers learn how likely a trip to a bush is to end with food, from how full they last saw it and how long ago. They learn it from their own trips and from trips they see neighbours make, for each berry apart. Before, they walked to the nearest bush they remembered, and to an empty one again after exactly a day.
+- They go where they expect to eat soonest: the walk, plus the time a food trip usually takes times the chance of finding nothing.
+- The network senses that chance and how near that bush is. Scouting counts known bushes by it.
+- A search ends at berries a villager comes across, unless it has learned to think less of them than of searching on.
+- The panel says why a villager chose its bush and what it has learned about them. How it learns has a section on it with the measured result, and section 17 of `npm run compare` is new.
+- Two mistakes in the comparison are mended: the trip table missed most failed trips, and the test with only the harmful berry left told villagers which bushes were gone and didn't count the trips to them.
+
+**Verified**
+
+- `npm run check`: 258 unit tests (12 more).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, one at a time, on a fresh build. The villagers and the lost world they use were chosen anew, because the village lives another life now.
+- Watched in the built app: in "riverbend" Yara's panel says on day 7 that it set out for violet berries in the woods, where it had seen 7 portions just before, that it expected a 47% chance of eating there, and later that it ate. On day 13 it set out for a bush where it expected 6%.
+- Against engine 32 on 96 worlds each: 45.5 alive after a month instead of 45.7, 35.2 in The Long Dry's weather instead of 34.9, 37.6 after a year instead of 37.0. The sensible plan wins The Long Dry in 84 worlds instead of 81 and The Long Winter in 71 instead of 70. None of it is a clear difference.
+- All five reports made again (20 worlds each). The sensible plan wins The Long Dry 13 of 20 (15 before) and The Long Winter 14 of 20 (as before); doing nothing wins 1 of each. Random play wins The Long Dry 15 times, more than the plan.
+
+**Known issues / notes**
+
+- It saves no lives we can measure. On the worlds it was built with, The Long Dry's weather came out at +1.4 ± 0.5; on 96 others that was +0.3 ± 0.3.
+- In a drought more of the trips for the good berry fail than before, 79% instead of 69%, and there are half as many again.
+- When a berry stops growing for good, villagers go on walking to its empty bushes for weeks, because a short walk for nothing looks cheap to them (DECISIONS).
+- Still built in: an empty granary is never looked at again, and villagers know from afar that a food drop is gone.
+- `npm run bench` is still to do. Drawing hasn't changed.
+- Saves from engine 32 don't open; the app says so and starts a new village.
+
+**Next:** let villagers learn what a failed trip really costs them, so that they stop walking to bushes that stay empty. Still open: names for what villagers spend their time on (step 3 of ROLES_DESIGN), a villager's diary.
+
 ## 2026-12-24 · Session 45: making talent matter ✅
 
 **Done** (details in DECISIONS.md; brief revision 32, engine version 32). This is way 2 of the three that [ROLES_DESIGN.md](ROLES_DESIGN.md) left open after step 2. It changes the world, not how villagers think.

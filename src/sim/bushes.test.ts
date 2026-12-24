@@ -16,7 +16,7 @@ import {
   type WorldOptions,
 } from '.';
 import { bushOptions, createBushSense, expectsBerries, learnFromTrip } from './bushes';
-import { hardyColour, runDays } from './experiments';
+import { followTrips, hardyColour, removeNourishing, runDays } from './experiments';
 import { beginChoice, chooseAction } from './learning';
 import { decide, knownColours, sense, startForaging } from './villager';
 
@@ -152,6 +152,33 @@ describe('learning which bush to walk to', () => {
       decide(world, v);
       expect(v.task.kind).toBe(worth > 0 ? 'forage' : 'explore');
     }
+  });
+
+  it('counts every trip in the comparison, failed ones too', () => {
+    const world = createWorld('riverbend');
+    const ended = { ate: 0, failed: 0 };
+    followTrips(world, 15 * DAY, (b) => (ended[b.ate ? 'ate' : 'failed'] += 1));
+    const own = world.villagers.reduce(
+      (n, v) => n + v.mind.beliefs.bushes.amber.own + v.mind.beliefs.bushes.violet.own,
+      0,
+    );
+    // Villagers also learn from trips to a bush a search turned up, which they didn't choose among others.
+    expect(ended.ate + ended.failed).toBeGreaterThan(own * 0.9);
+    expect(ended.ate + ended.failed).toBeLessThanOrEqual(own);
+    expect(ended.failed).toBeGreaterThan(ended.ate * 0.4);
+  });
+
+  it('can see that a bush of the good berry is bare in the test that leaves only the harmful one', () => {
+    const { world, v } = alone();
+    const good = hardyColour(world) === 'amber' ? 'violet' : 'amber';
+    const bush = bushesOf(world, v, good)[0]!;
+    v.memory = [{ patchId: bush.id, portionsSeen: PATCH_CAPACITY, tickSeen: world.tick }];
+    removeNourishing(world);
+    v.x = cellX(bush.cell);
+    v.z = cellZ(bush.cell);
+    runDays(world, 1);
+    expect(v.memory.find((m) => m.patchId === bush.id)?.portionsSeen).toBe(0);
+    expect(world.patches.filter((p) => p.kind === good && p.portions > 0)).toEqual([]);
   });
 
   it('without it, goes to the nearest bush and learns nothing of them', () => {

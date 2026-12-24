@@ -87,7 +87,6 @@ import {
   applyCommand,
   createWorld,
   type ActivityPolicy,
-  type BushChoice,
   type ChoicePolicy,
   type DeathCause,
   type HungerBand,
@@ -101,6 +100,7 @@ import {
 import {
   CONTROLLED_CAPACITY,
   LONG_DRY_WEATHER,
+  followTrips,
   hardyColour,
   removeNourishing,
   runDays,
@@ -186,15 +186,23 @@ function survival(
   return alive(world);
 }
 
-// ── 3. Controlled drought test: nourishing food removed ────────────────────
+// ── 3. Controlled drought test: nourishing bushes bare ─────────────────────
 
 interface DroughtRun {
   alive: number;
-  /** Per band and action ('hardy' | 'explore'): the values villagers had for it when choosing during the test. */
+  /** Per band and action ('hardy' | 'gone' | 'explore'): the values villagers had for it when choosing during the test. */
   values: Record<string, number[]>;
-  /** Choices made while only the hardy berry was left, by band and action. */
+  /** Choices made while only the hardy berry was left, by band and action. Gone: a bush of the other berry, which bears no more. */
   choices: Record<string, number>;
+  /** The same by days since the other berry was gone (DROUGHT_WINDOWS), all choices and those for a gone bush. */
+  windows: { gone: number; total: number }[];
 }
+
+const DROUGHT_WINDOWS = [
+  [1, 5],
+  [6, 10],
+  [11, DROUGHT_TEST_DAYS],
+] as const;
 
 function droughtTest(seed: string, socialLearning = true): DroughtRun {
   const world = createWorld(seed, { policy: 'learning', socialLearning, building: false });
@@ -202,16 +210,24 @@ function droughtTest(seed: string, socialLearning = true): DroughtRun {
   const hardy = hardyColour(world);
   runDays(world, DROUGHT_LEARN_DAYS);
   removeNourishing(world);
+  const nourishing = hardy === 'amber' ? 'violet' : 'amber';
   const choices: Record<string, number> = {};
   const values: Record<string, number[]> = {};
+  const windows = DROUGHT_WINDOWS.map(() => ({ gone: 0, total: 0 }));
   runDays(world, DROUGHT_TEST_DAYS, (c) => {
     if (c.valid.length < 2) return; // forced search: no choice
-    const key = `${c.band}/${c.action === hardy ? 'hardy' : c.action === 'explore' ? 'explore' : 'nourishing'}`;
+    const key = `${c.band}/${c.action === hardy ? 'hardy' : c.action === nourishing ? 'gone' : c.action}`;
     choices[key] = (choices[key] ?? 0) + 1;
     (values[`${c.band}/hardy`] ??= []).push(c.values[hardy]);
+    if (c.valid.includes(nourishing)) (values[`${c.band}/gone`] ??= []).push(c.values[nourishing]);
     (values[`${c.band}/explore`] ??= []).push(c.values.explore);
+    const d = day(c.tick) - DROUGHT_LEARN_DAYS;
+    const w = windows[DROUGHT_WINDOWS.findIndex(([a, b]) => d >= a && d <= b)];
+    if (!w) return;
+    w.total += 1;
+    if (c.action === nourishing) w.gone += 1;
   });
-  return { alive: alive(world), values, choices };
+  return { alive: alive(world), values, choices, windows };
 }
 
 // ── 4. What learning from neighbours adds: the game vs the same without it ──
@@ -660,14 +676,10 @@ function bushRun(seed: string, longDry: boolean, judging: boolean): BushRun {
   const hardy = hardyColour(world);
   const bands = () => Array.from({ length: CHANCE_BANDS }, () => ({ trips: 0, expected: 0, ate: 0 }));
   const run: BushRun = { alive: 0, starved: 0, trips: { good: bands(), harmful: bands() } };
-  const counted = new Map<number, BushChoice>();
-  for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
-    if (longDry && t % TICKS_PER_DAY === 0) LONG_DRY_WEATHER[day(t)]?.(world);
-    step(world);
-    for (const v of world.villagers) {
-      const b = v.learning.lastBush;
-      if (!b || b.ate === null || counted.get(v.id) === b) continue;
-      counted.set(v.id, b);
+  followTrips(
+    world,
+    30 * TICKS_PER_DAY,
+    (b) => {
       const row =
         run.trips[b.food === hardy ? 'harmful' : 'good'][
           Math.min(CHANCE_BANDS - 1, Math.floor(b.chance * CHANCE_BANDS))
@@ -675,8 +687,9 @@ function bushRun(seed: string, longDry: boolean, judging: boolean): BushRun {
       row.trips += 1;
       row.expected += b.chance;
       if (b.ate) row.ate += 1;
-    }
-  }
+    },
+    longDry ? LONG_DRY_WEATHER : {},
+  );
   run.alive = alive(world);
   run.starved = world.deaths.filter((d) => d.cause === 'starvation').length;
   return run;
@@ -881,22 +894,38 @@ out();
 out('## 3. Drought test: only the hardy berry left');
 out();
 out(
-  `Learning villagers with equal access learn for ${DROUGHT_LEARN_DAYS} days, then every nourishing patch is removed for ${DROUGHT_TEST_DAYS} days, leaving the hardy berry (plentiful) and exploring, which can find nothing new. Values are the ones villagers' networks gave each option at the moment of every choice during the test (n = choices).`,
+  `Learning villagers with equal access learn for ${DROUGHT_LEARN_DAYS} days, then every bush of the nourishing berry stands bare for ${DROUGHT_TEST_DAYS} days, leaving the hardy berry (plentiful) and exploring, which can find nothing new. Nobody tells villagers that those bushes stay bare: they can walk there and see for themselves. (Until engine version 32 this test took the bushes away, and villagers knew at once.) Values are the ones villagers' networks gave each option at the moment of every choice during the test (n = choices).`,
 );
 out();
 const allValues = (key: string) => droughtRuns.flatMap((r) => r.values[key] ?? []);
-const allChoices = (key: string) => droughtRuns.reduce((s, r) => s + (r.choices[key] ?? 0), 0);
-out('| Hunger band | Value: hardy berry | Value: explore | Choices while only hardy was left: hardy / explore |');
-out('|---|---|---|---|');
+/** The share of all choices in the drought test, in a hunger band, that were for this. */
+const droughtShareOf = (runs: DroughtRun[], action: 'hardy' | 'gone' | 'explore', band: 'low' | 'high') => {
+  const inBand = (r: DroughtRun) => Object.entries(r.choices).filter(([key]) => key.startsWith(`${band}/`));
+  const total = runs.reduce((t, r) => t + inBand(r).reduce((s, [, n]) => s + n, 0), 0);
+  return runs.reduce((t, r) => t + (r.choices[`${band}/${action}`] ?? 0), 0) / Math.max(1, total);
+};
+const droughtWindows = DROUGHT_WINDOWS.map(([from, to], i) => {
+  const total = droughtRuns.reduce((t, r) => t + (r.windows[i]?.total ?? 0), 0);
+  return { from, to, gone: droughtRuns.reduce((t, r) => t + (r.windows[i]?.gone ?? 0), 0) / Math.max(1, total) };
+});
+out(
+  '| Hunger band | Value: hardy berry | Value: a bush that bears no more | Value: explore | Choices | Hardy / a bush that bears no more / explore |',
+);
+out('|---|---|---|---|---|---|');
 for (const band of ['low', 'high'] as const) {
-  const h = allValues(`${band}/hardy`);
-  const e = allValues(`${band}/explore`);
-  const ch = allChoices(`${band}/hardy`);
-  const ce = allChoices(`${band}/explore`);
+  const value = (action: string) => {
+    const x = allValues(`${band}/${action}`);
+    return x.length ? `${num(mean(x))} ± ${sd(x).toFixed(2)} (n = ${x.length})` : 'no data';
+  };
+  const shares = (['hardy', 'gone', 'explore'] as const).map((a) => pct(droughtShareOf(droughtRuns, a, band)));
   out(
-    `| ${band === 'low' ? `Low (below ${HIGH_HUNGER})` : `High (${HIGH_HUNGER}+)`} | ${h.length ? `${num(mean(h))} ± ${sd(h).toFixed(2)} (n = ${h.length})` : 'no data'} | ${e.length ? `${num(mean(e))} ± ${sd(e).toFixed(2)} (n = ${e.length})` : 'no data'} | ${ch} / ${ce} (${pct(ch / Math.max(1, ch + ce))} hardy) |`,
+    `| ${band === 'low' ? `Low (below ${HIGH_HUNGER})` : `High (${HIGH_HUNGER}+)`} | ${value('hardy')} | ${value('gone')} | ${value('explore')} | ${allValues(`${band}/explore`).length} | ${shares.join(' / ')} |`,
   );
 }
+out();
+out(
+  `They find out: ${droughtWindows.map((w) => `${pct(w.gone)} of all choices were for a bush that bears no more on days ${w.from}–${w.to}`).join(', ')}.`,
+);
 const droughtAlive = droughtRuns.map((r) => r.alive);
 out();
 out(
@@ -960,11 +989,7 @@ for (const [label, key] of [
     `| ${label} | ${meanSd(a, (x) => x.toFixed(1))} | ${meanSd(b, (x) => x.toFixed(1))} | ${meanSd(d, (x) => num(x, 1))} | ${d.filter((x) => x > 0).length} / ${d.filter((x) => x === 0).length} / ${d.filter((x) => x < 0).length} |`,
   );
 }
-const hardyShareOf = (runs: DroughtRun[], band: 'low' | 'high') => {
-  const h = runs.reduce((t, r) => t + (r.choices[`${band}/hardy`] ?? 0), 0);
-  const e = runs.reduce((t, r) => t + (r.choices[`${band}/explore`] ?? 0), 0);
-  return h / Math.max(1, h + e);
-};
+const hardyShareOf = (runs: DroughtRun[], band: 'low' | 'high') => droughtShareOf(runs, 'hardy', band);
 const droughtAloneRuns = socialRuns.map((r) => r.drought.alone);
 const droughtSocialRuns = socialRuns.map((r) => r.drought.social);
 for (const band of ['low', 'high'] as const) {
@@ -1792,10 +1817,6 @@ const survivalSummary = (key: 'normal' | 'longDry') => {
     worse: d.filter((x) => x < 0).length,
   };
 };
-const hardyShare = (band: 'low' | 'high') => {
-  const ch = allChoices(`${band}/hardy`);
-  return round(ch / Math.max(1, ch + allChoices(`${band}/explore`)), 3);
-};
 const activitySummary = Object.fromEntries(
   POLICIES.map((policy) => {
     const runs = activityRuns.map((r) => r[policy]);
@@ -2017,7 +2038,15 @@ const summary = {
       builtDay: g.built.length ? round(mean(g.built), 1) : null,
     };
   }),
-  drought: { hardyShareLow: hardyShare('low'), hardyShareHigh: hardyShare('high'), highHunger: HIGH_HUNGER },
+  drought: {
+    hardyShareLow: round(hardyShareOf(droughtRuns, 'low'), 3),
+    hardyShareHigh: round(hardyShareOf(droughtRuns, 'high'), 3),
+    // The share for a bush that bears no more, over the first days and the last.
+    goneFirst: round(droughtWindows[0]?.gone ?? 0, 3),
+    goneLast: round(droughtWindows[droughtWindows.length - 1]?.gone ?? 0, 3),
+    windowDays: DROUGHT_WINDOWS[0][1],
+    highHunger: HIGH_HUNGER,
+  },
   table: {
     controlledLate: round(
       tablePooled((r) => r.controlled.late),

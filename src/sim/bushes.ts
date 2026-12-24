@@ -52,13 +52,16 @@ function learn(s: BushSense, full: number, stale: number, ate: boolean, rate: nu
 /** A trip to a bush is over, with food or without: whoever made it learns from it, and whoever sees it end. */
 export function learnFromTrip(world: World, v: Villager, ate: boolean): void {
   if (v.task.kind !== 'forage' || v.task.secondHelping) return;
+  const { patchId, seen } = v.task;
   const { lastBush } = v.learning;
-  if (lastBush?.patchId === v.task.patchId && lastBush.ate === null) lastBush.ate = ate;
+  // This trip, not one to the same bush that it broke off before.
+  if (lastBush?.patchId === patchId && lastBush.ate === null && lastBush.tick - lastBush.age === seen.tickSeen)
+    lastBush.ate = ate;
   if (!world.judging) return;
-  const patch = world.patches[v.task.patchId];
+  const patch = world.patches[patchId];
   if (!isBush(patch)) return;
   const { kind } = patch;
-  const { full, stale } = signs(v.task.seen.portionsSeen, world.tick - v.task.seen.tickSeen);
+  const { full, stale } = signs(seen.portionsSeen, world.tick - seen.tickSeen);
   const own = v.mind.beliefs.bushes[kind];
   learn(own, full, stale, ate, BUSH_LEARNING_RATE);
   own.own += 1;

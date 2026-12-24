@@ -8,7 +8,7 @@ import { cellDistance } from './grid';
 import { applyCommand } from './commands';
 import { homeDoor } from './homes';
 import { step } from './step';
-import type { BerryColour, ForageDecision, World } from './types';
+import type { BerryColour, BushChoice, ForageDecision, World } from './types';
 
 export function hardyColour(world: World): BerryColour {
   return world.roles.amber === 'hardy' ? 'amber' : 'violet';
@@ -39,14 +39,12 @@ export function setUpEqualAccess(world: World): void {
   }
 }
 
-/** Takes every nourishing patch out of play, leaving only the hardy berry. */
+/** Leaves only the hardy berry: every nourishing bush stands bare from now on, for all to see, and nobody is told that it stays so. */
 export function removeNourishing(world: World): void {
   const nourishing = hardyColour(world) === 'amber' ? 'violet' : 'amber';
-  for (const patch of world.patches) {
-    if (patch.kind !== nourishing) continue;
-    patch.portions = 0;
-    patch.active = false;
-  }
+  world.patches = world.patches.map((patch) =>
+    patch.kind === nourishing ? { ...patch, portions: 0, capacity: 0, regrowth: 0 } : patch,
+  );
 }
 
 export interface ChoiceRecord extends ForageDecision {
@@ -73,6 +71,35 @@ export function runDays(
       if (v.learning.decisions === counts[v.id]) continue;
       counts[v.id] = v.learning.decisions;
       if (v.learning.lastDecision) onChoice({ ...v.learning.lastDecision, villager: v.id });
+    }
+  }
+}
+
+/**
+ * Runs the world, reporting every trip to a bush once it has ended. A villager
+ * whose trip failed chooses its next bush in the same tick, so the trip is
+ * followed by its own record, not looked up on the villager afterwards.
+ */
+export function followTrips(
+  world: World,
+  ticks: number,
+  onEnd: (trip: BushChoice) => void,
+  schedule: Record<number, (w: World) => void> = {},
+): void {
+  const latest = new Map<number, BushChoice>();
+  const counted = new Set<BushChoice>();
+  const end = world.tick + ticks;
+  while (world.tick < end) {
+    if (world.tick % TICKS_PER_DAY === 0) schedule[world.tick / TICKS_PER_DAY + 1]?.(world);
+    step(world);
+    for (const v of world.villagers) {
+      const now = v.learning.lastBush;
+      for (const trip of [latest.get(v.id), now]) {
+        if (!trip || trip.ate === null || counted.has(trip)) continue;
+        counted.add(trip);
+        onEnd(trip);
+      }
+      if (now) latest.set(v.id, now);
     }
   }
 }

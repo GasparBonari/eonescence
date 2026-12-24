@@ -2,6 +2,73 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-24 · Which bush to walk to (brief revision 33, engine version 33)
+
+The user chose this from the open ideas. A villager always walked to the nearest bush it remembered, and to one it had seen empty again after exactly a day. Both were fixed rules that no exception covered, and nobody could find out that they were wrong: in a drought a good bush last seen empty has food again within a day about one time in four.
+
+| Decision                                                                                                                                                                                                              | Reason                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A villager **learns how likely a trip to a bush is to end with food**, for each berry, from how full it last saw the bush and how long ago. Three weights, moved a step after each trip (`BUSH_LEARNING_RATE` = 0.3). | How a trip ends follows both closely. In a drought, trips for the good berry to a bush last seen with 1 or 2 portions ended with food 54% of the time a quarter to half a day later and 9% after one to two days; with 6 or more, 80% even then (27 development worlds). |
+| **Only trips count**, not what it sees in passing.                                                                                                                                                                    | Food on a bush isn't food for whoever is still on the way: others eat it first. Learning from everything seen made villagers far too hopeful. In a drought, trips they gave a 53% chance ended with food 8% of the time.                                                 |
+| It also learns from **trips it sees neighbours make**, at half weight times its intelligence, on the neighbour's situation.                                                                                           | As with meals. A villager makes about 8 trips for the good berry in a drought month, too few on its own.                                                                                                                                                                 |
+| It isn't a topic villagers tell each other about.                                                                                                                                                                     | Watching already teaches it. Counting what they see twice as much predicted no better.                                                                                                                                                                                   |
+| It goes **where it expects to eat soonest**: the walk, plus the time a food trip usually takes it times the chance that it has to look elsewhere.                                                                     | All of it is learned or can be seen. Nothing has to be weighed by a fixed number.                                                                                                                                                                                        |
+| Its first guess: a full bush has food, an empty one is as likely as not to have grown some, time makes no difference.                                                                                                 | A plain guess that experience corrects.                                                                                                                                                                                                                                  |
+| The network senses that chance instead of whether the site had food, and the distance of the bush it would go to instead of the nearest.                                                                              | Otherwise it would judge a trip it isn't going to make.                                                                                                                                                                                                                  |
+| Any bush it remembers is an option, except one it sees empty right now.                                                                                                                                               | The one-day rule is gone. It finds out by itself which aren't worth the walk.                                                                                                                                                                                            |
+| A search ends at berries it comes across, unless its values say to search on.                                                                                                                                         | It used to go by whether it knew a site of that colour. With every bush an option that no longer works, and a villager avoiding a berry would have eaten it by accident. No difference in survival (+0.1 ± 0.4).                                                         |
+| In the plan for scouting, a bush it knows counts by its chance of having food.                                                                                                                                        | It used to count fully if it had food when last seen.                                                                                                                                                                                                                    |
+| Always on. `judging: false` exists for headless comparisons only, and gives exactly the numbers of engine 32.                                                                                                         | Learning has no off switch in the app.                                                                                                                                                                                                                                   |
+| Engine version 33: saves from 32 don't open.                                                                                                                                                                          | They don't have these beliefs.                                                                                                                                                                                                                                           |
+
+**Against engine 32, on 96 worlds each** (`fresh-1` … `fresh-96`), alive of 50:
+
+| Setting                                  | Engine 32 | Engine 33 | Difference | Better / worse |
+| ---------------------------------------- | --------- | --------- | ---------- | -------------- |
+| 30 days, normal weather                  | 45.7      | 45.5      | −0.2 ± 0.3 | 37 / 45        |
+| 30 days, The Long Dry's weather, no help | 34.9      | 35.2      | +0.3 ± 0.3 | 41 / 44        |
+| A year                                   | 37.0      | 37.6      | +0.6 ± 0.6 | 48 / 40        |
+| The Long Dry, sensible plan              | 81 wins   | 84 wins   | +0.5 ± 0.3 | 47 / 32        |
+| The Long Winter, sensible plan           | 70 wins   | 71 wins   | +0.5 ± 0.4 | 41 / 27        |
+
+± is the standard error of the difference. **None of these differences is clear.** Every choice was made on other worlds (`bush-1` … `bush-72`), where The Long Dry's weather came out at +1.4 ± 0.5. That didn't hold up. On the 20 worlds of the comparison it looks better still (+0.9, +1.8 and +1.8 for the first three rows), because engine 32 did badly on them (see the next entry). How it learns says so beside the numbers.
+
+**It doesn't make trips succeed more often.** In The Long Dry's weather 79% of the trips for the good berry fail instead of 69%, and villagers make half as many again: with the one-day rule gone they also set out for bushes they expect little of (see below). About as many starve, 10.9 a world instead of 11.2. A drought is a real shortage; knowing where the food was doesn't make more of it.
+
+**Is what they expect right?** Roughly. Every trip of a month in the 20 worlds of the comparison, the first ones included, by the chance the villager gave it:
+
+| Expected chance           | Good berry, normal | Harmful berry, normal | Good berry, The Long Dry's weather | Harmful berry, The Long Dry's weather |
+| ------------------------- | ------------------ | --------------------- | ---------------------------------- | ------------------------------------- |
+| 0–20%                     | 28% ate            | 3 trips only          | 9%                                 | 16%                                   |
+| 20–40%                    | 43%                | 10 trips only         | 28%                                | 35%                                   |
+| 40–60%                    | 60%                | 85%                   | 40%                                | 52%                                   |
+| 60–80%                    | 68%                | 84%                   | 49%                                | 64%                                   |
+| 80–100%                   | 88%                | 95%                   | 80%                                | 87%                                   |
+| All trips, expected / ate | 47% / 55%          | 88% / 93%             | 18% / 19%                          | 37% / 40%                             |
+
+**Tried and left out** (The Long Dry's weather, 72 development worlds, against engine 32):
+
+| Idea                                                                                                                  | Result                                                            |
+| --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Counting how often there was food in 15 cases a berry (empty, few, plenty; five ages), from trips and everything seen | +0.7 ± 0.4 alive, but expectations far too high.                  |
+| The same from trips alone                                                                                             | 0.0 ± 0.4. A few trips spread over 15 cases teach almost nothing. |
+| Never going to a bush with a chance under 25%                                                                         | +0.5 ± 0.5 against the version kept. Not clear, and a fixed rule. |
+| Describing a bush by both ends, empty and full, a time weight for each, or the distance as well                       | They predict no better (27 worlds of recorded trips).             |
+
+**With only the harmful berry left** (section 3 of the comparison), three mistakes in the test itself came to light:
+
+- The test took the bushes of the good berry away, and villagers knew it the same moment, because the fixed rule looked in the world whether a bush was still there. No villager could know that. It is a leak, and it made the test too easy. In the game bushes are never taken away, so it changed nothing there.
+- With the leak gone, a bush that was taken away couldn't be seen to be empty from nearby either, nor talked about. Now the bushes stay where they are and bear nothing.
+- The table counted only choices for the harmful berry and for searching. Now it counts all of them, also those for a bush that bears nothing.
+
+Measured properly, villagers find out slowly that a berry is gone for good. In the first 5 days 79% of their choices are for one of its bare bushes, in days 6 to 10 60%, and in days 11 to 15 still 50%. Over the 15 days they eat the harmful berry in 23% of choices when less hungry and 18% when very hungry. It costs few lives: 48.9 of 50 are alive at the end. With the old rule for bushes 36% of the choices go to bare ones, against 70% now (10 of the 20 worlds). So the fixed rule was better at this.
+
+Why: a trip that ends with nothing costs 1 reward point and the hunger of the walk, and every choice is judged by itself (a discount of zero, brief section 3). So a short walk to a bush that is probably empty looks cheaper than an illness or a day of searching, however many such walks follow each other. In a drought it is the same. Changing how a trip is judged would be a change to the learning of food itself, with its own measurements, so it isn't part of this. It is the first idea for what comes next.
+
+**A counting mistake, found and mended.** The first version of the trip table in section 17 missed most failed trips: a villager whose trip failed chose the next bush in the same tick, and the record of the failed one was gone before it was counted. It said 89% of the trips for the good berry in normal weather ended with food. That version is in commit 292d25a. How many survive was never counted that way.
+
+**What it still gets wrong:** a straight line fits a curve only roughly. It rates a bush with one or two berries seen a moment ago too low (32 to 42%, where 60 to 65% of those trips end with food), and a full one about right.
+
 ## 2026-12-24 · Making talent matter (brief revision 32, engine version 32)
 
 The user chose this: way 2 of the three in [the design for roles](ROLES_DESIGN.md#what-step-2-showed). Villagers found out what they are good at, but it hardly mattered who did what. These are changes to the world, not to how villagers think. Nothing pushes them towards the work they are good at.

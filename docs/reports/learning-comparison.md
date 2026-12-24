@@ -82,14 +82,16 @@ The default world for each seed (normal food, villagers knowing only sites near 
 
 ## 3. Drought test: only the hardy berry left
 
-Learning villagers with equal access learn for 20 days, then every nourishing patch is removed for 15 days, leaving the hardy berry (plentiful) and exploring, which can find nothing new. Values are the ones villagers' networks gave each option at the moment of every choice during the test (n = choices).
+Learning villagers with equal access learn for 20 days, then every bush of the nourishing berry stands bare for 15 days, leaving the hardy berry (plentiful) and exploring, which can find nothing new. Nobody tells villagers that those bushes stay bare: they can walk there and see for themselves. (Until engine version 32 this test took the bushes away, and villagers knew at once.) Values are the ones villagers' networks gave each option at the moment of every choice during the test (n = choices).
 
-| Hunger band | Value: hardy berry | Value: explore | Choices while only hardy was left: hardy / explore |
-|---|---|---|---|
-| Low (below 60) | +0.59 ± 3.23 (n = 5837) | −0.51 ± 0.79 (n = 5837) | 1893 / 500 (79.1% hardy) |
-| High (60+) | −0.84 ± 2.94 (n = 1732) | −1.39 ± 1.83 (n = 1732) | 827 / 455 (64.5% hardy) |
+| Hunger band | Value: hardy berry | Value: a bush that bears no more | Value: explore | Choices | Hardy / a bush that bears no more / explore |
+|---|---|---|---|---|---|
+| Low (below 60) | −0.68 ± 2.27 (n = 13074) | +0.90 ± 1.75 (n = 12421) | −0.62 ± 0.79 (n = 13074) | 13074 | 22.8% / 66.1% / 11.1% |
+| High (60+) | −2.97 ± 3.05 (n = 2145) | −1.36 ± 1.39 (n = 2029) | −2.64 ± 1.85 (n = 2145) | 2145 | 18.4% / 71.2% / 10.4% |
 
-Survivors at the end of the drought test: 45.8 ± 5.5 of 50 (lowest 26).
+They find out: 78.5% of all choices were for a bush that bears no more on days 1–5, 60.1% of all choices were for a bush that bears no more on days 6–10, 50.4% of all choices were for a bush that bears no more on days 11–15.
+
+Survivors at the end of the drought test: 48.9 ± 1.6 of 50 (lowest 45).
 
 ## 4. What learning from neighbours adds
 
@@ -114,9 +116,9 @@ Pooled rates, with the per-seed mean ± standard deviation in brackets. Days 1�
 |---|---|---|---|---|
 | Survivors, normal weather, 30 days | 45.7 ± 3.6 | 45.7 ± 4.6 | +0.0 ± 3.3 | 9 / 4 / 7 |
 | Survivors, The Long Dry's weather, 30 days | 37.8 ± 3.8 | 35.5 ± 5.2 | −2.3 ± 3.7 | 4 / 3 / 13 |
-| Drought test: hardy berry chosen, hunger below 60 | 79.1% | 79.1% | −0.0 points | – |
-| Drought test: hardy berry chosen, hunger 60+ | 66.9% | 64.5% | −2.4 points | – |
-| Drought test: survivors | 47.2 ± 2.4 | 45.8 ± 5.5 | −1.4 ± 4.7 | 5 / 4 / 11 |
+| Drought test: hardy berry chosen, hunger below 60 | 29.4% | 22.8% | −6.5 points | – |
+| Drought test: hardy berry chosen, hunger 60+ | 20.0% | 18.4% | −1.6 points | – |
+| Drought test: survivors | 48.8 ± 1.8 | 48.9 ± 1.6 | +0.1 ± 2.4 | 6 / 7 / 7 |
 
 <details><summary>Every seed</summary>
 
@@ -651,12 +653,12 @@ Is what they expect right? Trips to a bush by the chance the villager expected a
 
 | Expected chance | Good berry, normal | Harmful berry, normal | Good berry, The Long Dry's weather | Harmful berry, The Long Dry's weather |
 |---|---|---|---|---|
-| 0–20% | 70.4% of 651 | 100.0% of 3 | 37.8% of 1542 | 54.9% of 652 |
-| 20–40% | 84.0% of 801 | 100.0% of 9 | 68.6% of 430 | 80.8% of 406 |
-| 40–60% | 91.2% of 894 | 93.4% of 61 | 77.0% of 274 | 86.7% of 428 |
-| 60–80% | 93.9% of 834 | 96.9% of 159 | 81.7% of 218 | 89.1% of 375 |
-| 80–100% | 97.1% of 1159 | 98.6% of 834 | 93.1% of 533 | 96.7% of 789 |
-| All trips, expected / ate | 55.6% / 88.8% | 88.2% / 98.0% | 32.7% / 58.8% | 52.2% / 81.3% |
+| 0–20% | 27.8% of 1648 | 100.0% of 3 | 8.7% of 6649 | 15.7% of 2285 |
+| 20–40% | 42.6% of 1575 | 90.0% of 10 | 28.3% of 1044 | 35.4% of 925 |
+| 40–60% | 60.5% of 1347 | 85.1% of 67 | 39.9% of 529 | 51.6% of 719 |
+| 60–80% | 68.0% of 1152 | 84.2% of 183 | 49.3% of 361 | 64.2% of 520 |
+| 80–100% | 88.1% of 1277 | 94.9% of 866 | 79.5% of 624 | 86.8% of 879 |
+| All trips, expected / ate | 46.8% / 55.0% | 87.7% / 92.6% | 17.9% / 19.1% | 36.8% / 40.4% |
 
 <details><summary>Every seed: alive, learning which bush / the nearest</summary>
 

@@ -153,12 +153,12 @@ export const LEARNING_SUMMARY = {
       "worse": 6
     },
     "expected": {
-      "normal": 0.62,
-      "longDry": 0.419
+      "normal": 0.524,
+      "longDry": 0.248
     },
     "ate": {
-      "normal": 0.906,
-      "longDry": 0.694
+      "normal": 0.602,
+      "longDry": 0.269
     }
   },
   "weighing": {
@@ -270,8 +270,11 @@ export const LEARNING_SUMMARY = {
     }
   ],
   "drought": {
-    "hardyShareLow": 0.791,
-    "hardyShareHigh": 0.645,
+    "hardyShareLow": 0.228,
+    "hardyShareHigh": 0.184,
+    "goneFirst": 0.785,
+    "goneLast": 0.504,
+    "windowDays": 5,
     "highHunger": 60
   },
   "table": {
@@ -436,12 +439,12 @@ export const LEARNING_SUMMARY = {
       }
     ],
     "drought": {
-      "hardyShareLow": 0.791,
-      "hardyShareHigh": 0.645,
-      "hardyShareLowWithout": 0.791,
-      "hardyShareHighWithout": 0.669,
-      "alive": 45.8,
-      "aliveAlone": 47.2
+      "hardyShareLow": 0.228,
+      "hardyShareHigh": 0.184,
+      "hardyShareLowWithout": 0.294,
+      "hardyShareHighWithout": 0.2,
+      "alive": 48.9,
+      "aliveAlone": 48.8
     }
   }
 } as const;

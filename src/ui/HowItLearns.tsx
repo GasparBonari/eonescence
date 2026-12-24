@@ -419,7 +419,10 @@ export function HowItLearns() {
             <li>
               <strong>Drought with only the hardy berry left</strong>: villagers ate it in{' '}
               {share(S.drought.hardyShareLow)} of food choices when less hungry and {share(S.drought.hardyShareHigh)}{' '}
-              when very hungry; the rest of the time they kept looking.
+              when very hungry. Nobody tells them that nothing grows on the other bushes any more:{' '}
+              {share(S.drought.goneFirst)} of their choices in the first {S.drought.windowDays} days were to walk to
+              one, and {share(S.drought.goneLast)} in the last {S.drought.windowDays}. The rest of the time they
+              searched.
             </li>
             <li data-testid="bushes-result">
               <strong>Which bush to walk to</strong>, against always the nearest one, and an empty one again after a
@@ -428,8 +431,10 @@ export function HowItLearns() {
               {one(S.bushes.longDry.with)} instead of {one(S.bushes.longDry.without)} in The Long Dry&apos;s weather (
               {S.bushes.longDry.better} better, {S.bushes.longDry.worse} worse), and {one(S.bushes.year.with)} instead
               of {one(S.bushes.year.without)} after a year ({S.bushes.year.better} better, {S.bushes.year.worse} worse).
-              In The Long Dry&apos;s weather villagers expected to eat on {share(S.bushes.expected.longDry)} of their
-              trips and did on {share(S.bushes.ate.longDry)}.
+              These {S.seeds} worlds flatter it: on 96 others, measured when it was added (engine version 33), none of
+              the differences was clear (−0.2 ± 0.3, +0.3 ± 0.3 and +0.6 ± 0.6). In The Long Dry&apos;s weather
+              villagers expected to eat on {share(S.bushes.expected.longDry)} of their trips and did on{' '}
+              {share(S.bushes.ate.longDry)}.
             </li>
             <li data-testid="work-result">
               <strong>Finding out what it is good at</strong>: after a year {one(S.work.year.played)} of 50 were alive,
