@@ -2,6 +2,81 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-24 · Making talent matter (brief revision 32, engine version 32)
+
+The user chose this: way 2 of the three in [the design for roles](ROLES_DESIGN.md#what-step-2-showed). Villagers found out what they are good at, but it hardly mattered who did what. These are changes to the world, not to how villagers think. Nothing pushes them towards the work they are good at.
+
+| Decision                                       | Before              | Now                                               | Reason                                                                                                          |
+| ---------------------------------------------- | ------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| A dose of the herb that heals takes away about | 40 points           | 18 points                                         | The usual illness is 17 points, so nine doses in ten made the patient well whoever gave them.                   |
+| Doses picked a trip                            | 3                   | 5                                                 | So a trip still helps as many people. A good healer makes several of them well, a poor one hardly one.          |
+| Logs a trip                                    | 1, or 2 when strong | 1.4 times ability, rounded, at least 1            | There were only two results, so a good builder often brought no more than a poor one.                           |
+| Gathering firewood                             | by strength         | by the talent for wood too, how fast and how much | Firewood is needed all year and saves lives, while hardly any building is worth starting after the first month. |
+| Firewood a trip                                | 3 pieces            | 4 pieces                                          | The first version, with 3 pieces and doses of 15 points, cost 1.9 ± 0.9 lives a year (48 development worlds).   |
+| Talents                                        | 0.4 to 1.6          | 0.2 to 1.8                                        | Wider differences are easier to notice in a few trips.                                                          |
+
+What follows from it:
+
+- Wood is one job, with one talent and one practice, whether it is for a building or the campfire. What a trip for firewood brings is a belief of its own (`beliefs.firewood`), learned from the villager's own trips and from watching others, like the rest.
+- **A leak is closed.** When a villager worked out how much grain a neighbour would take from a field, or how much firewood was on its way, it used the neighbour's real ability. Nobody could know that. Now it counts on what the neighbour itself expects to bring.
+- A villager learns from the whole load it carried, also when the last of it didn't fit.
+- With five doses, a healer who knows nothing takes one of each of the four herbs, so its first trip can find the right one.
+- Engine version 32: saves from 31 don't open.
+
+**Against engine 31, on 96 worlds each** (`fresh-1` … `fresh-96`), alive of 50:
+
+| Setting                                  | Engine 31 | Engine 32 | Difference | Better / worse |
+| ---------------------------------------- | --------- | --------- | ---------- | -------------- |
+| 30 days, normal weather                  | 45.3      | 45.7      | +0.4 ± 0.3 | 49 / 38        |
+| 30 days, The Long Dry's weather, no help | 34.4      | 34.9      | +0.5 ± 0.4 | 48 / 35        |
+| A year                                   | 36.4      | 37.0      | +0.7 ± 0.6 | 45 / 42        |
+| The Long Dry, sensible plan              | 78 wins   | 81 wins   | 0.0 ± 0.3  | 35 / 39        |
+| The Long Winter, sensible plan           | 63 wins   | 70 wins   | +0.8 ± 0.5 | 41 / 29        |
+
+± is the standard error of the difference. None of these differences is clear. Earlier engines were measured on these worlds too, but every choice for this one was made on others (`role-1` … `role-48`). There the year came out at −0.4 ± 0.9.
+
+**Do villagers end up in work that suits them?** Main work is what someone alive after a year spent at least half of its working time on in the second half, if it worked at least 5 days.
+
+| 96 worlds, a year                                       | Engine 31 | Engine 32 | Never learn what their work brings | Know every talent |
+| ------------------------------------------------------- | --------- | --------- | ---------------------------------- | ----------------- |
+| Have a main kind of work                                | 62%       | 62%       | 62%                                | 67%               |
+| It is what they have most talent for (chance 25%)       | 34%       | 39%       | 31%                                | 46%               |
+| They are in the most talented third for it (chance 33%) | 44%       | 50%       | 39%                                | 55%               |
+| Done by the most talented third: logs for buildings     | 46%       | 51%       | 46%                                | 53%               |
+| Firewood                                                | –         | 43%       | 42%                                | 50%               |
+| Harvesting                                              | 46%       | 46%       | 39%                                | 64%               |
+| Healing                                                 | 34%       | 37%       | 33%                                | 48%               |
+| Scouting                                                | 47%       | 50%       | 38%                                | 48%               |
+| Alive                                                   | 36.4      | 37.0      | 36.8                               | 37.4              |
+
+- **Better, but the design's mark isn't reached.** It asked for half of each kind of work by the most talented third. Only logs and scouting get there.
+- **Learning does this, but it saves no lives we can measure**: +0.3 ± 0.5 against villagers who never learn what their work brings. Knowing every talent from the start would give 0.4 ± 0.5 more.
+- Healers can now tell. After a year those with little, middling and much talent think a dose of theirs takes away 10, 20 and 26 points.
+- Harvesting didn't move. At harvest there is more grain than hands, so everybody helps.
+- More doses are given in a year, 141 a world instead of 109, and about as many die ill (4.6 instead of 4.3).
+
+**The 20 worlds of the reports are an unlucky draw this time.** After 30 days of normal weather 44.8 are alive on them (45.6 with engine 31), while on the 96 worlds it is 45.7 against 45.3. Almost anything looks better than the game as played there, so I checked the two largest differences on the 96 worlds:
+
+| 30 days                                                                        | 20 worlds of the comparison | 96 worlds  |
+| ------------------------------------------------------------------------------ | --------------------------- | ---------- |
+| Learning what their own work brings, against never learning it, normal weather | −1.4 ± 0.4                  | +0.2 ± 0.2 |
+| Telling each other, against nobody telling anybody, The Long Dry's weather     | −2.1 ± 0.8                  | +0.8 ± 0.4 |
+
+**Balance** (20 worlds): the sensible plan wins The Long Dry in 15 and The Long Winter in 14, as before. Doing nothing wins neither (before, 2 of 20 in The Long Dry), and random play wins 15 and 8 (before, 15 and 10).
+
+**Tried and taken out** (24 development worlds, a year, unless noted):
+
+| Idea                                                                        | Result                                                                                               |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Illnesses twice as bad, each point doing half the harm a day                | **−9.7 ± 1.3 alive.** Nobody regains health while ill, so it kills instead of making healers matter. |
+| The same with 40% of the harm, and doses of 30 points                       | −9.2 ± 1.4 alive.                                                                                    |
+| A dose of 12 points, 8 a trip                                               | −1.3 ± 1.1 alive, and no more specialists than with 15 points and 5 doses.                           |
+| A campfire that burns half as much wood again (6 pieces a day instead of 4) | −0.6 ± 0.9 alive, no more specialists.                                                               |
+| Curiosity about a job lasts until it was done once                          | −0.9 ± 1.2 alive. Twice as many cottages, but the work was spread more evenly.                       |
+| Slower practice, so talent weighs more                                      | No clear gain (48 worlds).                                                                           |
+| Two logs a trip at usual ability                                            | No clear gain.                                                                                       |
+| Healers leave out illnesses under 20 points                                 | 0.0 ± 0.8 alive, half the doses, no more specialists.                                                |
+
 ## 2026-12-23 · Leaving work to others (brief revision 31, engine version 31)
 
 The user chose this: step 2 of [the design for roles villagers find themselves](ROLES_DESIGN.md).

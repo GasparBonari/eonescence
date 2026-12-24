@@ -75,7 +75,7 @@ import {
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   TORN_TENT,
-  TWO_LOG_STRENGTH,
+  WOOD_LOAD,
   VILLAGE_SHARE,
   WALK_SPEED_PER_SECOND,
   WANDER_UTILITY,
@@ -118,9 +118,8 @@ import {
 /** How much a villager with this ability (strength, times skill: abilityFor) carries a trip: logs, portions of grain, or doses of herbs (as many for everyone). */
 export function loadOf(ability: number, item: Exclude<Carried, 'body'>): number {
   if (item === 'herbs') return HERB_DOSES;
-  if (item === 'firewood') return Math.round(FIREWOOD_LOAD * ability);
-  if (item === 'wood') return ability >= TWO_LOG_STRENGTH ? 2 : 1;
-  return Math.round(HARVEST_BASKET * ability);
+  const usual = { wood: WOOD_LOAD, firewood: FIREWOOD_LOAD, grain: HARVEST_BASKET }[item];
+  return Math.max(1, Math.round(usual * ability));
 }
 
 /** How much what a villager sees happen to a neighbour counts among its facts. */
@@ -168,6 +167,7 @@ export function createBeliefs(tick: number): Beliefs {
     grainRelief: fact(),
     herbRelief: { yarrow: fact(), tansy: fact(), mallow: fact(), borage: fact() },
     brings: { building: fact(), farming: fact(), healing: fact(), foraging: fact() },
+    firewood: { brings: fact(), others: fact() },
     others: createOthers(),
     firewoodPerDay: fact(),
     skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
@@ -293,12 +293,14 @@ export function learnFromHerbs(
  * Before the first it expects what it has seen neighbours bring, or else what
  * its strength lets it carry. How good it is at the job it can't know yet.
  */
-export function expectedLoad(world: World, v: Villager, item: 'wood' | 'grain'): number {
-  const job = item === 'wood' ? 'building' : 'farming';
+export function expectedLoad(world: World, v: Villager, item: 'wood' | 'grain' | 'firewood'): number {
+  const job = item === 'grain' ? 'farming' : 'building';
   if (world.told.includes('talents')) return loadOf(abilityFor(v, job), item);
-  const { brings, others } = v.mind.beliefs;
+  const { brings, others, firewood } = v.mind.beliefs;
   const carries = loadOf(v.traits.strength, item);
-  return world.results ? known(brings[job], known(others[job].brings, carries)) : carries;
+  if (!world.results) return carries;
+  if (item === 'firewood') return known(firewood.brings, known(firewood.others, carries));
+  return known(brings[job], known(others[job].brings, carries));
 }
 
 /**
@@ -809,8 +811,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     const room = !site ? 0 : site.portions < comingLack(world, v) ? 1 : 1 - site.portions / site.capacity;
     later = grainWorth(world, v) * load('grain') * room;
   } else if (kind === 'gatherWood') {
-    later =
-      firewoodWorth(world, v) * (v.carrying === 'firewood' ? v.carryCount : loadOf(v.traits.strength, 'firewood'));
+    later = firewoodWorth(world, v) * (v.carrying === 'firewood' ? v.carryCount : expectedLoad(world, v, 'firewood'));
   } else if (kind === 'bury') {
     // The illness the body would bring on if it stayed, at what one that bad has been seen to cost; and the neighbour's due.
     // Other trips take about a day, and this one several: what it is worth is spread over them.
@@ -857,12 +858,12 @@ export function planValues(
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
-/** Ripe grain in a field that nobody else is already on the way to reap. */
+/** Ripe grain in a field that nobody else is already on the way to reap, by how much they expect to. */
 export function freeGrain(world: World, field: number, v: Villager): number {
   let grain = world.fields[field]?.grain ?? 0;
   for (const o of world.villagers)
     if (o.alive && o.id !== v.id && o.task.kind === 'harvest' && o.task.field === field)
-      grain -= loadOf(abilityFor(o, 'farming'), 'grain');
+      grain -= expectedLoad(world, o, 'grain');
   return grain;
 }
 
@@ -898,12 +899,12 @@ function harvestPossible(world: World): boolean {
   return Boolean(world.granary.built && site && site.portions < site.capacity);
 }
 
-/** Firewood on the pile and what others are already fetching. */
+/** Firewood on the pile and what others are already fetching, by how much they expect to. */
 function firewoodComing(world: World, v: Villager): number {
   let wood = world.campfire.wood;
   for (const o of world.villagers) {
     if (!o.alive || o.id === v.id || o.mind.current !== 'gatherWood') continue;
-    wood += o.carrying === 'firewood' ? o.carryCount : loadOf(o.traits.strength, 'firewood');
+    wood += o.carrying === 'firewood' ? o.carryCount : expectedLoad(world, o, 'firewood');
   }
   return wood;
 }

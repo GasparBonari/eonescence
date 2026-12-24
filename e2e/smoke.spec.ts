@@ -344,11 +344,11 @@ test('reloading resumes the saved world instead of starting over', async ({ page
 });
 
 /** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
-const FIRST_BURIED = '0';
+const FIRST_BURIED = '33';
 /** Someone alive then who has weighed a portion of berries, by id. */
 const WEIGHED = '12';
-/** Someone who by then has treated the sick and seen which herb heals, by id. */
-const FOUND_HERB = '17';
+/** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others, by id. */
+const FOUND_HERB = '28';
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
   // About eighteen days of the village at 4×, in software rendering.
@@ -490,8 +490,8 @@ test('world of the day starts The Long Dry on today’s shared world', async ({ 
 
 test('a finished Long Dry is kept as a personal best, and its share link replays the same run', async ({ page }) => {
   test.setTimeout(180_000);
-  // balance-18 is lost around day 16 even with help, so the run ends quickly at 4×.
-  await page.goto('/?seed=balance-18&mode=challenge');
+  // balance-4 is lost around day 14 even with help, so the run ends quickly at 4×.
+  await page.goto('/?seed=balance-4&mode=challenge');
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   const addFood = page.getByRole('button', { name: 'Add food' });
   await addFood.focus();

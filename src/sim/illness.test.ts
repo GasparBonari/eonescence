@@ -230,7 +230,10 @@ describe('healers', () => {
     patient.sick!.level = 100;
     giveHerbs(world, healer, patient);
     expect(patient.sick?.level).toBeCloseTo(100 - HERB_CURE * (1 + SKILL_BONUS));
-    giveHerbs(world, healer, patient);
+    for (let dose = 2; dose < HERB_DOSES; dose++) {
+      patient.sick!.level = 100;
+      giveHerbs(world, healer, patient);
+    }
     expect(healer.carrying).toBeNull();
     giveHerbs(world, healer, patient);
     expect(dosesGiven(world)).toBe(HERB_DOSES);

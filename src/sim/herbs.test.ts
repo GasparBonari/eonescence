@@ -46,12 +46,13 @@ describe('several herbs, one of which heals', () => {
 });
 
 describe('finding out which herb heals', () => {
-  it('a healer who knows nothing takes different ones along to try', () => {
+  it('a healer who knows nothing takes one of each along to try', () => {
     const { world, healer } = pair();
     healer.mind.current = 'heal';
     startWork(world, healer, 'heal');
     if (healer.task.kind !== 'pickHerbs') throw new Error('not picking herbs');
-    expect(new Set(healer.task.herbs).size).toBe(HERB_DOSES);
+    expect(new Set(healer.task.herbs).size).toBe(HERBS.length);
+    expect(healer.task.herbs.length).toBe(HERB_DOSES);
   });
 
   it('never tries again what did nothing, and hopes the others cure', () => {

@@ -66,6 +66,8 @@ import {
   HARDY_SICKNESS_CHANCE,
   HERB_CURE,
   HERB_DOSES,
+  FIREWOOD_LOAD,
+  WOOD_LOAD,
   HERBS,
   ILLNESS_HEALTH_PER_DAY,
   ILLNESS_PER_CHILL,
@@ -340,13 +342,14 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
 }
 // Section 9: open work and hidden talents.
 const JOB_WORK: Record<Job, readonly ActivityKind[]> = {
-  building: ROLE_WORK.builder,
+  // Wood for a building and for the fire is one job, with one talent.
+  building: [...ROLE_WORK.builder, 'gatherWood'],
   farming: ROLE_WORK.farmer,
   healing: ROLE_WORK.healer,
   foraging: ROLE_WORK.forager,
 };
 const JOB_UNITS: Record<Job, string> = {
-  building: 'loads of wood',
+  building: 'loads of wood and firewood',
   farming: 'loads of grain',
   healing: 'doses that helped',
   foraging: 'scouting trips',
@@ -361,10 +364,40 @@ function talentWork(world: World): TalentWork {
       world.villagers.map((v): JobRecord => {
         const own = v.mind.beliefs.brings[job];
         const done = job === 'foraging' ? own.count : v.skills[job].loads;
-        return [v.talents[job], done, own.count > 0 ? own.mean : null];
+        if (job !== 'building') return [v.talents[job], done, own.count > 0 ? own.mean : null];
+        // Logs and pieces of firewood, each as a share of a usual load.
+        const fire = v.mind.beliefs.firewood.brings;
+        const trips = own.count + fire.count;
+        const loads = (own.count * own.mean) / WOOD_LOAD + (fire.count * fire.mean) / FIREWOOD_LOAD;
+        return [v.talents[job], done, trips > 0 ? loads / trips : null];
       }),
     ]),
   ) as TalentWork;
+}
+/** Main work: at least this many days of such work in the second half of a year, and at least half of it one kind. */
+const MAIN_WORK_DAYS = 5;
+/** Of the living: how many have a main work, for how many it is what they have most talent for, and how many are among the most talented third for it. */
+interface MainWork {
+  people: number;
+  main: number;
+  best: number;
+  upper: number;
+}
+function mainWork(world: World, before: readonly Villager['timeSpent'][]): MainWork {
+  const m: MainWork = { people: 0, main: 0, best: 0, upper: 0 };
+  for (const v of world.villagers) {
+    if (!v.alive) continue;
+    m.people += 1;
+    const time = JOBS.map((job) => JOB_WORK[job].reduce((n, a) => n + v.timeSpent[a] - (before[v.id]?.[a] ?? 0), 0));
+    const total = time.reduce((a, b) => a + b, 0);
+    const most = Math.max(...time);
+    if (total < MAIN_WORK_DAYS * TICKS_PER_DAY || most * 2 < total) continue;
+    const talent = v.talents[JOBS[time.indexOf(most)]!];
+    m.main += 1;
+    if (talent === Math.max(...JOBS.map((j) => v.talents[j]))) m.best += 1;
+    if (talent >= TALENT_MAX - (TALENT_MAX - TALENT_MIN) / 3) m.upper += 1;
+  }
+  return m;
 }
 interface RoleRun {
   alive: number;
@@ -460,6 +493,7 @@ interface YearRun {
   /** Share of the living who knew anything about each topic, on each of KNOWING_DAYS. */
   knowing: Record<FactTopic, number>[];
   work: TalentWork;
+  main: MainWork;
   /** Work left to others over the year: how often, and how often others had done it within LONG_HORIZON_DAYS. */
   left: Record<Job, { times: number; done: number }>;
   /** At the end: people going by something found out by someone who has died, and times anyone told anyone anything. */
@@ -480,12 +514,15 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
     waits: [],
     knowing: [],
     work: {} as TalentWork,
+    main: { people: 0, main: 0, best: 0, upper: 0 },
     left: {} as YearRun['left'],
     outlived: 0,
     told: 0,
   };
+  let midYear: Villager['timeSpent'][] = [];
   while (run.alive.length < SEASONS.length) {
     const start = world.tick;
+    if (run.alive.length === SEASONS.length / 2) midYear = world.villagers.map((v) => ({ ...v.timeSpent }));
     while (world.tick < start + SEASON_DAYS * TICKS_PER_DAY) {
       if (endlessSummer)
         (world as { firstYearDay: number }).firstYearDay =
@@ -515,6 +552,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
   run.outlived = world.villagers.filter((v) => v.alive && foundOutByTheDead(v)).length;
   run.told = world.villagers.reduce((n, v) => n + v.mind.factsTold, 0);
   run.work = talentWork(world);
+  run.main = mainWork(world, midYear);
   const sumLeft = (job: Job, key: 'times' | 'done') => world.villagers.reduce((n, v) => n + v.mind.left[job][key], 0);
   run.left = Object.fromEntries(
     JOBS.map((job) => [job, { times: sumLeft(job, 'times'), done: sumLeft(job, 'done') }]),
@@ -1127,7 +1165,7 @@ out();
 out('## 9. Work and talents');
 out();
 out(
-  `Anyone may build, harvest, treat the sick or scout for food, and everyone passes on fresher news of the bushes neighbours know. Each villager has a hidden talent for each of these jobs, from ${TALENT_MIN} to ${TALENT_MAX} times the usual result: how fast it cuts or reaps and how much it carries, how much a dose of its herbs takes away, how far off it spots food on a scouting trip. The seed draws them, apart from the traits. Nobody is told: a villager expects of a first trip what it has seen neighbours bring, or else what its strength lets it carry, and from then on what its own trips brought. It also learns how soon others do work it left, and counts for a job only what its own work adds to that. When to do what is its own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill makes it ${1 + SKILL_BONUS} times as good. The other rows each change one thing for this comparison only. Normal weather, no interventions.`,
+  `Anyone may bring wood for buildings and the campfire, harvest, treat the sick or scout for food, and everyone passes on fresher news of the bushes neighbours know. Each villager has a hidden talent for each of these jobs, from ${TALENT_MIN} to ${TALENT_MAX} times the usual result: how fast it cuts, gathers or reaps and how much it carries, how much a dose of its herbs takes away, how far off it spots food on a scouting trip. The seed draws them, apart from the traits. Nobody is told: a villager expects of a first trip what it has seen neighbours bring, or else what its strength lets it carry, and from then on what its own trips brought. It also learns how soon others do work it left, and counts for a job only what its own work adds to that. When to do what is its own plan. A load delivered closes ${pct(SKILL_RATE)} of the way left to a full skill, times intelligence, and a full skill makes it ${1 + SKILL_BONUS} times as good. The other rows each change one thing for this comparison only. Normal weather, no interventions.`,
 );
 out();
 out(
@@ -1215,6 +1253,28 @@ for (const job of JOBS) {
     `| ${job} | ${pct(mean(roleRuns.map((r) => r.played.time[job])))} | ${month.done.toFixed(0)} / ${year.done.toFixed(0)} ${JOB_UNITS[job]} | ${pct(month.best)} / ${pct(year.best)} | ${pct(monthTold.best)} / ${pct(yearTold.best)} | ${pct(month.knowing)} / ${pct(year.knowing)} | ${month.follows.toFixed(2)} / ${year.follows.toFixed(2)} |`,
   );
 }
+out();
+const MAIN_YEARS = [
+  ['seasons', 'As played'],
+  ['unlearned', 'They never learn what their own work brings'],
+  ['toldTalents', 'They know their talents from the start'],
+] as const;
+const mainShare = (key: (typeof MAIN_YEARS)[number][0], part: 'main' | 'best' | 'upper') => {
+  const sum = (p: keyof MainWork) => yearRuns.reduce((n, r) => n + r[key].main[p], 0);
+  return part === 'main' ? sum('main') / sum('people') : sum(part) / sum('main');
+};
+out(
+  `Whether villagers end up in work that suits them. Main work is what someone alive at the end of the year spent at least half of its working time on in the second half, if it worked at least ${MAIN_WORK_DAYS} days. By chance it would be what they have most talent for in a quarter of them, and a third would be among the most talented third for it.`,
+);
+out();
+out(
+  '| A year | Have a main work | It is what they have most talent for | They are among the most talented third for it |',
+);
+out('|---|---|---|---|');
+for (const [key, label] of MAIN_YEARS)
+  out(
+    `| ${label} | ${pct(mainShare(key, 'main'))} | ${pct(mainShare(key, 'best'))} | ${pct(mainShare(key, 'upper'))} |`,
+  );
 out();
 out(
   `What became of work villagers left to others over the year. It counts as done once nothing of it is left to do within ${LONG_HORIZON_DAYS} days: the ill neighbour treated, the building finished, the fields bare or the granary full, or a neighbour's news of food its scouting had found. With this, ${mean(yearRuns.map((r) => r.seasons.doses)).toFixed(0)} doses of herbs were given a world; where nobody counts on others, ${mean(yearRuns.map((r) => r.alone.doses)).toFixed(0)}.`,
@@ -1526,7 +1586,7 @@ out();
 out('## 16. Finding the herb that heals');
 out();
 out(
-  `${HERBS.length} herbs grow by the trees and one of them heals, a different one from world to world. A villager that sets out to heal and knows none that helps takes ${HERB_DOSES} doses of different ones it knows nothing about and tries them on the ill. Healer, patient and whoever sees it learn what that herb did, and tell others (section 14). 30 days, no interventions.`,
+  `${HERBS.length} herbs grow by the trees and one of them heals, a different one from world to world. A villager that sets out to heal and knows none that helps takes ${HERB_DOSES} doses, at least one of each it knows nothing about, and tries them on the ill. Healer, patient and whoever sees it learn what that herb did, and tell others (section 14). 30 days, no interventions.`,
 );
 out();
 type HerbWeather = 'normal' | 'longDry';
@@ -1637,6 +1697,13 @@ const summary = {
     doses: {
       played: round(mean(yearRuns.map((r) => r.seasons.doses)), 0),
       alone: round(mean(yearRuns.map((r) => r.alone.doses)), 0),
+    },
+    /** In the second half of a year: the share of villagers with a main work, and of those the share for whom it is what they have most talent for: as played, never learning, and knowing their talents. */
+    main: {
+      people: round(mainShare('seasons', 'main'), 3),
+      best: round(mainShare('seasons', 'best'), 3),
+      unlearned: round(mainShare('unlearned', 'best'), 3),
+      told: round(mainShare('toldTalents', 'best'), 3),
     },
     /** After a year: the share of each job done by the third with the most talent for it, and how closely villagers' beliefs follow their talents. */
     jobs: Object.fromEntries(

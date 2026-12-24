@@ -104,7 +104,16 @@ export function wordOfWork(world: World, doer: Villager, job: Job, about: number
   for (const v of world.villagers) if (v.alive && v.id !== doer.id) seeDone(world, v, doer, job, about);
 }
 
-/** Whoever sees a neighbour bring something in learns what others' trips bring. */
-export function learnFromDelivery(world: World, doer: Villager, job: Job, brought: number): void {
-  forWatchers(world, doer, (n) => observe(n.mind.beliefs.others[job].brings, brought, seenWeight(n)));
+/** A load brought in: its carrier learns what its own trips bring, and whoever sees it what others' do. */
+export function learnFromDelivery(
+  world: World,
+  doer: Villager,
+  item: 'wood' | 'grain' | 'firewood',
+  load: number,
+): void {
+  const job = item === 'wood' ? 'building' : 'farming';
+  const own = (b: Beliefs) => (item === 'firewood' ? b.firewood.brings : b.brings[job]);
+  const theirs = (b: Beliefs) => (item === 'firewood' ? b.firewood.others : b.others[job].brings);
+  observe(own(doer.mind.beliefs), load);
+  forWatchers(world, doer, (n) => observe(theirs(n.mind.beliefs), load, seenWeight(n)));
 }

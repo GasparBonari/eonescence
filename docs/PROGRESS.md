@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-24 · Session 45: making talent matter ✅
+
+**Done** (details in DECISIONS.md; brief revision 32, engine version 32). This is way 2 of the three that [ROLES_DESIGN.md](ROLES_DESIGN.md) left open after step 2. It changes the world, not how villagers think.
+
+- A dose of herbs takes away about 18 points instead of 40, and a healer picks five instead of three. Before, nine doses in ten made the patient well whoever gave them.
+- Loads of wood come in finer steps than one or two logs. Gathering firewood goes by the talent for wood too, and an armful is four pieces instead of three.
+- Talents run from 0.2 to 1.8 instead of 0.4 to 1.6.
+- Villagers learn what a trip for firewood brings, their own and others'. The panel's Work section shows it.
+- A leak is closed: villagers used a neighbour's real ability to work out how much grain or firewood was on its way. Now they use what that neighbour expects itself.
+- `npm run compare` now also measures whether villagers end up in work that suits them, and How it learns shows the result.
+
+**Verified**
+
+- `npm run check`: 246 unit tests (4 more).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. The villagers and the lost world they use were chosen anew, because the village lives another life now.
+- Watched in the built app: in "riverbend" Alba’s panel says after about three weeks that a trip of its own for firewood brings about 8 pieces where the others bring about 5, but a dose it gives takes away about 15 points where theirs take about 31.
+- Against engine 31 on 96 worlds each: 45.7 alive after a month instead of 45.3, 37.0 after a year instead of 36.4. The sensible plan wins The Long Dry in 81 worlds instead of 78 and The Long Winter in 70 instead of 63. None of it is a clear difference.
+- Of those with a main kind of work, 39% do what they have most talent for, instead of 34%. A quarter would be chance, 31% if they never learned, 46% if they knew every talent.
+- All five reports made again (20 worlds each). The sensible plan wins The Long Dry 15 of 20 and The Long Winter 14 of 20, as before; doing nothing wins none.
+
+**Known issues / notes**
+
+- The design's mark isn't reached: the most talented third does half of the logs (51%) and the scouting (50%), but 46% of the harvesting, 43% of the firewood and 37% of the healing.
+- Learning what one is good at saves no lives we can measure (+0.3 ± 0.5 after a year, 96 worlds).
+- The 20 worlds of the reports went worse than usual this time, so some rows there make the game as played look bad. The two largest were checked on 96 worlds and didn't hold (DECISIONS).
+- `npm run bench` is still to do. Drawing hasn't changed.
+- Saves from engine 31 don't open; the app says so and starts a new village.
+
+**Next:** a decision on step 3: names for what villagers spend their time on, with their own results beside them, or no names. Also open: learning which bushes are likely to be empty, a villager's diary.
+
 ## 2026-12-23 · Session 44: leaving work to others ✅
 
 **Done** (details in DECISIONS.md; brief revision 31, engine version 31). This is step 2 of [ROLES_DESIGN.md](ROLES_DESIGN.md).

@@ -81,7 +81,6 @@ import {
   Region,
   type ActivityKind,
   type BerryColour,
-  type Carried,
   type ForageAction,
   type HerbKind,
   type FoodPatch,
@@ -773,7 +772,7 @@ function startGather(world: World, v: Villager): boolean {
   const nearest = [...world.terrain.woodcuts].sort((a, b) => way(a) - way(b) || a - b).slice(0, 4);
   const route = routeToNearby(world, v, nearest, 4);
   if (!route) return false;
-  const untilTick = route.path.length === 0 ? world.tick + FIREWOOD_TICKS : null;
+  const untilTick = route.path.length === 0 ? world.tick + workTicks(v, 'building', FIREWOOD_TICKS) : null;
   v.task = { kind: 'gather', destination: route.spot, untilTick };
   setRoute(v, route.path);
   return true;
@@ -939,7 +938,7 @@ function deliver(world: World, v: Villager): void {
     dropCarried(v);
     world.campfire.wood += pieces;
     world.campfire.brought += pieces;
-    recordDelivery(world, v, item, pieces, 'campfire');
+    recordDelivery(world, v, item, pieces, count, 'campfire');
     return;
   }
   if (item === 'wood' && to !== 'granary') {
@@ -948,7 +947,7 @@ function deliver(world: World, v: Villager): void {
     if (!site || site.built) return;
     dropCarried(v);
     const logs = Math.min(count, COTTAGE_WOOD - site.wood);
-    recordDelivery(world, v, item, logs, 'cottage');
+    recordDelivery(world, v, item, logs, count, 'cottage');
     if (addLogs(world, v, plot, logs)) {
       const region = plotRegion(world, plot);
       record(v, { tick: world.tick, kind: 'builtCottage', region });
@@ -967,7 +966,7 @@ function deliver(world: World, v: Villager): void {
     dropCarried(v);
     const logs = Math.min(count, GRANARY_WOOD - g.wood);
     g.wood += logs;
-    recordDelivery(world, v, item, logs);
+    recordDelivery(world, v, item, logs, count);
     if (g.wood >= GRANARY_WOOD) {
       g.built = true;
       g.builtTick = world.tick;
@@ -981,7 +980,7 @@ function deliver(world: World, v: Villager): void {
     const added = Math.min(count, site.capacity - site.portions);
     g.stored += added;
     site.portions += added;
-    recordDelivery(world, v, item, added);
+    recordDelivery(world, v, item, added, count);
     if (site.portions >= site.capacity) wordOfWork(world, v, 'farming');
   } else if (item === 'grain') {
     dropCarried(v);
@@ -996,20 +995,18 @@ function takeBreak(world: World, v: Villager): void {
   setRoute(v, []);
 }
 
+/** `count` of the `load` it carried went in; the rest didn't fit. */
 function recordDelivery(
   world: World,
   v: Villager,
-  item: Carried,
+  item: 'wood' | 'grain' | 'firewood',
   count: number,
+  load: number,
   to: 'granary' | 'cottage' | 'campfire' = 'granary',
 ): void {
-  // Fetching firewood takes no talent, only strength.
-  if (to !== 'campfire') {
-    const job = item === 'wood' ? 'building' : 'farming';
-    practise(world, v, job);
-    observe(v.mind.beliefs.brings[job], count);
-    learnFromDelivery(world, v, job, count);
-  }
+  // Handling wood is one skill, and one talent, whatever the wood is for.
+  practise(world, v, item === 'grain' ? 'farming' : 'building');
+  learnFromDelivery(world, v, item, load);
   const last = v.events[v.events.length - 1];
   if (last?.kind === 'delivered' && last.item === item && last.to === to) {
     last.count += count;
@@ -1057,7 +1054,7 @@ function arrive(world: World, v: Villager): void {
       v.task.untilTick = world.tick + PICK_HERBS_TICKS;
       break;
     case 'gather':
-      v.task.untilTick = world.tick + FIREWOOD_TICKS;
+      v.task.untilTick = world.tick + workTicks(v, 'building', FIREWOOD_TICKS);
       break;
     case 'treat':
       followPatient(world, v);
@@ -1216,7 +1213,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if (v.task.kind === 'gather') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'firewood';
-    v.carryCount = loadOf(v.traits.strength, 'firewood');
+    v.carryCount = loadOf(abilityFor(v, 'building'), 'firewood');
     takeBreak(world, v);
     return;
   }

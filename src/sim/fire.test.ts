@@ -99,7 +99,7 @@ describe('the campfire', () => {
   });
 
   it('is fed by anyone, with an armful of branches', () => {
-    const world = createWorld('riverbend');
+    const world = createWorld('riverbend', { sameTalents: true });
     const v = world.villagers[9]!;
     only(world, v);
     expect(validActivities(world, v)).toContain('gatherWood');
@@ -116,8 +116,10 @@ describe('the campfire', () => {
     }
     expect(world.campfire.brought).toBe(Math.round(FIREWOOD_LOAD * v.traits.strength));
     expect(v.events.some((e) => e.kind === 'delivered' && e.to === 'campfire')).toBe(true);
-    // Nobody gets better at a trade by fetching firewood.
-    expect(v.skills.building.loads).toBe(0);
+    // Handling wood is one skill, whatever the wood is for; and it knows now what a trip of its own brings.
+    expect(v.skills.building.loads).toBe(1);
+    expect(v.mind.beliefs.firewood.brings).toEqual({ mean: world.campfire.brought, count: 1 });
+    expect(v.mind.beliefs.brings.building.count).toBe(0);
   });
 
   it('does not send everyone for the same wood', () => {

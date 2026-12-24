@@ -183,9 +183,10 @@ export function HowItLearns() {
             points a day, or {ILLNESS_REST_RECOVERY_PER_DAY} while resting. From {SERIOUS_ILLNESS} points it is serious
             and does not fade: rest keeps it as it is, being up and about makes it worse, and only one of the herbs
             lowers it, by about {HERB_CURE} points a dose, more or less by how good at it the giver is; which one,
-            villagers have to find out. Whoever heals sees to the seriously ill first. Illness does not spread from one
-            villager to another, but it does from the dead: a body left unburied for {BODY_SAFE_TICKS / TICKS_PER_DAY}{' '}
-            days begins to make people within {BODY_ILLNESS_RADIUS} cells ill.
+            villagers have to find out. Whoever sets out to heal takes {HERB_DOSES} doses along: a good healer makes
+            several people better with them, a poor one hardly one. Whoever heals sees to the seriously ill first.
+            Illness does not spread from one villager to another, but it does from the dead: a body left unburied for{' '}
+            {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS} cells ill.
           </p>
         </section>
 
@@ -245,7 +246,7 @@ export function HowItLearns() {
             it is worth is learned. The villager panel shows the plan behind each choice and the facts behind the plan.
           </p>
           <p>
-            Practice makes a villager better: each load of wood or grain, or dose of herbs, it delivers closes{' '}
+            Practice makes a villager better: each load of wood, firewood or grain, or dose of herbs, closes{' '}
             {share(SKILL_RATE)} of the way left to a full skill, times its intelligence, and a full skill makes it work
             {1 + SKILL_BONUS}× as good at that work. Its plan counts what its own trips bring, so it comes to value its
             work more.
@@ -284,11 +285,12 @@ export function HowItLearns() {
           <h3>Finding out what it is good at</h3>
           <p>
             Every villager is better at some jobs than at others: it may bring as little as {TALENT_MIN} times the usual
-            result from building, harvesting, healing or scouting, or as much as {TALENT_MAX} times. The world&apos;s
-            seed decides, apart from the traits you can see. Neither the villager nor you are told. Of a first trip it
-            expects what it has seen neighbours bring, or else what its strength lets it carry; from then on, what its
-            own trips brought. A scouting trip counts by the places with food it turned up and the neighbours that
-            helped. The villager panel shows what it has found out, under Work, and nothing else.
+            result from handling wood, harvesting, healing or scouting, or as much as {TALENT_MAX} times. Whoever is
+            good with wood is so with logs for a building and with firewood alike. The world&apos;s seed decides, apart
+            from the traits you can see. Neither the villager nor you are told. Of a first trip it expects what it has
+            seen neighbours bring, or else what its strength lets it carry; from then on, what its own trips brought. A
+            scouting trip counts by the places with food it turned up and the neighbours that helped. The villager panel
+            shows what it has found out, under Work, and nothing else.
           </p>
           <p>
             It also learns what others do. It sees what neighbours bring, and what becomes of work it leaves: whether
@@ -354,10 +356,10 @@ export function HowItLearns() {
           <p>
             {HERBS.length} herbs grow by the trees: {listText(HERBS)}. One of them heals and the others do nothing, and
             it isn&apos;t the same one in every world. Nobody is told. Whoever sets out to heal and knows no herb that
-            helps takes along {HERB_DOSES} different ones it knows nothing about and tries them on the ill; it
-            doesn&apos;t try again what did nothing, and once one works it gives that. The healer, the patient and
-            anyone watching learn what a herb did, and tell the others. The world card shows how far the village is, and
-            the panel of anyone who has set out to heal what it would give and why.
+            helps takes along one of each it knows nothing about and tries them on the ill; it doesn&apos;t try again
+            what did nothing, and once one works it gives that. The healer, the patient and anyone watching learn what a
+            herb did, and tell the others. The world card shows how far the village is, and the panel of anyone who has
+            set out to heal what it would give and why.
           </p>
         </section>
 
@@ -404,10 +406,13 @@ export function HowItLearns() {
               <strong>Finding out what it is good at</strong>: after a year {one(S.work.year.played)} of 50 were alive,
               against {one(S.work.year.unlearned)} if villagers never learned what their own work brings (more in{' '}
               {S.work.year.betterThanUnlearned} of {S.seeds} worlds, fewer in {S.work.year.worseThanUnlearned}) and{' '}
-              {one(S.work.year.divided)} if their traits decided what work each may do. It doesn&apos;t yet make
-              specialists: the third with the most talent for a job did {share(S.work.jobs.building.best)} of the
-              building, {share(S.work.jobs.farming.best)} of the harvesting, {share(S.work.jobs.healing.best)} of the
-              healing and {share(S.work.jobs.foraging.best)} of the scouting, where a third would be chance.
+              {one(S.work.year.divided)} if their traits decided what work each may do. In the second half of the year{' '}
+              {share(S.work.main.people)} had one main kind of work, and {share(S.work.main.best)} of those did what
+              they have most talent for: a quarter would be chance, {share(S.work.main.unlearned)} did if they never
+              learned, and {share(S.work.main.told)} if they knew their talents from the start. The third with the most
+              talent for a job did {share(S.work.jobs.building.best)} of the work with wood,{' '}
+              {share(S.work.jobs.farming.best)} of the harvesting, {share(S.work.jobs.healing.best)} of the healing and{' '}
+              {share(S.work.jobs.foraging.best)} of the scouting.
             </li>
             <li data-testid="leaving-result">
               <strong>Leaving work to others</strong>: after a year {one(S.work.year.played)} were alive, against{' '}

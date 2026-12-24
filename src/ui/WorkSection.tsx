@@ -1,4 +1,4 @@
-import { ACTIVITIES, JOBS, LONG_HORIZON_DAYS, SKILL_BONUS, SKILLS, type Job, type Skill } from '../sim';
+import { ACTIVITIES, JOBS, LONG_HORIZON_DAYS, SKILL_BONUS, SKILLS, type Fact, type Job, type Skill } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import { herbChoiceText, listText } from './describe';
 
@@ -10,7 +10,7 @@ const LEFT_WORDS: Record<Job, (left: number, done: number, by: string) => string
   healing: (n, d, by) => `${d} of ${n} ill neighbours were treated${d > 0 ? `, the last by ${by}` : ''}`,
   foraging: (n, d, by) => `a neighbour told it of new food ${d} of ${n} times${d > 0 ? `, last ${by}` : ''}`,
 };
-const SKILL_WORDS: Record<Skill, string> = { building: 'building', farming: 'harvesting', healing: 'healing' };
+const SKILL_WORDS: Record<Skill, string> = { building: 'handling wood', farming: 'harvesting', healing: 'healing' };
 
 /**
  * The work a villager has done so far, and how good it has found itself and
@@ -18,27 +18,35 @@ const SKILL_WORDS: Record<Skill, string> = { building: 'building', farming: 'har
  */
 export function WorkSection({ detail, nameOf }: { detail: VillagerDetail; nameOf: (id: number) => string }) {
   const { skills, timeSpent, news } = detail;
-  const { brings, others } = detail.mind.beliefs;
+  const { brings, others, firewood } = detail.mind.beliefs;
   const { left } = detail.mind;
   const lived = ACTIVITIES.reduce((sum, a) => sum + timeSpent[a], 0);
   const share = (ticks: number) => `${lived > 0 ? Math.round((ticks / lived) * 100) : 0}%`;
-  const worked = timeSpent.buildCottage + timeSpent.buildGranary + timeSpent.harvest + timeSpent.heal + timeSpent.scout;
+  const worked =
+    timeSpent.buildCottage +
+    timeSpent.buildGranary +
+    timeSpent.gatherWood +
+    timeSpent.harvest +
+    timeSpent.heal +
+    timeSpent.scout;
   const about = (x: number, one: string, many: string) => {
     const n = x.toFixed(1).replace(/\.0$/, '');
     return `about ${n} ${n === '1' ? one : many}`;
   };
   // What it has seen others bring, beside its own.
-  const theirs = (job: Job, text: (x: number) => string) =>
-    others[job].brings.count > 0 ? `; the others it has seen, ${text(others[job].brings.mean)}` : '';
+  const theirs = (seen: Fact, text: (x: number) => string) =>
+    seen.count > 0 ? `; the others it has seen, ${text(seen.mean)}` : '';
   const results = [
-    skills.building.loads > 0 &&
-      `Brought wood ${times(skills.building.loads)}: ${about(brings.building.mean, 'log', 'logs')} a trip${theirs('building', (x) => about(x, 'log', 'logs'))}.`,
+    brings.building.count > 0 &&
+      `Brought wood to build with ${times(brings.building.count)}: ${about(brings.building.mean, 'log', 'logs')} a trip${theirs(others.building.brings, (x) => about(x, 'log', 'logs'))}.`,
+    firewood.brings.count > 0 &&
+      `Brought firewood ${times(firewood.brings.count)}: ${about(firewood.brings.mean, 'piece', 'pieces')} a trip${theirs(firewood.others, (x) => about(x, 'piece', 'pieces'))}.`,
     skills.farming.loads > 0 &&
-      `Brought grain ${times(skills.farming.loads)}: ${about(brings.farming.mean, 'portion', 'portions')} a trip${theirs('farming', (x) => about(x, 'portion', 'portions'))}.`,
+      `Brought grain ${times(skills.farming.loads)}: ${about(brings.farming.mean, 'portion', 'portions')} a trip${theirs(others.farming.brings, (x) => about(x, 'portion', 'portions'))}.`,
     skills.healing.loads > 0 &&
       `Made the sick better ${times(skills.healing.loads)}` +
         (brings.healing.count > 0
-          ? `: a dose it gives takes away about ${Math.round(brings.healing.mean)} points of sickness${theirs('healing', (x) => `about ${Math.round(x)}`)}.`
+          ? `: a dose it gives takes away about ${Math.round(brings.healing.mean)} points of sickness${theirs(others.healing.brings, (x) => `about ${Math.round(x)}`)}.`
           : ', but nobody ill enough to tell how much its doses do.'),
     brings.foraging.count > 0 &&
       `Scouted for food ${times(brings.foraging.count)}: a trip turns up ${about(brings.foraging.mean, 'place', 'places')} it didn’t know had any.`,
@@ -55,7 +63,8 @@ export function WorkSection({ detail, nameOf }: { detail: VillagerDetail; nameOf
       <h3>Work</h3>
       {results.length === 0 && (
         <p className="muted">
-          It hasn’t finished any building, harvesting, healing or scouting yet, so it doesn’t know what it is good at.
+          It hasn’t brought any wood or grain, healed anyone or finished scouting yet, so it doesn’t know what it is
+          good at.
         </p>
       )}
       <ul className="facts">

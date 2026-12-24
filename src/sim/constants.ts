@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 31;
+export const ENGINE_VERSION = 32;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -174,11 +174,11 @@ export const GRAIN_HUNGER_RELIEF = 30;
 export const HARVEST_TICKS = 10;
 /** Grain carried per trip at strength 1; the load scales with strength (loadOf). */
 export const HARVEST_BASKET = 4;
-/** Villagers at least this strong carry two logs a trip instead of one. */
-export const TWO_LOG_STRENGTH = 1.2;
+/** Logs carried per trip at strength 1, at least one; the load scales like a basket. */
+export const WOOD_LOAD = 1.4;
 /** Hidden talents, one for each job: how much of the usual result a villager gets, drawn uniformly between these. */
-export const TALENT_MIN = 0.4;
-export const TALENT_MAX = 1.6;
+export const TALENT_MIN = 0.2;
+export const TALENT_MAX = 1.8;
 /** A full skill multiplies strength by 1 + this for that work. */
 export const SKILL_BONUS = 0.5;
 /** Each load delivered closes this much of the way left to a full skill, times intelligence. */
@@ -224,8 +224,8 @@ export const COLD_HEALTH_PER_DAY = 40;
 export const TENT_STORM_DAMAGE_PER_DAY = 0.3;
 
 // ── Campfire and firewood ───────────────────────────────────────────────────
-/** Pieces of firewood (fallen branches) an armful holds at strength 1, and how long gathering one takes beside the trees. */
-export const FIREWOOD_LOAD = 3;
+/** Pieces of firewood (fallen branches) an armful holds at strength 1, and how long gathering one takes beside the trees at strength 1: both by its talent for wood. */
+export const FIREWOOD_LOAD = 4;
 export const FIREWOOD_TICKS = TICKS_PER_DAY / 4;
 /** The pile holds this many pieces. */
 export const FIRE_WOOD_CAPACITY = 40;
@@ -263,9 +263,9 @@ export const ILLNESS_FELT_COST = 0.4;
 /** What an illness costs is learned apart for each of this many bands of how bad it got (0–100). */
 export const ILLNESS_BANDS = 5;
 /** Points one dose of the herb that heals takes away; up to 1 + SKILL_BONUS times as many with practice. The other herbs do nothing. */
-export const HERB_CURE = 40;
+export const HERB_CURE = 18;
 /** Doses picked a trip, and how long picking takes beside a tree. */
-export const HERB_DOSES = 3;
+export const HERB_DOSES = 5;
 export const PICK_HERBS_TICKS = TICKS_PER_DAY / 4;
 /** Healers go to anyone at least this ill. */
 export const HEAL_FROM = 10;

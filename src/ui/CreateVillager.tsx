@@ -15,7 +15,6 @@ import {
   TICKS_PER_DAY,
   TRAIT_MAX,
   TRAIT_MIN,
-  TWO_LOG_STRENGTH,
   VILLAGE_SHARE,
   VILLAGER_NAME_MAX_LENGTH,
   loadOf,
@@ -53,7 +52,7 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
     restfulness: `Weighs tiredness ${oneDecimal(FATIGUE_COST * traits.restfulness)} points an energy point when it plans, so it rests sooner. Others: ${range((r) => FATIGUE_COST * r)}.`,
     strength: `Cuts a load of wood in ${oneDecimal(CUT_WOOD_TICKS / TICKS_PER_DAY / traits.strength)} days and carries ${
       loadOf(traits.strength, 'wood') === 1 ? '1 log' : `${loadOf(traits.strength, 'wood')} logs`
-    } or ${loadOf(traits.strength, 'grain')} grain a trip, before practice and what it turns out to be good at. Others: 1 log, or 2 from strength ${TWO_LOG_STRENGTH}; ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
+    } or ${loadOf(traits.strength, 'grain')} grain a trip, before practice and what it turns out to be good at. Others: ${loadOf(GENERATED_TRAIT_MIN, 'wood')}–${loadOf(GENERATED_TRAIT_MAX, 'wood')} logs, ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
     intelligence: `Trains its food network in steps of ${twoDecimals(NETWORK_LEARNING_RATE * traits.intelligence)} after its own meals, and counts what it sees happen to neighbours ${percent(SEEN_WEIGHT * traits.intelligence)} as much as what happens to itself. It starts out knowing no more than anyone. Others: ${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MIN)}–${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MAX)}, ${percent(SEEN_WEIGHT * GENERATED_TRAIT_MIN)}–${percent(SEEN_WEIGHT * GENERATED_TRAIT_MAX)}.`,
   };
 }

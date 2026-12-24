@@ -607,6 +607,8 @@ export interface Beliefs {
    * places with food a scouting trip turned up that it didn't know had any. Own.
    */
   brings: Record<Job, Fact>;
+  /** Pieces of firewood a trip of its own brought, and one of a neighbour it saw. */
+  firewood: { brings: Fact; others: Fact };
   /**
    * The others: what a trip of theirs brings, seen (or, of scouting, heard), and how soon somebody does a job it left,
    * from 1 (at once) to 0 (not within LONG_HORIZON_DAYS). Own.

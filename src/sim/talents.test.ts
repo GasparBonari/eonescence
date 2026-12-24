@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { createWorld, HERB_CURE, HERB_DOSES, JOBS, PERCEPTION_RADIUS, TALENT_MAX, TALENT_MIN, type Villager } from '.';
-import { expectedLoad, herbsToGive, loadOf, planFor } from './activity';
+import {
+  createWorld,
+  FIRE_WOOD_CAPACITY,
+  HERB_CURE,
+  HERB_DOSES,
+  ILLNESS_PER_PORTION,
+  JOBS,
+  PERCEPTION_RADIUS,
+  TALENT_MAX,
+  TALENT_MIN,
+  type Villager,
+} from '.';
+import { expectedLoad, freeGrain, herbsToGive, loadOf, planFor } from './activity';
 import { applyCommand } from './commands';
 import { cellX, cellZ } from './grid';
 import { catchIllness, giveHerbs, holdHerbs } from './illness';
-import { herbCure } from './skills';
-import { perceive, startWork } from './villager';
+import { abilityFor, herbCure } from './skills';
+import { finishTimedTasks, perceive, startWork } from './villager';
 
 const talents = (v: Villager, set: Partial<Villager['talents']>) => Object.assign(v.talents, set);
 
@@ -18,9 +29,8 @@ describe('hidden talents', () => {
     expect(new Set(drawn).size).toBe(drawn.length);
     expect(Math.min(...drawn)).toBeGreaterThanOrEqual(TALENT_MIN);
     expect(Math.max(...drawn)).toBeLessThanOrEqual(TALENT_MAX);
-    // One of each has nothing to say about the others, or about the traits a player can see.
     const spread = createWorld('riverbend').villagers.map((v) => Math.max(...JOBS.map((j) => v.talents[j])));
-    expect(Math.min(...spread)).toBeGreaterThan(0.8);
+    expect(Math.min(...spread)).toBeGreaterThan(0.5);
   });
 
   it('change nothing else about a world', () => {
@@ -41,7 +51,86 @@ describe('hidden talents', () => {
   });
 });
 
+describe('what talent changes', () => {
+  /** What someone with this talent for wood brings, and how long it takes beside the trees. */
+  const fetches = (kind: 'gatherWood' | 'buildCottage', talent: number) => {
+    const world = createWorld('riverbend');
+    const v = world.villagers[3]!;
+    v.traits.strength = 1;
+    talents(v, { building: talent });
+    const trees = world.terrain.woodcuts[0]!;
+    v.x = cellX(trees);
+    v.z = cellZ(trees);
+    startWork(world, v, kind);
+    if (v.task.kind !== 'gather' && v.task.kind !== 'chop') throw new Error('not at the trees');
+    v.path = [];
+    v.task.untilTick ??= world.tick;
+    const ticks = v.task.untilTick - world.tick;
+    world.tick = v.task.untilTick;
+    finishTimedTasks(world, v);
+    return { ticks, load: v.carryCount };
+  };
+
+  it('how much wood a trip brings, for a building and for the fire alike', () => {
+    for (const kind of ['gatherWood', 'buildCottage'] as const) {
+      const [poor, usual, good] = [TALENT_MIN, 1, TALENT_MAX].map((t) => fetches(kind, t).load) as [
+        number,
+        number,
+        number,
+      ];
+      expect(poor).toBe(1);
+      expect(usual).toBeLessThan(good);
+      expect(good).toBeGreaterThanOrEqual(3 * poor);
+    }
+  });
+
+  it('how many of its patients a healer makes well with what it carries', () => {
+    const v = createWorld('riverbend').villagers[3]!;
+    talents(v, { healing: TALENT_MIN });
+    expect(HERB_DOSES * herbCure(v)).toBeLessThan(ILLNESS_PER_PORTION);
+    talents(v, { healing: TALENT_MAX });
+    expect(herbCure(v)).toBeGreaterThan(ILLNESS_PER_PORTION);
+  });
+
+  it('nothing a neighbour could know before it has seen it', () => {
+    const world = createWorld('riverbend');
+    const [v, reaper] = [world.villagers[3]!, world.villagers[4]!];
+    reaper.task = { kind: 'harvest', field: 0, destination: 0, untilTick: null };
+    const left = [TALENT_MIN, TALENT_MAX].map((farming) => {
+      talents(reaper, { farming });
+      return freeGrain(world, 0, v);
+    });
+    expect(left[0]).toBe(left[1]);
+    expect(left[0]).toBe(world.fields[0]!.grain - expectedLoad(world, reaper, 'grain'));
+  });
+});
+
 describe('finding out what it is good at', () => {
+  it('finds out what its armfuls of firewood hold, also from one that no longer fits on the pile', () => {
+    const world = createWorld('riverbend');
+    const [v, watcher, far] = [world.villagers[3]!, world.villagers[4]!, world.villagers[5]!];
+    const beside = world.terrain.campfire.spots[0]!;
+    for (const x of [v, watcher, far]) x.traits.strength = 1;
+    for (const x of [v, watcher]) {
+      x.x = cellX(beside);
+      x.z = cellZ(beside);
+    }
+    far.x = cellX(0);
+    far.z = cellZ(0);
+    expect(expectedLoad(world, v, 'firewood')).toBe(loadOf(1, 'firewood'));
+    world.campfire.wood = FIRE_WOOD_CAPACITY - 2;
+    v.carrying = 'firewood';
+    v.carryCount = 7;
+    startWork(world, v, 'gatherWood');
+    expect(world.campfire.wood).toBe(FIRE_WOOD_CAPACITY);
+    expect(v.mind.beliefs.firewood.brings).toEqual({ mean: 7, count: 1 });
+    expect(expectedLoad(world, v, 'firewood')).toBe(7);
+    // Whoever saw it expects as much of itself, until it has tried.
+    expect(expectedLoad(world, watcher, 'firewood')).toBeCloseTo(7);
+    expect(expectedLoad(world, far, 'firewood')).toBe(loadOf(1, 'firewood'));
+    expect(abilityFor(v, 'building')).toBeGreaterThan(v.talents.building);
+  });
+
   it('expects of a first trip what its strength lets it carry, whatever its talent', () => {
     const world = createWorld('riverbend');
     const v = world.villagers[3]!;
@@ -107,7 +196,7 @@ describe('finding out what it is good at', () => {
     expect(herbRelief[heals]).toEqual({ mean: 10, count: 1 });
     dose(90);
     const learned = { mean: brings.healing.mean, count: brings.healing.count };
-    expect(learned.mean).toBeGreaterThan(20);
+    expect(learned.mean).toBeGreaterThan(10);
     dose(10);
     expect(brings.healing).toEqual(learned);
     expect(healer.skills.healing.loads).toBe(3);
