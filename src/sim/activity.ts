@@ -82,6 +82,7 @@ import {
   WORK_UTILITY,
 } from './constants';
 import { freePlot, isSpreading, nextBody } from './burial';
+import { noteFoundOut, noteWeather } from './diary';
 import { bushChance, createBushSense, isBush } from './bushes';
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
@@ -244,10 +245,11 @@ export function learnFromTick(v: Villager, hungerChange: number, energyChange: n
 }
 
 /** One tick of starving: at what hunger it began, and how fast it costs health. */
-export function learnFromStarving(v: Villager, healthLost: number, began: boolean): void {
+export function learnFromStarving(world: World, v: Villager, healthLost: number, began: boolean): void {
   const b = v.mind.beliefs;
   if (began) observe(b.starvingAt, v.hunger);
   observe(b.starvingPerDay, healthLost * TICKS_PER_DAY);
+  if (began) noteFoundOut(v, world.tick, 'starving', b.starvingPerDay.mean, null);
 }
 
 /** It starved to death: whoever sees it learns what starving is. */
@@ -256,6 +258,7 @@ export function learnFromStarved(world: World, v: Villager): void {
   forWatchers(world, v, (n) => {
     observe(n.mind.beliefs.starvingAt, known(starvingAt), seenWeight(n));
     observe(n.mind.beliefs.starvingPerDay, known(starvingPerDay), seenWeight(n));
+    noteFoundOut(n, world.tick, 'starving', known(starvingPerDay), v.id);
   });
 }
 
@@ -285,6 +288,7 @@ export function learnFromHerbs(
     learn(relief, known(relief), weight);
     const theirs = n.mind.beliefs.others.healing.brings;
     if (points > 0) learn(theirs, known(theirs), weight);
+    if (points > 0 && n.id !== patient.id) noteFoundOut(n, world.tick, 'herbs', points, healer.id, herb);
   };
   teach(patient);
   forWatchers(world, patient, (n) => teach(n, seenWeight(n)));
@@ -377,7 +381,11 @@ export function learnFromIllness(world: World, v: Villager): void {
   const band = illnessBand(worst);
   const learn = (b: Beliefs, w: number) => observe(b.illnessCost[band]!, healthLost / worst, w);
   learn(v.mind.beliefs, 1);
-  forWatchers(world, v, (n) => learn(n.mind.beliefs, seenWeight(n)));
+  if (v.health > 0) noteFoundOut(v, world.tick, 'illness', healthLost, null);
+  forWatchers(world, v, (n) => {
+    learn(n.mind.beliefs, seenWeight(n));
+    noteFoundOut(n, world.tick, 'illness', healthLost, v.id);
+  });
 }
 
 export function illnessBand(level: number): number {
@@ -436,10 +444,13 @@ export function learnFromBodies(world: World): void {
     death.spread = { points: 0, caught: [] };
     for (const id of caught) {
       const v = world.villagers[id];
-      if (v?.alive) observe(v.mind.beliefs.bodyIllness, points);
+      if (!v?.alive) continue;
+      observe(v.mind.beliefs.bodyIllness, points);
+      noteFoundOut(v, world.tick, 'bodies', points, body.id);
     }
     forWatchers(world, body, (n) => {
       if (!caught.includes(n.id)) observe(n.mind.beliefs.bodyIllness, points, seenWeight(n));
+      if (points > 0) noteFoundOut(n, world.tick, 'bodies', points, body.id);
     });
   }
 }
@@ -452,7 +463,10 @@ export function learnFromBodies(world: World): void {
 function finishActivity(world: World, v: Villager, finished: boolean): void {
   const started = v.mind.started;
   v.mind.started = null;
-  if (started?.collapsed) observe(v.mind.beliefs.collapseTicks, world.tick - started.tick);
+  if (started?.collapsed) {
+    observe(v.mind.beliefs.collapseTicks, world.tick - started.tick);
+    noteFoundOut(v, world.tick, 'collapse', world.tick - started.tick, null);
+  }
   if (!started || !finished) return;
   const ticks = world.tick - started.tick;
   if (started.kind === 'eat') {
@@ -533,6 +547,7 @@ export function learnFromWeather(world: World, v: Villager, healthLost: number):
   if (days <= 0) return;
   let place: Place = 'outside';
   for (const p of ['tent', 'tornTent', 'cottage'] as const) if (spell.ticks[p] > spell.ticks[place]) place = p;
+  noteWeather(v, world.tick, spell.kind, place, spell.lost);
   const perDay = spell.lost / days;
   const lit = spell.fire * 2 >= spell.end - spell.start;
   const learn = (b: Beliefs, weight: number) => {

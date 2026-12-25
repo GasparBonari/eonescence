@@ -7,6 +7,7 @@ import {
   VILLAGER_NAME_MAX_LENGTH,
 } from './constants';
 import { startBurst } from './challenge';
+import { record } from './diary';
 import { seasonOf } from './seasons';
 import { startStorm } from './weather';
 import { Cell, cellDistance } from './grid';
@@ -14,7 +15,7 @@ import { reachableFrom } from './pathfinding';
 import { TRAIT_KEYS } from './types';
 import type { LoggedCommand, Looks, Traits, World, WorldCommand } from './types';
 import { CLOTHING_COLOURS, HAIR_COLOURS, addCreatedVillager } from './world';
-import { currentCell, record, regionAt, remember } from './villager';
+import { currentCell, regionAt, remember } from './villager';
 
 export type PlacementProblem =
   'outOfBounds' | 'water' | 'bridge' | 'building' | 'tree' | 'rock' | 'field' | 'grave' | 'occupied' | 'unreachable';

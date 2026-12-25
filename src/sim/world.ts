@@ -21,6 +21,7 @@ import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
 import { createChallenge } from './challenge';
+import { record } from './diary';
 import { yearGrowth } from './food';
 import { createLearning } from './learning';
 import { createMind } from './activity';
@@ -319,6 +320,7 @@ function createVillagers(
       nextDecisionTick: id % DECISION_INTERVAL_TICKS,
       memory,
       events: [],
+      diary: [{ tick: 0, kind: 'arrived' }],
       carrying: null,
       herbs: [],
       carryCount: 0,
@@ -392,7 +394,8 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     pathIndex: 0,
     nextDecisionTick: world.tick,
     memory,
-    events: [{ tick: world.tick, kind: 'joined', region: (terrain.regions[start] ?? Region.None) as RegionId }],
+    events: [],
+    diary: [],
     carrying: null,
     herbs: [],
     carryCount: 0,
@@ -404,6 +407,8 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     timeSpent: createTimeSpent(),
     rng: deriveRng(world.seed, `agent/${id}`),
   };
+  const region = (terrain.regions[start] ?? Region.None) as RegionId;
+  record(villager, { tick: world.tick, kind: 'joined', region });
   world.villagers.push(villager);
   return villager;
 }

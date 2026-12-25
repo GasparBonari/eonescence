@@ -14,10 +14,11 @@
  * (tellOfSeason), and where food is has its own (tellNeighbours).
  */
 import { LISTEN_TO_EXPERIENCE, SOCIAL_NOTICE_RADIUS, TALK_INTERVAL_TICKS, TOLD_WEIGHT } from './constants';
+import { record } from './diary';
 import { cellDistance } from './grid';
 import { hearOfBerry, knowsBerryBetter } from './learning';
 import { HERBS, TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
-import { currentCell, isAsleep, record, sense } from './villager';
+import { currentCell, isAsleep, sense } from './villager';
 
 const BERRIES = ['amber', 'violet'] as const;
 

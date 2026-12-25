@@ -15,6 +15,7 @@
  * a bush empty, and from being told by whoever has eaten or seen more of it.
  */
 import {
+  DIARY_PREFERENCE_LEAD,
   FACT_MEMORY,
   FAILED_TRIP_PENALTY,
   HIDDEN_UNITS,
@@ -25,7 +26,6 @@ import {
   LEARNING_RATE,
   LISTEN_TO_EXPERIENCE,
   RANDOM_TRY_CHANCE,
-  RECENT_EVENTS,
   RECENT_UPDATES,
   REWARD_PER_HEALTH_LOST,
   REWARD_PER_HUNGER_REDUCED,
@@ -35,6 +35,7 @@ import {
   SOCIAL_NOTICE_RADIUS,
   URGENT_HUNGER,
 } from './constants';
+import { note, record } from './diary';
 import { cellAt, cellDistance } from './grid';
 import { contributions, createNetwork, forward, train } from './network';
 import { deriveRng, nextFloat, nextInt } from './rng';
@@ -52,6 +53,7 @@ import type {
   PortionChoice,
   RegionId,
   SeenTrip,
+  Sense,
   StillLooking,
   ValueParts,
   ValueTable,
@@ -133,6 +135,40 @@ export function valuesNow(world: World, v: Villager, senses: readonly number[]):
   return world.learner === 'network'
     ? networkValues(v.learning, senses)
     : { ...v.learning.values[hungerBand(v.hunger)] };
+}
+
+/**
+ * A made-up moment to ask every network the same question: hungry, otherwise well, on green land, with a bush of
+ * either berry beside it that is sure to have food. Senses in SENSES order.
+ */
+const PREFERENCE_PROBE: Readonly<Record<Sense, number>> = {
+  hunger: 0.6,
+  hungerAboveHalf: 0.2,
+  health: 1,
+  energy: 1,
+  amberNear: 1,
+  violetNear: 1,
+  amberLikely: 1,
+  violetLikely: 1,
+  dryLand: 0,
+  sitesKnown: 0.5,
+  granaryNear: 0,
+  granaryHadFood: 0,
+};
+
+/** For the diary, once a day: which berry it has come to expect more of, when that is new. */
+export function notePreference(world: World, v: Villager): void {
+  const { amber, violet } =
+    world.learner === 'network'
+      ? networkValues(
+          v.learning,
+          SENSES.map((s) => PREFERENCE_PROBE[s]),
+        )
+      : v.learning.values.high;
+  if (Math.abs(amber - violet) < DIARY_PREFERENCE_LEAD) return;
+  const food = amber > violet ? 'amber' : 'violet';
+  const last = v.diary.filter((e) => e.kind === 'prefers').at(-1);
+  if (last?.food !== food) note(v, { tick: world.tick, kind: 'prefers', food, expects: { amber, violet } });
 }
 
 export function chooseAction(
@@ -377,8 +413,7 @@ function witnessMeal(
       after,
     };
     if (seen.sickness <= 0) continue;
-    w.events.push({ tick: world.tick, kind: 'sawIll', neighbourId: eater.id, food, region });
-    if (w.events.length > RECENT_EVENTS) w.events.shift();
+    record(w, { tick: world.tick, kind: 'sawIll', neighbourId: eater.id, food, region });
   }
 }
 
@@ -462,6 +497,5 @@ export function hearOfBerry(
   learn(world, v.learning, senses, band, food, value, SOCIAL_LEARNING_RATE, v.traits.intelligence);
   v.learning.heard[food].times += 1;
   v.learning.heard[food].by = teller.id;
-  v.events.push({ tick: world.tick, kind: 'toldBerry', neighbourId: teller.id, food, value });
-  if (v.events.length > RECENT_EVENTS) v.events.shift();
+  record(v, { tick: world.tick, kind: 'toldBerry', neighbourId: teller.id, food, value });
 }

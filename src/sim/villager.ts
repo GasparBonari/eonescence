@@ -22,7 +22,6 @@ import {
   LEAN_SEASON,
   MEMORY_SIZE,
   PERCEPTION_RADIUS,
-  RECENT_EVENTS,
   RECHECK_AFTER_TICKS,
   HEAL_REACH,
   MEND_TICKS,
@@ -60,6 +59,7 @@ import {
 import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './burial';
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
+import { note, noteDanger, record } from './diary';
 import { eat } from './food';
 import { giveHerbs, holdHerbs, updateIllness } from './illness';
 import {
@@ -93,7 +93,6 @@ import {
   type StillLooking,
   type Task,
   type Villager,
-  type VillagerEvent,
   type World,
 } from './types';
 
@@ -115,11 +114,6 @@ export function currentCell(v: Villager): number {
 
 export function isWalking(v: Villager): boolean {
   return v.alive && v.pathIndex < v.path.length;
-}
-
-export function record(v: Villager, event: VillagerEvent): void {
-  v.events.push(event);
-  if (v.events.length > RECENT_EVENTS) v.events.shift();
 }
 
 // ── Needs ───────────────────────────────────────────────────────────────────
@@ -146,13 +140,14 @@ export function updateNeeds(world: World, v: Villager): void {
     const lost = Math.min(v.health, STARVATION_HEALTH_PER_DAY / TICKS_PER_DAY);
     v.health -= lost;
     noteHealthLost(v, lost);
-    learnFromStarving(v, lost, !wasStarving);
+    learnFromStarving(world, v, lost, !wasStarving);
     v.lastHarm = 'starvation';
   } else if (v.hunger < RECOVERY_MAX_HUNGER && !v.sick) {
     v.health = clamp100(v.health + HEALTH_RECOVERY_PER_DAY / TICKS_PER_DAY);
   }
   // Cold harm counts toward the villager's total, not toward what it chose to eat.
   updateWarmth(world, v);
+  noteDanger(v, world.tick);
   if (v.health <= 0) die(world, v);
 }
 
@@ -172,6 +167,11 @@ export function die(world: World, v: Villager): void {
   v.path = [];
   v.pathIndex = 0;
   record(v, { tick: world.tick, kind: 'died', cause });
+  const home = homeOf(world, v)?.kind;
+  if (home)
+    for (const n of world.villagers)
+      if (n.alive && n.home === v.home)
+        note(n, { tick: world.tick, kind: 'lostHousemate', neighbourId: v.id, cause, home });
   world.deaths.push({
     id: v.id,
     tick: world.tick,

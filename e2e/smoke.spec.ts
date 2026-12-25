@@ -254,6 +254,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
   // First: later events push it off the list.
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
+  await expect(panel.getByRole('region', { name: 'Diary' })).toContainText('Joined Riverbend');
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
   await expect(panel.getByRole('region', { name: 'Work' })).toContainText('doesn’t know what it is good at');
@@ -363,6 +364,14 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ not buried yet/);
   await expect(page.getByTestId('task')).toHaveText(/^Buried by \w+ on day \d+$/, { timeout: 60_000 });
   await expect(page.locator('.events')).toContainText('Was buried by');
+  // Its diary holds its whole life, from the first day to the grave.
+  const diary = page.getByRole('region', { name: 'Diary' });
+  await expect(diary).toContainText(/Was buried by \w+\./);
+  await expect(diary).not.toContainText('Arrived at Riverbend');
+  await diary.getByRole('button', { name: /^Read all \d+ entries$/ }).click();
+  await expect(diary).toContainText('Day 1 · spring');
+  await expect(diary).toContainText('Arrived at Riverbend with the settlers.');
+  await expect(diary).toContainText(/Learned /);
   // By then the living have told each other what they found out.
   await page.getByRole('button', { name: 'Meet another villager' }).click();
   await expect(page.getByTestId('telling')).toHaveText(/^Told neighbours something new \d+ times?\./);

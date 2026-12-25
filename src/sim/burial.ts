@@ -13,11 +13,11 @@ import {
   ILLNESS_PER_BODY,
   TICKS_PER_DAY,
 } from './constants';
+import { record } from './diary';
 import { cellAt, cellDistance } from './grid';
 import { catchIllness } from './illness';
 import { nextFloat } from './rng';
 import type { BodyState, Death, GravePlot, Villager, World } from './types';
-import { record } from './villager';
 
 export function deathOf(world: World, id: number): Death | undefined {
   return world.deaths.find((d) => d.id === id);

@@ -2,6 +2,31 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-25 · Session 48: a diary for every villager ✅
+
+**Done** (details in DECISIONS.md; no change to the brief or to what villagers do, still engine version 34).
+
+- Every villager keeps a diary of its whole life, where the panel only had the last few events. It has what it learned (first meals, what it found out itself, saw or was told, and when it came to prefer the other berry), what it did, what it came through, and who it lost.
+- The panel's new Diary section shows the last three entries and opens to all of them, day by day with the season. The dead keep theirs, up to their burial.
+- Villages and shared runs from before still open. The villagers of a saved one have no diary, and the panel says so: what comes next might not be the first of its kind. A shared run is played again from the start, so it has them.
+- Firewood in Recent events could read "4.466666666666889 pieces". It is rounded now.
+- The roadmap is back to its latest text. The commit "updated roadmap" had put an older one back; the removal of "Time travel" is kept.
+
+**Verified**
+
+- `npm run check`: 280 unit tests (16 more).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. They now also check a new villager’s diary, and the whole diary of someone who died, from arriving to being buried.
+- Seven worlds run with the engine before and after (three for a year, both challenges, The Long Dry's weather, one with an added villager) end in the same state apart from the diaries. So the reports stay valid and weren't made again.
+- Diaries stay short: about 28 entries after a year, 37 at most after two (one world each).
+- Looked at in the built app on desktop and phone sizes: Calder's diary in "riverbend" had the same entries as in a run without the browser. No errors in the console.
+
+**Known issues / notes**
+
+- Most entries are firsts, so a diary fills up in the first weeks and has little in later months.
+- `npm run bench` is still to do. Drawing hasn't changed.
+
+**Next:** newcomers who know nothing and join a village that does, to see whether what it learned protects them. Also open: planning several steps ahead, and step 3 of ROLES_DESIGN (names for what villagers spend their time on). Worth adding to `npm run compare`: villagers against the fixed rules over a year and in The Long Dry's weather. A run by hand on its 20 worlds had 42.1 alive after a year against 23.2 (better in all 20), and 34.6 against 29.0 (better in 18).
+
 ## 2026-12-25 · Session 47: what a failed trip costs ✅
 
 **Done** (details in DECISIONS.md; brief revision 34, engine version 34).

@@ -522,6 +522,49 @@ button.link.small {
   font-variant-numeric: tabular-nums;
   margin-right: 4px;
 }
+.diary-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.villager-panel .diary-heading h3 {
+  margin: 0;
+}
+.diary ol,
+.diary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.diary ol {
+  gap: 10px;
+}
+.diary ul {
+  gap: 5px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.diary-day {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 3px;
+}
+/* The word carries the meaning; the colour only helps the eye. */
+.diary-topic {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-right: 3px;
+  color: var(--text-muted);
+}
+.diary-topic.learned {
+  color: var(--mint);
+}
+.diary-topic.survived {
+  color: var(--warn);
+}
 .heading-actions {
   display: flex;
   align-items: center;

@@ -3,7 +3,7 @@
  * data, so it stores as-is: learned values, pending choices, random streams and
  * challenge progress included). Works in the worker and on the main thread.
  */
-import { ENGINE_VERSION, type World } from '../sim';
+import { ENGINE_VERSION, type Villager, type World } from '../sim';
 
 const DB_NAME = 'eonescence';
 const STORE = 'saves';
@@ -87,5 +87,8 @@ export async function loadWorld(): Promise<LoadResult> {
 
 /** The world in a save, or null if another engine version made it: its rules, or what it keeps, were different. */
 export function savedWorld({ engineVersion, world }: SaveRecord): World | null {
-  return world && engineVersion === ENGINE_VERSION && world.engineVersion === ENGINE_VERSION ? world : null;
+  if (!world || engineVersion !== ENGINE_VERSION || world.engineVersion !== ENGINE_VERSION) return null;
+  // Engine 34 first came without diaries. They change nothing villagers do, so such a village goes on, without (note in diary.ts).
+  for (const v of world.villagers) (v as Partial<Villager>).diary ??= [];
+  return world;
 }

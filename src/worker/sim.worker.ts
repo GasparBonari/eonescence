@@ -158,6 +158,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     },
     memory: v.memory,
     events: v.events,
+    diary: v.diary,
     death: death ? { ...death, state: bodyState(w, death) } : null,
     deeds: {
       cottages: w.plots.filter((p) => p.built && p.builders.some((b) => b.id === v.id)).length,

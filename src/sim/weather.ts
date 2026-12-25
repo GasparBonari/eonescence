@@ -14,7 +14,6 @@ import {
   FIRST_SKY_EVENT_DAY,
   ILLNESS_PER_CHILL,
   ILLNESS_WARMTH,
-  RECENT_EVENTS,
   STORM_TICKS,
   TENT_STORM_DAMAGE_PER_DAY,
   TICKS_PER_DAY,
@@ -23,12 +22,13 @@ import {
   WINTER_CHILL_PER_DAY,
 } from './constants';
 import { learnFromSky, learnFromWeather, sicknessCost } from './activity';
+import { record } from './diary';
 import { byTheFire } from './fire';
 import { catchIllness } from './illness';
 import { exposure, homeOf, isInside } from './homes';
 import { nextFloat, nextInt, type RngState } from './rng';
 import { seasonRules } from './seasons';
-import type { SkyState, Villager, VillagerEvent, World } from './types';
+import type { SkyState, Villager, World } from './types';
 
 function gapTicks(world: World): number {
   const [min, max] = seasonRules(world).gapDays;
@@ -118,11 +118,6 @@ export function startStorm(world: World): void {
   world.sky.kind = 'clouds';
   world.sky.untilTick = world.tick + CLOUDS_TICKS;
   learnFromSky(world, before);
-}
-
-function record(v: Villager, event: VillagerEvent): void {
-  v.events.push(event);
-  if (v.events.length > RECENT_EVENTS) v.events.shift();
 }
 
 /** Warmth lost per day at full exposure in the current sky. */

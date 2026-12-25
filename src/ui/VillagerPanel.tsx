@@ -2,6 +2,7 @@ import { isSerious, TORN_TENT, type IllnessCause } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan } from './ActivityPlan';
 import { dayOf, epitaph, eventText, legacyText, personalityText, taskText } from './describe';
+import { Diary } from './Diary';
 import { CloseIcon, FollowIcon } from './icons';
 import { traitEffects } from './CreateVillager';
 import { LearnedPreferences } from './LearnedPreferences';
@@ -53,6 +54,7 @@ export function VillagerPanel() {
   const setFollowing = useAppStore((s) => s.setFollowing);
   const meetVillager = useAppStore((s) => s.meetVillager);
   const tick = useAppStore((s) => s.tick);
+  const yearDay = useAppStore((s) => s.stats?.yearDay);
   if (!world || selectedId === null) return null;
   const info = world.villagers[selectedId];
   if (!info) return null;
@@ -147,6 +149,9 @@ export function VillagerPanel() {
               )}
               {homeText && <p className="fine-print home-line">{homeText}</p>}
             </section>
+          )}
+          {yearDay !== undefined && (
+            <Diary key={`diary-${selectedId}`} detail={detail} nameOf={nameOf} now={{ tick, yearDay }} />
           )}
           <WorkSection detail={detail} nameOf={nameOf} />
           {detail.alive && (

@@ -18,19 +18,14 @@ import {
   ILLNESS_HEALTH_PER_DAY,
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
-  RECENT_EVENTS,
   SERIOUS_ILLNESS,
   SERIOUS_ILLNESS_WORSENS_PER_DAY,
   TICKS_PER_DAY,
 } from './constants';
+import { note, record } from './diary';
 import { wordOfWork } from './others';
 import { herbCure, practise } from './skills';
-import type { HerbKind, IllnessCause, Villager, VillagerEvent, World } from './types';
-
-function record(v: Villager, event: VillagerEvent): void {
-  v.events.push(event);
-  if (v.events.length > RECENT_EVENTS) v.events.shift();
-}
+import type { HerbKind, IllnessCause, Villager, World } from './types';
 
 /** Makes a villager ill, or more ill, by `points`. Returns the points added (the level stops at 100). */
 export function catchIllness(world: World, v: Villager, points: number, cause: IllnessCause): number {
@@ -79,7 +74,10 @@ function lower(world: World, v: Villager, points: number): void {
   v.sick.level -= points;
   if (v.sick.level > 1e-9) return;
   learnFromIllness(world, v);
-  record(v, { tick: world.tick, kind: 'recovered', days: (world.tick - v.sick.since) / TICKS_PER_DAY });
+  const { cause, worst, since } = v.sick;
+  const days = (world.tick - since) / TICKS_PER_DAY;
+  record(v, { tick: world.tick, kind: 'recovered', days });
+  if (worst >= SERIOUS_ILLNESS) note(v, { tick: world.tick, kind: 'gotWell', days, worst, cause });
   v.sick = null;
 }
 
@@ -100,7 +98,10 @@ export function giveHerbs(world: World, healer: Villager, patient: Villager): vo
   if (heals) {
     // Giving what does nothing teaches it no skill.
     practise(world, healer, 'healing');
-    world.herbs.found ??= { by: healer.id, tick: world.tick };
+    if (!world.herbs.found) {
+      world.herbs.found = { by: healer.id, tick: world.tick };
+      note(healer, { tick: world.tick, kind: 'foundHerb', herb, patientId: patient.id });
+    }
   }
   const dose = { tick: world.tick, herb, points };
   if (patient.id !== healer.id) record(healer, { ...dose, kind: 'gaveHerbs', patientId: patient.id });

@@ -93,6 +93,16 @@ export const SCOUTED_SITES = 3;
 /** How many food sites a villager can remember. */
 export const MEMORY_SIZE = 8;
 export const RECENT_EVENTS = 10;
+// The diary (diary.ts). What is written, never what a villager does.
+/** Health below this is a close call, over once it is back at SAFE_HEALTH. */
+export const CLOSE_CALL_HEALTH = 25;
+export const SAFE_HEALTH = 50;
+/** After the first of its kind, a storm or cold spell is written down if it cost this much more health than the worst before. */
+export const DIARY_WEATHER_HARM = 10;
+/** Points a berry must be ahead of the other for a villager to have come to prefer it. */
+export const DIARY_PREFERENCE_LEAD = 2;
+/** Being told what a berry is worth is written down once it is this many points from nothing. */
+export const DIARY_TOLD_POINTS = 0.5;
 /** How far one trip of its own moves the chance of food a villager expects of a bush like that one, toward how the trip ended (bushes.ts). */
 export const BUSH_LEARNING_RATE = 0.3;
 /** Headless comparisons only (WorldOptions.judging false): a bush seen empty is checked again after this long. */

@@ -16,4 +16,10 @@ describe('opening a saved village', () => {
       expect(savedWorld(save(ENGINE_VERSION - 1, challenge))).toBeNull();
     }
   });
+
+  it('gives villagers saved before there were diaries an empty one', () => {
+    const old = save(ENGINE_VERSION);
+    for (const v of old.world.villagers) delete (v as Partial<typeof v>).diary;
+    expect(savedWorld(old)?.villagers.every((v) => v.diary.length === 0)).toBe(true);
+  });
 });

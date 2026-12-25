@@ -227,7 +227,8 @@ export function eventText(
     case 'toldBerry':
       return `Heard from ${nameOf(e.neighbourId)} that ${foodName(e.food)} ${e.value > 0 ? 'are' : "aren't"} worth eating (${signed(e.value)} points)`;
     case 'delivered':
-      if (e.item === 'firewood') return `Brought ${plural(e.count, 'piece', 'pieces')} of firewood to the campfire`;
+      if (e.item === 'firewood')
+        return `Brought ${plural(Math.round(e.count), 'piece', 'pieces')} of firewood to the campfire`;
       return e.item === 'wood'
         ? `Brought ${plural(e.count, 'log', 'logs')} to ${e.to === 'cottage' ? 'a cottage plot' : 'the granary'}`
         : `Brought ${plural(e.count, 'portion', 'portions')} of grain to the granary`;
@@ -358,7 +359,7 @@ export function listText(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-function plural(n: number, one: string, many: string): string {
+export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 

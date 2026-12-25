@@ -1,0 +1,140 @@
+/**
+ * What happens to a villager, and what of it stays in its diary. Everything
+ * notable goes into `events`, which keeps only the latest few. The diary keeps
+ * the rest of its life: firsts, what it found out and from whom, what it came
+ * through, what it built and whom it lost. Only what really happened is
+ * written, at the moment it does.
+ *
+ * Nothing in the engine decides by the diary, and writing it draws no random
+ * numbers, so a village lives the same life with it or without.
+ */
+import { CLOSE_CALL_HEALTH, DIARY_TOLD_POINTS, DIARY_WEATHER_HARM, RECENT_EVENTS, SAFE_HEALTH } from './constants';
+import type { DiaryEntry, HerbKind, Place, Topic, Villager, VillagerEvent } from './types';
+
+/** What it can find out that the diary keeps. Storms and cold spells are written as it comes through them (noteWeather). */
+type FoundOut = Extract<DiaryEntry, { kind: 'foundOut' }>['topic'];
+
+/** Everyone sees the campfire's pile and the first grain eaten: hearing about them is no news worth keeping. */
+const TOLD_TOPICS: readonly Topic[] = ['starving', 'collapse', 'illness', 'herbs', 'bodies', 'storms', 'coldSpells'];
+
+export function record(v: Villager, event: VillagerEvent): void {
+  v.events.push(event);
+  if (v.events.length > RECENT_EVENTS) v.events.shift();
+  keep(v, event);
+}
+
+/**
+ * A diary begins with arriving. One that never began, in a village saved before there were any, stays empty: what
+ * comes next may be no first at all.
+ */
+export function note(v: Villager, entry: DiaryEntry): void {
+  if (v.diary.length > 0 || entry.kind === 'joined') v.diary.push(entry);
+}
+
+function all<K extends DiaryEntry['kind']>(v: Villager, kind: K): Extract<DiaryEntry, { kind: K }>[] {
+  return v.diary.filter((e): e is Extract<DiaryEntry, { kind: K }> => e.kind === kind);
+}
+
+/** Puts an event in the diary if it is a milestone, or the first of its sort. A copy: deliveries in a row are counted in one event. */
+function keep(v: Villager, e: VillagerEvent): void {
+  switch (e.kind) {
+    case 'joined':
+    case 'builtGranary':
+    case 'builtCottage':
+    case 'movedIn':
+    case 'buried':
+    case 'died':
+    case 'wasBuried':
+      note(v, { ...e });
+      return;
+    case 'ate': {
+      const before = all(v, 'ate').filter((x) => x.food === e.food);
+      if (before.length === 0 || (e.illness > 0 && !before.some((x) => x.illness > 0))) note(v, { ...e });
+      return;
+    }
+    case 'sawIll': {
+      const knew =
+        all(v, 'sawIll').some((x) => x.food === e.food) ||
+        all(v, 'ate').some((x) => x.food === e.food && x.illness > 0);
+      if (!knew) note(v, { ...e });
+      return;
+    }
+    case 'leftBerries':
+    case 'toldBerry':
+      if (e.kind === 'toldBerry' && Math.abs(e.value) < DIARY_TOLD_POINTS) return;
+      if (!all(v, e.kind).some((x) => x.food === e.food)) note(v, { ...e });
+      return;
+    case 'toldSeason':
+      if (!all(v, 'toldSeason').some((x) => x.season === e.season)) note(v, { ...e });
+      return;
+    case 'toldFact':
+      if (TOLD_TOPICS.includes(e.topic) && !all(v, 'toldFact').some((x) => x.topic === e.topic) && !lived(v, e.topic))
+        note(v, { ...e });
+      return;
+    case 'delivered':
+      if (!all(v, 'delivered').some((x) => x.item === e.item)) note(v, { ...e });
+      return;
+    case 'mended':
+      if (all(v, 'mended').length === 0) note(v, { ...e });
+      return;
+    case 'gaveHerbs':
+      if (![...all(v, 'gaveHerbs'), ...all(v, 'foundHerb')].some((x) => x.herb === e.herb)) note(v, { ...e });
+      return;
+    case 'tookHerbs':
+      if (e.points > 0 && all(v, 'tookHerbs').length === 0) note(v, { ...e });
+      return;
+  }
+}
+
+/** It has already found this out by itself, so being told it is no news. */
+function lived(v: Villager, topic: Topic): boolean {
+  if (topic === 'storms') return all(v, 'weathered').some((x) => x.sky === 'storm');
+  if (topic === 'coldSpells') return all(v, 'weathered').some((x) => x.sky === 'cold');
+  if (topic === 'herbs' && knowsHerb(v)) return true;
+  return all(v, 'foundOut').some((x) => x.topic === topic);
+}
+
+/** It has given or taken a herb that helped. */
+function knowsHerb(v: Villager): boolean {
+  return (
+    all(v, 'foundHerb').length > 0 || all(v, 'tookHerbs').length > 0 || all(v, 'gaveHerbs').some((x) => x.points > 0)
+  );
+}
+
+/** The first time it learns this from its own life (`of` null), or from seeing what became of a neighbour. */
+export function noteFoundOut(
+  v: Villager,
+  tick: number,
+  topic: FoundOut,
+  value: number,
+  of: number | null,
+  herb: HerbKind | null = null,
+): void {
+  if (all(v, 'foundOut').some((x) => x.topic === topic) || (topic === 'herbs' && knowsHerb(v))) return;
+  note(v, { tick, kind: 'foundOut', topic, value, of, herb });
+}
+
+/** It came through a cold spell or a storm: the first of each, and any that cost it clearly more than those before. */
+export function noteWeather(v: Villager, tick: number, sky: 'cold' | 'storm', place: Place, lost: number): void {
+  const before = all(v, 'weathered').filter((x) => x.sky === sky);
+  const worst = Math.max(0, ...before.map((x) => x.lost));
+  if (before.length === 0 || lost >= worst + DIARY_WEATHER_HARM) note(v, { tick, kind: 'weathered', sky, place, lost });
+}
+
+const openCall = (v: Villager) => all(v, 'closeCall').find((x) => x.over === null);
+
+/** Its health is so low that it may die: one entry, with how low it falls, until it is out of danger (noteSafe) or dead. */
+export function noteDanger(v: Villager, tick: number): void {
+  if (v.health >= CLOSE_CALL_HEALTH || v.health <= 0) return;
+  const cause = v.lastHarm ?? 'starvation';
+  const open = openCall(v);
+  if (!open) note(v, { tick, kind: 'closeCall', cause, lowest: v.health, over: null });
+  else if (v.health < open.lowest) Object.assign(open, { cause, lowest: v.health });
+}
+
+/** Looked at once a day: it is out of danger once its health is back at SAFE_HEALTH. */
+export function noteSafe(v: Villager, tick: number): void {
+  if (v.health < SAFE_HEALTH) return;
+  const open = openCall(v);
+  if (open) open.over = tick;
+}

@@ -23,6 +23,7 @@ import type {
   Beliefs,
   BodyState,
   Death,
+  DiaryEntry,
   Place,
   Task,
   Terrain,
@@ -126,6 +127,7 @@ export interface VillagerDetail {
   };
   memory: Memory[];
   events: VillagerEvent[];
+  diary: DiaryEntry[];
   /** For the dead: how, where and when, and what has become of the body. */
   death: (Death & { state: BodyState }) | null;
   /** What it has done for others that is on record: cottages it brought logs to, now built, and neighbours it buried. */

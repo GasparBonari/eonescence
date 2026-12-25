@@ -228,6 +228,62 @@ export type VillagerEvent =
   | { tick: number; kind: 'buried'; bodyId: number }
   | { tick: number; kind: 'wasBuried'; neighbourId: number };
 
+/**
+ * What a villager's diary keeps of its life (diary.ts): some of the events above, most of them only the first time,
+ * and moments only the diary records.
+ */
+export type DiaryEntry =
+  | Extract<
+      VillagerEvent,
+      {
+        kind:
+          | 'joined'
+          | 'ate'
+          | 'leftBerries'
+          | 'sawIll'
+          | 'toldSeason'
+          | 'toldFact'
+          | 'toldBerry'
+          | 'delivered'
+          | 'builtGranary'
+          | 'builtCottage'
+          | 'movedIn'
+          | 'mended'
+          | 'gaveHerbs'
+          | 'tookHerbs'
+          | 'buried'
+          | 'died'
+          | 'wasBuried';
+      }
+    >
+  /** Came with the settlers. */
+  | { tick: number; kind: 'arrived' }
+  /**
+   * The first time it learned one of these from its own life, or (`of`) from what it saw become of a neighbour. `value`:
+   * health starving costs a day, ticks of rest after a collapse, health an illness cost, points of illness a body
+   * brought on in a day, or points of illness a dose of `herb` took away (`of`: who gave it).
+   */
+  | {
+      tick: number;
+      kind: 'foundOut';
+      topic: 'starving' | 'collapse' | 'illness' | 'bodies' | 'herbs';
+      value: number;
+      of: number | null;
+      herb: HerbKind | null;
+    }
+  /** The first in the village to give the herb that heals. */
+  | { tick: number; kind: 'foundHerb'; herb: HerbKind; patientId: number }
+  /** Its network came to expect more of this berry than of the other, in reward points, with both at hand (PREFERENCE_PROBE). */
+  | { tick: number; kind: 'prefers'; food: BerryColour; expects: Record<BerryColour, number> }
+  /** A cold spell or storm is over: where it spent most of it, and the health it cost, the illness it brought on included. */
+  | { tick: number; kind: 'weathered'; sky: 'cold' | 'storm'; place: Place; lost: number }
+  /** Its health fell below CLOSE_CALL_HEALTH: how low, from what, and when it was out of danger. */
+  | { tick: number; kind: 'closeCall'; cause: DeathCause; lowest: number; over: number | null }
+  /** Got over an illness that had become serious. */
+  | { tick: number; kind: 'gotWell'; days: number; worst: number; cause: IllnessCause }
+  /** Someone who shared its tent or cottage died. */
+  | { tick: number; kind: 'lostHousemate'; neighbourId: number; cause: DeathCause; home: 'tent' | 'cottage' };
+
 export type IllnessCause = 'food' | 'cold' | 'body';
 
 /** An illness in progress. */
@@ -340,7 +396,10 @@ export interface Villager {
   pathIndex: number;
   nextDecisionTick: number;
   memory: Memory[];
+  /** The latest RECENT_EVENTS things that happened to it. */
   events: VillagerEvent[];
+  /** What it keeps of its whole life, oldest first (diary.ts). Decisions never read it. */
+  diary: DiaryEntry[];
   carrying: Carried | null;
   /** How many logs or portions of grain: at most loadOf(). */
   carryCount: number;

@@ -1,9 +1,11 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
 import { spreadFromBodies } from './burial';
-import { DROUGHT_TRANSITION_TICKS } from './constants';
+import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
 import { advanceCampfire } from './fire';
 import { growFields, regrowPatches } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
+import { noteSafe } from './diary';
+import { notePreference } from './learning';
 import type { World } from './types';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 import { talk } from './talk';
@@ -21,6 +23,7 @@ export function step(world: World): void {
   advanceSky(world);
   advanceCampfire(world);
   learnFromDay(world);
+  if (world.tick % TICKS_PER_DAY === 0) writeDiaries(world);
   regrowPatches(world);
   growFields(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
@@ -33,6 +36,15 @@ export function step(world: World): void {
   for (const v of world.villagers) if (v.alive) finishTimedTasks(world, v);
   world.tick += 1;
   checkChallengeEnd(world);
+}
+
+/** Once a day, what only shows over time: out of danger, and a new favourite berry. */
+function writeDiaries(world: World): void {
+  for (const v of world.villagers) {
+    if (!v.alive) continue;
+    noteSafe(v, world.tick);
+    notePreference(world, v);
+  }
 }
 
 function advanceWeather(world: World): void {
