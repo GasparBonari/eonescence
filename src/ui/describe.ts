@@ -370,16 +370,21 @@ function knownText(valid: readonly ForageAction[]): string {
   return `knew of amber and violet bushes${granary}`;
 }
 
-type Lessons = Pick<VillagerDetail['learning'], 'tries' | 'seen' | 'heard'>;
+type Lessons = Pick<VillagerDetail['learning'], 'tries' | 'seen' | 'seenFailed' | 'heard'>;
 
 /** Times neighbours told it about an option: they only talk about berries. */
 export function timesTold(heard: Lessons['heard'], a: ForageAction): number {
   return a === 'amber' || a === 'violet' ? heard[a].times : 0;
 }
 
-/** Own trips, neighbours' meals seen and what neighbours told it: all that taught the network about an option. */
-export function lessons({ tries, seen, heard }: Lessons, a: ForageAction): number {
-  return HUNGER_BANDS.reduce((n, b) => n + tries[b][a] + seen[b][a], timesTold(heard, a));
+/** Neighbours' trips to a bush of this berry, or searches, it saw come to nothing. */
+export function failuresSeen(seenFailed: Lessons['seenFailed'], a: ForageAction): number {
+  return a === 'granary' ? 0 : seenFailed[a];
+}
+
+/** Own trips, neighbours' meals, searches and failed trips seen, and what neighbours told it: all that taught the network about an option. */
+export function lessons({ tries, seen, seenFailed, heard }: Lessons, a: ForageAction): number {
+  return HUNGER_BANDS.reduce((n, b) => n + tries[b][a] + seen[b][a], timesTold(heard, a) + failuresSeen(seenFailed, a));
 }
 
 /** One sentence on what the villager's network expects right now, among the options it has now. */
@@ -418,16 +423,24 @@ export function partsText(p: ValueParts, top = 3): string {
 }
 
 /** What a berry has done to the villager so far, e.g. "So far: ill after 3 of 4 portions". */
-export function berryRecord(eaten: { portions: number; ill: number }, mealsSeen = 0, told = 0): string {
+export function berryRecord(eaten: { portions: number; ill: number }, mealsSeen = 0, told = 0, failedSeen = 0): string {
   if (eaten.portions === 0) {
     const from = [
       mealsSeen > 0 && `learned from ${mealsSeen === 1 ? "a neighbour's meal" : `${mealsSeen} neighbours' meals`}`,
+      failedSeen > 0 && `saw ${plural(failedSeen, 'trip', 'trips')} fail`,
       told > 0 && `told about ${told === 1 ? 'once' : `${told} times`}`,
     ].filter((x) => x !== false);
     return from.length > 0 ? `Not eaten yet; ${listText(from)}` : 'Not eaten yet';
   }
   if (eaten.ill === 0) return `So far: ${plural(eaten.portions, 'portion', 'portions')}, never ill`;
   return `So far: ill after ${eaten.ill} of ${plural(eaten.portions, 'portion', 'portions')}`;
+}
+
+/** What it knows searching from: its own searches, or else those it saw neighbours make. */
+export function searchRecord(own: number, found: number, failed: number): string {
+  if (own > 0) return `Tried ${own} ${own === 1 ? 'time' : 'times'}`;
+  if (found + failed === 0) return 'Not tried yet';
+  return `Not tried yet; saw ${plural(found + failed, 'search', 'searches')}, ${failed} for nothing`;
 }
 
 /** The last food choice, from the values it was made with: what was chosen and why, then the context. */
@@ -466,17 +479,19 @@ export function updateText(
   nameOf: (id: number) => string = () => 'a neighbour',
 ): { headline: string; detail: string } {
   const headline = `${ACTION_LABELS[u.action]}: ${signed(u.before)} → ${signed(u.after)}`;
-  const measured = `${hungerChange(u.hungerReduced)}${u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : ''}${u.sickness > 0 ? `, sickness +${Math.round(u.sickness)}` : ''}, reward ${signed(u.reward)}`;
+  const measured = `${hungerChange(u.hungerReduced)}${u.healthLost > 0 ? `, health −${Math.round(u.healthLost)}` : ''}${u.sickness > 0 ? `, sickness +${Math.round(u.sickness)}` : ''}, reward ${signed(u.reward)}${u.ahead === null ? '' : `, and ${signed(u.ahead)} for the best it could still do`}`;
   const portions = plural(u.portions, 'portion', 'portions');
   if (u.source === 'neighbour') {
     const who = u.neighbourId === null ? 'a neighbour' : nameOf(u.neighbourId);
     const of = u.action === 'explore' ? '' : ` of ${OPTION_NAMES[u.action]}`;
     const seenWhat =
-      u.outcome === 'died'
-        ? `Saw ${who} die after eating ${portions}${of}`
-        : u.sickness > 0
-          ? `Saw ${who} fall ill after eating ${portions}${of}`
-          : `Saw ${who} eat ${portions}${of} without falling ill`;
+      u.outcome === 'failed'
+        ? `Saw ${who} ${u.action === 'explore' ? 'search for food and find nothing' : `go for ${OPTION_NAMES[u.action]} and find none`} (−1 for a wasted trip)`
+        : u.outcome === 'died'
+          ? `Saw ${who} die after eating ${portions}${of}`
+          : u.sickness > 0
+            ? `Saw ${who} fall ill after eating ${portions}${of}`
+            : `Saw ${who} eat ${portions}${of} without falling ill`;
     return { headline, detail: `${seenWhat} (${measured}).` };
   }
   let what: string;

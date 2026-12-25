@@ -346,7 +346,7 @@ test('reloading resumes the saved world instead of starting over', async ({ page
 /** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
 const FIRST_BURIED = '1';
 /** Someone alive then who has weighed a portion of berries, by id. */
-const WEIGHED = '2';
+const WEIGHED = '4';
 /** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others, by id. */
 const FOUND_HERB = '27';
 
@@ -475,6 +475,9 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('bushes-result')).toContainText(
     /villagers expected to eat on \d+% of their trips and did on \d+%/,
   );
+  await expect(dialog.getByTestId('aftermath-result')).toContainText(
+    /\d+% of choices in the last 5 days were for a bush that bears nothing any more, instead of \d+%/,
+  );
   await expect(dialog.getByTestId('talk-result')).toContainText(/on day 10, \d+% knew what starving costs/);
   await expect(dialog.getByTestId('elders-result')).toContainText(/\d+\.\d were alive with 5 elders/);
   await expect(dialog.getByTestId('sickness-result')).toContainText(/survived with the sick treated/);
@@ -498,7 +501,8 @@ test('world of the day starts The Long Dry on today’s shared world', async ({ 
 
 test('a finished Long Dry is kept as a personal best, and its share link replays the same run', async ({ page }) => {
   test.setTimeout(180_000);
-  // balance-4 is lost around day 16 even with help, so the run ends quickly at 4×.
+  // balance-4 is nearly always lost early, so the run ends quickly at 4×. The moment the food lands
+  // decides now and then, so what is expected below comes from the result, whichever it was.
   await page.goto('/?seed=balance-4&mode=challenge');
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   const addFood = page.getByRole('button', { name: 'Add food' });
@@ -516,7 +520,10 @@ test('a finished Long Dry is kept as a personal best, and its share link replays
   const end = page.getByRole('dialog', { name: /The Long Dry|fell below/ });
   await expect(end).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId('personal-best')).toHaveText('Your first result on this world.');
-  const outcome = await page.getByTestId('outcome').textContent();
+  const outcome = (await page.getByTestId('outcome').textContent()) ?? '';
+  const [, lostOn] = /^On day (\d+) only/.exec(outcome) ?? [];
+  const [, alive] = /^(\d+) of 50 villagers were alive/.exec(outcome) ?? [];
+  expect(lostOn ?? alive, outcome).toBeDefined();
   const interventions = await end.locator('.events').textContent();
   const link = await end.getByRole('textbox', { name: 'Share this run' }).inputValue();
   expect(link).toMatch(/[?&]run=f[0-9a-z]+\.[0-9a-z]+&v=\d+/);
@@ -528,13 +535,15 @@ test('a finished Long Dry is kept as a personal best, and its share link replays
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   const replayEnd = page.getByRole('dialog', { name: /The Long Dry|fell below/ });
   await expect(replayEnd).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByTestId('outcome')).toHaveText(outcome ?? '');
+  await expect(page.getByTestId('outcome')).toHaveText(outcome);
   await expect(replayEnd.locator('.events')).toHaveText(interventions ?? '');
   await expect(replayEnd.getByRole('heading', { name: 'Their interventions' })).toBeVisible();
   await expect(page.getByTestId('personal-best')).toHaveCount(0);
   await replayEnd.getByRole('button', { name: 'Play this world yourself' }).click();
   await expect(page.getByRole('navigation', { name: 'Tools' })).toBeVisible();
-  await expect(page.getByTestId('best')).toContainText('Your best here: lost on day');
+  await expect(page.getByTestId('best')).toHaveText(
+    `Your best here: ${lostOn ? `lost on day ${lostOn}` : `won with ${alive} alive`}.`,
+  );
   expect(new URL(page.url()).searchParams.get('run')).toBeNull();
 });
 

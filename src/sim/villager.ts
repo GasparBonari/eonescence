@@ -66,6 +66,7 @@ import {
   beginChoice,
   chooseAction,
   endChoice,
+  hungerBand,
   noteHealthLost,
   noteMeal,
   resolveChoice,
@@ -89,6 +90,7 @@ import {
   type Memory,
   type RegionId,
   type Skill,
+  type StillLooking,
   type Task,
   type Villager,
   type VillagerEvent,
@@ -401,14 +403,14 @@ export function decide(world: World, v: Villager): void {
       if (valid) endChoice(world, v);
       else {
         learnFromTrip(world, v, false);
-        resolveChoice(world, v, 'failed');
+        resolveChoice(world, v, 'failed', stillLooking(world, v));
       }
     } else if (v.task.kind === 'explore') {
       // A search goes on until it turns up new food, which it then eats as part of the
       // same choice, or until it runs out of time: a failed trip.
       if (goToNearestSite(world, v, (p) => isNewFind(world, v, p))) return;
       if (world.tick < v.task.giveUpTick) return;
-      resolveChoice(world, v, 'failed');
+      resolveChoice(world, v, 'failed', stillLooking(world, v));
     } else {
       endChoice(world, v);
     }
@@ -552,6 +554,11 @@ export function validActions(world: World, v: Villager): ForageAction[] {
   return [...knownColours(world, v), 'explore', ...(granary ? (['granary'] as const) : [])];
 }
 
+/** Where a failed trip leaves it. */
+function stillLooking(world: World, v: Villager): StillLooking {
+  return { valid: validActions(world, v), senses: sense(world, v), band: hungerBand(v.hunger) };
+}
+
 /** Food a search was looking for: a drop, or a berry colour the villager had no site for when it chose. */
 function isNewFind(world: World, v: Villager, patch: FoodPatch): boolean {
   if (patch.kind === 'drop') return true;
@@ -651,7 +658,7 @@ export function startForaging(world: World, v: Villager): void {
     }
   }
   // Every known site of that kind turned out to be unreachable.
-  resolveChoice(world, v, 'failed');
+  resolveChoice(world, v, 'failed', stillLooking(world, v));
   v.task = { kind: 'idle', untilTick: world.tick + 1 };
   setRoute(v, []);
 }
@@ -1168,7 +1175,7 @@ function arrive(world: World, v: Villager): void {
       if (world.tick < v.task.giveUpTick) {
         startExplore(world, v, v.task.giveUpTick);
       } else {
-        resolveChoice(world, v, 'failed');
+        resolveChoice(world, v, 'failed', stillLooking(world, v));
         v.task = { kind: 'idle', untilTick: world.tick };
         v.nextDecisionTick = world.tick + 1;
       }
@@ -1229,15 +1236,16 @@ export function resolveClaims(world: World): void {
       remember(world, v, patch);
       v.task = { kind: 'eat', patchId: patch.id, untilTick: world.tick + EAT_TICKS };
     } else {
+      // It sees that there is nothing left before it judges the trip by what it can do next.
+      remember(world, v, patch);
       // Someone else took the last portion. Mid-meal, what was eaten still counts.
       if (v.task.secondHelping) {
         resolveChoice(world, v, 'ate');
       } else {
         learnFromTrip(world, v, false);
         record(v, { tick: world.tick, kind: 'emptyPatch', food: patch.kind, region });
-        resolveChoice(world, v, 'failed');
+        resolveChoice(world, v, 'failed', stillLooking(world, v));
       }
-      remember(world, v, patch);
       v.task = { kind: 'idle', untilTick: world.tick };
       v.nextDecisionTick = world.tick + 1;
     }

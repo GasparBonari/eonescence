@@ -169,9 +169,11 @@ export function HowItLearns() {
             Villagers also learn from each other. When a villager eats berries, awake villagers within{' '}
             {SOCIAL_NOTICE_RADIUS} cells train their own network on the eater&apos;s situation and reward, at{' '}
             {NETWORK_SOCIAL_LEARNING_RATE} instead of {NETWORK_LEARNING_RATE}. They notice good meals and illness alike.
-            Both rates are multiplied by the villager&apos;s intelligence. And they tell each other: a villager who has
-            learned from at least {LISTEN_TO_EXPERIENCE}× as many meals of a berry passes on what its own network
-            expects of it, and the listener&apos;s network takes one step toward that, as if it had seen a meal.
+            They learn the same way from a neighbour who walks to a bush and finds nothing, and from how its searches
+            end: seeing only the trips that end with food would make a berry look easier to get than it is. Both rates
+            are multiplied by the villager&apos;s intelligence. And they tell each other: a villager who has learned
+            from at least {LISTEN_TO_EXPERIENCE}× as many meals of a berry passes on what its own network expects of it,
+            and the listener&apos;s network takes one step toward that, as if it had seen a meal.
           </p>
           <p>
             A food drop a villager knows about is always taken. Anyone may eat from the granary, once hungry (
@@ -334,8 +336,15 @@ export function HowItLearns() {
             (−{FAILED_TRIP_PENALTY} more if the food was gone or a search found nothing)
           </p>
           <p>
+            A meal is judged by that alone. A trip that ends with nothing leaves the villager still hungry, with
+            everything still to do. So it also counts what comes next: the highest value among what it could do then, by
+            its own network. That way walks to empty bushes add up, and one empty bush isn&apos;t held against a berry
+            that is easily found elsewhere. Neighbours who saw it count what they would expect themselves, because they
+            can&apos;t see what it expects.
+          </p>
+          <p>
             Then one small step of training moves the network&apos;s value for the choice it made, in that situation,
-            towards the reward (rate {NETWORK_LEARNING_RATE}). The other values can shift a little too, because all four
+            towards that score (rate {NETWORK_LEARNING_RATE}). The other values can shift a little too, because all four
             share the hidden units.
           </p>
           <p className="muted">
@@ -345,10 +354,11 @@ export function HowItLearns() {
             {ILLNESS_FELT_COST} a point).
           </p>
           <p className="muted">
-            Technically: a contextual bandit whose values come from a one-hidden-layer ReLU network, trained online by
-            stochastic gradient descent on squared error, with ε-greedy exploration. With the hidden units that are
-            active, a value is exactly a sum of one part per sense plus a baseline: the villager panel shows those parts
-            for each decision and the value it changed.
+            Technically: Q-learning in which a meal ends the episode and a failed trip leads on to the next choice,
+            undiscounted. The values come from a one-hidden-layer ReLU network, trained online by stochastic gradient
+            descent on squared error, with ε-greedy exploration. With the hidden units that are active, a value is
+            exactly a sum of one part per sense plus a baseline: the villager panel shows those parts for each decision
+            and the value it changed.
           </p>
         </section>
 
@@ -435,6 +445,24 @@ export function HowItLearns() {
               the differences was clear (−0.2 ± 0.3, +0.3 ± 0.3 and +0.6 ± 0.6). In The Long Dry&apos;s weather
               villagers expected to eat on {share(S.bushes.expected.longDry)} of their trips and did on{' '}
               {share(S.bushes.ate.longDry)}.
+            </li>
+            <li data-testid="aftermath-result">
+              <strong>What a failed trip costs</strong>, against judging it by itself alone and not learning from the
+              ones neighbours make: with only the hardy berry left, {share(S.aftermath.gone.with.last)} of choices in
+              the last {S.drought.windowDays} days were for a bush that bears nothing any more, instead of{' '}
+              {share(S.aftermath.gone.without.last)}. In a normal month {share(S.aftermath.failed.normal.with)} of trips
+              to a bush came to nothing instead of {share(S.aftermath.failed.normal.without)}, and in The Long
+              Dry&apos;s weather {share(S.aftermath.failed.longDry.with)} instead of{' '}
+              {share(S.aftermath.failed.longDry.without)}. Alive after {S.days} days: {one(S.aftermath.normal.with)}{' '}
+              instead of {one(S.aftermath.normal.without)} ({S.aftermath.normal.better} of {S.seeds} worlds better,{' '}
+              {S.aftermath.normal.worse} worse), in The Long Dry&apos;s weather {one(S.aftermath.longDry.with)} instead
+              of {one(S.aftermath.longDry.without)} ({S.aftermath.longDry.better} better, {S.aftermath.longDry.worse}{' '}
+              worse), and after a year {one(S.aftermath.year.with)} instead of {one(S.aftermath.year.without)} (
+              {S.aftermath.year.better} better, {S.aftermath.year.worse} worse). On 96 other worlds, measured when it
+              was added (engine version 34), only the year was a clear difference: +3.5 ± 0.5, against +0.3 ± 0.2 and
+              +0.7 ± 0.4 for the shorter ones. It has a price: with both foods in plenty,{' '}
+              {pct(S.aftermath.harmful.with)} of choices on days {c.lateDays} were for the harmful berry instead of{' '}
+              {pct(S.aftermath.harmful.without)}.
             </li>
             <li data-testid="work-result">
               <strong>Finding out what it is good at</strong>: after a year {one(S.work.year.played)} of 50 were alive,

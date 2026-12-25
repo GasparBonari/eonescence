@@ -34,6 +34,7 @@ import {
   NETWORK_SOCIAL_LEARNING_RATE,
   SENSES,
   RANDOM_TRY_CHANCE,
+  FAILED_TRIP_PENALTY,
   SEARCH_TICKS,
   SOCIAL_LEARNING_RATE,
   SOCIAL_NOTICE_RADIUS,
@@ -109,8 +110,8 @@ import {
 import { perSeed } from './per-seed';
 
 const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
-/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 8 and 3 a year long (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5, section 17 adds 5. */
-const RUNS_PER_SEED = 60;
+/** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 8 and 3 a year long (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5, section 17 adds 5, section 18 adds 5. */
+const RUNS_PER_SEED = 65;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
 const CONTROLLED_DAYS = 30;
 const EARLY_LAST_DAY = 10;
@@ -148,8 +149,8 @@ interface ControlledRun {
   late: Window;
 }
 
-function controlled(seed: string, policy: ChoicePolicy, learner: Learner = 'network'): ControlledRun {
-  const world = createWorld(seed, { policy, learner, building: false });
+function controlled(seed: string, policy: ChoicePolicy, options: WorldOptions = {}): ControlledRun {
+  const world = createWorld(seed, { policy, building: false, ...options });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   const run: ControlledRun = { early: { harmful: 0, total: 0 }, late: { harmful: 0, total: 0 } };
@@ -204,8 +205,8 @@ const DROUGHT_WINDOWS = [
   [11, DROUGHT_TEST_DAYS],
 ] as const;
 
-function droughtTest(seed: string, socialLearning = true): DroughtRun {
-  const world = createWorld(seed, { policy: 'learning', socialLearning, building: false });
+function droughtTest(seed: string, options: WorldOptions = {}): DroughtRun {
+  const world = createWorld(seed, { building: false, ...options });
   setUpEqualAccess(world);
   const hardy = hardyColour(world);
   runDays(world, DROUGHT_LEARN_DAYS);
@@ -671,8 +672,8 @@ interface BushRun {
   trips: Record<'good' | 'harmful', TripsByChance>;
 }
 const CHANCE_BANDS = 5;
-function bushRun(seed: string, longDry: boolean, judging: boolean): BushRun {
-  const world = createWorld(seed, { judging, startSeason: longDry ? 'summer' : 'spring' });
+function bushRun(seed: string, longDry: boolean, options: WorldOptions = {}): BushRun {
+  const world = createWorld(seed, { ...options, startSeason: longDry ? 'summer' : 'spring' });
   const hardy = hardyColour(world);
   const bands = () => Array.from({ length: CHANCE_BANDS }, () => ({ trips: 0, expected: 0, ate: 0 }));
   const run: BushRun = { alive: 0, starved: 0, trips: { good: bands(), harmful: bands() } };
@@ -709,13 +710,14 @@ function runSeed(seed: string) {
     without: granaryRun(seed, key, false),
     with: granaryRun(seed, key, true),
   });
+  const bushRuns = { normal: bushRun(seed, false), longDry: bushRun(seed, true) };
   return {
     controlledRuns: { seed, learning: controlled(seed, 'learning'), random: controlled(seed, 'random') },
     survivalRuns,
     droughtRuns,
     tableRuns: {
       seed,
-      controlled: controlled(seed, 'learning', 'table'),
+      controlled: controlled(seed, 'learning', { learner: 'table' }),
       normal: survival(seed, 'learning', false, true, 'table'),
       longDry: survival(seed, 'learning', true, true, 'table'),
     },
@@ -724,7 +726,7 @@ function runSeed(seed: string) {
       speed: { alone: learningSpeed(seed, false), social: learningSpeed(seed, true) },
       normal: { alone: survival(seed, 'learning', false, false), social: survivalRuns.normal.learning },
       longDry: { alone: survival(seed, 'learning', true, false), social: survivalRuns.longDry.learning },
-      drought: { alone: droughtTest(seed, false), social: droughtRuns },
+      drought: { alone: droughtTest(seed, { socialLearning: false }), social: droughtRuns },
     },
     granaryRuns: { seed, normal: granary('normal'), longDry: granary('longDry'), lateDrought: granary('lateDrought') },
     roleRuns: {
@@ -740,6 +742,7 @@ function runSeed(seed: string) {
       quiet: yearRun(seed, { talk: false }),
       unweighed: yearRun(seed, { weighing: false }),
       nearest: yearRun(seed, { judging: false }),
+      byItself: yearRun(seed, { aftermath: false }),
       toldHerbs: yearRun(seed, { told: ['herbs'] }),
       unlearned: yearRun(seed, { results: false }),
       alone: yearRun(seed, { leaving: false }),
@@ -754,8 +757,15 @@ function runSeed(seed: string) {
     herbRuns: { seed, normal: herbRunsOf(seed, false), longDry: herbRunsOf(seed, true) },
     bushRuns: {
       seed,
-      normal: { with: bushRun(seed, false, true), without: bushRun(seed, false, false) },
-      longDry: { with: bushRun(seed, true, true), without: bushRun(seed, true, false) },
+      normal: { with: bushRuns.normal, without: bushRun(seed, false, { judging: false }) },
+      longDry: { with: bushRuns.longDry, without: bushRun(seed, true, { judging: false }) },
+    },
+    aftermathRuns: {
+      seed,
+      controlled: controlled(seed, 'learning', { aftermath: false }),
+      drought: droughtTest(seed, { aftermath: false }),
+      normal: bushRun(seed, false, { aftermath: false }),
+      longDry: bushRun(seed, true, { aftermath: false }),
     },
     quietRuns: learningSpeed(seed, true, false),
     activityRuns: {
@@ -781,6 +791,7 @@ const quietRuns = runs.map((r) => r.quietRuns);
 const weighingRuns = runs.map((r) => r.weighingRuns);
 const herbRuns = runs.map((r) => r.herbRuns);
 const bushRuns = runs.map((r) => r.bushRuns);
+const aftermathRuns = runs.map((r) => r.aftermathRuns);
 const activityRuns = runs.map((r) => r.activityRuns);
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
@@ -904,10 +915,13 @@ const droughtShareOf = (runs: DroughtRun[], action: 'hardy' | 'gone' | 'explore'
   const total = runs.reduce((t, r) => t + inBand(r).reduce((s, [, n]) => s + n, 0), 0);
   return runs.reduce((t, r) => t + (r.choices[`${band}/${action}`] ?? 0), 0) / Math.max(1, total);
 };
-const droughtWindows = DROUGHT_WINDOWS.map(([from, to], i) => {
-  const total = droughtRuns.reduce((t, r) => t + (r.windows[i]?.total ?? 0), 0);
-  return { from, to, gone: droughtRuns.reduce((t, r) => t + (r.windows[i]?.gone ?? 0), 0) / Math.max(1, total) };
-});
+/** By days since the other berry was gone: the share of all choices for one of its bushes. */
+const goneShares = (runs: DroughtRun[]) =>
+  DROUGHT_WINDOWS.map(([from, to], i) => {
+    const total = runs.reduce((t, r) => t + (r.windows[i]?.total ?? 0), 0);
+    return { from, to, gone: runs.reduce((t, r) => t + (r.windows[i]?.gone ?? 0), 0) / Math.max(1, total) };
+  });
+const droughtWindows = goneShares(droughtRuns);
 out(
   '| Hunger band | Value: hardy berry | Value: a bush that bears no more | Value: explore | Choices | Hardy / a bush that bears no more / explore |',
 );
@@ -1794,6 +1808,93 @@ bushRuns.forEach((r, i) => {
 out();
 out('</details>');
 out();
+out('## 18. What a failed trip costs');
+out();
+out(
+  `A trip that ends with nothing leaves a villager hungry, with everything still to do. Since engine version 34 such a trip is judged by what it cost and by what lies ahead: the best the villager expects of what it can do next. Neighbours who see a trip to a bush come to nothing, or a search end either way, learn from it too, as they do from meals. "By itself" is the same engine with both off for this comparison only: a failed trip costs its walk and ${FAILED_TRIP_PENALTY} point, and only whoever made it learns from it.`,
+);
+out();
+const goneWith = goneShares(droughtRuns);
+const goneWithout = goneShares(aftermathRuns.map((r) => r.drought));
+/** Of all trips to a bush (or to one of these berries): the share that came to nothing, and how many a world. */
+const failedTrips = (runs: BushRun[], berries: readonly ('good' | 'harmful')[] = ['good', 'harmful']) => {
+  const rows = runs.flatMap((r) => berries.flatMap((b) => r.trips[b]));
+  const trips = rows.reduce((n, r) => n + r.trips, 0);
+  return { share: 1 - rows.reduce((n, r) => n + r.ate, 0) / trips, trips: trips / runs.length };
+};
+const failedIn = (key: BushKey) => ({
+  with: bushRuns.map((r) => r[key].with),
+  without: aftermathRuns.map((r) => r[key]),
+});
+/** The harmful berry's share of choices with both foods in plenty (section 1), on the last days. */
+const harmfulLate = (runs: ControlledRun[]) =>
+  runs.reduce((n, r) => n + r.late.harmful, 0) / runs.reduce((n, r) => n + r.late.total, 0);
+const harmfulPlenty = {
+  with: harmfulLate(controlledRuns.map((r) => r.learning)),
+  without: harmfulLate(aftermathRuns.map((r) => r.controlled)),
+};
+out('| Measure | As played | By itself |');
+out('|---|---|---|');
+goneWith.forEach(({ from, to, gone }, i) =>
+  out(
+    `| Only the hardy berry left (section 3): choices for a bush that bears no more, days ${from}–${to} | ${pct(gone)} | ${pct(goneWithout[i]!.gone)} |`,
+  ),
+);
+out(
+  `| Both foods in plenty (section 1): choices for the harmful berry, days ${LATE_FIRST_DAY}–${CONTROLLED_DAYS} | ${pct(harmfulPlenty.with)} | ${pct(harmfulPlenty.without)} |`,
+);
+for (const [label, key] of [
+  ['normal weather', 'normal'],
+  ["The Long Dry's weather", 'longDry'],
+] as const)
+  for (const berry of ['good', 'harmful'] as const) {
+    const cell = (way: 'with' | 'without') => {
+      const { share, trips } = failedTrips(failedIn(key)[way], [berry]);
+      return `${pct(share)} of ${trips.toFixed(0)}`;
+    };
+    out(
+      `| Trips a world for the ${berry} berry that came to nothing, 30 days of ${label} | ${cell('with')} | ${cell('without')} |`,
+    );
+  }
+out();
+out('Alive of 50:');
+out();
+out('| Setting | As played | By itself | Difference | Worlds better / same / worse |');
+out('|---|---|---|---|---|');
+const aftermathAlive = (key: BushKey | 'year' | 'drought', way: 'with' | 'without'): number[] => {
+  if (key === 'year') return yearRuns.map((r) => r[way === 'with' ? 'seasons' : 'byItself'].alive[3] ?? 0);
+  if (key === 'drought')
+    return (way === 'with' ? droughtRuns : aftermathRuns.map((r) => r.drought)).map((r) => r.alive);
+  return failedIn(key)[way].map((r) => r.alive);
+};
+const aftermathDiffs = (key: BushKey | 'year' | 'drought') =>
+  aftermathAlive(key, 'with').map((x, i) => x - aftermathAlive(key, 'without')[i]!);
+for (const [label, key] of [
+  ['Normal weather, 30 days', 'normal'],
+  ["The Long Dry's weather, 30 days", 'longDry'],
+  ['A year of seasons', 'year'],
+  ['Only the hardy berry left (section 3)', 'drought'],
+] as const) {
+  const d = aftermathDiffs(key);
+  const n = (f: (x: number) => boolean) => d.filter(f).length;
+  const at = (way: 'with' | 'without') => meanSd(aftermathAlive(key, way), (x) => x.toFixed(1));
+  out(
+    `| ${label} | ${at('with')} | ${at('without')} | ${num(mean(d), 1)} ± ${sd(d).toFixed(1)} | ${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)} |`,
+  );
+}
+out();
+out('<details><summary>Every seed: alive, as played / by itself</summary>');
+out();
+out("| Seed | Normal weather | The Long Dry's weather | A year | Only the hardy berry left |");
+out('|---|---|---|---|---|');
+SEEDS.forEach((seed, i) =>
+  out(
+    `| ${seed} | ${(['normal', 'longDry', 'year', 'drought'] as const).map((key) => `${aftermathAlive(key, 'with')[i]} / ${aftermathAlive(key, 'without')[i]}`).join(' | ')} |`,
+  ),
+);
+out();
+out('</details>');
+out();
 out(`_${SEEDS.length * RUNS_PER_SEED} simulated runs in ${seconds} s._`);
 out();
 
@@ -1966,6 +2067,34 @@ const summary = {
       longDry: round(tripShare('longDry', 'expected'), 3),
     },
     ate: { normal: round(tripShare('normal', 'ate'), 3), longDry: round(tripShare('longDry', 'ate'), 3) },
+  },
+  aftermath: {
+    /** Alive as played, and judging a failed trip by itself; and on how many seeds it did better or worse. */
+    ...(Object.fromEntries(
+      (['normal', 'longDry', 'year'] as const).map((key) => [
+        key,
+        {
+          with: round(mean(aftermathAlive(key, 'with')), 1),
+          without: round(mean(aftermathAlive(key, 'without')), 1),
+          better: aftermathDiffs(key).filter((x) => x > 0).length,
+          worse: aftermathDiffs(key).filter((x) => x < 0).length,
+        },
+      ]),
+    ) as Record<BushKey | 'year', { with: number; without: number; better: number; worse: number }>),
+    /** With only the hardy berry left: the share of choices for a bush that bears no more, over the last days. */
+    gone: { with: { last: round(goneWith.at(-1)!.gone, 3) }, without: { last: round(goneWithout.at(-1)!.gone, 3) } },
+    /** With both foods in plenty: the share of choices for the harmful berry, on the last days. */
+    harmful: { with: round(harmfulPlenty.with, 3), without: round(harmfulPlenty.without, 3) },
+    /** Share of trips to a bush that came to nothing. */
+    failed: Object.fromEntries(
+      (['normal', 'longDry'] as const).map((key) => [
+        key,
+        {
+          with: round(failedTrips(failedIn(key).with).share, 3),
+          without: round(failedTrips(failedIn(key).without).share, 3),
+        },
+      ]),
+    ) as Record<BushKey, { with: number; without: number }>,
   },
   weighing: {
     /** Alive with weighing and without, and on how many seeds it did better or worse. */

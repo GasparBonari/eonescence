@@ -2,6 +2,60 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-25 · What a failed trip costs (brief revision 34, engine version 34)
+
+The first idea left by the entry below. Every food choice was judged by itself, so a walk to an empty bush cost a point and the hunger of the walk, however many followed each other. The brief set the learner's discount to zero because "the next foraging decision does not depend on which berry was just eaten". That is true of a meal. It isn't true of a trip that ends with nothing: the villager is as hungry as before and has to choose again.
+
+| Decision                                                                                                                                                                   | Reason                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A failed trip is judged by its own reward **and by what lies ahead**: the highest value the villager's own network gives to what it can do next, from what it senses then. | That is what such a trip costs: it puts off the next one. Nothing is told; the villager uses its own estimates. In machine learning this is Q-learning in which a meal ends the episode.                                       |
+| No discount on it.                                                                                                                                                         | The same need is still to be met. Half of it (0.5) was no better.                                                                                                                                                              |
+| **Neighbours learn from the failed trips they see**, at the same rate as from meals.                                                                                       | They only saw trips that ended with food, so what they learned from each other made every berry look easier to get than it is. Without this, counting what lies ahead makes things worse (below).                              |
+| They learn from **searches** too, those that fail and those that turn up food.                                                                                             | With only trips to bushes seen to fail, searching looked better than it is. In a drought villagers searched 125 days a world instead of 53, 5% of the searches they chose found food, and more starved.                        |
+| What lies ahead of a neighbour's failed trip, each judges by its own network.                                                                                              | Nobody can see what the neighbour expects.                                                                                                                                                                                     |
+| Nobody watches the granary, as before.                                                                                                                                     | It is the rule for grain eaten.                                                                                                                                                                                                |
+| A villager remembers that the food is gone before the trip is judged.                                                                                                      | Otherwise the empty bush would count among what it can do next.                                                                                                                                                                |
+| The −1 for a failed trip stays.                                                                                                                                            | Without it the walks to bare bushes hardly fall (81%, 48% and 44%), and fewer were alive in the test with only the harmful berry left (−1.0 ± 0.3). It is part of how much needs matter, an exception the brief already names. |
+| `seenFailed` counts the failed trips and searches a villager learned from.                                                                                                 | The panel says what each value was learned from.                                                                                                                                                                               |
+| Always on. `aftermath: false` exists for headless comparisons only, and gives exactly the numbers of engine 33.                                                            | Learning has no off switch in the app.                                                                                                                                                                                         |
+| Engine version 34: saves from 33 don't open.                                                                                                                               | They don't have `seenFailed`, and the village lives another life.                                                                                                                                                              |
+
+**How it was found** (24 development worlds, `trip-1` … `trip-24`; bare: choices for a bush of the berry that bears no more, days 1–5 / 6–10 / 11–15; The Long Dry's weather: alive against engine 33):
+
+| Version                                               | Bare            | Harmful berry with both in plenty | The Long Dry's weather |
+| ----------------------------------------------------- | --------------- | --------------------------------- | ---------------------- |
+| Engine 33                                             | 77% / 37% / 27% | 4.2%                              | 35.0 alive             |
+| What lies ahead counts, nobody sees it                | 85% / 60% / 42% | 4.0%                              | −0.6 ± 0.8             |
+| Half of what lies ahead counts, nobody sees it        | 81% / 46% / 29% | 4.1%                              | −1.4 ± 0.8             |
+| Failed trips to bushes are seen, nothing ahead counts | 52% / 20% / 21% | 7.1%                              | −0.3 ± 0.9             |
+| Both                                                  | 67% / 23% / 16% | 4.5%                              | +0.3 ± 0.9             |
+
+The first idea alone was wrong. What a villager expects starts out too high, so a value that leans on it comes down more slowly than one that doesn't. Seeing neighbours fail is what brings it down. Seeing it without counting what lies ahead turns villagers against a berry because one bush was empty, and they eat more of the harmful one. Each needs the other.
+
+On 36 more worlds (`trap-1` … `trap-36`) "both" had 1.2 ± 0.8 fewer alive in The Long Dry's weather, which is how the searches came to light. With failed searches seen it was +0.8 ± 0.7, with all searches seen +1.2 ± 0.7. The second was kept because it shows villagers both sides, not for the difference between them, which isn't clear. Those runs also let neighbours learn from failed trips to the granary; the version kept doesn't.
+
+**Against engine 33, on 96 worlds each** (`fresh-1` … `fresh-96`, used for no choice above), alive of 50:
+
+| Setting                                  | Engine 33 | Engine 34 | Difference     | Better / worse |
+| ---------------------------------------- | --------- | --------- | -------------- | -------------- |
+| 30 days, normal weather                  | 45.5      | 45.8      | +0.3 ± 0.2     | 43 / 35        |
+| 30 days, The Long Dry's weather, no help | 35.2      | 35.9      | +0.7 ± 0.4     | 49 / 38        |
+| A year                                   | 37.6      | 41.1      | **+3.5 ± 0.5** | 73 / 17        |
+| The Long Dry, sensible plan              | 84 wins   | 88 wins   | +0.3 ± 0.3     | 44 / 30        |
+| The Long Winter, sensible plan           | 71 wins   | 73 wins   | −0.2 ± 0.5     | 40 / 38        |
+
+± is the standard error of the difference. **Only the year is a clear difference.** Trips to a bush that came to nothing: 33% instead of 39% in a normal month, 68% instead of 71% in The Long Dry's weather.
+
+**Why a year and not a month?** The gain grows with experience. Over the first 24 of those worlds as many are alive after spring as before (44.3 against 44.6), and 39.5 against 36.0 after winter. From summer to winter 1.1 people a world died of hunger instead of 3.0, and 1.5 of cold instead of 3.1. In winter 63% of food choices came to nothing instead of 71%, and villagers were less hungry (32 against 34) and spent a little less of their time on food (49% against 51%). That less time outside is why fewer die of cold is likely but wasn't tested apart. The Long Winter begins in autumn with villagers who have learned nothing yet, which may be why it gains nothing.
+
+**On the 20 worlds of the comparison** (section 18, against the same engine with it off) the year gains +1.7 (better in 14 worlds, worse in 5), a normal month comes out at −0.1 and The Long Dry's weather at −0.9 (better in 6, worse in 10). The 96 worlds are the better guide: there are more of them, and nothing was chosen on either set.
+
+**What it costs.** With both berries in plenty, 5.8% of choices on days 21 to 30 are for the harmful one instead of 3.7%. On 36 development worlds it was 4.8% instead of 4.0% on days 11 to 20. Why wasn't looked into. In The Long Dry's weather the old value table does better than the network on the 20 worlds (36.7 alive against 34.6, better in 13, worse in 7); with engine 33 it was 36.4 against 35.5.
+
+**With only the harmful berry left** they now find out faster that the other is gone: 70% of choices are for one of its bare bushes in the first 5 days, 31% in days 6 to 10 and 24% in days 11 to 15, instead of 79%, 60% and 50%. It saves nobody there (48.7 alive against 48.9), because the harmful berry is plentiful.
+
+**Two tests changed because the rule did.** A neighbour that sees a search end with food now learns about searching as well as about the berry. The test that counts failed trips asks for a fifth as many as those that end with food instead of two fifths, because fewer fail.
+
 ## 2026-12-24 · Which bush to walk to (brief revision 33, engine version 33)
 
 The user chose this from the open ideas. A villager always walked to the nearest bush it remembered, and to one it had seen empty again after exactly a day. Both were fixed rules that no exception covered, and nobody could find out that they were wrong: in a drought a good bush last seen empty has food again within a day about one time in four.

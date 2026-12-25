@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FAILED_TRIP_PENALTY, LEARNING_RATE, SEARCH_TICKS, TICKS_PER_DAY } from './constants';
 import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds } from './grid';
-import { beginChoice, chooseAction, choiceReward, hungerCost, networkValues } from './learning';
+import { beginChoice, chooseAction, choiceReward, hungerCost, networkValues, resolveChoice } from './learning';
 import { step } from './step';
 import type { BerryColour, FoodPatch, Villager, World } from './types';
 import { validActions } from './villager';
@@ -140,6 +140,42 @@ describe('learning', () => {
     // Above 50 hunger the extra hunger costs more than 0.2 a point.
     expect(u.reward).toBeLessThan(0.2 * u.hungerReduced - FAILED_TRIP_PENALTY);
     expect(u.hungerReduced).toBeLessThan(0); // walking made it hungrier
+  });
+
+  it('judges a failed trip by the best it can still do, too', () => {
+    const { world, v } = soloWorld();
+    const bush = firstOf(world, 'amber');
+    for (const p of world.patches) p.active = p === bush;
+    knowOnly(world, v, [bush]); // remembered full, but bare
+    bush.portions = 0;
+    (bush as { capacity: number }).capacity = 0;
+    v.hunger = 50;
+    const values = { amber: 1, violet: 0, explore: -5, granary: 0 };
+    v.learning.values = { low: { ...values }, high: { ...values } };
+    stepUntil(world, () => v.learning.updates.length > 0);
+    // It sees that the bush is bare, so all it can still do is search.
+    const u = v.learning.updates[0]!;
+    expect(u).toMatchObject({ action: 'amber', outcome: 'failed', before: 1, ahead: -5 });
+    expect(u.reward).toBeCloseTo(choiceReward(u.startHunger, u.startHunger - u.hungerReduced, 0, true));
+    expect(u.after).toBeCloseTo(1 + LEARNING_RATE * v.traits.intelligence * (u.reward - 5 - 1));
+  });
+
+  it('comes to value a trip that always fails below what it puts off, unless judged by itself', () => {
+    const settled = (aftermath: boolean) => {
+      const { world, v } = soloWorld('riverbend', 3, { aftermath });
+      const valid = ['amber', 'violet', 'explore'] as const;
+      v.hunger = 40;
+      // Violet berries make it ill: worth −3 to it. Amber bushes are always bare.
+      v.learning.values.low = { amber: 0, violet: -3, explore: -9, granary: 0 };
+      for (let k = 0; k < 60; k++) {
+        beginChoice(v, { ...chooseAction(world, v, valid, [], []), band: 'low', action: 'amber' });
+        resolveChoice(world, v, 'failed', { valid, senses: [], band: 'low' });
+      }
+      return v.learning.values.low;
+    };
+    expect(settled(true).amber).toBeLessThan(settled(true).violet);
+    // By itself a walk for nothing costs a point, however many follow each other.
+    expect(settled(false).amber).toBeCloseTo(-FAILED_TRIP_PENALTY);
   });
 
   it('forgets an unreachable site and records the trip as failed', () => {

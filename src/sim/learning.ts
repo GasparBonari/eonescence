@@ -1,12 +1,18 @@
 /**
- * Individual preference learning: a contextual bandit (tabular Q-learning with
- * a discount of zero). It decides only *what* to forage for. Utility scores
- * decide *when* to look for food, and what it has learned of bushes decides *where* (bushes.ts).
+ * Individual preference learning: Q-learning in which a meal ends the search for
+ * food and a failed trip doesn't. A meal is judged by itself. After a failed
+ * trip the villager is as hungry as before and has to choose again, so that trip
+ * is judged by what still lies ahead too: what the villager itself expects of the
+ * best it can do next. Walks for nothing add up that way, and one empty bush
+ * isn't held against a berry that is easily found elsewhere.
+ *
+ * It decides only *what* to forage for. The plan decides *when* to look for food
+ * (activity.ts), and what it has learned of bushes decides *where* (bushes.ts).
  *
  * Inputs are the villager's hunger band and which berry colours it knows a site
  * for. Which berry is harmful is never an input: it is learned from meals, and,
- * with social learning on, from seeing neighbours fall ill after theirs and from
- * being told by whoever has eaten or seen more of it.
+ * with social learning on, from seeing neighbours fall ill after theirs or find
+ * a bush empty, and from being told by whoever has eaten or seen more of it.
  */
 import {
   FACT_MEMORY,
@@ -32,7 +38,7 @@ import {
 import { cellAt, cellDistance } from './grid';
 import { contributions, createNetwork, forward, train } from './network';
 import { deriveRng, nextFloat, nextInt } from './rng';
-import { known, mealTicks, noteFoodOutcome, sicknessCost, starvingToll } from './activity';
+import { forWatchers, known, mealTicks, noteFoodOutcome, sicknessCost, starvingToll } from './activity';
 import { FORAGE_ACTIONS, Region, SENSES } from './types';
 import type {
   BerryColour,
@@ -45,6 +51,8 @@ import type {
   LearningUpdate,
   PortionChoice,
   RegionId,
+  SeenTrip,
+  StillLooking,
   ValueParts,
   ValueTable,
   Villager,
@@ -63,6 +71,7 @@ export function createLearning(seed: string, id: number): Learning {
     values: zeroTable(),
     tries: zeroTable(),
     seen: zeroTable(),
+    seenFailed: { amber: 0, violet: 0, explore: 0 },
     pending: null,
     lastDecision: null,
     updates: [],
@@ -220,12 +229,25 @@ export function weighPortion(world: World, v: Villager, food: BerryColour): Port
   return choice;
 }
 
+/** What this learner expects of the best a villager still looking for food can do. */
+function bestAhead(world: World, learning: Learning, { valid, senses, band }: StillLooking): number {
+  const values = world.learner === 'network' ? networkValues(learning, senses) : learning.values[band];
+  return Math.max(...valid.map((a) => values[a]));
+}
+
 /**
  * Applies the reward for the pending choice once, measured from the villager's
  * needs since the decision, and updates that one value:
- * `Q += LEARNING_RATE × (reward − Q)`.
+ * `Q += LEARNING_RATE × (reward − Q)`. After a failed trip `next` says where it
+ * is left, and what it expects from there counts as well (ahead):
+ * `Q += LEARNING_RATE × (reward + ahead − Q)`.
  */
-export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome): LearningUpdate | null {
+export function resolveChoice(
+  world: World,
+  v: Villager,
+  outcome: ChoiceOutcome,
+  next: StillLooking | null = null,
+): LearningUpdate | null {
   const learning = v.learning;
   const pending = learning.pending;
   if (!pending) return null;
@@ -252,22 +274,28 @@ export function resolveChoice(world: World, v: Villager, outcome: ChoiceOutcome)
   const food = pending.food;
   if (outcome !== 'failed' && food !== null && food !== 'drop' && food !== 'grain')
     witnessMeal(world, v, food, seen, pending.decision.senses);
+  if (!world.aftermath) next = null;
+  // So is a trip that comes to nothing, and what a search turns up. Nobody watches the granary.
+  const found = action === 'explore' && outcome === 'ate' && food !== null;
+  if (world.aftermath && action !== 'granary' && (next || found))
+    witnessTrip(world, v, action, seen, pending.decision.senses, next);
 
   // With nothing else known, searching was the only option: there was no choice to learn from.
   if (pending.decision.valid.length === 1) return null;
+  const ahead = next && bestAhead(world, learning, next);
   const { before, after } = learn(
     world,
     learning,
     pending.decision.senses,
     band,
     action,
-    reward,
+    reward + (ahead ?? 0),
     LEARNING_RATE,
     v.traits.intelligence,
   );
   learning.tries[band][action] += 1;
 
-  const update: LearningUpdate = { ...seen, source: 'own', neighbourId: null, action, before, after };
+  const update: LearningUpdate = { ...seen, source: 'own', neighbourId: null, action, ahead, before, after };
   pushUpdate(learning, update);
   return update;
 }
@@ -339,11 +367,57 @@ function witnessMeal(
       w.traits.intelligence,
     );
     learning.seen[band][food] += 1;
-    learning.lastSeen = { ...seen, source: 'neighbour', neighbourId: eater.id, action: food, before, after };
+    learning.lastSeen = {
+      ...seen,
+      source: 'neighbour',
+      neighbourId: eater.id,
+      action: food,
+      ahead: null,
+      before,
+      after,
+    };
     if (seen.sickness <= 0) continue;
     w.events.push({ tick: world.tick, kind: 'sawIll', neighbourId: eater.id, food, region });
     if (w.events.length > RECENT_EVENTS) w.events.shift();
   }
+}
+
+/**
+ * A neighbour's trip to a bush or its search for food came to nothing, or its
+ * search turned something up: whoever sees it learns what such a choice brings,
+ * as from a meal. Seeing only the trips to a bush that end with food would make
+ * a berry look easier to get than it is, and seeing none of the searches fail
+ * would make searching look better than walking to a bush (docs/DECISIONS.md).
+ * What still lies ahead each judges by its own values: nobody can see what the
+ * neighbour expects.
+ */
+function witnessTrip(
+  world: World,
+  v: Villager,
+  action: SeenTrip,
+  seen: SeenMeal,
+  senses: readonly number[],
+  next: StillLooking | null,
+): void {
+  if (!world.socialLearning || world.policy !== 'learning') return;
+  forWatchers(world, v, (w) => {
+    const { learning } = w;
+    const ahead = next && bestAhead(world, learning, next);
+    const { before, after } = learn(
+      world,
+      learning,
+      senses,
+      seen.band,
+      action,
+      seen.reward + (ahead ?? 0),
+      SOCIAL_LEARNING_RATE,
+      w.traits.intelligence,
+    );
+    if (next) {
+      learning.seenFailed[action] += 1;
+      learning.lastSeen = { ...seen, source: 'neighbour', neighbourId: v.id, action, ahead, before, after };
+    } else learning.seen[seen.band][action] += 1;
+  });
 }
 
 /**

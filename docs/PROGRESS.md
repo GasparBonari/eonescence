@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-25 · Session 47: what a failed trip costs ✅
+
+**Done** (details in DECISIONS.md; brief revision 34, engine version 34).
+
+- A food trip that ends with nothing is judged by what still lies ahead too: the best the villager expects of what it can do next, by its own network. Before, every choice was judged by itself, and a walk for nothing looked cheap however many followed each other.
+- Villagers learn from the failed trips to bushes they see neighbours make, and from how neighbours' searches end. Before, they only saw meals, so what they learned from each other made every berry look easier to get than it is.
+- The first idea, counting what lies ahead, made things worse alone. Seeing neighbours fail is what makes it work.
+- The panel shows both parts of a failed trip's result, says when a lesson came from a neighbour's failed trip or search, and counts those. How it learns explains it and shows the measured result and its price. Section 18 of `npm run compare` is new.
+
+**Verified**
+
+- `npm run check`: 264 unit tests (6 more).
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build. One of the villagers they use was chosen anew, because the village lives another life now. After the last change to How it learns, 22 of 23: the shared Long Dry run was won, and the test took for granted that it is lost. In 240 headless plays of its world with one early food drop, 8 were won. The test now expects whatever the run's own result was; it passed twice, and once on a world that was won (the changed test only, not all 23 again).
+- With the new rule switched off the engine gives exactly the numbers of engine 33.
+- Against engine 33 on 96 worlds each: **41.1 alive after a year instead of 37.6** (+3.5 ± 0.5, better in 73 worlds, worse in 17). The gain starts in summer and grows: fewer trips fail, and fewer die of hunger and cold. No clear difference elsewhere: 45.8 after a month instead of 45.5, 35.9 in The Long Dry's weather instead of 35.2. The sensible plan wins The Long Dry in 88 worlds instead of 84 and The Long Winter in 73 instead of 71.
+- With only the harmful berry left, 24% of choices on days 11 to 15 are for a bush that stays bare, instead of 50%.
+- All five reports made again (20 worlds each). The sensible plan wins The Long Dry 16 of 20 (13 before) and The Long Winter 14 of 20 (as before); doing nothing wins 2 and none.
+- Looked at in the built app (software 3D, seed riverbend): five of the eight villagers looked at showed a neighbour's failed trip as their last lesson, with both parts of its result, for example "Saw Nico go for amber berries and find none (−1 for a wasted trip) (hunger +9, reward −6.7, and +0.0 for the best it could still do)". No errors in the console.
+- The comparison was run twice and gave the same report both times.
+
+**Known issues / notes**
+
+- With both berries in plenty, villagers choose the harmful one a little more often: 5.8% of choices on days 21 to 30 instead of 3.7%.
+- On the 20 worlds of the comparison The Long Dry's weather came out worse than with the rule off (−0.9), and the old value table does better there than the network (36.7 against 34.6).
+- In The Long Dry's weather curious villagers survive more often (+11.7 points, better in 18 of 20 worlds). New with this engine, and not checked on other worlds.
+- `npm run bench` is still to do. Drawing hasn't changed.
+- Saves from engine 33 don't open; the app says so and starts a new village.
+
+**Next:** a villager's diary, or a decision on step 3 of ROLES_DESIGN (names for what villagers spend their time on). Also open: why the harmful berry is chosen a little more often, and whether the network should still be preferred to the table in a drought.
+
 ## 2026-12-24 · Session 46: which bush to walk to ✅
 
 **Done** (details in DECISIONS.md; brief revision 33, engine version 33).

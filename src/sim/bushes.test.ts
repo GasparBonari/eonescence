@@ -165,7 +165,7 @@ describe('learning which bush to walk to', () => {
     // Villagers also learn from trips to a bush a search turned up, which they didn't choose among others.
     expect(ended.ate + ended.failed).toBeGreaterThan(own * 0.9);
     expect(ended.ate + ended.failed).toBeLessThanOrEqual(own);
-    expect(ended.failed).toBeGreaterThan(ended.ate * 0.4);
+    expect(ended.failed).toBeGreaterThan(ended.ate * 0.2);
   });
 
   it('can see that a bush of the good berry is bare in the test that leaves only the harmful one', () => {

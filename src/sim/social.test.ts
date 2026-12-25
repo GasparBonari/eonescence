@@ -69,7 +69,75 @@ function meal(
   return resolveChoice(world, eater, 'ate');
 }
 
+/** The villager chooses `action` and finds nothing. All it could do then is search. */
+function failedTrip(world: World, v: Villager, action: ForageAction) {
+  v.hunger = 40;
+  beginChoice(v, {
+    tick: world.tick,
+    band: 'low',
+    hunger: 40,
+    valid: ['amber', 'violet', 'explore'],
+    expected: [],
+    values: { amber: 0, violet: 0, explore: 0, granary: 0 },
+    senses: [],
+    parts: null,
+    action,
+    random: false,
+  });
+  v.hunger = 42;
+  return resolveChoice(world, v, 'failed', { valid: ['explore'], senses: [], band: 'low' })!;
+}
+
 describe('social learning', () => {
+  it('learns from a neighbour’s failed trip in sight, by its own idea of what lies ahead', () => {
+    const { world, eater, near, far, hardy } = scene();
+    eater.learning.values.low.explore = -8;
+    near.learning.values.low.explore = -2;
+    const own = failedTrip(world, eater, hardy);
+    expect(own).toMatchObject({ outcome: 'failed', ahead: -8 });
+    expect(own.reward).toBeCloseTo(choiceReward(40, 42, 0, true));
+    // Not by what the neighbour expects, which nobody can see.
+    expect(near.learning.values.low[hardy]).toBeCloseTo(
+      SOCIAL_LEARNING_RATE * near.traits.intelligence * (own.reward - 2),
+    );
+    expect(near.learning.lastSeen).toMatchObject({ neighbourId: eater.id, outcome: 'failed', ahead: -2 });
+    // It saw a trip fail, not a meal.
+    expect(near.learning.seenFailed[hardy]).toBe(1);
+    expect(near.learning.seen.low[hardy]).toBe(0);
+    expect(far.learning.values.low[hardy]).toBe(0);
+    expect(far.learning.seenFailed[hardy]).toBe(0);
+  });
+
+  it('learns what searching brings from neighbours’ searches in sight, those that fail and those that turn up food', () => {
+    const { world, eater, near, far, hardy } = scene();
+    failedTrip(world, eater, 'explore');
+    expect(near.learning.values.low.explore).toBeLessThan(0);
+    expect(near.learning.seenFailed.explore).toBe(1);
+    const before = near.learning.values.low.explore;
+    const own = meal(world, eater, hardy, { action: 'explore', sickness: 0 })!;
+    expect(near.learning.values.low.explore).toBeCloseTo(
+      before + SOCIAL_LEARNING_RATE * near.traits.intelligence * (own.reward - before),
+    );
+    expect(near.learning.seen.low.explore).toBe(1);
+    // The berries it saw eaten teach it about the berry too, as before.
+    expect(near.learning.seen.low[hardy]).toBe(1);
+    expect(far.learning.values.low.explore).toBe(0);
+  });
+
+  it('nobody watches who finds the granary empty', () => {
+    const { world, eater, near } = scene();
+    expect(failedTrip(world, eater, 'granary').ahead).toBe(0);
+    expect(near.learning.values.low).toEqual({ amber: 0, violet: 0, explore: 0, granary: 0 });
+    expect(near.learning.seenFailed).toEqual({ amber: 0, violet: 0, explore: 0 });
+  });
+
+  it('nobody learns from a neighbour’s failed trip with that switched off for a comparison', () => {
+    const { world, eater, near, hardy } = scene({ aftermath: false });
+    expect(failedTrip(world, eater, hardy).ahead).toBeNull();
+    expect(near.learning.seenFailed[hardy]).toBe(0);
+    expect(near.learning.values.low[hardy]).toBe(0);
+  });
+
   it('moves a nearby, awake villager’s value for that berry at half the rate, once per meal', () => {
     const { world, eater, near, far, hardy } = scene();
     const own = meal(world, eater, hardy, { portions: 3 });
@@ -131,7 +199,7 @@ describe('social learning', () => {
     const { world, eater, near, hardy } = scene();
     meal(world, eater, hardy, { action: 'explore' });
     expect(near.learning.seen.low[hardy]).toBe(1);
-    expect(near.learning.seen.low.explore).toBe(0);
+    expect(near.learning.seen.low.explore).toBe(1);
     // A forced search isn't learned from by the eater, but neighbours still saw it fall ill.
     const forced = meal(world, eater, hardy, { action: 'explore', valid: ['explore'] });
     expect(forced).toBeNull();

@@ -361,10 +361,12 @@ export interface Villager {
   rng: RngState;
 }
 
-// ── Learning (contextual bandit: tabular Q-learning with discount 0) ─────────
+// ── Learning (a value for each food choice; one that fails leads on to the next) ─
 
 /** What a villager can choose to do when it looks for food. */
 export type ForageAction = BerryColour | 'explore' | 'granary';
+/** Those neighbours can see the end of: nobody watches who goes to the granary. */
+export type SeenTrip = Exclude<ForageAction, 'granary'>;
 export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore', 'granary'];
 /** The learning state: below or at/above HIGH_HUNGER. */
 export type HungerBand = 'low' | 'high';
@@ -438,10 +440,17 @@ export interface PendingChoice {
   startIllness: number;
 }
 
+/** Where a failed trip leaves a villager: still looking for food, with these options, sensing this. */
+export interface StillLooking {
+  valid: readonly ForageAction[];
+  senses: readonly number[];
+  band: HungerBand;
+}
+
 /** One learning update, kept so the inspector can show the old and new value. */
 export interface LearningUpdate {
   tick: number;
-  /** 'own': the villager's own meal. 'neighbour': it saw a neighbour's meal (social learning). */
+  /** 'own': the villager's own trip. 'neighbour': it saw a neighbour's meal, or its failed trip (social learning). */
   source: 'own' | 'neighbour';
   /** The neighbour seen, for 'neighbour' updates. */
   neighbourId: number | null;
@@ -455,7 +464,10 @@ export interface LearningUpdate {
   /** Points of illness from the food itself. */
   sickness: number;
   portions: number;
+  /** What it measured from its needs, in reward points. */
   reward: number;
+  /** After a failed trip: what the learner expects of the best the villager could still do, looking on. Null after any other. The value moved toward reward + ahead. */
+  ahead: number | null;
   before: number;
   after: number;
 }
@@ -464,13 +476,15 @@ export interface Learning {
   values: ValueTable;
   /** How many updates each value has had from the villager's own meals. */
   tries: ValueTable;
-  /** How many updates each value has had from seeing neighbours' meals. */
+  /** How many updates each value has had from seeing neighbours' meals, and for explore their searches that turned up food. */
   seen: ValueTable;
+  /** How many times it has learned from seeing a neighbour's trip to a bush of each berry, or its search, come to nothing. */
+  seenFailed: Record<SeenTrip, number>;
   pending: PendingChoice | null;
   lastDecision: ForageDecision | null;
-  /** Updates from the villager's own meals, most recent last. */
+  /** Updates from the villager's own trips, most recent last. */
   updates: LearningUpdate[];
-  /** The latest update from seeing a neighbour's meal (kept apart: they are frequent). */
+  /** The latest update from seeing a neighbour's meal or failed trip (kept apart: they are frequent). */
   lastSeen: LearningUpdate | null;
   /** Foraging choices made so far. */
   decisions: number;
@@ -932,6 +946,8 @@ export interface World {
   readonly weighing: boolean;
   /** Villagers learn which bushes are likely to have food (bushes.ts). False only in headless comparisons. */
   readonly judging: boolean;
+  /** Villagers judge a failed trip by what still lies ahead too, and learn from those they see neighbours make. Always true in the app; false only for headless comparisons. */
+  readonly aftermath: boolean;
   /** Villagers pick herbs and treat the sick. Always true in the app; false only for headless comparisons. */
   readonly healing: boolean;
   /** Villagers bury the dead. Always true in the app; false only for headless comparisons. */

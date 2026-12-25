@@ -145,6 +145,7 @@ export interface VillagerDetail {
     tries: ValueTable;
     /** Updates per value from seeing neighbours' meals. */
     seen: ValueTable;
+    seenFailed: Learning['seenFailed'];
     /** What neighbours told it of each berry. */
     heard: Learning['heard'];
     lastDecision: ForageDecision | null;

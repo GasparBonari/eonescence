@@ -8,10 +8,12 @@ import {
   bushText,
   choiceText,
   dayOf,
+  failuresSeen,
   lessons,
   partsText,
   portionText,
   preferenceSummary,
+  searchRecord,
   signed,
   timesTold,
   updateText,
@@ -27,6 +29,8 @@ const MIN_SCALE = 2;
  * expects right now, what the best value is made of, its last food choice and
  * its latest lesson from a neighbour. Everything is read from the simulation.
  */
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 export function LearnedPreferences({
   name,
   detail,
@@ -38,7 +42,20 @@ export function LearnedPreferences({
 }) {
   const headingId = useId();
   const learning = detail.learning;
-  const { now, tries, seen, heard, lastDecision, pending, updates, lastSeen, lastBush, lastPortion, eaten } = learning;
+  const {
+    now,
+    tries,
+    seen,
+    seenFailed,
+    heard,
+    lastDecision,
+    pending,
+    updates,
+    lastSeen,
+    lastBush,
+    lastPortion,
+    eaten,
+  } = learning;
   const options: ForageAction[] = [...detail.known, 'explore'];
 
   const scale = Math.max(
@@ -47,7 +64,9 @@ export function LearnedPreferences({
   );
   const sum = (t: typeof tries, a: ForageAction) => t.low[a] + t.high[a];
   const ownTrips = FORAGE_ACTIONS.reduce((n, a) => n + sum(tries, a), 0);
-  const mealsSeen = FORAGE_ACTIONS.reduce((n, a) => n + sum(seen, a), 0);
+  const mealsSeen = sum(seen, 'amber') + sum(seen, 'violet');
+  const failedSeen = seenFailed.amber + seenFailed.violet;
+  const searchesSeen = sum(seen, 'explore') + seenFailed.explore;
   const timesHeard = FORAGE_ACTIONS.reduce((n, a) => n + timesTold(heard, a), 0);
   const tried = options.filter((a) => lessons(learning, a) > 0);
   const best = tried.length ? tried.reduce((a, b) => (now.values[b] > now.values[a] ? b : a)) : null;
@@ -75,25 +94,24 @@ export function LearnedPreferences({
           const own = sum(tries, a);
           const watched = sum(seen, a);
           const told = timesTold(heard, a);
-          const taught = own + watched + told > 0;
+          const failed = failuresSeen(seenFailed, a);
+          const taught = lessons(learning, a) > 0;
           const v = now.values[a];
           const width = taught ? (Math.min(Math.abs(v), scale) / scale) * 50 : 0;
           const available = options.includes(a);
           const note =
             a === 'explore'
-              ? own > 0
-                ? `Tried ${own} ${own === 1 ? 'time' : 'times'}`
-                : 'Not tried yet'
+              ? searchRecord(own, watched, failed)
               : a === 'granary'
                 ? `${own > 0 ? `Ate there ${own} ${own === 1 ? 'time' : 'times'}` : 'Not tried yet'}${available ? '' : ` · open at hunger ${GRANARY_OPEN_HUNGER}+ when it has grain`}`
-                : `${berryRecord(eaten[a], watched, told)}${available ? '' : ' · no bush to try now'}`;
+                : `${berryRecord(eaten[a], watched, told, failed)}${available ? '' : ' · no bush to try now'}`;
           return (
             <li
               key={a}
               className={available ? 'pref' : 'pref unavailable'}
               title={
                 taught
-                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'explore' || a === 'granary' ? '' : `, ${watched} neighbours' meals seen and being told ${told} times`}`
+                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'granary' ? '' : a === 'explore' ? ` and ${watched + failed} neighbours' searches seen` : `, ${watched} neighbours' meals and ${failed} of their failed trips seen, and being told ${told} times`}`
                   : 'Not tried yet: counts as 0'
               }
             >
@@ -123,9 +141,9 @@ export function LearnedPreferences({
       <p className="fine-print">
         Bars show what {name}&apos;s network expects each choice to bring right now, from what it senses: hunger,
         health, energy, the food sites and granary it knows and whether the land is dry. Right is better, left is worse.
-        Learned from {ownTrips} of its own {ownTrips === 1 ? 'trip' : 'trips'} and {mealsSeen} neighbours&apos;{' '}
-        {mealsSeen === 1 ? 'meal' : 'meals'} seen, and told about berries {timesHeard}{' '}
-        {timesHeard === 1 ? 'time' : 'times'}.
+        Learned from {count(ownTrips, 'trip')} of its own, from {count(mealsSeen, 'meal')},{' '}
+        {count(failedSeen, 'failed trip')} and {count(searchesSeen, 'search', 'searches')} it saw neighbours make, and
+        told about berries {count(timesHeard, 'time')}.
       </p>
 
       {lastDecision && choice ? (
@@ -171,7 +189,7 @@ export function LearnedPreferences({
           <p>{fromNeighbour.detail}</p>
           <p>
             <strong className="card-change">{fromNeighbour.headline}</strong>{' '}
-            <span className="muted">(counts half as much as its own meals)</span>
+            <span className="muted">(counts half as much as its own trips)</span>
           </p>
         </div>
       )}
