@@ -75,9 +75,20 @@ import {
   weighPortion,
 } from './learning';
 import { fireNeedsLighting, lightCampfire } from './fire';
-import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
+import {
+  cellAt,
+  cellDistance,
+  cellI,
+  cellIndex,
+  cellJ,
+  cellsApart,
+  cellX,
+  cellZ,
+  inBounds,
+  isWalkableType,
+} from './grid';
 import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
-import { bushOptions, expectsBerries, isBush, learnFromTrip, type BushOption } from './bushes';
+import { bushOptions, expectsBerries, expectsToEat, isBush, learnFromTrip, type BushOption } from './bushes';
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
@@ -217,7 +228,7 @@ export function remember(
     existing.portionsSeen = seen.portionsSeen;
     existing.tickSeen = seen.tickSeen;
     if (scouted) existing.scouted = true;
-    else delete existing.scouted;
+    else if (existing.scouted) delete existing.scouted;
     return false;
   }
   if (v.memory.length >= MEMORY_SIZE) {
@@ -243,29 +254,48 @@ export function remember(
  */
 export function tellNeighbours(world: World, v: Villager): void {
   if (isAsleep(v)) return;
-  const here = currentCell(v);
   const reach = SOCIAL_NOTICE_RADIUS * v.traits.sociability;
+  // This runs for every pair of neighbours many times a day, and takes most of the time in a crowd.
+  // So what it could tell is worked out once, and each neighbour's memory is gone through once.
+  const sites = v.memory.filter((m) => world.patches[m.patchId]?.active);
+  const news: News = {
+    sites,
+    siteAt: [],
+    withFood: sites.filter((m) => m.portionsSeen > 0).length,
+    grain: sites.findIndex((m) => m.portionsSeen > 0 && world.patches[m.patchId]?.kind === 'granary'),
+    theirs: [],
+    fresher: false,
+    changed: false,
+    isNew: false,
+  };
+  sites.forEach((m, i) => (news.siteAt[m.patchId] = i));
   for (const n of world.villagers) {
-    // Most are far away: a quick look first.
-    if (Math.abs(n.x - v.x) > reach + 1 || Math.abs(n.z - v.z) > reach + 1) continue;
-    if (n.id === v.id || !n.alive || isAsleep(n) || cellDistance(currentCell(n), here) > reach) continue;
-    if (!v.memory.some((m) => isNews(n, m))) continue;
-    const lost = !knowsFood(world, n);
+    if (n.id === v.id || !inEarshot(v, n, reach)) continue;
+    compare(news, n);
+    // Whether the neighbour knows of food is only asked where the answer matters.
+    const lost = (news.changed || news.isNew) && !knowsFood(world, n);
+    if (!news.changed && !lost) {
+      // At most a fresher look at what the neighbour knows already.
+      if (news.fresher)
+        for (let i = 0; i < sites.length; i++) {
+          const theirs = news.theirs[i];
+          if (theirs && theirs.tickSeen < sites[i]!.tickSeen) refresh(theirs, sites[i]!);
+        }
+      continue;
+    }
     let told: { patch: FoodPatch; empty: boolean } | null = null;
     let helped = false;
     let scouted = false;
     let places = 0;
-    for (const m of v.memory) {
-      const patch = world.patches[m.patchId];
-      if (!patch?.active) continue;
-      const theirs = n.memory.find((x) => x.patchId === m.patchId);
+    for (let i = 0; i < sites.length; i++) {
+      const m = sites[i]!;
+      const patch = world.patches[m.patchId]!;
+      const theirs = news.theirs[i];
       if (theirs) {
         if (theirs.tickSeen >= m.tickSeen) continue;
         const empty = theirs.portionsSeen > 0 && m.portionsSeen <= 0;
         const full = theirs.portionsSeen <= 0 && m.portionsSeen > 0;
-        theirs.portionsSeen = m.portionsSeen;
-        theirs.tickSeen = m.tickSeen;
-        delete theirs.scouted;
+        refresh(theirs, m);
         if (!empty && !full) continue;
         if (full && m.scouted) places += 1;
         // It was on its way there for nothing.
@@ -276,6 +306,8 @@ export function tellNeighbours(world: World, v: Villager): void {
         told ??= { patch, empty };
       } else if (m.portionsSeen > 0 && (lost || patch.kind === 'granary')) {
         remember(world, n, patch, m);
+        // It may have forgotten another site to make room.
+        compare(news, n);
         if (lost) scouted ||= m.scouted === true;
         if (m.scouted) places += 1;
         told ??= { patch, empty: false };
@@ -303,10 +335,59 @@ export function tellNeighbours(world: World, v: Villager): void {
   }
 }
 
-/** Fresher than what they remember of that food site, or a site with food they don't know. */
-function isNews(n: Villager, m: Memory): boolean {
-  for (const x of n.memory) if (x.patchId === m.patchId) return x.tickSeen < m.tickSeen;
-  return m.portionsSeen > 0;
+/** What a villager could tell about the food sites it knows, and how that compares with what one neighbour knows. */
+interface News {
+  sites: readonly Memory[];
+  /** Where each site stands in `sites`, by its patch id. */
+  siteAt: number[];
+  /** How many of the sites have food. */
+  withFood: number;
+  /** Where the granary stands in `sites`, if it has grain; -1 if not. */
+  grain: number;
+  /** What the neighbour remembers of each of the sites, if it knows it. */
+  theirs: (Memory | undefined)[];
+  /** One of the sites was seen later than the neighbour last knew. */
+  fresher: boolean;
+  /** One of them has food again since then, or none any more. Grain in the granary counts even if it never knew. */
+  changed: boolean;
+  /** One of them has food, and the neighbour doesn't know it. */
+  isNew: boolean;
+}
+
+/** Compares what a villager could tell with what `n` remembers. */
+function compare(news: News, n: Villager): void {
+  const { sites, siteAt, theirs } = news;
+  let knowsWithFood = 0;
+  news.fresher = false;
+  news.changed = false;
+  for (let i = 0; i < sites.length; i++) theirs[i] = undefined;
+  for (const x of n.memory) {
+    const i = siteAt[x.patchId];
+    if (i === undefined) continue;
+    const m = sites[i]!;
+    theirs[i] = x;
+    if (m.portionsSeen > 0) knowsWithFood += 1;
+    if (x.tickSeen >= m.tickSeen) continue;
+    news.fresher = true;
+    if (x.portionsSeen > 0 !== m.portionsSeen > 0) news.changed = true;
+  }
+  news.isNew = knowsWithFood < news.withFood;
+  if (news.grain >= 0 && !theirs[news.grain]) news.changed = true;
+}
+
+/** Whether `n` is awake and at most `reach` cells from `v`. */
+export function inEarshot(v: Villager, n: Villager, reach: number): boolean {
+  // Most are far away: a quick look first.
+  if (Math.abs(n.x - v.x) > reach + 1 || Math.abs(n.z - v.z) > reach + 1) return false;
+  return n.alive && !isAsleep(n) && cellsApart(v, n) <= reach;
+}
+
+/** It remembers a site as someone else last saw it. */
+function refresh(memory: Memory, seen: Memory): void {
+  memory.portionsSeen = seen.portionsSeen;
+  memory.tickSeen = seen.tickSeen;
+  // Only if it's there: taking away what isn't there is slow too.
+  if (memory.scouted) delete memory.scouted;
 }
 
 /**
@@ -553,7 +634,10 @@ export function knowsGranaryFood(world: World, v: Villager): boolean {
 
 /** It knows food worth walking to: a berry site, a drop, or grain in the granary. */
 export function knowsFood(world: World, v: Villager): boolean {
-  return expectedColours(world, v).length > 0 || knowsDrop(world, v) || knowsGranaryFood(world, v);
+  return v.memory.some((m) => {
+    const patch = world.patches[m.patchId];
+    return world.judging && isBush(patch) ? expectsToEat(world, v, m, patch) : worthVisiting(world, m);
+  });
 }
 
 export function validActions(world: World, v: Villager): ForageAction[] {
@@ -822,10 +906,13 @@ function workTicks(v: Villager, skill: Skill, ticks: number): number {
 /** One of the `count` spots nearest `here`, chosen with the villager's stream so workers spread out, and a route to it. */
 function routeToNearby(world: World, v: Villager, spots: readonly number[], count: number) {
   const here = currentCell(v);
-  const nearest = [...spots].sort((a, b) => cellDistance(a, here) - cellDistance(b, here) || a - b).slice(0, count);
+  const nearest = spots
+    .map((spot) => ({ spot, distance: cellDistance(spot, here) }))
+    .sort((a, b) => a.distance - b.distance || a.spot - b.spot)
+    .slice(0, count);
   const first = nextInt(v.rng, nearest.length);
   for (let k = 0; k < nearest.length; k++) {
-    const spot = nearest[(first + k) % nearest.length] as number;
+    const { spot } = nearest[(first + k) % nearest.length]!;
     const path = findPath(world.terrain.cells, here, spot);
     if (path) return { spot, path };
   }

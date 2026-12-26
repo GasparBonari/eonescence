@@ -89,18 +89,40 @@ export function bushOptions(world: World, v: Villager, colour: BerryColour): Bus
   const options: BushOption[] = [];
   for (const memory of v.memory) {
     const patch = world.patches[memory.patchId];
-    if (patch?.kind !== colour) continue;
-    const since = world.tick - memory.tickSeen;
-    if (memory.portionsSeen <= 0 && since < DECISION_INTERVAL_TICKS) continue;
+    if (patch?.kind !== colour || seesEmpty(world, memory)) continue;
     const distance = cellDistance(patch.cell, here);
-    const walk = distance / WALK_PER_TICK;
-    const chance = bushChance(v.mind.beliefs.bushes[colour], memory.portionsSeen, since + walk);
-    options.push({ memory, distance, chance, wait: walk + (1 - chance) * again });
+    const chance = chanceThere(world, v, colour, memory, distance);
+    options.push({ memory, distance, chance, wait: distance / WALK_PER_TICK + (1 - chance) * again });
   }
   return options.sort((x, y) => x.wait - y.wait || x.memory.patchId - y.memory.patchId);
 }
 
 /** It thinks it more likely than not that it can eat at one of the bushes of this colour it remembers. */
 export function expectsBerries(world: World, v: Villager, colour: BerryColour): boolean {
-  return bushOptions(world, v, colour).some((o) => o.chance >= 0.5);
+  return v.memory.some((memory) => {
+    const patch = world.patches[memory.patchId];
+    return isBush(patch) && patch.kind === colour && expectsToEat(world, v, memory, patch);
+  });
+}
+
+/** The same of one bush it remembers. */
+export function expectsToEat(
+  world: World,
+  v: Villager,
+  memory: Memory,
+  patch: FoodPatch & { kind: BerryColour },
+): boolean {
+  if (seesEmpty(world, memory)) return false;
+  return chanceThere(world, v, patch.kind, memory, cellDistance(patch.cell, cellAt(v.x, v.z))) >= 0.5;
+}
+
+/** It sees right now that the bush is empty. */
+function seesEmpty(world: World, memory: Memory): boolean {
+  return memory.portionsSeen <= 0 && world.tick - memory.tickSeen < DECISION_INTERVAL_TICKS;
+}
+
+/** The chance it expects of eating at a bush it remembers, by the time it has walked there. */
+function chanceThere(world: World, v: Villager, colour: BerryColour, memory: Memory, distance: number): number {
+  const age = world.tick - memory.tickSeen + distance / WALK_PER_TICK;
+  return bushChance(v.mind.beliefs.bushes[colour], memory.portionsSeen, age);
 }

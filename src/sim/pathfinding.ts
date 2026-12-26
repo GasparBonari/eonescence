@@ -16,6 +16,12 @@ const NEIGHBOURS: readonly (readonly [number, number, number])[] = [
   [-1, -1, DIAGONAL],
 ];
 
+// Working space for findPath, used again for every route: making it anew each time cost more than the search.
+const g = new Float64Array(GRID_SIZE * GRID_SIZE);
+const parent = new Int32Array(GRID_SIZE * GRID_SIZE);
+const closed = new Uint8Array(GRID_SIZE * GRID_SIZE);
+let heap: MinHeap | null = null;
+
 /**
  * A* over the cell grid with 8 directions and no corner cutting.
  * Returns the cells after `from` up to and including `to`, [] if already there,
@@ -25,11 +31,11 @@ export function findPath(cells: Uint8Array, from: number, to: number): number[] 
   if (from === to) return [];
   if (!isWalkableType(cells[to] ?? Cell.Water)) return null;
 
-  const size = GRID_SIZE * GRID_SIZE;
-  const g = new Float64Array(size).fill(Infinity);
-  const parent = new Int32Array(size).fill(-1);
-  const closed = new Uint8Array(size);
-  const heap = new MinHeap();
+  g.fill(Infinity);
+  parent.fill(-1);
+  closed.fill(0);
+  heap ??= new MinHeap();
+  heap.clear();
   const ti = cellI(to);
   const tj = cellJ(to);
   const heuristic = (c: number): number => {
@@ -48,13 +54,15 @@ export function findPath(cells: Uint8Array, from: number, to: number): number[] 
     closed[current] = 1;
     const ci = cellI(current);
     const cj = cellJ(current);
-    for (const [di, dj, length] of NEIGHBOURS) {
+    for (let k = 0; k < NEIGHBOURS.length; k++) {
+      const [di, dj, length] = NEIGHBOURS[k]!;
       const ni = ci + di;
       const nj = cj + dj;
       if (!inBounds(ni, nj)) continue;
       const next = cellIndex(ni, nj);
+      if (closed[next]) continue;
       const type = cells[next] ?? Cell.Water;
-      if (closed[next] || !isWalkableType(type)) continue;
+      if (!isWalkableType(type)) continue;
       // No squeezing diagonally between two blocked cells.
       if (di !== 0 && dj !== 0) {
         if (!isWalkableType(cells[cellIndex(ci + di, cj)] ?? 0) || !isWalkableType(cells[cellIndex(ci, cj + dj)] ?? 0))
@@ -77,70 +85,63 @@ export function findPath(cells: Uint8Array, from: number, to: number): number[] 
 
 /** Binary min-heap keyed by priority, ties broken by insertion order. */
 class MinHeap {
+  size = 0;
   private items: number[] = [];
   private priorities: number[] = [];
   private order: number[] = [];
   private counter = 0;
 
-  get size(): number {
-    return this.items.length;
+  clear(): void {
+    this.size = 0;
+    this.counter = 0;
   }
 
   push(item: number, priority: number): void {
-    this.items.push(item);
-    this.priorities.push(priority);
-    this.order.push(this.counter++);
-    this.up(this.items.length - 1);
+    const { items, priorities, order } = this;
+    const added = this.counter++;
+    // Move the ones it goes before down a step, then put it in the gap. It came last, so it goes after its equals.
+    let i = this.size++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (priorities[p]! <= priority) break;
+      items[i] = items[p]!;
+      priorities[i] = priorities[p]!;
+      order[i] = order[p]!;
+      i = p;
+    }
+    items[i] = item;
+    priorities[i] = priority;
+    order[i] = added;
   }
 
   pop(): number {
-    const top = this.items[0] ?? -1;
-    const last = this.items.length - 1;
-    this.swap(0, last);
-    this.items.pop();
-    this.priorities.pop();
-    this.order.pop();
-    this.down(0);
+    const { items, priorities, order } = this;
+    const top = items[0]!;
+    const n = --this.size;
+    // The last one takes the empty place at the top, and sinks to where it belongs.
+    const item = items[n]!;
+    const priority = priorities[n]!;
+    const added = order[n]!;
+    let i = 0;
+    for (;;) {
+      let child = 2 * i + 1;
+      if (child >= n) break;
+      if (child + 1 < n && this.before(child + 1, priorities[child]!, order[child]!)) child += 1;
+      if (!this.before(child, priority, added)) break;
+      items[i] = items[child]!;
+      priorities[i] = priorities[child]!;
+      order[i] = order[child]!;
+      i = child;
+    }
+    items[i] = item;
+    priorities[i] = priority;
+    order[i] = added;
     return top;
   }
 
-  private less(a: number, b: number): boolean {
-    const pa = this.priorities[a] ?? 0;
-    const pb = this.priorities[b] ?? 0;
-    return pa < pb || (pa === pb && (this.order[a] ?? 0) < (this.order[b] ?? 0));
-  }
-
-  private swap(a: number, b: number): void {
-    for (const list of [this.items, this.priorities, this.order]) {
-      const t = list[a] ?? 0;
-      list[a] = list[b] ?? 0;
-      list[b] = t;
-    }
-  }
-
-  private up(index: number): void {
-    let i = index;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (!this.less(i, p)) break;
-      this.swap(i, p);
-      i = p;
-    }
-  }
-
-  private down(index: number): void {
-    let i = index;
-    const n = this.items.length;
-    for (;;) {
-      const l = 2 * i + 1;
-      const r = l + 1;
-      let smallest = i;
-      if (l < n && this.less(l, smallest)) smallest = l;
-      if (r < n && this.less(r, smallest)) smallest = r;
-      if (smallest === i) break;
-      this.swap(i, smallest);
-      i = smallest;
-    }
+  private before(a: number, priority: number, added: number): boolean {
+    const p = this.priorities[a]!;
+    return p < priority || (p === priority && this.order[a]! < added);
   }
 }
 

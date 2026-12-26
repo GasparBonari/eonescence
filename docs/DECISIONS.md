@@ -2,6 +2,41 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-26 · A faster engine with the same worlds (engine version stays 35)
+
+Tasks 1.1 and 1.2 of the plan.
+
+| Decision                                                                                                                                                        | Reason                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Villagers tell each other as much as before.** The plan was to have them tell less.                                                                           | More than half of the time went into comparing what two people know. Most of that was the same work done again: each neighbour's memory gone through four times, and lists of facts made anew for every pair. Without that it is about twice as fast, no rule changes, old saves open and no report has to be made again. |
+| **"Only faster" is proven by comparing whole worlds**: 30 of them, up to three years long, in both challenges, with crowds and with 12 of the headless options. | It found a mistake that the number of survivors didn't show: for a while, some villagers got no credit for helping.                                                                                                                                                                                                       |
+| **The benchmark opens crowds as saved villages.**                                                                                                               | The app lets a village have 55 people at most. This way the real app draws 400, without a hidden switch in it.                                                                                                                                                                                                            |
+| **The engine alone is timed five times, and the middle run counts.**                                                                                            | The laptop slows down by a third when it gets warm.                                                                                                                                                                                                                                                                       |
+
+Ticks a second, old and new engine in turns on the same warm laptop, two rounds:
+
+| People | Before         | After          | Times as fast |
+| ------ | -------------- | -------------- | ------------- |
+| 50     | 3,466 to 4,281 | 5,266 to 5,388 | 1.2 to 1.6    |
+| 100    | 935 to 1,163   | 1,825 to 1,867 | 1.6 to 2.0    |
+| 200    | 302 to 308     | 638 to 646     | 2.1           |
+| 400    | 85 to 86       | 173 to 176     | 2.0           |
+
+## 2026-12-26 · The village lives on: births, newcomers and a longer plan (brief revision 38, engine version stays 35)
+
+The user proposed growing the project into a world that runs for generations. The review is in [EXPANSION_REVIEW.md](EXPANSION_REVIEW.md) and the plan in [ROADMAP.md](ROADMAP.md#the-plan-a-village-that-lives-on). Nothing is built yet; these are the choices it starts from.
+
+| Decision                                                                                                                                             | Reason                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Births come back**, in phase 2 of the plan. They had been set aside.                                                                               | The user's choice. Without them a village only shrinks: 17 to 30 of 50 people were left after ten years in six worlds.                                                                           |
+| **A life lasts about 10 years**: grown up at 2, old from 8.                                                                                          | The user's choice; 8 was proposed. It is 30 minutes at 4×, and about 22 generations in 100 years.                                                                                                |
+| **Children are born knowing nothing** and learn by living with their parents. The brief said they start from their parents' learned habits.          | The user's choice. It keeps what is inherited apart from what is learned, and fits the main goal: whatever a villager can find out for itself, it finds out.                                     |
+| **Newcomers arrive too**, from phase 1, knowing nothing about the valley.                                                                            | The user wants new villagers so that the world can grow. In a trial they held villages at about 38 people instead of 24 after ten years. They can't make a village grow: the map feeds about 45. |
+| **New villages come third**, close to the first one, and what happens between villages gets a phase of its own. The plan first had both in phase 10. | The user's favourite part. It is also the quickest way to grow: 80 people in two villages of 40 would have about 68 left after a year, against 30 in one (eight worlds).                         |
+| **Nobody is made to move.** Leaving is one more choice, each adult makes it for itself, and the app has no tool to send people away.                 | The user's wish, and the main goal: villagers do what they have learned is worth it.                                                                                                             |
+| **Every part of the wider map gets its own bushes.**                                                                                                 | Food is what limits a village. With 80 people, 30 are left after a year, 30 without any cold, and 80 with bushes that never run empty.                                                           |
+| **Disputes and alliances between villages, but no armies.**                                                                                          | They can come from what people notice about who took and who gave. War would be a large script with little to learn.                                                                             |
+
 ## 2026-12-26 · A name for what a villager mostly does (brief revision 37, engine version stays 35)
 
 The user asked whether villagers still have roles, now that they learn what they are good at. They don't: since revision 30 anyone may do any job. The user chose to have the panel name what each one turned out to do, which is step 3 of [the design](ROLES_DESIGN.md).

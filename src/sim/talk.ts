@@ -15,15 +15,42 @@
  */
 import { LISTEN_TO_EXPERIENCE, SOCIAL_NOTICE_RADIUS, TALK_INTERVAL_TICKS, TOLD_WEIGHT } from './constants';
 import { record } from './diary';
-import { cellDistance } from './grid';
 import { hearOfBerry, knowsBerryBetter } from './learning';
 import { HERBS, TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
-import { currentCell, isAsleep, sense } from './villager';
+import { inEarshot, isAsleep, sense } from './villager';
 
 const BERRIES = ['amber', 'violet'] as const;
 
-/** What a villager believes about a topic: always the same facts in the same order. */
-export function factsOn(b: Beliefs, topic: Topic): Fact[] {
+/** A villager's facts on a topic, and the places in that list of those it may still be told about. */
+interface TopicFacts {
+  facts: readonly Fact[];
+  open: number[];
+}
+
+/** The lists already made, so that they are made once per villager. Not part of the world: they can always be made again. */
+const factLists = new WeakMap<Beliefs, Record<Topic, TopicFacts>>();
+
+function factsOf(b: Beliefs): Record<Topic, TopicFacts> {
+  const made = factLists.get(b);
+  if (made) return made;
+  const lists = {} as Record<Topic, TopicFacts>;
+  for (const topic of TOPICS) {
+    const facts = listFacts(b, topic);
+    lists[topic] = { facts, open: facts.map((_, i) => i) };
+  }
+  factLists.set(b, lists);
+  return lists;
+}
+
+/**
+ * What a villager believes about a topic: always the same facts in the same order. Facts are changed in place and
+ * never replaced, so a list stays right.
+ */
+export function factsOn(b: Beliefs, topic: Topic): readonly Fact[] {
+  return factsOf(b)[topic].facts;
+}
+
+function listFacts(b: Beliefs, topic: Topic): Fact[] {
   const spells = (kind: 'cold' | 'storm') => [
     ...Object.values(b.harm[kind]),
     b.withFire[kind],
@@ -63,14 +90,20 @@ function believes(theirs: Fact, mine: Fact): boolean {
   return theirs.count === 0 || (!!theirs.told && experience(mine) >= LISTEN_TO_EXPERIENCE * theirs.told.seen);
 }
 
-/** Whether `n` would learn something from `v` about this. */
-function hasNews(world: World, v: Villager, n: Villager, topic: Topic): boolean {
-  if (topic === 'berries') {
-    if (!world.socialLearning || world.policy !== 'learning') return false;
-    if (BERRIES.some((food) => knowsBerryBetter(v, n, food))) return true;
+/**
+ * Whether what someone knows on a topic would be news to a neighbour with these facts. `knows` says which of its own
+ * facts it knows anything about. What the neighbour has lived through or seen itself, hearsay never changes again:
+ * such a fact is taken off the list, and not looked at the next time.
+ */
+function hasNews({ facts, open }: TopicFacts, mine: readonly Fact[], knows: readonly boolean[]): boolean {
+  for (let k = 0; k < open.length; k++) {
+    const i = open[k]!;
+    if (!knows[i]) continue;
+    const f = facts[i]!;
+    if (f.count > 0 && !f.told) open.splice(k--, 1);
+    else if (believes(f, mine[i]!)) return true;
   }
-  const mine = factsOn(v.mind.beliefs, topic);
-  return factsOn(n.mind.beliefs, topic).some((f, i) => believes(f, mine[i]!));
+  return false;
 }
 
 function tell(world: World, v: Villager, n: Villager, topic: Topic): void {
@@ -111,16 +144,25 @@ export function legacyOf(world: World, id: number): { people: number; topics: To
 /** Twice a day, tells everyone awake in earshot who would listen about the topic that is news to the most of them. */
 export function talk(world: World, v: Villager): void {
   if (!world.talk || (world.tick + v.id) % TALK_INTERVAL_TICKS !== 0 || isAsleep(v)) return;
-  const here = currentCell(v);
   const reach = SOCIAL_NOTICE_RADIUS * v.traits.sociability;
-  const near = world.villagers.filter(
-    (n) => n.id !== v.id && n.alive && !isAsleep(n) && cellDistance(currentCell(n), here) <= reach,
+  const near = world.villagers.filter((n) => n.id !== v.id && inEarshot(v, n, reach));
+  const mine = factsOf(v.mind.beliefs);
+  const berries = world.socialLearning && world.policy === 'learning';
+  const topics = TOPICS.map((topic) => {
+    const { facts } = mine[topic];
+    return { topic, facts, knows: facts.map((f) => f.count > 0), listeners: [] as Villager[] };
+  }).filter(({ topic, knows }) =>
+    // What a berry is worth it may know from meals alone. Of anything else, it can only tell what it knows something about.
+    topic === 'berries' ? berries : knows.includes(true),
   );
-  let topic: Topic | null = null;
-  let listeners: Villager[] = [];
-  for (const t of TOPICS) {
-    const eager = near.filter((n) => hasNews(world, v, n, t));
-    if (eager.length > listeners.length) [topic, listeners] = [t, eager];
+  for (const n of near) {
+    const theirs = factsOf(n.mind.beliefs);
+    for (const { topic, facts, knows, listeners } of topics) {
+      const better = topic === 'berries' && (knowsBerryBetter(v, n, 'amber') || knowsBerryBetter(v, n, 'violet'));
+      if (better || hasNews(theirs[topic], facts, knows)) listeners.push(n);
+    }
   }
-  if (topic) for (const n of listeners) tell(world, v, n, topic);
+  let best: { topic: Topic; listeners: Villager[] } | null = null;
+  for (const t of topics) if (t.listeners.length > (best?.listeners.length ?? 0)) best = t;
+  if (best) for (const n of best.listeners) tell(world, v, n, best.topic);
 }

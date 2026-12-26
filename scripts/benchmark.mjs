@@ -1,22 +1,28 @@
 /**
  * Performance benchmark (docs/BRIEF.md, milestone 4). Serves the production
  * build, opens it in Chrome at 1920×1080 with the GPU enabled, and measures 60
- * seconds after a 10-second warm-up for: the village at 1×, at 4×, and the
- * side-by-side experiment. Writes docs/reports/performance.md.
+ * seconds after a 10-second warm-up for: the village at 1×, at 4×, the
+ * side-by-side experiment, and crowds of 100, 200 and 400 at 1×. Also times the
+ * engine alone, for how long skipping ahead takes. Writes
+ * docs/reports/performance.md.
  *
  *   npm run bench               # builds first, headless Chrome with the GPU
  *   npm run bench -- --headed   # a visible window instead
  *   npm run bench -- --quick    # 3 s warm-up, 10 s windows: checks the script, not the numbers
  *
  * Frame times come from requestAnimationFrame in the page. Simulation speed is
- * the change in the world's tick over the measured wall-clock time.
+ * the change in the world's tick over the measured wall-clock time. The app lets
+ * a village have 55 people at most, so a crowd is built with the engine
+ * (scripts/crowds.ts) and put in the browser as a saved village.
  */
-/* global requestAnimationFrame, document -- used inside page.evaluate, which runs in the browser */
+/* global requestAnimationFrame, document, indexedDB -- used inside page.evaluate, which runs in the browser */
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'vite';
 
 const args = process.argv.slice(2);
 const headed = args.includes('--headed');
@@ -27,6 +33,16 @@ const PORT = 4175;
 const URL = `http://localhost:${PORT}/?seed=riverbend`;
 const VIEWPORT = { width: 1920, height: 1080 };
 const TICKS_PER_SECOND = 10;
+const CROWDS = [100, 200, 400];
+const TICKS_PER_YEAR = 7200;
+/** The engine alone: how many days it runs with each number of people, and how often. The middle result counts. */
+const ENGINE_RUNS = [
+  { people: 50, days: 120 },
+  { people: 100, days: 40 },
+  { people: 200, days: 20 },
+  { people: 400, days: 8 },
+];
+const ENGINE_ROUNDS = quick ? 1 : 5;
 /** Other programs using more of the GPU than this (percent) make the numbers too low. */
 const BUSY_GPU = 10;
 const OUT = resolve('docs/reports/performance.md');
@@ -132,6 +148,57 @@ async function measure(page, readTicks) {
   };
 }
 
+/** The engine as the app ships it: bundled and minified. Run unbundled it is slower. */
+async function bundledEngine() {
+  const outDir = resolve('node_modules/.cache/bench');
+  await build({
+    configFile: false,
+    logLevel: 'error',
+    build: {
+      ssr: resolve('scripts/crowds.ts'),
+      outDir,
+      emptyOutDir: true,
+      minify: true,
+      rollupOptions: { output: { entryFileNames: 'crowds.mjs' } },
+    },
+  });
+  return import(pathToFileURL(resolve(outDir, 'crowds.mjs')).href);
+}
+
+/** Opens a page whose saved village is this world. */
+async function openSaved(browser, world, engineVersion) {
+  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  // A file of the same site, so that the save is in place before the app starts.
+  await page.goto(new globalThis.URL('/favicon.svg', URL).href);
+  const json = JSON.stringify(world, (_, value) => (value instanceof Uint8Array ? { bytes: [...value] } : value));
+  await page.evaluate(
+    ({ json, engineVersion }) =>
+      new Promise((done, failed) => {
+        const world = JSON.parse(json, (_, value) => (value?.bytes ? Uint8Array.from(value.bytes) : value));
+        const request = indexedDB.open('eonescence', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('saves');
+        request.onerror = () => failed(request.error);
+        request.onsuccess = () => {
+          const tx = request.result.transaction('saves', 'readwrite');
+          tx.objectStore('saves').put({ engineVersion, savedAt: 0, world }, 'autosave');
+          tx.onerror = () => failed(tx.error);
+          tx.oncomplete = () => {
+            request.result.close();
+            done();
+          };
+        };
+      }),
+    { json, engineVersion },
+  );
+  await page.goto(URL);
+  await page.getByTestId('population').waitFor();
+  const people = Number(await alive(page));
+  if (people !== world.villagers.length)
+    throw new Error(`The crowd of ${world.villagers.length} didn't load: ${people} people are there.`);
+  return page;
+}
+
 async function openVillage(browser, speed) {
   const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
   await page.goto(URL);
@@ -153,10 +220,22 @@ const server = spawn(
   },
 );
 const results = [];
+const engine = [];
 let gpu = 'unknown';
 let browserVersion;
 let othersGpu;
 try {
+  const crowds = await bundledEngine();
+  crowds.engineSpeed('riverbend', 50, 60); // Warms the engine up.
+  const speeds = new Map(ENGINE_RUNS.map(({ people }) => [people, []]));
+  for (let round = 0; round < ENGINE_ROUNDS; round++)
+    for (const { people, days } of ENGINE_RUNS) speeds.get(people).push(crowds.engineSpeed('riverbend', people, days));
+  for (const [people, all] of speeds) {
+    const ticksPerSecond = all.sort((a, b) => a - b)[Math.floor(all.length / 2)];
+    engine.push({ people, ticksPerSecond });
+    console.log(`Engine alone, ${people} people: ${all.map((x) => x.toFixed(0)).join(', ')} ticks/s`);
+  }
+
   await waitForServer();
   othersGpu = await gpuUsedByOthers();
   if (othersGpu > BUSY_GPU)
@@ -206,6 +285,19 @@ try {
     });
     await page.close();
   }
+
+  for (const people of CROWDS) {
+    const page = await openSaved(browser, crowds.crowd('riverbend', people), crowds.ENGINE_VERSION);
+    console.log(`Crowd of ${people} at 1×…`);
+    const r = await measure(page, mainTicks(page));
+    results.push({
+      scenario: `Crowd of ${people}, 1×`,
+      target: TICKS_PER_SECOND,
+      ...r,
+      note: `${await alive(page)} alive at the end`,
+    });
+    await page.context().close();
+  }
   await browser.close();
   // Again: a hidden tab costs nothing until someone brings it back.
   if (othersGpu !== null) othersGpu = Math.max(othersGpu, (await gpuUsedByOthers()) ?? 0);
@@ -250,6 +342,17 @@ const lines = [
   ),
   '',
   '"Stable 30 FPS" means a median of at least 30 FPS with 95% of frames within 33.3 ms. The display refresh rate caps the frame rate (60 Hz here).',
+  '',
+  '## The engine alone',
+  '',
+  `How fast the simulation runs without a browser, bundled as in the app. This is what sets how long skipping ahead would take. The crowds never run out of berries, so nobody starves while they are measured. The middle of ${ENGINE_ROUNDS} runs.`,
+  '',
+  '| People | Ticks/s | One year | 100 years |',
+  '|---|---|---|---|',
+  ...engine.map(
+    ({ people, ticksPerSecond }) =>
+      `| ${people} | ${Math.round(ticksPerSecond).toLocaleString('en')} | ${fmt(TICKS_PER_YEAR / ticksPerSecond)} s | ${fmt((TICKS_PER_YEAR * 100) / ticksPerSecond / 60, 0)} min |`,
+  ),
   '',
   '## Untested',
   '',

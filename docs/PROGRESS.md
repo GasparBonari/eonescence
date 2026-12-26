@@ -2,6 +2,67 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-26 · Session 53: a faster engine, and a baseline for big villages
+
+Tasks 1.1 and 1.2 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; engine version stays 35).
+
+**Done**
+
+- `npm run bench` also measures crowds of 100, 200 and 400 people in the app, and the engine on its own.
+- The engine is about twice as fast with 200 and 400 people. Villagers tell each other exactly the same as before.
+
+**Measured** ([performance report](reports/performance.md), GPU used by other programs: 0%)
+
+- Median 60 FPS in all six scenes, mean 58 to 60. A crowd of 400 draws as smoothly as 50 people.
+- The engine alone: 5,735 ticks a second with 50 people, 1,925 with 100, 615 with 200 and 191 with 400. A hundred years take 2 minutes with 50 people and 63 with 400.
+
+**Verified**
+
+- 30 worlds are identical to the engine before it, the whole state compared every ten days: sandbox up to three years, both challenges, a crowd of 200, a hungry crowd of 120, and 12 headless options. So the other reports weren't made again.
+- `npm run check`: 288 unit tests, two of them new. `npm run test:e2e`: 23 of 23.
+
+**Known issues / notes**
+
+- The target of 900 ticks a second with 200 people was missed: 615, and 711 in the best run. More would take villagers who tell each other less, which changes the rules. Look again if several villages turn out too slow.
+- The laptop's speed changes by a third with its temperature. Compare engines in turns, not with numbers from another day.
+- Drawing isn't what limits a big village. Task 1.5 is only about the moment somebody arrives.
+
+**Next:** task 1.3, the living and the dead apart.
+
+## 2026-12-26 · Session 52: a plan for generations, history and evolution
+
+Analysis and planning only. No application code changed.
+
+**Done**
+
+- Went through the whole project against the expansion proposal: what exists, what is in the way, and what each idea would take ([EXPANSION_REVIEW.md](EXPANSION_REVIEW.md)).
+- The roadmap starts with a plan in 13 phases, with tasks and what "done" means for each. The user agreed to the order, to births coming back, to a life of about 10 years and to children who are born knowing nothing.
+- At the user's request the plan also covers new villagers: newcomers, newborns, and new villages close to the first. New villages moved from phase 10 to phase 3, trade and disputes between them became phase 6, and there is a target for how many people each phase should reach.
+- The brief is at revision 38 for it, and DECISIONS.md has the reasons. The engine stays at version 35.
+
+**Measured** (throwaway scripts on engine 35, bundled as in production, on the target laptop; not kept in the repository)
+
+- Speed: 4,300 ticks a second with 50 people, 470 with 200 and 120 with 400. More than half of the time at 200 goes into villagers telling each other things.
+- Ten years in six worlds: 17 to 30 of 50 people left.
+- A year in three worlds each: villages that start with 80 people have 15 to 36 left, those that start with 50 have 40 to 47. The map feeds about 45.
+- Newcomers, six worlds over ten years: 24 people left on average if nobody arrives, 37 with five arriving every spring, 39 if they come only while 45 or fewer live there. No village ended a year with more than 49.
+- What limits a village: eight worlds that start with 80 people have 30 left after a year, 30 without any cold, and 80 with bushes that never run empty.
+- Small groups on a map of their own, eight worlds per size: 95% of 8 people are alive after a year, 91% of 20, 85% of 40 and 80% of 50.
+- A map four times as big, in a scratch copy of the engine: it ran unchanged at about today's speed, but with the same 14 bushes only 18 to 23 of 50 were alive after 90 days, instead of 41 to 49 (three worlds).
+- With all 56 graves full, the 8 who died in 60 days were never buried (one world).
+
+**Verified**
+
+- `git status` shows only documents. Tests and reports were not run, as no code changed.
+
+**Known issues / notes**
+
+- The full graveyard can't happen today, as a village has at most 55 people. It has to be solved before anyone is born.
+- With newcomers, people died about twice as often as without (10 to 12% a year instead of 5%). One village lost 33 of 48 in a single year. Food looks like the reason, from the test above; it wasn't tried with newcomers.
+- The hardest part of new villages will be leaving by themselves (task 3.5): villagers plan one day ahead, and moving pays off after weeks.
+
+**Next:** phase 1, starting with the baseline (task 1.1).
+
 ## 2026-12-26 · Session 51: a name for what a villager mostly does ✅
 
 **Done** (details in DECISIONS.md; brief revision 37, still engine version 35).

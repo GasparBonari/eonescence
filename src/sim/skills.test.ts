@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { freeGrain, isDecisionPoint, planFor } from './activity';
-import { HARVEST_BASKET, PLAN_HORIZON_TICKS, SKILL_BONUS, SKILL_RATE, TICKS_PER_DAY, WORK_LOG_DAYS } from './constants';
+import {
+  HARVEST_BASKET,
+  MEMORY_SIZE,
+  PLAN_HORIZON_TICKS,
+  SKILL_BONUS,
+  SKILL_RATE,
+  TICKS_PER_DAY,
+  WORK_LOG_DAYS,
+} from './constants';
 import { cellX, cellZ } from './grid';
 import { JOB_WORK, ROLE_WORK, abilityFor, canDo, mainWork, practise, roleFor } from './skills';
 import { step } from './step';
@@ -181,6 +189,17 @@ describe('news of food', () => {
     tellNeighbours(world, teller);
     expect(other.memory).toEqual([saw(2, 6, 90)]);
     expect(teller.mind.helped).toBe(1);
+  });
+
+  it('names a bush again when the neighbour forgot it to remember another one', () => {
+    const { world, teller, other } = meeting();
+    // As many bushes as anyone can remember, all seen empty just now. Bush 5 was seen first, so it is forgotten first.
+    other.memory = [saw(5, 0, 96), ...[0, 1, 2, 3, 4, 6, 7].map((id) => saw(id, 0, 97))];
+    teller.memory = [saw(9, 6, 98), saw(5, 6, 98)];
+    tellNeighbours(world, teller);
+    expect(other.memory).toHaveLength(MEMORY_SIZE);
+    expect(other.memory.slice(-2)).toEqual([saw(9, 6, 98), saw(5, 6, 98)]);
+    expect(teller.mind).toMatchObject({ newsTold: 1, helped: 1 });
   });
 
   it('does not reach someone asleep', () => {

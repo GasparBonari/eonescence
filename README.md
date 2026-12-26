@@ -59,7 +59,8 @@ The simulation is deterministic: the same seed and the same commands give the sa
 - [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md): visual references, colours, and what the references must not imply
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised and the rules it follows
 - [docs/DECISIONS.md](docs/DECISIONS.md): changes to the brief and tuning values, with reasons
-- [docs/ROADMAP.md](docs/ROADMAP.md): what is built and what is still to do
+- [docs/ROADMAP.md](docs/ROADMAP.md): the plan, what is built and what is still to do
+- [docs/EXPANSION_REVIEW.md](docs/EXPANSION_REVIEW.md): what the expansion would take, idea by idea, with measurements
 - [docs/PROGRESS.md](docs/PROGRESS.md): session log of what was done and verified
 - [docs/reports/learning-comparison.md](docs/reports/learning-comparison.md): measured learning vs random choice (generated)
 - [docs/reports/long-dry-balance.md](docs/reports/long-dry-balance.md): The Long Dry win rates by strategy, every seed listed (generated)

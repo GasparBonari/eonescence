@@ -1,8 +1,303 @@
 # Roadmap
 
-What is built and what is left. For the reasons behind each feature see [BRIEF.md](BRIEF.md); for the session-by-session log see [PROGRESS.md](PROGRESS.md); for measured results see [reports/](reports/).
+What is built and what is left. For the reasons behind each feature see [BRIEF.md](BRIEF.md); for the session-by-session log see [PROGRESS.md](PROGRESS.md); for measured results see [reports/](reports/). What comes next is in [the plan](#the-plan-a-village-that-lives-on); what exists today starts at [Milestones](#milestones-the-mvp).
 
 ✅ done · 🟡 partly done · ⬜ not started · ⏸ waiting on a decision
+
+## The plan: a village that lives on
+
+> **Direction agreed 2026-12-26** ([decisions](#decisions)). **Phase 1 has started:** what is done has a ✅, and a 🟡 where the target was missed. The reasons, measurements and every idea one by one are in [EXPANSION_REVIEW.md](EXPANSION_REVIEW.md).
+
+**Direction.** You leave a village running and come back to a different one: people have grown up, grown old and died, they know things nobody knew before, and you can find out how it happened. Villagers still find out for themselves whatever they can.
+
+**Rules for every phase**
+
+- One phase at a time, and within it one task at a time. Each task leaves a working app.
+- Success is written down before the run, and judged on worlds that weren't used for tuning. Failures are reported.
+- Whatever is new to villagers starts unknown to them. What can't be learned (being born, ageing) is a rule of the body, with its reason in DECISIONS.md.
+- After a rule change: `compare`, `balance`, `balance:winter`, `elders` and `burials` again, and a new engine version.
+- No server, no accounts, no paid services, no new libraries unless a task proves it needs one.
+
+### The phases
+
+Sizes compare with work already done: **S** like the name for what a villager mostly does (revision 37), **M** like lighting the campfire (36), **L** like open work and talents (30 to 32), **XL** more than that.
+
+| #   | Phase              | What you will notice                                                                      | Needs | Size |
+| --- | ------------------ | ----------------------------------------------------------------------------------------- | ----- | ---- |
+| 1   | Room to grow       | Newcomers walk in. Skip a year or ten, and read what happened. Old villages keep opening. | –     | L    |
+| 2   | Generations        | Friends, couples, babies, children, old people, family trees                              | 1     | XL   |
+| 3   | New villages       | A second village close by, then more. Zoom out and see them all.                          | 1, 2  | XL   |
+| 4   | Chronicles         | The world's history, graphs, biographies                                                  | 1, 2  | L    |
+| 5   | Food that can grow | Woods that thin out, new fields, fishing. Bigger villages.                                | 3     | L    |
+| 6   | Between villages   | Visits, trade, roads, bridges, help and disputes                                          | 3, 5  | XL   |
+| 7   | Evolution, checked | Traits changing over generations, and whether that is more than chance                    | 2, 3  | L    |
+| 8   | A living picture   | Lit windows, smoke, paths, birds, sound, map layers                                       | –     | M    |
+| 9   | Timelines and lab  | Go back, change one thing, compare                                                        | 1, 4  | L    |
+| 10  | Discoveries        | Things nobody knew, found out, passed on and sometimes lost                               | 2, 5  | L    |
+| 11  | Wildlife           | Deer, wolves, hunting                                                                     | 5     | L    |
+| 12  | Society            | People others follow, customs, beliefs about you                                          | 2, 6  | L    |
+| 13  | Sharing            | Worlds and life stories to send to friends                                                | 4     | S    |
+
+Phase 8 changes only the drawing, so its tasks can fill gaps between any others. Phases 11 to 13 are a direction, not a commitment: look again after phase 7.
+
+**What differs from the order you suggested**
+
+- **Inheritance comes with births.** A child needs traits from somewhere. Only the evidence for evolution waits.
+- **The chronicle's log starts in phase 1**, its pages in phase 4. What isn't recorded from the start can't be told later.
+- **New villages move up to third.** They are your favourite, and new land brings new bushes, which is the quickest way for the world to grow ([figures](#new-villagers-and-new-villages)). Trade, roads and disputes follow once there is something to trade.
+- **Food that can grow comes next**, so that each village can grow past about 45 people.
+- **Timelines move forward.** Because the engine is deterministic, they cost much less than politics.
+
+### What to build first
+
+**Phases 1 and 2 as one release, "Generations"**, with chimney smoke and lit windows from phase 8. It answers the wish behind the proposal most directly: names you know get children, those children bear their name, and you can jump ten years ahead to see who is left. Nearly everything after it depends on it, new villages first: they are the second release.
+
+### New villagers and new villages
+
+The world grows because people join it. They come in two ways, and spread in a third:
+
+- **Newcomers (phase 1).** A few strangers walk in from outside, about once a year while homes stand empty, or when you invite them. They have their own traits and looks, and know nothing about this valley. They are the first to come, as they need no births.
+- **Newborns (phase 2).** Babies born to couples, carried at first, then children who walk with their parents and take over the homes one day.
+- **New villages (phase 3).** Villagers may leave and start again close by, and newcomers may settle on empty land. Nobody is sent: each decides for itself, and staying is always an option. In the end you can zoom out and see a world of villages, and how many of their people descend from the first 50.
+
+How big the world gets. These are targets, to be checked at the end of each phase:
+
+| After phase | People              | Villages | Homes and land                                            |
+| ----------- | ------------------- | -------- | --------------------------------------------------------- |
+| Today       | 50, fewer each year | 1        | 13 tents and 10 cottages on a map of 48 × 48              |
+| 1           | about 40, holding   | 1        | The same                                                  |
+| 2           | 30 to 70            | 1        | The same, with empty homes taken over                     |
+| 3           | 100 to 150          | 2 to 4   | A map of 96 × 96, with bushes of its own in every part    |
+| 5           | 200 to 300          | 2 to 4   | 20 cottages or more in a village, and fields people clear |
+
+**Newcomers alone keep a village going, but don't make it grow.** I tried it on today's engine: six worlds, ten years, five people arriving every spring.
+
+| Ten years later, from 50 people           | Alive on average | Lowest and highest |
+| ----------------------------------------- | ---------------- | ------------------ |
+| Nobody arrives                            | 24               | 17 to 30           |
+| Five every spring                         | 37               | 12 to 46           |
+| Five in spring, if 45 or fewer live there | 39               | 25 to 47           |
+
+No village ended a year with more than 49 people. Of the newcomers, 8% died in their first year, no more than of those already there. But in the fuller villages people died about twice as often (10 to 12% a year instead of 5%), and one fell from 48 to 15 in a single year.
+
+**Food is what holds a village back.** Cold kills more people than hunger does in these runs, so I checked which of the two matters. Eight worlds that start with 80 people, after one year:
+
+| What I changed              | Alive of 80 |
+| --------------------------- | ----------- |
+| Nothing                     | 30          |
+| No cold                     | 30          |
+| Bushes that never run empty | 80          |
+| Both                        | 80          |
+
+With enough to eat, hardly anyone freezes either, even with fewer beds than people. So there are two ways to grow: new land with its own bushes (phase 3), and food that can be planted (phase 5).
+
+**Spreading out works, and small groups do well.** Each group below had a map of today's size to itself, in the same eight worlds:
+
+| People at the start | Alive after a year | After two years |
+| ------------------- | ------------------ | --------------- |
+| 8                   | 95%                | 88%             |
+| 12                  | 95%                | 86%             |
+| 20                  | 91%                | 84%             |
+| 30                  | 88%                | 73%             |
+| 40                  | 85%                | 74%             |
+| 50                  | 80%                | 65%             |
+
+So 80 people in two villages of 40 would have about 68 left after a year, against 30 when they all live in one.
+
+**The engine can carry it.**
+
+- On a map four times as big it ran unchanged, at about today's speed. But with today's 14 bushes spread over all that land, only 18 to 23 of 50 people were alive after 90 days in three worlds, instead of 41 to 49. That is why every part needs its own bushes.
+- Four villages of 50 should cost about four times one village, or 11 minutes for 100 years (an estimate). One crowd of 200 takes 26, as people tell news to everyone near them.
+
+### Phase 1 · Room to grow
+
+- ✅ **1.1 A baseline.** `npm run bench` with the GPU free, and with 100, 200 and 400 people too.
+  _Result:_ 60 FPS (median) in every scene, with 400 people as well. The [performance report](reports/performance.md) has the numbers every later phase is held against.
+- 🟡 **1.2 A faster engine.** The plan was to have villagers tell each other less. That wasn't needed: they tell each other the same as before, and the engine does it with less work.
+  _Result:_ about twice as fast with 200 and 400 people, 1.2 to 1.6 times with 50, and 30 worlds of all kinds are identical to the last detail. Old saves still open. **The target of 900 ticks a second with 200 people was missed:** it runs at 615, and 711 at best. Getting there would take villagers who tell each other less. That can wait: phase 3 spreads people over several villages, and four of 50 should run at about 1,400 (an estimate).
+- **1.3 The living and the dead apart.** The buried become short records. Numbers are never reused.
+  _Done when_ 1,000 dead add under 2 MB to a save and slow a tick by under 5%, and every grave and diary still opens.
+- **1.4 A graveyard that doesn't fill up.** Today the 57th body would lie there for good and make people ill. Old graves make room, and their people stay in the records.
+  _Done when_ nobody goes unburied for lack of a plot in 100 years.
+- **1.5 Newcomers without a hitch.** Villager meshes get room to spare instead of being rebuilt for each arrival, the list of villagers becomes searchable, and there are names for hundreds of people.
+  _Done when_ 20 arrivals in 10 seconds cause no frame over 50 ms on the target laptop.
+- **1.6 Saves that last.** Several named villages, and a step from each engine version to the next.
+  _Done when_ a village saved with version 35 opens in every later version, says that its rules changed, and a test keeps one save per version.
+- **1.7 The chronicle's log.** Founding, first discoveries, buildings, hard winters, illness, deaths and your own actions, plus a line of figures each season.
+  _Done when_ wiping it every day changes nothing in how a village lives, and each kind of entry is checked against the state it came from.
+- **1.8 Skip ahead.** A season, a year or ten years, with progress and cancel, then "What happened" from the log.
+  _Done when_ skipping gives exactly the world that watching would, ten years with 50 people take under 30 seconds, and the page stays responsive.
+- **1.9 Newcomers.** In the sandbox, a group of 3 to 6 walks in from the edge of the map about once a year while homes stand empty, and you can invite one. Each has its own traits, talents and looks, and starts without any knowledge. The challenges stay without them.
+  _Done when_, over 96 fresh worlds, more people are alive after ten years than without newcomers, the report says what their coming costs those already there, and the panel shows who came when and from whom each learned what it knows.
+- **1.10 The century test.** `npm run century`: 100 years on several seeds.
+  _Done when_ it reports people, save size, speed and any broken rule. Until phase 2 only newcomers keep villages alive in it.
+
+### Phase 2 · Generations
+
+- **2.1 Ages and old age.** Children, adults and old people, with a look of their own. A life of about 10 years: grown up at 2, old from 8. The first settlers and the newcomers start at different ages.
+  _Done when_ people die of old age between about 9 and 11, the panel gives everyone's age, and strength follows it.
+- **2.2 Company.** A new need, as warmth once was. Being alone lowers wellbeing, being with people restores it, and each villager learns whose company does it good.
+  _Done when_ villagers who learn whom they like are better off than with those ties shuffled, over 96 worlds.
+- **2.3 Ties.** What another's company, help and news turned out to be worth, for about 16 people each. "Friend", "rival" and "couple" are names for what is there, as "mostly heals the sick" is.
+  _Done when_ no choice reads those names, and every tie in the panel says which experiences it comes from.
+- **2.4 Caring for those who matter.** Today everyone cares equally for everyone. Now it follows the tie.
+  _Done when_ people help friends and family more often than strangers, and survival is reported either way.
+- **2.5 Couples and births.** Two adults who are close, live together and eat well may have a child. Hunger or no room at home means none, which is the natural brake. Close relatives don't become couples, so newcomers count.
+  _Done when_, over 96 fresh worlds and 20 years, at least 8 in 10 villages still live and most have 30 to 70 people.
+- **2.6 Inheritance.** Two values per gene, one from each parent, with rare mutations, for today's traits and hidden talents. Also some genes that do nothing, for phase 7.
+  _Done when_ children resemble their parents by the expected amount in a test, and variety isn't lost over 30 generations beyond what chance explains.
+- **2.7 Newborns.** A baby is carried by a parent or stays at home for its first half year, and somebody has to feed it. It gets a name, and its birth goes into the log.
+  _Done when_ you can see it in its parent's arms, it costs its parents food and time that show in what they do, and a baby that loses both is taken in by someone close to them, or dies.
+- **2.8 Childhood.** From half a year to two, children walk with their parents, are fed by them, and learn by watching and being told. They are born knowing nothing.
+  _Done when_ a child of parents who know the harmful berry avoids it sooner than a child whose parents don't, and an orphan learns later than either.
+- **2.9 Loss.** Whoever restored someone's company is gone, and nobody else does it as well yet.
+  _Done when_ it shows in wellbeing, choices and diary without any rule about grief.
+- **2.10 Family tab.** Parents, partner, children, a tree across generations, and family names.
+  _Done when_ any ancestor opens from the tree, by mouse and keyboard, on desktop and phone.
+- **2.11 The challenges hold.** The Long Dry and The Long Winter are too short for births, but company and ties are in them.
+  _Done when_ both balance reports are made again, and any lost win rate is explained or repaired.
+
+### Phase 3 · New villages
+
+A second village, close to the first one, then more: about 45 cells apart, four days on foot (25 seconds at 1×). Closer than that they would live off the same bushes, as people today walk up to 28 cells for food.
+
+- **3.1 A wider valley.** Map size belongs to the world instead of being fixed. The sandbox gets four times the land, with bushes, woods, herbs and river of its own in every part. Challenges and older villages keep their map.
+  _Done when_ each part feeds a village about as well as today's map does, the median stays at 60 FPS, and both challenges run exactly as before.
+- **3.2 Land that changes.** Changed cells on top of the generated terrain, sent to the page as they change, so that a village can rise where there was grass.
+  _Done when_ a changed cell costs no rebuild of the scene, and saves and replays keep it.
+- **3.3 A village as a thing of its own.** Granary, campfire, homes, plots and graveyard belong to a village with a name, and every villager belongs to one.
+  _Done when_ a world with one village runs exactly as before, tick for tick.
+- **3.4 A village can be founded.** Whoever settles on empty land starts in a tent, as the first 50 did, and builds the rest. Others may join. Newcomers can be the first, as they have no home here yet. Groups are placed by hand only in test runs, never in the app.
+  _Done when_, over 96 fresh worlds, at least 9 in 10 founders are alive after a year in groups of 8 to 20.
+- **3.5 Leaving, if they want to.** Moving away becomes one more thing a villager can choose, weighed about once a season. It compares how life has been here with what it knows of life elsewhere, from its own walks and from what others tell, and with who it would leave behind. Every adult decides for itself, partners and friends too; children go with their parents. Whoever left can come back.
+  _Done when_ more people leave crowded, hungry villages than well-fed ones although no rule says so, and in worlds where the land elsewhere is secretly poor, they stop leaving or come back.
+- **3.6 Villages that end or join.** The last people of a failing village may move in with another, by the same choice. An empty village stays as ruins with its graves.
+  _Done when_ both happen in the century test, and the log tells how it came about.
+- **3.7 The whole world at a glance.** Zoom out until villages become names with their number of people, and click one to go there. The village card and the list of people work per village.
+  _Done when_ any village is two clicks away, on phones too, with 200 people in four villages at 60 FPS (median).
+- **3.8 Where everyone comes from.** For each village: who founded it, and how many descend from the first 50 and how many from newcomers.
+  _Done when_ the figures match the family trees.
+
+**The risk is 3.5.** Villagers plan one day ahead, and moving away pays off after weeks. So this choice has to look further ahead than the others. In some worlds nobody may ever leave, and that is fine. If it happens in none, the report says so, and new villages come only from newcomers (3.4). We don't push anyone to go.
+
+### Phase 4 · Chronicles
+
+- **4.1 History page.** A timeline by year and season, with filters for people, buildings, disasters, knowledge and you.
+  _Done when_ 100 years stay readable (big events first, details on request) and every entry leads to its people and place.
+- **4.2 Named events.** "The Winter of Year 12, when 9 died of cold": from the figures, never from a list of dramatic names.
+  _Done when_ the thresholds are written down and tested.
+- **4.3 Graphs.** People, births, deaths by cause, food, homes and knowledge.
+  _Done when_ every figure matches a count made straight from the world, and 100 years draw without a pause.
+- **4.4 Biographies.** From birth to grave: family, work, what they found out, whom they taught.
+  _Done when_ every sentence can be traced to a record.
+- **4.5 Memories that shaped someone.** Each fact keeps the experience that moved it most, so that "careful since the winter of Year 2" is true.
+  _Done when_ the panel links a fact to that day in the diary, and says nothing where no single experience stands out.
+- **4.6 Family tree of an idea.** Who found it out, who told whom, who goes by it today.
+  _Done when_ the healing herb can be followed from its first finder to everyone who goes by it today, the dead included.
+- **4.7 The end of a village.** When the last one dies: how long it lasted, its people, and what ended it.
+  _Done when_ it appears once, on the last death, and names the causes in the order the records give.
+
+### Phase 5 · Food that can grow
+
+- **5.1 Woods.** Felled trees are gone and grow back slowly.
+  _Done when_ a village that builds a lot has to walk further for wood, and a felled wood is back within some years.
+- **5.2 Planting.** Clearing fields and planting bushes. What it is worth is learned.
+  _Done when_ villages that can plant grow clearly past today's 45 people within 20 years, over 96 worlds.
+- **5.3 Tired soil.** Fields used every year yield less, and rest restores them.
+  _Done when_ some villages wear out their land and others don't, for reasons the chronicle can name.
+- **5.4 Fish.** A stock in the river that can be overfished.
+  _Done when_ fishing feeds people without ending hunger for good, and an overfished river recovers when left alone.
+- **5.5 Illness between people.** Whether keeping apart pays is learned.
+  _Done when_ in worlds where illness spreads, villagers come to keep away from the sick, and in worlds where it secretly doesn't, they stop.
+- **5.6 Room to live.** Plots for 20 cottages or more in a village, and food stores to match.
+  _Done when_ a village of 100 has a bed for everyone, and runs at 60 FPS (median, 1080p) on the target laptop.
+- **5.7 Trodden paths.** Where many walk, walking gets faster, and unused paths grow over.
+  _Done when_ paths form where people go, not where we drew them, and they shorten daily trips.
+
+### Phase 6 · Between villages
+
+- **6.1 Visits and news.** People visit family and friends in other villages, and tell what they know.
+  _Done when_ something found out in one village can be followed to another through the person who carried it.
+- **6.2 Trade.** People carry grain, wood or berries to where they get more for them. What that is worth, they learn.
+  _Done when_ goods go from where there is plenty to where there is little, and stop when both have enough, without a rule for either.
+- **6.3 Roads and bridges.** Well-used paths become roads. Where many people go a long way round the river, a bridge is worth building.
+  _Done when_ roads and bridges stand where people travel, and trips get shorter for it.
+- **6.4 Land a village lives from.** Measured from where its people gather, and shown on the map. It grows and shrinks with the village.
+  _Done when_ it matches a count of real trips, and no choice reads it.
+- **6.5 Help and disputes.** Two villages may want the same bushes. People notice who took and who gave, and act on it: share, avoid, or drive away. "Allies" and "rivals" are names for what happened. No armies.
+  _Done when_ exchanging the villages' histories at random changes how they treat each other.
+- **6.6 Different ways of living.** What each village knows, eats, builds and works at, side by side.
+  _Done when_ the page calls something a custom only if the land doesn't explain it and chance doesn't either.
+
+### Phase 7 · Evolution, checked
+
+- **7.1 Four more genes**: cold resistance, disease resistance, metabolism and longevity, each with a cost as well as a benefit.
+  _Done when_ each one changes a real rule, and a test shows both its benefit and its cost.
+- **7.2 Dashboard.** Each trait over generations beside the genes that do nothing. Hidden talents stay hidden.
+  _Done when_ the page says "no more than chance" whenever that is so.
+- **7.3 `npm run evolution`.** Mild and harsh climates over 100 years, about 22 generations. Without newcomers, as they would bring in genes from outside.
+  _Done when_ it says which traits moved further than the genes that do nothing. "None" is a valid result, and gets published.
+- **7.4 Genes or learning?** Does learning weaken selection, as I expect? The same worlds with and without it.
+  _Done when_ the report gives the difference with its spread, whichever way it goes.
+
+### Phase 8 · A living picture
+
+- **8.1** Lit windows and chimney smoke, when someone is home and it is cold.
+- **8.2** Falling leaves, birds, and soft light through the day at 1×. Steady light at higher speeds, so nothing flickers.
+- **8.3** Paths where people really walk, drawn from counted footsteps. That they are faster to walk is task 5.7, as it changes the rules.
+- **8.4** Map layers: who knows what, ties, paths, food.
+- **8.5** Sound, off until asked for, and a slow camera for watching.
+
+_Done when_, for each: what it shows is true of the village at that moment, the median stays at 60 FPS at 1080p on the target laptop, and reduced motion is respected.
+
+### Phase 9 · Timelines and lab
+
+- **9.1 Go back.** One snapshot a year, older ones thinned out, and replay from the nearest.
+  _Done when_ any day of the last ten years is there in under 5 seconds and any older one in under 30 (50 people), exactly as it was. Years lived under older rules can't be replayed, so they open only at their snapshots, and the page says so.
+- **9.2 Branches.** Go back, do something else, and keep both. The chronicle marks where they part.
+  _Done when_ two branches can be opened in turn and compared, and a branch without a change stays identical to the original.
+- **9.3 More questions.** More conditions and measures, and up to 16 worlds, one worker each.
+  _Done when_ every result shows its spread, and says "can't tell" when it can't.
+
+### Phase 10 · Discoveries
+
+- **10.1 Techniques.** The healing herb, generalised: an effect nobody knows, a way to try it, a result others can see, a topic to tell. It is lost when the last who knows it dies.
+  _Done when_ the herb itself runs on it without a change in the reports.
+- **10.2 First three.** Drying food, warm clothing, watering fields.
+  _Done when_, in worlds where a technique secretly doesn't work, villages give it up.
+- **10.3 Knowledge lost and found again**, in the chronicle.
+  _Done when_ the century test counts how often it happens. Nothing arranges it, and "never" gets reported too.
+
+### Phases 11 to 13, in outline
+
+- **11 · Wildlife.** Deer that graze and breed, wolves that follow them, hunting, and later taming. _First question:_ do both survive 50 years without us stepping in?
+- **12 · Society.** People follow those whose word proved good. Taking food, and being avoided for it. Customs, and mistaken beliefs about what brings rain, you included. _First question:_ do such beliefs differ between villages more than chance explains?
+- **13 · Sharing.** Export and import a world, a villager as a link, a biography as a picture, and a page of chosen worlds.
+
+### Left out, and why
+
+| Idea                                                       | Why                                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Persistent online world, rankings, public gallery          | Need a server, accounts, moderation and money                                                                |
+| Metallurgy, machinery, energy                              | A fixed ladder of eras is a script, and it doesn't fit a small village                                       |
+| Armies, laws, classes, elections                           | Too big for too little to learn. Disputes and alliances between villages are in, in phase 6; armies are not. |
+| Volcanoes, meteorites, islands, raising land               | Nothing in them for villagers to learn                                                                       |
+| Immortality, resurrection                                  | They take the weight from death and spoil evolution. Going back in time does it honestly.                    |
+| Three separate modes                                       | The sandbox and the challenges exist. The chronicle can say that nobody interfered.                          |
+| Hundreds of people for thousands of years                  | 400 people take over an hour per century today. Look again after phase 5.                                    |
+| Event bus, entity-component framework, Rust or WebAssembly | Nothing measured asks for them                                                                               |
+
+### Decisions
+
+Taken on 2026-12-26 (more in [DECISIONS.md](DECISIONS.md)):
+
+1. **The order above, with births back in.**
+2. **A life lasts about 10 years**, which is 30 minutes at 4×. A child grows up in 6 minutes.
+3. **Children are born knowing nothing.** They learn by living with their parents.
+4. **New villagers are part of the plan**, so that the world can grow: newcomers, newborns, and new villages close to the first.
+5. **New villages come third** instead of tenth, and what happens between them has a phase of its own.
+
+**Still open, for later:** whether discoveries stop at village crafts (phase 10), and whether time travel returns to the roadmap, as it was taken off it (phase 9).
 
 ## Milestones (the MVP)
 
@@ -21,9 +316,9 @@ All four milestones from the brief are done.
 | ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Social learning        | ✅     | Part of how villagers learn, in the sandbox and The Long Dry (no setting). Villagers learn from neighbours' good meals and illness alike, and tell each other what they have learned about berries and the world (brief revision 27). They learn faster, but survive no better: 46.0 alive against 45.4 without neighbours in normal weather (more in 11 of 20 worlds, fewer in 7), and 36.1 against 36.8 in The Long Dry's (more in 6, fewer in 12). See section 4 of the learning comparison report. |
 | Create a villager      | ✅     | Sandbox: name a villager and set curiosity, stamina, sociability, restfulness, strength and intelligence, each scaling one real rule. Up to 5 per world.                                                                                                                                                                                                                                                                                                                                               |
-| Life stories           | 🟡     | First step (brief revision 24): a grave tells who lies there, how, where and when they died, and what they did for others, all from recorded events. Second step: every villager keeps a diary of what it learned, did and came through, and who it lost. Still open: favourites, relationships and family trees.                                                                                                                                                                                      |
-| Evolution              | ⬜     | Births, inherited traits and mutation, kept separate from learned experience. Set aside for now (the user's choice).                                                                                                                                                                                                                                                                                                                                                                                   |
-| Social experiments     | ⬜     | Compare sharing rules, cooperation and trade across repeated seeds.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Life stories           | 🟡     | First step (brief revision 24): a grave tells who lies there, how, where and when they died, and what they did for others, all from recorded events. Second step: every villager keeps a diary of what it learned, did and came through, and who it lost. Still open: favourites, and relationships and family trees (phases 2 and 4 of the plan).                                                                                                                                                     |
+| Evolution              | ⬜     | Births, inherited traits and mutation, kept separate from learned experience. Was set aside; back in since 2026-12-26, as phases 2 and 7 of the plan.                                                                                                                                                                                                                                                                                                                                                  |
+| Social experiments     | ⬜     | Compare sharing rules, cooperation and trade across repeated seeds (phases 6 and 9 of the plan).                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Sharing and challenges | 🟡     | Share links replay a run of either challenge exactly; seed links (`?seed=`) work. Still open: exporting worlds, more survival scenarios, achievements.                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Product direction
@@ -74,7 +369,6 @@ Goals for where the project goes next. Each one says what exists today and what 
 - Villagers don't go home to warm up on a clear winter day, and don't light the fire then.
 - What villagers believe about the campfire swings from one cold spell to the next, so it burns in 12.7 of 26.2 days of bad weather a year. Over a year that costs nothing we can measure (+0.4 ± 0.6 against a fire that lights itself, 40 worlds), but in The Long Winter 1.5 ± 0.5 fewer are alive (80 worlds).
 - Some worlds can't be won by the sensible plan: 3 of 20 in The Long Dry and 9 of 20 in The Long Winter (over 96 other worlds, 8 and 23 with engine 34).
-- Frame rate at 1080p on the target laptop: median 60 FPS, mean 42 to 48, with other programs using 55% of the GPU. It hasn't been measured with the GPU free since the drawing got faster. See the [performance report](reports/performance.md).
 - The production bundle is over 500 kB, almost all Three.js. It loads quickly locally, so it isn't split.
 - Chart tick labels are small on phones (about 7.5 px).
 - In The Long Dry's weather, villagers who learn which food to seek do no better than random food choosers (36.1 alive against 35.3, better on 10 of 20 seeds, worse on 10): they avoid the harmful berry, which is what keeps growing. About 10 people a world still starve.

@@ -59,6 +59,13 @@ export function cellAt(x: number, z: number): number {
   return inBounds(i, j) ? cellIndex(i, j) : -1;
 }
 
+/** The distance between the cells two things are in: cellDistance(cellAt(…), cellAt(…)) without going through the cells. */
+export function cellsApart(a: { x: number; z: number }, b: { x: number; z: number }): number {
+  const di = Math.floor(a.x + MAP_HALF_SIZE) - Math.floor(b.x + MAP_HALF_SIZE);
+  const dj = Math.floor(a.z + MAP_HALF_SIZE) - Math.floor(b.z + MAP_HALF_SIZE);
+  return Math.sqrt(di * di + dj * dj);
+}
+
 export function cellDistance(a: number, b: number): number {
   const di = cellI(a) - cellI(b);
   const dj = cellJ(a) - cellJ(b);

@@ -12,7 +12,9 @@ src/
   generated/  Written by scripts (do not edit): the How it learns numbers from `compare`, `elders` and `burials`.
   storage/    IndexedDB autosave (one slot), Your villagers and personal bests.
 scripts/      Node tools: `compare`, `elders`, `burials` and `balance` (headless, through Vite's module runner) and
-              `bench` (drives the production build in Chrome with Playwright).
+              `bench` (times the engine alone, then drives the production build in
+              Chrome with Playwright; `crowds.ts` makes villages bigger than the
+              app allows, which it opens as saved villages).
 e2e/          Playwright browser tests.
 docs/         Brief, architecture, decisions, progress, deployment. `docs/reports/` holds generated reports.
 ```
@@ -113,6 +115,8 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | World state is plain data                                    | Tests `structuredClone` the world mid-run and check it continues identically    |
 
 The renderer may use any maths it likes. Decorative motion (bobbing, the river, the mill) belongs there, never in the engine.
+
+**Speed.** What costs time is what runs for every pair of neighbours: `tellNeighbours` (12 times a day each) and `talk` (twice). Both work out what the speaker knows once, and go through each listener once. Two things are kept outside the world because they can always be made again: the lists of facts in `talk.ts` (`factsOf`, one per `Beliefs` object), and the working space of `findPath`. The first relies on two rules: facts are changed in place, never replaced, and a fact someone has lived through or seen (`count > 0`, no `told`) can't be told to them any more. If a villager could ever forget, `factsOf` has to know. A change that is only meant to be faster must leave every world identical: compare the whole state with the engine before it, over all kinds of worlds, not just who is alive.
 
 ## Randomness
 

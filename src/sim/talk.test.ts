@@ -56,6 +56,15 @@ describe('villagers tell each other what they learned', () => {
     expect(herbs(world.villagers[2]!).count).toBe(0);
   });
 
+  it('goes by what a villager believes now, however long ago its facts were first listed', () => {
+    const world = createWorld('riverbend');
+    for (let t = 0; t < 40 * TICKS_PER_DAY; t++) step(world);
+    for (const v of world.villagers) {
+      const afresh = structuredClone(v.mind.beliefs);
+      for (const topic of TOPICS) expect(factsOn(v.mind.beliefs, topic)).toEqual(factsOn(afresh, topic));
+    }
+  });
+
   it('nobody hears anything out of earshot, or when telling is off', () => {
     const far = gathering(2);
     observe(herbs(far.people[0]!), 25);
