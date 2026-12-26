@@ -10,6 +10,7 @@ import {
   FIRE_WOOD_CAPACITY,
   FIREWOOD_TICKS,
   ELDER_TRUST,
+  LIGHT_FIRE_TICKS,
   SEARCH_MAX_DISTANCE,
   SEARCH_MIN_DISTANCE,
   SEARCH_TICKS,
@@ -73,6 +74,7 @@ import {
   valuesNow,
   weighPortion,
 } from './learning';
+import { fireNeedsLighting, lightCampfire } from './fire';
 import { cellAt, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
 import { bushOptions, expectsBerries, isBush, learnFromTrip, type BushOption } from './bushes';
@@ -359,6 +361,8 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
       return v.task.to === 'granary' ? kind === 'buildGranary' || kind === 'harvest' : kind === 'buildCottage';
     case 'gather':
       return kind === 'gatherWood';
+    case 'lightFire':
+      return kind === 'lightFire';
     case 'harvest':
       return kind === 'harvest';
     case 'scout':
@@ -387,6 +391,8 @@ export function decide(world: World, v: Villager): void {
   if (world.news && canDo(world, v, 'scout')) tellNeighbours(world, v);
   if (v.elder) tellOfSeason(world, v);
   if (v.task.kind === 'eat') return;
+  // Someone else saw to the fire: nothing left to do there.
+  if (v.task.kind === 'lightFire' && !fireNeedsLighting(world)) takeBreak(world, v);
   const kind = isDecisionPoint(world, v) ? chooseActivity(world, v).chosen : v.mind.current;
   if (kind === null) return;
   // It breaks off a burial: the body stays here.
@@ -870,6 +876,16 @@ function startGather(world: World, v: Villager): boolean {
   return true;
 }
 
+/** Goes to the campfire to light it, or to put more wood on: any side of it will do. */
+function startLightFire(world: World, v: Villager): boolean {
+  const route = routeToNearby(world, v, world.terrain.campfire.spots, 1);
+  if (!route) return false;
+  const untilTick = route.path.length === 0 ? world.tick + LIGHT_FIRE_TICKS : null;
+  v.task = { kind: 'lightFire', destination: route.spot, untilTick };
+  setRoute(v, route.path);
+  return true;
+}
+
 /** The doses a healer picks: all of the herb it knows to help, or else of different ones it knows nothing about, to try. */
 function chooseHerbs(world: World, v: Villager): HerbKind[] {
   const { herbs } = herbsToGive(world, v);
@@ -986,6 +1002,8 @@ export function startWork(world: World, v: Villager, kind: ActivityKind): void {
   } else if (kind === 'gatherWood') {
     if (v.carrying !== null && v.carrying !== 'firewood') dropCarried(v);
     started = v.carrying === 'firewood' ? startDelivery(world, v, 'campfire') : startGather(world, v);
+  } else if (kind === 'lightFire') {
+    started = startLightFire(world, v);
   } else if (kind === 'heal') {
     if (v.carrying !== null && v.carrying !== 'herbs') dropCarried(v);
     // It may have heard since that some are no use.
@@ -1148,6 +1166,9 @@ function arrive(world: World, v: Villager): void {
     case 'gather':
       v.task.untilTick = world.tick + workTicks(v, 'building', FIREWOOD_TICKS);
       break;
+    case 'lightFire':
+      v.task.untilTick = world.tick + LIGHT_FIRE_TICKS;
+      break;
     case 'treat':
       followPatient(world, v);
       break;
@@ -1302,6 +1323,15 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if (v.task.kind === 'bury') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     finishBurial(world, v, v.task.plot);
+    takeBreak(world, v);
+    return;
+  }
+  if (v.task.kind === 'lightFire') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    if (fireNeedsLighting(world)) {
+      record(v, { tick: world.tick, kind: 'litFire', fed: world.campfire.burning });
+      lightCampfire(world);
+    }
     takeBreak(world, v);
     return;
   }

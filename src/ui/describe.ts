@@ -107,6 +107,8 @@ export function taskText(
       return task.untilTick === null
         ? `Walking to gather firewood ${placePhrase(terrain, task.destination)}`
         : `Gathering firewood ${placePhrase(terrain, task.destination)}`;
+    case 'lightFire':
+      return task.untilTick === null ? 'Going to the campfire to put wood on' : 'Putting wood on the campfire';
     case 'harvest':
       return task.untilTick === null ? 'Walking to the fields to harvest grain' : 'Harvesting grain';
     case 'deliver':
@@ -262,6 +264,8 @@ export function eventText(
       return `${e.healerId === ownId ? `Took ${e.herb}` : `Was given ${e.herb} by ${nameOf(e.healerId)}`}: ${doseText(e.points)}`;
     case 'mended':
       return 'Mended its tent';
+    case 'litFire':
+      return e.fed ? 'Put more wood on the campfire' : 'Lit the campfire';
     case 'tentDamaged':
       return 'The storm tore its tent';
   }

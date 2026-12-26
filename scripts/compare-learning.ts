@@ -505,6 +505,8 @@ interface YearRun {
   firewood: number;
   badDays: number;
   litDays: number;
+  /** Times the fire was lit. */
+  lit: number;
   /** Doses of herbs given, and days from death to grave for everyone buried. */
   doses: number;
   waits: number[];
@@ -528,6 +530,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
     firewood: 0,
     badDays: 0,
     litDays: 0,
+    lit: 0,
     doses: 0,
     waits: [],
     knowing: [],
@@ -545,7 +548,9 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
       if (endlessSummer)
         (world as { firstYearDay: number }).firstYearDay =
           firstDayOf('summer') + SEASON_DAYS / 2 + YEAR_DAYS - world.tick / TICKS_PER_DAY;
+      const burned = world.campfire.burning;
       step(world);
+      if (world.campfire.burning && !burned) run.lit += 1;
       if (KNOWING_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
         const living = world.villagers.filter((v) => v.alive);
         const share = (t: FactTopic) => living.filter((v) => knowsOf(world, v, t)).length / living.length;
@@ -1186,7 +1191,7 @@ out();
 out('## 8. What to do: learned facts and a plan');
 out();
 out(
-  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, scout, heal the sick, gather firewood, mend the tent, bury the dead) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
+  `Every activity (eat, rest, get out of the weather, wander, build a cottage or the granary, harvest, scout, heal the sick, gather firewood, light the campfire, mend the tent, bury the dead) as the game plays it, against two headless baselines on the same seeds: **random** picks uniformly among the possible activities whenever it is free, and **rules** uses fixed utility scores (food = hunger, rest from tiredness, ${SHELTER_UTILITY} for getting out of any bad weather, ${WORK_UTILITY} for work in a fixed order). Learners start knowing nothing about food, weather or work: they learn what things cost from what happens to them and to neighbours they see, and plan with those facts a day ahead, trying something new or at random only when an activity is done (mid-trip they weigh only what is left of it) (${LONG_HORIZON_DAYS} days for mending and grain, ${BUILDING_HORIZON_DAYS} for a cottage). Instincts (hunger ${INSTINCT_HUNGER}+, energy ${INSTINCT_ENERGY} or less) apply to all three. 30 days, normal weather with cold spells and storms, no interventions. The food choice is learned in all three.`,
 );
 out();
 out(
@@ -1437,7 +1442,7 @@ out();
 out('## 12. The campfire');
 out();
 out(
-  `One fire beside the plaza, fed from a pile of up to ${FIRE_WOOD_CAPACITY} pieces of firewood that anyone can fetch. It burns ${FIRE_WOOD_PER_DAY} pieces a day in cold spells and storms and while anyone near it is chilled, and keeps everyone within ${FIRE_RADIUS} cells warm, in the open or in a tent. Villagers learn what a piece is worth from what bad weather cost with the fire burning and without it. The same year of seasons as section 11, against the same worlds without a campfire.`,
+  `One fire beside the plaza, fed from a pile of up to ${FIRE_WOOD_CAPACITY} pieces of firewood that anyone can fetch. It never lights itself (until engine version 34 it did, in cold spells and storms and while anyone near it was chilled): once a villager has lit it, it burns for a day, ${FIRE_WOOD_PER_DAY} pieces, and keeps everyone within ${FIRE_RADIUS} cells warm, in the open or in a tent. Villagers learn what a piece of wood and lighting the fire are worth from what bad weather cost with the fire burning and without it. The same year of seasons as section 11, against the same worlds without a campfire.`,
 );
 out();
 out('| End of | Alive, with the campfire | Alive, without | Difference, per seed | Seeds better / same / worse |');
@@ -1467,6 +1472,7 @@ out('|---|---|---|');
 out(`| Died of starvation / sickness / cold | ${yearDeaths('seasons')} | ${yearDeaths('noFire')} |`);
 out(`| Cottages built | ${fireMean('seasons', (r) => r.cottages)} | ${fireMean('noFire', (r) => r.cottages)} |`);
 out(`| Pieces of firewood brought | ${fireMean('seasons', (r) => r.firewood)} | – |`);
+out(`| Times someone lit the fire | ${fireMean('seasons', (r) => r.lit)} | – |`);
 out(
   `| Days of cold or storm the fire burned | ${fireMean('seasons', (r) => r.litDays)} of ${fireMean('seasons', (r) => r.badDays)} | – |`,
 );

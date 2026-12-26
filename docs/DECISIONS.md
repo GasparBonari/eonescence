@@ -2,6 +2,51 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-26 · Villagers light the campfire (brief revision 36, engine version 35)
+
+The user asked why the campfire flares up when a villager walks past. It was a built-in rule: with wood on the pile, the fire burned in cold spells and storms, and while anyone within 8 cells was below 80 warmth. On clear winter days that lit it 72 times a year (mean of 40 worlds), and nearly every time for two seconds or less at normal speed. Nobody had recorded it as an exception to the main goal. The user asked for flames that grow and fade smoothly, and for villagers to light the fire themselves if that is worth it.
+
+**Is it worth it?** A year in 40 worlds (`compare-1` … `compare-20`, `fresh-fire-1` … `fresh-fire-20`), against the rule as it was. ± is the standard error of the difference per world.
+
+| The fire                                          | Alive after a year | Difference   | Better / worse | Pieces burnt |
+| ------------------------------------------------- | ------------------ | ------------ | -------------- | ------------ |
+| Lights itself, as it was                          | 41.9               | –            | –              | 146          |
+| Lights itself in bad weather only                 | 42.0               | +0.12 ± 0.60 | 16 / 18        | 100          |
+| Lights itself, and burns for at least a day       | 42.1               | +0.23 ± 0.48 | 17 / 14        | 222          |
+| **Villagers light it, by what they have learned** | 42.2               | +0.40 ± 0.58 | 17 / 18        | 85           |
+| No fire at all                                    | 39.5               | −2.38 ± 0.74 | 10 / 28        | 0            |
+
+So lighting itself for people who pass by saved nobody, and villagers who find out what a fire is worth do as well over a year as a rule that knows, with less wood. In The Long Winter it costs: over 80 worlds (`winter-1` … `winter-80`) the sensible plan wins 50 instead of 58, with 1.5 ± 0.5 fewer alive. Those runs start on the first day of autumn, so the cold comes before they have learned much. It was built all the same, because it serves the main goal: what a villager can find out for itself, it finds out, and a cost in lives is a reason to improve how they learn, not to tell them.
+
+| Decision                                                                                                                                                                                                                 | Reason                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Lighting the fire is an activity like any other** (`lightFire`). Its worth is the health that such weather has cost people without a fire, more than with one, for as much of the bad weather as a day of fire covers. | The same facts that already gave firewood its worth. Knowing nothing, a villager lights it only out of curiosity. After a first cold spell without a fire, it hopes that one helps. |
+| **Lit once, it burns for a day** (4 pieces), whatever the weather does. With less than a quarter of a day to go, someone may put more wood on.                                                                           | A fire that needs people. It outlasts the bad weather a little, which is when bodies are still cold.                                                                                |
+| **Only from within 8 cells, and only one goes**, unless someone nearer sets out.                                                                                                                                         | They have to see that it is out. Without this, people 20 to 36 steps away set out and kept nearer ones from going: it burned on 7 of 29 days of bad weather in the first world.     |
+| **Whoever is on the way turns to something else once it is lit.**                                                                                                                                                        | They walked on to a fire that was already burning.                                                                                                                                  |
+| **Not on clear days**, not even in winter.                                                                                                                                                                               | It can't shelter from weather that isn't there either, and a fire on clear days made no measurable difference.                                                                      |
+| **The rules baseline** has whoever turns in first, near the fire, light it.                                                                                                                                              | Otherwise the learners would be compared with a village that has no fire.                                                                                                           |
+| **The flames grow in 0.8 seconds, sink in 2.5 and leave embers for 9.** They hold still while paused, and don't flicker with reduced motion.                                                                             | The user's request.                                                                                                                                                                 |
+
+**Tried and left out**, all in The Long Winter over the same 80 worlds, against the rule as it was:
+
+- The version kept, tried first with small differences: 59 wins, −1.1 ± 0.5, and then 53 wins, −1.5 ± 0.5.
+- Judging the fire by whether they were beside it, instead of whether it burned: 53 wins, −1.5 ± 0.5.
+- Those near it notice when it burns low and think again: 51 wins, −1.3 ± 0.5.
+- Villagers light it in bad weather and the old rule warms people on clear days: 56 wins, −0.8 ± 0.5.
+
+None is clearly better than the version kept, so the simplest was. A fire that lights itself in bad weather only wins 57 there, −0.3 ± 0.5, so most of the loss comes from the time it stays unlit, or from going to light it.
+
+What they believe about the fire swings from one cold spell to the next (in one Long Winter, 9 of 47 thought it helped, and 43 of 47 six days later). The likely reason, not measured yet, is that a mild cold spell with a fire and a hard one without weigh the same to them. That is the thing to improve next.
+
+**The reports** (all five made again):
+
+- After a year 42.5 of 50 are alive with the fire and 39.4 without it, better in 16 of 20 worlds and worse in 3 (section 12; 42.1 when it lit itself). Someone lights it 20 times a year, and it burns in 12.7 of 26.2 days of cold and storm instead of 25.2. Villagers bring 124 pieces of firewood instead of 178, and build 7.8 cottages instead of 5.3.
+- The sensible plan wins The Long Dry in 17 of 20 worlds (16 before) and The Long Winter in 11 (14 before). Doing nothing wins 3 and 0, random play 13 and 8. The brief's criteria still hold: doing nothing loses on most seeds, the sensible plan wins on most, and random play falls between. The goals are unchanged.
+- Learners do better than the fixed rules after 30 days by 1.0 (0.8 before), and as well as random food choosers in The Long Dry's weather (36.1 against 35.3; 34.6 against 35.5 before).
+
+**Saved villages from engine 34 can't be opened any more**, as after every change to the rules. Share links from it still replay, with a notice that the result may differ.
+
 ## 2026-12-26 · Tabs in the villager panel and a shorter village card (brief revision 35, engine version stays 34)
 
 The user found the cards poorly designed and brought three mock-ups: a bar along the bottom, cream paper cards, and dark cards with tabs. The villager panel held about 1,200 words for a living villager, almost five screens of scrolling, and two thirds of it was why it acts and what it has learned. The village card was twelve lines of the same weight, where a coming storm looked like "Normal rainfall". The user chose the dark one with tabs, changed as below.

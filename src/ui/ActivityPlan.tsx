@@ -28,6 +28,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   heal: 'Heal the sick',
   mend: 'Mend the tent',
   gatherWood: 'Gather firewood',
+  lightFire: 'Light the campfire',
   bury: 'Bury the dead',
 };
 

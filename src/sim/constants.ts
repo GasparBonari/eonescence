@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 34;
+export const ENGINE_VERSION = 35;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -241,13 +241,16 @@ export const FIREWOOD_LOAD = 4;
 export const FIREWOOD_TICKS = TICKS_PER_DAY / 4;
 /** The pile holds this many pieces. */
 export const FIRE_WOOD_CAPACITY = 40;
-/** Pieces the fire burns in a day. It is lit only in bad weather and just after. */
+/** Pieces the fire burns in a day. */
 export const FIRE_WOOD_PER_DAY = 4;
 /** The burning fire keeps everyone within this distance (cells) warm, in the open or in a tent: most of the camp. */
 export const FIRE_RADIUS = 8;
 export const FIRE_WARMTH_PER_DAY = 240;
-/** After bad weather it burns on until everyone near it is at least this warm. */
-export const FIRE_NEEDED_WARMTH = 80;
+/** Lit or fed once, it burns this long; with less than FIRE_LOW_TICKS to go, someone may put more wood on. */
+export const FIRE_LASTS_TICKS = TICKS_PER_DAY;
+export const FIRE_LOW_TICKS = TICKS_PER_DAY / 4;
+/** How long lighting or feeding it takes, beside it. */
+export const LIGHT_FIRE_TICKS = 3;
 /** Around the fire, where people sit: walkable cells within this distance. */
 export const FIRE_SEAT_RADIUS = 2.5;
 /** Rules baseline: brings firewood while the pile is lower than this. */

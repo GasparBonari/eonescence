@@ -217,24 +217,25 @@ export function HowItLearns() {
         <section>
           <h3>The campfire</h3>
           <p>
-            One fire burns beside the plaza in cold spells and storms, and whenever someone near it is chilled, as long
-            as there is firewood on its pile. It keeps everyone within {FIRE_RADIUS} cells warm, in the open or in a
-            tent, and uses {FIRE_WOOD_PER_DAY} pieces a day. Anyone can gather fallen branches for it. Nobody tells them
-            to: at first they try it out of curiosity, and then they learn what a piece is worth from what bad weather
-            cost people with the fire burning and without it.
+            The fire beside the plaza never lights itself. When the weather turns bad, any villager within {FIRE_RADIUS}{' '}
+            cells can go and light it, if there is firewood on its pile. It then burns for a day, uses{' '}
+            {FIRE_WOOD_PER_DAY} pieces and keeps everyone within those {FIRE_RADIUS} cells warm, in the open or in a
+            tent. Anyone can gather fallen branches for it. Nobody tells them to do either: at first they try it out of
+            curiosity, and then they learn what it is worth from what bad weather cost people with the fire burning and
+            without it.
           </p>
         </section>
 
         <section>
           <h3>What to do: learned facts and a plan</h3>
           <p>
-            <em>When</em> to eat, rest, get out of the weather, wander, build, harvest, gather firewood or mend is
-            learned too, in a different way. A villager starts knowing nothing about food, weather or work. It learns
-            facts from what happens to it and to neighbours it sees: what a food trip brings and how long it takes, how
-            fast hunger grows and rest restores, how long each job takes, how much health a day of storm or cold spell
-            costs outside, in a tent, in a torn tent or in a cottage, how often storms come and how long they last, how
-            often food runs short, what an illness costs and how much rest helps. What it sees counts{' '}
-            {share(SEEN_WEIGHT)} as much as what happens to it, times its intelligence.
+            <em>When</em> to eat, rest, get out of the weather, wander, build, harvest, gather firewood, light the
+            campfire or mend is learned too, in a different way. A villager starts knowing nothing about food, weather
+            or work. It learns facts from what happens to it and to neighbours it sees: what a food trip brings and how
+            long it takes, how fast hunger grows and rest restores, how long each job takes, how much health a day of
+            storm or cold spell costs outside, in a tent, in a torn tent or in a cottage, how often storms come and how
+            long they last, how often food runs short, what an illness costs and how much rest helps. What it sees
+            counts {share(SEEN_WEIGHT)} as much as what happens to it, times its intelligence.
           </p>
           <p>
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each

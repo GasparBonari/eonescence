@@ -164,6 +164,8 @@ export type Task =
   | { kind: 'bury'; plot: number; destination: number; untilTick: number | null }
   /** Going home to stay inside, or (`fire`) to sit by the campfire; `inside` once there. */
   | { kind: 'shelter'; destination: number; inside: boolean; since: number; fire: boolean }
+  /** Lighting the campfire, or putting more wood on: walking there, then until `untilTick` (null while walking). */
+  | { kind: 'lightFire'; destination: number; untilTick: number | null }
   /** Mending its tent: walking home, then mending until `untilTick` (null while walking). */
   | { kind: 'mend'; destination: number; untilTick: number | null }
   | { kind: 'dead' };
@@ -216,6 +218,8 @@ export type VillagerEvent =
   /** Warmth fell low enough to cost health, in a cold spell or a storm, and where it was. */
   | { tick: number; kind: 'cold'; storm: boolean; where: 'outside' | 'tent' | 'cottage' }
   | { tick: number; kind: 'mended' }
+  /** Lit the campfire, or (`fed`) put more wood on while it still burned. */
+  | { tick: number; kind: 'litFire'; fed: boolean }
   | { tick: number; kind: 'caughtCold' }
   | { tick: number; kind: 'recovered'; days: number }
   /** A dose of a herb given or taken, and the points of illness it took away: 0 if that herb does nothing. */
@@ -249,6 +253,7 @@ export type DiaryEntry =
           | 'builtCottage'
           | 'movedIn'
           | 'mended'
+          | 'litFire'
           | 'gaveHerbs'
           | 'tookHerbs'
           | 'buried'
@@ -575,6 +580,7 @@ export const ACTIVITIES = [
   'heal',
   'mend',
   'gatherWood',
+  'lightFire',
   'bury',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
@@ -586,6 +592,7 @@ export const WORK_KINDS = [
   'heal',
   'mend',
   'gatherWood',
+  'lightFire',
   'bury',
 ] as const satisfies readonly ActivityKind[];
 export type WorkKind = (typeof WORK_KINDS)[number];
@@ -887,6 +894,8 @@ export interface CampfireState {
   /** Pieces of firewood on the pile; a burning fire uses up fractions of one. */
   wood: number;
   burning: boolean;
+  /** Someone lit or fed it: it burns until this tick, while there is wood. */
+  burnsUntil: number;
   /** Pieces burnt, and brought by villagers, over the world's life. */
   burnt: number;
   brought: number;

@@ -26,6 +26,7 @@ export function WorkSection({ detail, nameOf }: { detail: VillagerDetail; nameOf
     timeSpent.buildCottage +
     timeSpent.buildGranary +
     timeSpent.gatherWood +
+    timeSpent.lightFire +
     timeSpent.harvest +
     timeSpent.heal +
     timeSpent.scout;

@@ -21,6 +21,7 @@ import {
   type World,
 } from '.';
 import { chooseActivity, planFor } from './activity';
+import { lightCampfire } from './fire';
 import { giveHerbs, holdHerbs } from './illness';
 import { die, updateNeeds } from './villager';
 import { startStorm } from './weather';
@@ -127,7 +128,10 @@ describe('facts of life are found out, not told', () => {
     const world = quietWorld();
     startStorm(world);
     world.campfire.wood = FIRE_WOOD_CAPACITY;
-    for (let t = 0; t < CLOUDS_TICKS + STORM_TICKS + 2; t++) step(world);
+    for (let t = 0; t < CLOUDS_TICKS + STORM_TICKS + 2; t++) {
+      if (world.sky.kind === 'storm' && !world.campfire.burning) lightCampfire(world);
+      step(world);
+    }
     expect(world.sky.kind).toBe('clear');
     const b = facts(world);
     expect(b.skyTicks.clouds.mean).toBeCloseTo(CLOUDS_TICKS, -1);

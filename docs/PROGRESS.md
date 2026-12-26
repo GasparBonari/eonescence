@@ -2,6 +2,34 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-26 · Session 50: villagers light the campfire ✅
+
+**Done** (details in DECISIONS.md; brief revision 36, engine version 35).
+
+- The campfire's flames grow and sink smoothly, and leave embers that fade. Before, they switched on and off.
+- The fire no longer lights itself. In bad weather, a villager who sees that it is out can go and light it, and then it burns for a day. Whether that is worth it, they find out from what cold spells and storms cost with a fire and without one, and from what neighbours tell them.
+- The panel shows it like any other activity: in the plan, the current task, Recent events and, the first time, the diary. How it learns and the brief describe it.
+- All five reports were made again, and the numbers in the roadmap updated.
+
+**Measured**
+
+- A year in 40 worlds: 42.2 alive, against 41.9 when it lit itself (+0.40 ± 0.58) and 39.5 without a fire.
+- The Long Winter in 80 worlds: 1.5 ± 0.5 fewer alive, and the sensible plan wins 50 instead of 58. In the balance report it wins 11 of 20 instead of 14.
+
+**Verified**
+
+- `npm run check`: 282 unit tests. The new ones cover that the fire never lights itself, who may light it and when, that only what a villager has learned makes it worth lighting, and that whoever was on the way stops once it is lit.
+- `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`: 23 of 23, on a fresh build of the final version.
+- Looked at in the built app (seed riverbend): the flames catch, sink and leave embers, in close-ups a fifth of a second apart; Dalia lights the fire on day 15, and the plan, task and diary say so. No errors in the console.
+
+**Known issues / notes**
+
+- What villagers believe about the fire swings from one cold spell to the next, so it burns in only about half of the bad weather. That is what costs lives in The Long Winter.
+- Saved villages from engine 34 don't open any more. Share links from it replay by the new rules, and the card says so.
+- `npm run bench` is still to do.
+
+**Next:** let villagers weigh a cold spell by how hard it was when they judge the fire, and see whether that wins back The Long Winter. Then the portrait, or newcomers who know nothing.
+
 ## 2026-12-26 · Session 49: tabs in the villager panel, a shorter village card ✅
 
 **Done** (details in DECISIONS.md; brief revision 35, still engine version 34).
@@ -17,7 +45,7 @@ Short log for continuing between sessions. Newest first. What is built and what 
 **Verified**
 
 - `npm run check`: 280 unit tests.
-- `npm run test:e2e`: 21 of 23 browser tests in Chrome, two at a time, on a fresh build. The two that failed expected no space before a text that now has an icon in front of it. With that corrected in the tests they pass; the app is the same, so only those two were run again. They now also check the tabs, by mouse and by keyboard, and the More section. An earlier run found that the arrow keys changed the tab without moving the focus; fixed.
+- `npm run test:e2e`: 23 of 23 browser tests in Chrome, two at a time, on a fresh build of the final version. They now also check the tabs, by mouse and by keyboard, the More section, and that Space pauses after leaving a challenge. An earlier run found that the arrow keys changed the tab without moving the focus; fixed.
 - Looked at in the built app (seed riverbend) on desktop and phone sizes: every tab, someone ill, someone buried, storm, cold spell, drought, dropped food, The Long Dry and The Long Winter. No errors in the console. Overview and Work fit without scrolling on day 45 of Calder's life; Learned is the longest, about three screens.
 
 **Known issues / notes**

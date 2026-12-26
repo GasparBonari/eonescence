@@ -40,6 +40,7 @@ import {
   COTTAGE_WOOD,
   FACT_MEMORY,
   FATIGUE_COST,
+  FIRE_LASTS_TICKS,
   FIRE_WOOD_CAPACITY,
   FIRE_WOOD_PER_DAY,
   FIREWOOD_LOAD,
@@ -84,6 +85,7 @@ import {
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
 import { bushChance, createBushSense, isBush } from './bushes';
+import { canLightFire } from './fire';
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
 import { homeDoor, homeOf, isInside, nextPlot } from './homes';
@@ -158,6 +160,7 @@ export function createBeliefs(tick: number): Beliefs {
       heal: fact(),
       mend: fact(),
       gatherWood: fact(),
+      lightFire: fact(),
       bury: fact(),
     },
     helpedPerScout: fact(),
@@ -636,6 +639,18 @@ function grainWorth(world: World, v: Villager): number {
 }
 
 /**
+ * Points a day of fire is worth to this villager in a cold spell or a storm: the
+ * health such weather has cost people without a fire, more than with one, for
+ * itself and the others by how much it cares.
+ */
+function fireSpares(world: World, v: Villager, sky: 'cold' | 'storm'): number {
+  const b = v.mind.beliefs;
+  let n = 0;
+  for (const x of world.villagers) if (x.alive) n += 1;
+  return Math.max(0, known(b.withoutFire[sky]) - known(b.withFire[sky])) * (1 + care(v) * (n - 1));
+}
+
+/**
  * Points a piece of firewood is worth to this villager: the health bad weather
  * has cost people without a fire, more than with one, for itself and the
  * others by how much it cares, shared over the wood a day burns. Counts less
@@ -644,18 +659,15 @@ function grainWorth(world: World, v: Villager): number {
 function firewoodWorth(world: World, v: Villager): number {
   const b = v.mind.beliefs;
   const rates = skyRates(world, v);
-  const spares = (kind: 'cold' | 'storm') => Math.max(0, known(b.withoutFire[kind]) - known(b.withFire[kind]));
   const badDays = rates.cold + rates.storms;
   if (badDays === 0) return 0;
-  const perDay = (rates.cold * spares('cold') + rates.storms * spares('storm')) / badDays;
-  let n = 0;
-  for (const x of world.villagers) if (x.alive) n += 1;
+  const perDay = (rates.cold * fireSpares(world, v, 'cold') + rates.storms * fireSpares(world, v, 'storm')) / badDays;
   // Before it has seen the fire burn, it guesses that a load lasts a day.
   const burns = world.told.includes('firewood')
     ? FIRE_WOOD_PER_DAY
     : known(b.firewoodPerDay, loadOf(v.traits.strength, 'firewood'));
   const needed = Math.min(1, (badDays * LONG_HORIZON_DAYS * burns) / (firewoodComing(world, v) + 1));
-  return (perDay / burns) * needed * (1 + care(v) * (n - 1));
+  return (perDay / burns) * needed;
 }
 
 /** Ticks until the body it carries, or the nearest lying unburied, is in its grave: the walk there and to the graveyard, and the digging. */
@@ -678,6 +690,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
     return next ? cellDistance(cellAt(next.x, next.z), cellAt(v.x, v.z)) / STEP_PER_TICK : 0;
   }
   if (kind === 'bury') return burialTicks(world, v);
+  if (kind === 'lightFire') return cellDistance(world.terrain.campfire.cell, cellAt(v.x, v.z)) / STEP_PER_TICK;
   if (usesLoad(world, v, kind)) {
     const door =
       kind === 'buildCottage'
@@ -830,6 +843,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     later = grainWorth(world, v) * load('grain') * room;
   } else if (kind === 'gatherWood') {
     later = firewoodWorth(world, v) * (v.carrying === 'firewood' ? v.carryCount : expectedLoad(world, v, 'firewood'));
+  } else if (kind === 'lightFire' && weather) {
+    // Lit when it gets there, it burns for a day: what counts is how much of the bad weather that covers.
+    later = (chance * fireSpares(world, v, weather) * overlap(d, d + FIRE_LASTS_TICKS, from, to)) / TICKS_PER_DAY;
   } else if (kind === 'bury') {
     // The illness the body would bring on if it stayed, at what one that bad has been seen to cost; and the neighbour's due.
     // Other trips take about a day, and this one several: what it is worth is spread over them.
@@ -952,13 +968,14 @@ function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
 
 /** The activities possible for this villager now. */
 export function validActivities(world: World, v: Villager): ActivityKind[] {
-  // It can't eat when full, rest when rested, or shelter from weather that isn't there.
+  // It can't eat when full, rest when rested, or shelter or light a fire against weather that isn't there.
   const valid: ActivityKind[] = ['wander'];
   if (v.hunger >= SATED_HUNGER) valid.push('eat');
   if (v.energy < RESTED_ENERGY || v.sick) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
   const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
   if (firewoodFits(world) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
+  if (world.sky.kind !== 'clear' && canLightFire(world, v)) valid.push('lightFire');
   if (world.burial && (v.carrying === 'body' || nextBody(world, v)) && freePlot(world, v)) valid.push('bury');
   if (canDo(world, v, 'scout')) valid.push('scout');
   if (
@@ -998,6 +1015,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   heal: 'work',
   mend: 'work',
   gatherWood: 'work',
+  lightFire: 'shelter',
   bury: 'work',
 };
 
@@ -1029,7 +1047,10 @@ function ruleChoice(world: World, v: Villager, valid: readonly ActivityKind[], c
   const order = ['food', 'shelter', 'rest', 'work', 'wander'] as const;
   let goal: (typeof order)[number] = 'food';
   for (const g of order) if (scores[g] > scores[goal]) goal = g;
-  const chosen: ActivityKind = goal === 'food' ? 'eat' : goal === 'work' ? (job as ActivityKind) : goal;
+  // Whoever turns in first, near the fire, lights it on the way.
+  const shelter = valid.includes('lightFire') ? 'lightFire' : 'shelter';
+  const chosen: ActivityKind =
+    goal === 'food' ? 'eat' : goal === 'work' ? (job as ActivityKind) : goal === 'shelter' ? shelter : goal;
   const values: Partial<Record<ActivityKind, PlanValue>> = {};
   for (const kind of valid) {
     const score =

@@ -100,6 +100,7 @@ function activityOf(w: World, v: Villager): Activity {
   if (
     (v.task.kind === 'chop' ||
       v.task.kind === 'gather' ||
+      v.task.kind === 'lightFire' ||
       v.task.kind === 'harvest' ||
       v.task.kind === 'mend' ||
       v.task.kind === 'pickHerbs' ||

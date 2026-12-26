@@ -1,6 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useMemo, useRef } from 'react';
-import { AdditiveBlending, CanvasTexture, Matrix4, type Group, type InstancedMesh } from 'three';
+import {
+  AdditiveBlending,
+  CanvasTexture,
+  Matrix4,
+  type Group,
+  type InstancedMesh,
+  type MeshBasicMaterial,
+} from 'three';
 import { cellX, cellZ, FIRE_WOOD_CAPACITY, type Terrain } from '../sim';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
@@ -16,7 +23,17 @@ const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const PILE = 10;
 /** How far the glow on the ground reaches, in cells. It is only for looks: the warmth reaches FIRE_RADIUS. */
 const GLOW = 3.2;
+/**
+ * Seconds the flames take to grow and to die down, and the embers to go cold.
+ * Only for looks: the fire is often lit for a moment, when someone chilled
+ * comes by, and flames that appear and vanish at once look like a lamp.
+ */
+const FLAMES_UP = 0.8;
+const FLAMES_DOWN = 2.5;
+const EMBERS_DOWN = 9;
 const STONES = Array.from({ length: 8 }, (_, k) => (k / 8) * 2 * Math.PI);
+
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 /** A soft round glow, bright in the middle. */
 function glowTexture(): CanvasTexture {
@@ -37,8 +54,8 @@ function glowTexture(): CanvasTexture {
 /**
  * The campfire beside the plaza: a ring of stones, a pile of branches that
  * grows and shrinks with the firewood really there, and flames with a glow on
- * the ground while it burns. No light source: each one makes every surface
- * dearer to draw.
+ * the ground while it burns, which leave embers behind. No light source: each
+ * one makes every surface dearer to draw.
  */
 export function Campfire({ terrain }: { terrain: Terrain }) {
   const frames = useFrames();
@@ -47,6 +64,10 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
   const flames = useRef<Group>(null);
   const outer = useRef<Group>(null);
   const inner = useRef<Group>(null);
+  const embers = useRef<MeshBasicMaterial>(null);
+  const ground = useRef<MeshBasicMaterial>(null);
+  /** How far the flames and the embers are up, 0–1. Null until the first frame, which shows the fire as it is. */
+  const up = useRef<{ flames: number; embers: number } | null>(null);
   const pile = useRef<InstancedMesh[]>([]);
   const shown = useRef(-1);
   const glow = useMemo(() => glowTexture(), []);
@@ -71,7 +92,7 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
     shown.current = -1;
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const fire = frames.works?.fire;
     if (!fire) return;
     const count = Math.min(PILE, Math.ceil((fire.wood / FIRE_WOOD_CAPACITY) * PILE));
@@ -79,11 +100,22 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
       shown.current = count;
       setInstances(pile.current, PILE, (k) => (k < count ? (branches[k] ?? HIDDEN) : HIDDEN));
     }
-    if (flames.current) flames.current.visible = fire.burning;
-    if (!fire.burning || reducedMotion || useAppStore.getState().paused) return;
-    const t = clock.elapsedTime;
-    outer.current?.scale.set(1, 1 + Math.sin(t * 9) * 0.12 + Math.sin(t * 23) * 0.06, 1);
-    inner.current?.scale.set(1, 1 + Math.sin(t * 13 + 1) * 0.18, 1);
+    // Paused, it stays as it was drawn last.
+    if (up.current && useAppStore.getState().paused) return;
+    const lit = fire.burning ? 1 : 0;
+    const level = (up.current ??= { flames: lit, embers: lit });
+    level.flames = clamp(level.flames + (lit ? delta / FLAMES_UP : -delta / FLAMES_DOWN));
+    level.embers = clamp(level.embers + (lit ? delta / FLAMES_UP : -delta / EMBERS_DOWN));
+    if (flames.current) flames.current.visible = level.embers > 0;
+    if (level.embers === 0) return;
+    // Slow at both ends, like something that catches and dies down.
+    const size = level.flames * level.flames * (3 - 2 * level.flames);
+    const t = reducedMotion ? 0 : clock.elapsedTime;
+    const width = 0.45 + 0.55 * size;
+    outer.current?.scale.set(width, size * (1 + Math.sin(t * 9) * 0.12 + Math.sin(t * 23) * 0.06), width);
+    inner.current?.scale.set(width, size * (1 + Math.sin(t * 13 + 1) * 0.18), width);
+    if (embers.current) embers.current.opacity = level.embers;
+    if (ground.current) ground.current.opacity = 0.25 * level.embers + 0.75 * size;
   });
 
   return (
@@ -100,6 +132,10 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
           </mesh>
         ))}
         <group ref={flames} visible={false}>
+          <mesh position-y={0.07}>
+            <cylinderGeometry args={[0.14, 0.24, 0.07, 7]} />
+            <meshBasicMaterial ref={embers} color={EMBER} transparent />
+          </mesh>
           {/* Each flame stands on its group's origin, so it flickers upwards from the ground. */}
           <group ref={outer} position-y={0.1}>
             <mesh position-y={0.375}>
@@ -115,7 +151,7 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
           </group>
           <mesh rotation-x={-Math.PI / 2} position-y={0.06}>
             <planeGeometry args={[GLOW * 2, GLOW * 2]} />
-            <meshBasicMaterial map={glow} transparent depthWrite={false} blending={AdditiveBlending} />
+            <meshBasicMaterial ref={ground} map={glow} transparent depthWrite={false} blending={AdditiveBlending} />
           </mesh>
         </group>
       </group>

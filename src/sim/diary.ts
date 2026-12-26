@@ -77,6 +77,9 @@ function keep(v: Villager, e: VillagerEvent): void {
     case 'mended':
       if (all(v, 'mended').length === 0) note(v, { ...e });
       return;
+    case 'litFire':
+      if (!e.fed && all(v, 'litFire').length === 0) note(v, { ...e });
+      return;
     case 'gaveHerbs':
       if (![...all(v, 'gaveHerbs'), ...all(v, 'foundHerb')].some((x) => x.herb === e.herb)) note(v, { ...e });
       return;
