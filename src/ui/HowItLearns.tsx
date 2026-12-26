@@ -11,6 +11,8 @@ import {
   ILLNESS_FELT_COST,
   LONG_HORIZON_DAYS,
   LONG_WINTER,
+  MAIN_WORK_MIN_DAYS,
+  WORK_LOG_DAYS,
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
   ACTIVITY_RANDOM_TRY_CHANCE,
@@ -259,6 +261,12 @@ export function HowItLearns() {
             Nobody is given a job: anyone may cut wood and build, harvest, pick herbs for the sick or scout for food.
             Everyone who is awake tells neighbours nearby which bushes it knows are empty or full again, or where food
             is if they know of none. Word of who is ill reaches everybody.
+          </p>
+          <p>
+            The line under a villager&apos;s name, such as “Mostly heals the sick”, says what it turned out to do: the
+            work that took more than half of its working time in the last {WORK_LOG_DAYS} days, if it worked at least{' '}
+            {MAIN_WORK_MIN_DAYS} of them. It is a description, not a job: it changes when the villager does something
+            else, no choice reads it, and it doesn&apos;t say that the work suits it best.
           </p>
           <p>
             Anyone may bury the dead: carry a body to the graveyard and dig a grave there, which takes days. Nobody

@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-26 · Session 51: a name for what a villager mostly does ✅
+
+**Done** (details in DECISIONS.md; brief revision 37, still engine version 35).
+
+- Under a villager's name the panel says what it turned out to do: "Mostly brings wood", "Mostly harvests grain", "Mostly heals the sick", "Mostly scouts for food" or "No main work". It goes by the last 30 days and changes with what the villager does. For the dead it is in the past tense.
+- The Work tab starts with what the name goes by, and puts the villager's results in that work first.
+- How it learns explains it: a description, not a job.
+
+**Verified**
+
+- `npm run check`: types and lint clean, 286 unit tests passed (35 files).
+- Browser tests, two at a time: 22 of 23 passed. "Food can be dropped and villagers chosen with the keyboard alone" ran out of its 30 seconds while the unit tests were running on the same machine; run alone it passed three times out of three, in 6 to 7 seconds.
+- Four worlds (riverbend, compare-1, compare-2, winter-1) are identical after 45 days with the engine before and after this change, so the reports were not remade.
+- Looked at in the built app (riverbend, day 31), at desktop and phone width: a villager who mostly heals, one who mostly harvests, one with no main work and a dead one. No console errors.
+
+**Known issues / notes**
+
+- The name says what someone does, not what suits them: 41% of those with a main work do what they have most talent for.
+- `npm run bench` is still to do.
+
+**Next:** let villagers weigh a cold spell by how hard it was when they judge the fire (session 50). Then the portrait, or newcomers who know nothing.
+
 ## 2026-12-26 · Session 50: villagers light the campfire ✅
 
 **Done** (details in DECISIONS.md; brief revision 36, engine version 35).

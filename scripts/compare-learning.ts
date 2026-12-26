@@ -59,7 +59,7 @@ import {
   TRAIT_KEYS,
   ACTIVITIES,
   JOBS,
-  ROLE_WORK,
+  JOB_WORK,
   TALENT_MAX,
   TALENT_MIN,
   SKILL_BONUS,
@@ -83,7 +83,6 @@ import {
   TOPICS,
   type Topic,
   type Villager,
-  type ActivityKind,
   type Job,
   applyCommand,
   createWorld,
@@ -359,13 +358,6 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
   };
 }
 // Section 9: open work and hidden talents.
-const JOB_WORK: Record<Job, readonly ActivityKind[]> = {
-  // Wood for a building and for the fire is one job, with one talent.
-  building: [...ROLE_WORK.builder, 'gatherWood'],
-  farming: ROLE_WORK.farmer,
-  healing: ROLE_WORK.healer,
-  foraging: ROLE_WORK.forager,
-};
 const JOB_UNITS: Record<Job, string> = {
   building: 'loads of wood and firewood',
   farming: 'loads of grain',

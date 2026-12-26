@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { freeGrain, isDecisionPoint, planFor } from './activity';
-import { HARVEST_BASKET, PLAN_HORIZON_TICKS, SKILL_BONUS, SKILL_RATE, TICKS_PER_DAY } from './constants';
+import { HARVEST_BASKET, PLAN_HORIZON_TICKS, SKILL_BONUS, SKILL_RATE, TICKS_PER_DAY, WORK_LOG_DAYS } from './constants';
 import { cellX, cellZ } from './grid';
-import { ROLE_WORK, abilityFor, canDo, practise, roleFor } from './skills';
+import { JOB_WORK, ROLE_WORK, abilityFor, canDo, mainWork, practise, roleFor } from './skills';
 import { step } from './step';
-import { ACTIVITIES, ROLES, type Traits, type Villager, type VillagerRole, type World } from './types';
+import { ACTIVITIES, JOBS, ROLES, type Job, type Traits, type Villager, type VillagerRole, type World } from './types';
 import { startWork, tellNeighbours } from './villager';
 import { createWorld } from './world';
 
@@ -202,5 +202,41 @@ describe('news of food', () => {
     expect(teller.mind).toMatchObject({ helped: 2, helpedSinceScout: 1 });
     // It wasn't the neighbour who scouted.
     expect(other.memory).toEqual([saw(2, 6, 90)]);
+  });
+
+  it('names a main work by the time spent on it lately, and only when that is clear', () => {
+    const v = createWorld('riverbend').villagers[0]!;
+    const day = (work: Partial<Record<Job, number>>) => ({
+      ...{ building: 0, farming: 0, healing: 0, foraging: 0 },
+      ...Object.fromEntries(Object.entries(work).map(([job, share]) => [job, share * TICKS_PER_DAY])),
+    });
+    expect(mainWork(v)).toEqual({ job: null, days: 0, worked: 0, share: 0 });
+    // Too little work to tell.
+    v.recentWork = [day({ healing: 1 }), day({ healing: 1 }), day({})];
+    expect(mainWork(v)).toEqual({ job: null, days: 3, worked: 2, share: 1 });
+    v.recentWork.push(day({ healing: 0.5, foraging: 0.5 }));
+    expect(mainWork(v)).toMatchObject({ job: 'healing', worked: 3 });
+    // Half of it isn't more than half.
+    v.recentWork = [day({ healing: 1 }), day({ building: 1 }), day({ healing: 1 }), day({ farming: 1 })];
+    expect(mainWork(v)).toMatchObject({ job: null, share: 0.5 });
+  });
+
+  it('keeps the work of the last days only, and no choice reads it', () => {
+    const [world, forgetful] = [createWorld('riverbend'), createWorld('riverbend')];
+    for (let t = 0; t < (WORK_LOG_DAYS + 5) * TICKS_PER_DAY; t++) {
+      for (const w of [world, forgetful]) step(w);
+      for (const v of forgetful.villagers) v.recentWork = [];
+      if (t !== WORK_LOG_DAYS * TICKS_PER_DAY - 1) continue;
+      // Until then it holds all they ever did.
+      for (const v of world.villagers.filter((x) => x.alive)) {
+        expect(v.recentWork).toHaveLength(WORK_LOG_DAYS);
+        const all = JOBS.flatMap((job) => JOB_WORK[job]).reduce((sum, a) => sum + v.timeSpent[a], 0);
+        expect(mainWork(v).worked).toBeCloseTo(all / TICKS_PER_DAY, 6);
+      }
+    }
+    for (const v of world.villagers) expect(v.recentWork.length).toBeLessThanOrEqual(WORK_LOG_DAYS);
+    const life = (v: Villager) => [v.alive, v.x, v.z, v.hunger, v.timeSpent];
+    expect(world.villagers.map(life)).toEqual(forgetful.villagers.map(life));
+    expect(new Set(world.villagers.map((v) => mainWork(v).job)).size).toBeGreaterThan(2);
   });
 });

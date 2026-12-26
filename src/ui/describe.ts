@@ -11,6 +11,7 @@ import {
   FORAGE_ACTIONS,
   HERBS,
   HUNGER_BANDS,
+  MAIN_WORK_MIN_DAYS,
   PATCH_CAPACITY,
   RANDOM_TRY_CHANCE,
   REGIONS,
@@ -23,6 +24,7 @@ import {
   type FoodKind,
   type Beliefs,
   type HerbKind,
+  type Job,
   type PatchKind,
   type PortionChoice,
   type ForageAction,
@@ -166,6 +168,28 @@ export function epitaph(
     died: `${info.name}${info.elder ? ', elder' : ''}. Died of ${death.cause} ${REGIONS[death.region].phrase} on day ${dayOf(death.tick)}.`,
     deeds: list ? `${list.charAt(0).toUpperCase()}${list.slice(1)}.` : null,
   };
+}
+
+/** What a villager mostly works at: for the living, for the dead, and as what the time went to. */
+const WORK_WORDS: Record<Job, [now: string, then: string, doing: string]> = {
+  building: ['Mostly brings wood', 'Mostly brought wood', 'bringing wood'],
+  farming: ['Mostly harvests grain', 'Mostly harvested grain', 'harvesting grain'],
+  healing: ['Mostly heals the sick', 'Mostly healed the sick', 'healing the sick'],
+  foraging: ['Mostly scouts for food', 'Mostly scouted for food', 'scouting for food'],
+};
+
+/** What it mostly works at, in a few words. It is about the time it spent, not about how good it is. */
+export function mainWorkText({ alive, mainWork: { job } }: VillagerDetail): string {
+  return job ? WORK_WORDS[job][alive ? 0 : 1] : 'No main work';
+}
+
+/** What that goes by. */
+export function mainWorkReason({ alive, mainWork: { job, days, worked, share } }: VillagerDetail): string {
+  const span = days <= 1 ? (alive ? 'Today' : 'On its last day') : `In ${alive ? 'the' : 'its'} last ${days} days`;
+  const time = `${span} it worked ${worked.toFixed(1)} days`;
+  if (job) return `${time}, ${Math.round(share * 100)}% of that ${WORK_WORDS[job][2]}.`;
+  if (worked < MAIN_WORK_MIN_DAYS) return `${time}: too little to say what it mostly does.`;
+  return `${time}, no more than half of that on any one thing.`;
 }
 
 const TOPIC_WORDS: Record<Topic, string> = {

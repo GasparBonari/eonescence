@@ -31,6 +31,7 @@ import {
   valueParts,
   step,
   worldStats,
+  mainWork,
   type Activity,
   type ForageAction,
   type ValueParts,
@@ -148,6 +149,7 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     place: placeOf(w, v),
     skills: v.skills,
     timeSpent: v.timeSpent,
+    mainWork: mainWork(v),
     news: { told: v.mind.newsTold, helped: v.mind.helped },
     mind: {
       current: v.mind.current,

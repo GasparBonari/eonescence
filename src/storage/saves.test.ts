@@ -17,9 +17,9 @@ describe('opening a saved village', () => {
     }
   });
 
-  it('gives villagers saved before there were diaries an empty one', () => {
+  it('lets villagers saved before their recent work was kept start a record of it', () => {
     const old = save(ENGINE_VERSION);
-    for (const v of old.world.villagers) delete (v as Partial<typeof v>).diary;
-    expect(savedWorld(old)?.villagers.every((v) => v.diary.length === 0)).toBe(true);
+    for (const v of old.world.villagers) delete (v as Partial<typeof v>).recentWork;
+    expect(savedWorld(old)?.villagers.every((v) => v.recentWork.length === 0)).toBe(true);
   });
 });

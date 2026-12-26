@@ -669,6 +669,29 @@ button.link.small {
 .epitaph p {
   margin: 0;
 }
+.main-work {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.35em;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.main-work svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+.main-work-reason {
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.main-work.none {
+  color: var(--text-muted);
+}
 .task {
   /* Two lines are kept free, so the tabs don't jump when it changes. */
   min-height: 2.7em;

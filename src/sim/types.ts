@@ -421,6 +421,8 @@ export interface Villager {
   skills: Skills;
   /** Ticks of its life spent on each activity, walking there included. Decisions never read it. */
   timeSpent: Record<ActivityKind, number>;
+  /** Ticks spent on each job on each of the last WORK_LOG_DAYS days, oldest first (mainWork). Decisions never read it. */
+  recentWork: Record<Job, number>[];
   /** This villager's own random stream. */
   rng: RngState;
 }

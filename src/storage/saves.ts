@@ -88,7 +88,7 @@ export async function loadWorld(): Promise<LoadResult> {
 /** The world in a save, or null if another engine version made it: its rules, or what it keeps, were different. */
 export function savedWorld({ engineVersion, world }: SaveRecord): World | null {
   if (!world || engineVersion !== ENGINE_VERSION || world.engineVersion !== ENGINE_VERSION) return null;
-  // Engine 34 first came without diaries. They change nothing villagers do, so such a village goes on, without (note in diary.ts).
-  for (const v of world.villagers) (v as Partial<Villager>).diary ??= [];
+  // Engine 35 first came without a record of recent work. It changes nothing villagers do, so such a village goes on and starts one.
+  for (const v of world.villagers) (v as Partial<Villager>).recentWork ??= [];
   return world;
 }

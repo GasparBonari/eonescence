@@ -1,6 +1,6 @@
 # Design: villagers find their own role
 
-Proposal of 2026-12-23. The user agreed that the fixed roles may go and that talents are hidden. **Step 1 is built** (brief revision 30, engine version 30): open work, hidden talents, and learning what one's own work brings. **So is step 2** (revision 31, engine version 31): learning what others bring and whether they step in, and leaving work to them. It costs no lives we can measure, but it doesn't make specialists ([below](#what-step-2-showed)). The user then chose to **make talent matter first** (2026-12-24, revision 32, engine version 32): more villagers now end up in work that suits them, though not as many as this design asked for ([below](#what-making-talent-matter-showed)). **Step 3 isn't built** and is waiting on a decision.
+Proposal of 2026-12-23. The user agreed that the fixed roles may go and that talents are hidden. **Step 1 is built** (brief revision 30, engine version 30): open work, hidden talents, and learning what one's own work brings. **So is step 2** (revision 31, engine version 31): learning what others bring and whether they step in, and leaving work to them. It costs no lives we can measure, but it doesn't make specialists ([below](#what-step-2-showed)). The user then chose to **make talent matter first** (2026-12-24, revision 32, engine version 32): more villagers now end up in work that suits them, though not as many as this design asked for ([below](#what-making-talent-matter-showed)). **Step 3 is built in the villager panel** (2026-12-26, revision 37): the user chose names for what villagers do. The counts on the village card and the day someone found their work aren't built.
 
 ## In short
 
@@ -79,7 +79,7 @@ The world changed, not how villagers think: weaker doses but five a trip, finer 
 - **Half of them are in the most talented third** for their main work (50%, before 44%).
 - **What is still in the way** is mostly the world: at harvest there is more grain than hands, so everybody helps, and many trips are given up on the way. In engine 31 it was two thirds of those for grain and half of those for a cottage, before anything was cut.
 
-So a name for a role would be right more often than chance about what suits a villager, but wrong for most. The ways to go on:
+So a name for a role would be right more often than chance about what suits a villager, but wrong for most. The ways to go on (the user chose the first, 2026-12-26):
 
 1. **Names for what they do** (step 3 as planned), with the reason from the villager's own results beside it. "Healer: a dose it gives takes away about 26 points; the others' about 18" is true either way, and shows when someone does work that doesn't suit them.
 2. **No role names.** The Work section already shows all of it.

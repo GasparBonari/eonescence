@@ -34,6 +34,7 @@ import type {
   VillagerEvent,
   WorldCommand,
   WorldStats,
+  MainWork,
 } from '../sim';
 
 export const SPEEDS = [1, 2, 4] as const;
@@ -115,6 +116,8 @@ export interface VillagerDetail {
   /** What practice made it better at, how it has spent its life so far (ticks), and the news of food it has passed on. Its talents are hidden: they stay in the engine. */
   skills: Skills;
   timeSpent: Record<ActivityKind, number>;
+  /** What it mostly worked at lately. */
+  mainWork: MainWork;
   news: { told: number; helped: number };
   /** What it is doing and why: its last choice (with the plan for each option) and what it has learned. */
   mind: {

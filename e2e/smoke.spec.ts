@@ -141,6 +141,8 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await expect(panel).toBeVisible();
   const name = (await panel.getByRole('heading', { level: 2 }).textContent()) ?? '';
   await expect(panel.getByTestId('task')).not.toBeEmpty();
+  // On the first day nobody has worked long enough to go by it.
+  await expect(panel.getByTestId('main-work')).toHaveText('No main work');
   await expect(panel.getByTestId('personality')).toHaveText(/\.$/);
   await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeVisible();
   await expect(panel.getByRole('button', { name: `Following ${name}` })).toHaveAttribute('aria-pressed', 'true');
@@ -153,7 +155,7 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await page.keyboard.press('ArrowRight');
   await expect(panel.getByRole('tab', { name: 'Work' })).toBeFocused();
   await expect(panel.getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true');
-  await expect(panel.getByTestId('work')).toBeVisible();
+  await expect(panel.getByTestId('main-work-reason')).toHaveText(/it worked \d+\.\d days: too little to say/);
   await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeHidden();
   const picker = page.getByRole('combobox', { name: 'Villager to show' });
   const other = (await picker.locator('option:not(:checked)').first().textContent()) ?? '';

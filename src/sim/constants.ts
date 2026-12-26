@@ -305,6 +305,9 @@ export const BURIAL_CARE = 8;
 export const PLAN_HORIZON_TICKS = TICKS_PER_DAY;
 /** Longer-term payoffs (a cottage, a mended tent, stored grain) are counted over this many days. */
 export const LONG_HORIZON_DAYS = 10;
+/** What a villager mostly works at (mainWork) goes by this many days, if it worked at least MAIN_WORK_MIN_DAYS of them. Only shown: no choice reads it. */
+export const WORK_LOG_DAYS = 30;
+export const MAIN_WORK_MIN_DAYS = 3;
 /** A building lasts: what a cottage spares its residents counts over this many days. */
 export const BUILDING_HORIZON_DAYS = 30;
 /** A fact is the mean of about this many latest observations, so it follows a changing world. */

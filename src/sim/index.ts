@@ -36,7 +36,7 @@ export { bushChance } from './bushes';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
 export { illnessToll, known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
-export { abilityFor, canDo, herbCure, roleFit, roleFor, ROLE_WORK } from './skills';
+export { abilityFor, canDo, herbCure, JOB_WORK, mainWork, roleFit, roleFor, ROLE_WORK, type MainWork } from './skills';
 export { isSerious } from './illness';
 export { factsOn, legacyOf } from './talk';
 export { bodyState, deathOf } from './burial';

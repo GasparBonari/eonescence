@@ -1,18 +1,21 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { isSerious, TORN_TENT, type IllnessCause } from '../sim';
+import { isSerious, TORN_TENT, type IllnessCause, type Job } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
-import { dayOf, epitaph, eventText, legacyText, personalityText, taskText } from './describe';
+import { dayOf, epitaph, eventText, legacyText, mainWorkText, personalityText, taskText } from './describe';
 import { Diary } from './Diary';
 import {
+  BerriesIcon,
   ChevronIcon,
   CloseIcon,
   DiaryIcon,
   EnergyIcon,
   FireIcon,
   FollowIcon,
+  FoodIcon,
   HealthIcon,
+  HerbIcon,
   HouseIcon,
   HungerIcon,
   IllIcon,
@@ -24,6 +27,13 @@ import {
 import { traitEffects } from './CreateVillager';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
 import { WorkSection } from './WorkSection';
+
+const JOB_ICONS: Record<Job, () => ReactNode> = {
+  building: WorkIcon,
+  farming: FoodIcon,
+  healing: HerbIcon,
+  foraging: BerriesIcon,
+};
 
 const TABS = [
   ['overview', 'Overview', OverviewIcon],
@@ -136,6 +146,9 @@ export function VillagerPanel() {
       ? 'Lives in a cottage.'
       : `Lives in a tent${home.condition < TORN_TENT ? ', torn by storms' : home.condition < 1 ? ', a little worn' : ''}.`;
 
+  const job = detail?.mainWork.job ?? null;
+  const JobIcon = job ? JOB_ICONS[job] : WorkIcon;
+
   const grave = detail && epitaph(info, detail);
   const legacy = detail && legacyText(info.name, detail.telling);
 
@@ -184,6 +197,14 @@ export function VillagerPanel() {
             </button>
           </div>
         </div>
+        {/* What it turned out to do: the Work tab says what it goes by. */}
+        <p className={job ? 'main-work' : 'main-work none'} data-testid="main-work">
+          {detail && (
+            <>
+              <JobIcon /> {mainWorkText(detail)}
+            </>
+          )}
+        </p>
         <p className="task" data-testid="task">
           {detail && taskText(detail, patches, world.terrain, nameOf)}
         </p>

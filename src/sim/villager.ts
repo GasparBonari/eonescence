@@ -81,7 +81,7 @@ import { bushOptions, expectsBerries, isBush, learnFromTrip, type BushOption } f
 import { findPath } from './pathfinding';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
-import { abilityFor, canDo, practise } from './skills';
+import { abilityFor, canDo, noteWork, practise } from './skills';
 import {
   Region,
   type ActivityKind,
@@ -124,6 +124,7 @@ export function updateNeeds(world: World, v: Villager): void {
   // Inside or by the fire, sheltering villagers rest too.
   const resting = (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside);
   if (v.mind.current) v.timeSpent[v.mind.current] += 1;
+  noteWork(world, v);
   const wasStarving = v.hunger >= STARVING_HUNGER;
   const hungerBefore = v.hunger;
   const energyBefore = v.energy;

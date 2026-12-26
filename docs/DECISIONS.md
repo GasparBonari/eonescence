@@ -2,6 +2,29 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-26 · A name for what a villager mostly does (brief revision 37, engine version stays 35)
+
+The user asked whether villagers still have roles, now that they learn what they are good at. They don't: since revision 30 anyone may do any job. The user chose to have the panel name what each one turned out to do, which is step 3 of [the design](ROLES_DESIGN.md).
+
+| Decision                                                                                                                                             | Reason                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **"Mostly heals the sick", not "Healer".** The others are "Mostly brings wood", "Mostly harvests grain" and "Mostly scouts for food".                | It says what the villager does. A role would sound like something it was given, or is best at, and 59% of those with a main work are not best at it (20 worlds).                                                                                                                     |
+| **It goes by the last 30 days.** The name needs at least 3 days of work in them, and more than half of that on one job.                              | It should change when the villager does. In 16 worlds over a year, the line changed about every 15 days, counting changes to and from no main work. With 20 days it was every 11, and 60 days left a third to half of the villagers without one from day 30 to day 90.               |
+| **"No main work" is said openly**, and the Work tab says why: too little work, or no more than half on any one thing.                                | A third have done a bit of everything by day 30. In winter a quarter have done too little to tell.                                                                                                                                                                                   |
+| **Under the name, always in view.** The Work tab starts with what the name goes by, then the villager's own results in that work beside the others'. | The question "who has become what" is answered at a glance, and the claim can be checked.                                                                                                                                                                                            |
+| **Burying, mending the tent and lighting the fire don't count.**                                                                                     | These are not jobs that people have a talent for. The learning comparison counts the same four.                                                                                                                                                                                      |
+| **`Villager.recentWork`** keeps the time spent on each job on each of the last 30 days. No choice reads it.                                          | Only the totals of a whole life were kept. Four worlds were identical after 45 days with and without it, so the reports weren't made again and saved villages still open. In one saved before, the count starts when it is opened, and the Work tab says over how many days it goes. |
+
+Share of the living by name, 16 worlds:
+
+| Day | Wood | Harvest | Healing | Scouting | A bit of everything | Too little work |
+| --- | ---- | ------- | ------- | -------- | ------------------- | --------------- |
+| 10  | 61%  | 1%      | 5%      | 0%       | 6%                  | 27%             |
+| 30  | 58%  | 2%      | 6%      | 1%       | 33%                 | 0%              |
+| 60  | 29%  | 21%     | 13%     | 9%       | 27%                 | 3%              |
+| 90  | 11%  | 23%     | 21%     | 15%      | 17%                 | 13%             |
+| 120 | 10%  | 3%      | 25%     | 27%      | 11%                 | 25%             |
+
 ## 2026-12-26 · Villagers light the campfire (brief revision 36, engine version 35)
 
 The user asked why the campfire flares up when a villager walks past. It was a built-in rule: with wood on the pile, the fire burned in cold spells and storms, and while anyone within 8 cells was below 80 warmth. On clear winter days that lit it 72 times a year (mean of 40 worlds), and nearly every time for two seconds or less at normal speed. Nobody had recorded it as an exception to the main goal. The user asked for flames that grow and fade smoothly, and for villagers to light the fire themselves if that is worth it.

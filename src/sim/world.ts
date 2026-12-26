@@ -330,6 +330,7 @@ function createVillagers(
       mind: createMind(seed, id, 0, elderIds.has(id) ? remembered : undefined),
       skills: createSkills(),
       timeSpent: createTimeSpent(),
+      recentWork: [],
       rng: deriveRng(seed, `agent/${id}`),
     });
   }
@@ -405,6 +406,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     mind: createMind(world.seed, id, world.tick),
     skills: createSkills(),
     timeSpent: createTimeSpent(),
+    recentWork: [],
     rng: deriveRng(world.seed, `agent/${id}`),
   };
   const region = (terrain.regions[start] ?? Region.None) as RegionId;
