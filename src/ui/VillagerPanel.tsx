@@ -1,12 +1,40 @@
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { isSerious, TORN_TENT, type IllnessCause } from '../sim';
 import { useAppStore } from '../state/store';
-import { ActivityPlan } from './ActivityPlan';
+import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
+import { Alert } from './Alert';
 import { dayOf, epitaph, eventText, legacyText, personalityText, taskText } from './describe';
 import { Diary } from './Diary';
-import { CloseIcon, FollowIcon } from './icons';
+import {
+  ChevronIcon,
+  CloseIcon,
+  DiaryIcon,
+  EnergyIcon,
+  FireIcon,
+  FollowIcon,
+  HealthIcon,
+  HouseIcon,
+  HungerIcon,
+  IllIcon,
+  LearnedIcon,
+  OverviewIcon,
+  WhyIcon,
+  WorkIcon,
+} from './icons';
 import { traitEffects } from './CreateVillager';
-import { LearnedPreferences } from './LearnedPreferences';
+import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
 import { WorkSection } from './WorkSection';
+
+const TABS = [
+  ['overview', 'Overview', OverviewIcon],
+  ['diary', 'Diary', DiaryIcon],
+  ['work', 'Work', WorkIcon],
+  ['why', 'Why', WhyIcon],
+  ['learned', 'Learned', LearnedIcon],
+] as const;
+type Tab = (typeof TABS)[number][0];
+const tabId = (tab: Tab) => `villager-tab-${tab}`;
+const PANEL_ID = 'villager-tab-panel';
 
 const TRAIT_LABELS = [
   ['curiosity', 'Curiosity'],
@@ -23,12 +51,14 @@ const ILLNESS_CAUSES: Record<IllnessCause, string> = {
   body: 'from a body left unburied',
 };
 
-function Need({ label, value, invert }: { label: string; value: number; invert?: boolean }) {
+function Need({ label, icon, value, invert }: { label: string; icon: ReactNode; value: number; invert?: boolean }) {
   const level = invert ? 100 - value : value;
   const tone = level < 25 ? 'bad' : level < 50 ? 'warn' : 'good';
   return (
     <div className="need">
-      <span>{label}</span>
+      <span className="need-name">
+        {icon} {label}
+      </span>
       <div
         className="bar"
         role="meter"
@@ -44,7 +74,47 @@ function Need({ label, value, invert }: { label: string; value: number; invert?:
   );
 }
 
+/** The panel's tabs: left and right arrows, Home and End move between them, as in any tab list. */
+function PanelTabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+  const onKeyDown = (event: KeyboardEvent) => {
+    const at = TABS.findIndex(([t]) => t === tab);
+    const last = TABS.length - 1;
+    const to = {
+      ArrowRight: at === last ? 0 : at + 1,
+      ArrowLeft: at === 0 ? last : at - 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    // The arrow keys also move a food drop.
+    event.stopPropagation();
+    onChange(TABS[to]![0]);
+  };
+  return (
+    <div className="panel-tabs" role="tablist" aria-label="About this villager" onKeyDown={onKeyDown}>
+      {TABS.map(([t, label, TabIcon]) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          id={tabId(t)}
+          aria-selected={t === tab}
+          aria-controls={PANEL_ID}
+          tabIndex={t === tab ? 0 : -1}
+          onClick={() => onChange(t)}
+        >
+          <TabIcon />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function VillagerPanel() {
+  // Stays when another villager is shown, so the same thing can be compared between them.
+  const [tab, setTab] = useState<Tab>('overview');
   const world = useAppStore((s) => s.world);
   const patches = useAppStore((s) => s.patches);
   const selectedId = useAppStore((s) => s.selectedId);
@@ -70,133 +140,184 @@ export function VillagerPanel() {
   const legacy = detail && legacyText(info.name, detail.telling);
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
+  /** Also moves the focus to the tab: by arrow key it must follow, and a button inside the old tab is gone. */
+  const goTo = (to: Tab) => {
+    setTab(to);
+    document.getElementById(tabId(to))?.focus();
+  };
 
   return (
     <aside className="villager-panel panel" aria-label={`Selected villager: ${info.name}`}>
-      <div className="panel-heading">
-        <h2>{info.name}</h2>
-        <div className="heading-actions">
-          {detail?.alive && (
-            <button
-              type="button"
-              className="primary small follow"
-              aria-pressed={following}
-              aria-label={following ? `Following ${info.name}` : `Follow ${info.name}`}
-              onClick={() => setFollowing(!following)}
+      <header className="villager-head">
+        <div className="panel-heading">
+          {/* The name is the list of villagers: the keyboard and screen reader route to every one of them. */}
+          <div className="villager-picker">
+            <h2>{info.name}</h2>
+            <ChevronIcon />
+            <select
+              aria-label="Villager to show"
+              title="Show another villager"
+              value={selectedId}
+              onChange={(e) => select(Number(e.target.value))}
             >
-              <FollowIcon /> {following ? 'Following' : 'Follow'}
-            </button>
-          )}
-          <button type="button" className="icon-button" onClick={() => select(null)} aria-label="Close (Escape)">
-            <CloseIcon />
-          </button>
-        </div>
-      </div>
-      <p className="personality" data-testid="personality">
-        {personalityText(info.traits)}
-      </p>
-      {info.elder && (
-        <p className="fine-print" data-testid="elder">
-          An elder: arrived having lived through a year before. It remembers how much food each season grows, and warns
-          neighbours when a leaner one is coming.
-        </p>
-      )}
-      {/* Keyboard and screen reader route to every villager, not just the one under the pointer. */}
-      <label className="villager-picker">
-        <span>Show</span>
-        <select aria-label="Villager to show" value={selectedId} onChange={(e) => select(Number(e.target.value))}>
-          {world.villagers.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {detail && (
-        <>
-          {grave && (
-            <blockquote className="epitaph" data-testid="epitaph">
-              <p>{grave.died}</p>
-              {grave.deeds && <p>{grave.deeds}</p>}
-              {legacy && <p>{legacy}</p>}
-            </blockquote>
-          )}
-          <p className="task" data-testid="task">
-            {taskText(detail, patches, world.terrain, nameOf)}
-          </p>
-          {!detail.alive && (
-            <button type="button" className="primary small meet-another" onClick={meetVillager}>
-              Meet another villager
-            </button>
-          )}
-          {detail.alive && (
-            <section aria-label="Needs">
-              <Need label="Hunger" value={detail.hunger} invert />
-              <Need label="Energy" value={detail.energy} />
-              <Need label="Health" value={detail.health} />
-              <Need label="Warmth" value={detail.warmth} />
-              {detail.sick && (
-                <>
-                  <Need label="Sickness" value={detail.sick.level} invert />
-                  <p className="fine-print" data-testid="sick">
-                    {isSerious(detail) ? 'Seriously ill' : 'Ill'} since day {dayOf(detail.sick.since)},{' '}
-                    {ILLNESS_CAUSES[detail.sick.cause]}. It loses health until it is well.{' '}
-                    {isSerious(detail)
-                      ? 'Only the herb that heals can make it better; rest keeps it from getting worse.'
-                      : 'Rest and the herb that heals help.'}
-                  </p>
-                </>
-              )}
-              {homeText && <p className="fine-print home-line">{homeText}</p>}
-            </section>
-          )}
-          {yearDay !== undefined && (
-            <Diary key={`diary-${selectedId}`} detail={detail} nameOf={nameOf} now={{ tick, yearDay }} />
-          )}
-          <WorkSection detail={detail} nameOf={nameOf} />
-          {detail.alive && (
-            <ActivityPlan name={info.name} elder={info.elder} detail={detail} tick={tick} nameOf={nameOf} />
-          )}
-          <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
-          <section aria-label="Recent events">
-            <h3>Recent events</h3>
-            {detail.events.length === 0 ? (
-              <p className="muted">Nothing notable yet.</p>
-            ) : (
-              <ol className="events">
-                {[...detail.events]
-                  .reverse()
-                  .slice(0, 5)
-                  .map((e, i) => (
-                    <li key={`${e.tick}-${i}`}>
-                      <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e, nameOf, info.id)}
-                    </li>
-                  ))}
-              </ol>
+              {world.villagers.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="heading-actions">
+            {detail?.alive && (
+              <button
+                type="button"
+                className="primary small follow"
+                aria-pressed={following}
+                aria-label={following ? `Following ${info.name}` : `Follow ${info.name}`}
+                onClick={() => setFollowing(!following)}
+              >
+                <FollowIcon /> {following ? 'Following' : 'Follow'}
+              </button>
             )}
-          </section>
-          <details className="how-decides">
-            <summary>{info.name}&apos;s traits</summary>
-            <section aria-label="Traits" className="traits">
-              <h3>Traits{info.created ? ', chosen by you' : ''}</h3>
-              <p className="trait-row">
-                {TRAIT_LABELS.map(([key, label]) => (
-                  <span key={key}>
-                    {label} <strong>{info.traits[key].toFixed(1)}×</strong>
-                  </span>
-                ))}
-              </p>
-              <ul className="fine-print trait-effects">
-                {TRAIT_LABELS.map(([key, label]) => (
-                  <li key={key}>
-                    {label}: {traitEffects(info.traits)[key]}
-                  </li>
-                ))}
-              </ul>
+            <button type="button" className="icon-button" onClick={() => select(null)} aria-label="Close (Escape)">
+              <CloseIcon />
+            </button>
+          </div>
+        </div>
+        <p className="task" data-testid="task">
+          {detail && taskText(detail, patches, world.terrain, nameOf)}
+        </p>
+        <PanelTabs tab={tab} onChange={goTo} />
+      </header>
+      {/* A new element for each tab, so each opens at its top. */}
+      <div key={tab} className="panel-body" role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)} tabIndex={0}>
+        {detail && tab === 'overview' && (
+          <>
+            {grave && (
+              <blockquote className="epitaph" data-testid="epitaph">
+                <p>{grave.died}</p>
+                {grave.deeds && <p>{grave.deeds}</p>}
+                {legacy && <p>{legacy}</p>}
+              </blockquote>
+            )}
+            {!detail.alive && (
+              <button type="button" className="primary small meet-another" onClick={meetVillager}>
+                Meet another villager
+              </button>
+            )}
+            {detail.alive && (
+              <section aria-label="Needs">
+                <Need label="Hunger" icon={<HungerIcon />} value={detail.hunger} invert />
+                <Need label="Energy" icon={<EnergyIcon />} value={detail.energy} />
+                <Need label="Health" icon={<HealthIcon />} value={detail.health} />
+                <Need label="Warmth" icon={<FireIcon />} value={detail.warmth} />
+                {detail.sick && (
+                  <>
+                    <Need label="Sickness" icon={<IllIcon />} value={detail.sick.level} invert />
+                    <Alert
+                      tone={isSerious(detail) ? 'bad' : 'warn'}
+                      icon={<IllIcon />}
+                      title={`${isSerious(detail) ? 'Seriously ill' : 'Ill'} since day ${dayOf(detail.sick.since)}, ${ILLNESS_CAUSES[detail.sick.cause]}.`}
+                      testId="sick"
+                    >
+                      It loses health until it is well.{' '}
+                      {isSerious(detail)
+                        ? 'Only the herb that heals can make it better; rest keeps it from getting worse.'
+                        : 'Rest and the herb that heals help.'}
+                    </Alert>
+                  </>
+                )}
+              </section>
+            )}
+            {detail.alive && (
+              <section aria-label="Its last choice" className="activity-plan">
+                <div className="section-head">
+                  <h3>Why</h3>
+                  <button type="button" className="link small" onClick={() => goTo('why')}>
+                    See its options
+                  </button>
+                </div>
+                <LastChoice detail={detail} />
+              </section>
+            )}
+            {yearDay !== undefined && (
+              <Diary detail={detail} nameOf={nameOf} now={{ tick, yearDay }} onReadAll={() => goTo('diary')} />
+            )}
+            <section aria-label="Who it is" className="who">
+              <h3>Who it is</h3>
+              <p data-testid="personality">{personalityText(info.traits)}</p>
+              {info.elder && (
+                <p data-testid="elder">
+                  An elder: arrived having lived through a year before. It remembers how much food each season grows,
+                  and warns neighbours when a leaner one is coming.
+                </p>
+              )}
+              {detail.alive && homeText && (
+                <p className="home-line">
+                  <HouseIcon /> {homeText}
+                </p>
+              )}
+              <details>
+                <summary>{info.name}&apos;s traits</summary>
+                <section aria-label="Traits" className="traits">
+                  <h3>Traits{info.created ? ', chosen by you' : ''}</h3>
+                  <p className="trait-row">
+                    {TRAIT_LABELS.map(([key, label]) => (
+                      <span key={key}>
+                        {label} <strong>{info.traits[key].toFixed(1)}×</strong>
+                      </span>
+                    ))}
+                  </p>
+                  <ul className="fine-print trait-effects">
+                    {TRAIT_LABELS.map(([key, label]) => (
+                      <li key={key}>
+                        {label}: {traitEffects(info.traits)[key]}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </details>
             </section>
-          </details>
-        </>
-      )}
+          </>
+        )}
+        {detail && tab === 'diary' && (
+          <>
+            <section aria-label="Recent events">
+              <h3>Recent events</h3>
+              {detail.events.length === 0 ? (
+                <p className="muted">Nothing notable yet.</p>
+              ) : (
+                <ol className="events">
+                  {[...detail.events]
+                    .reverse()
+                    .slice(0, 5)
+                    .map((e, i) => (
+                      <li key={`${e.tick}-${i}`}>
+                        <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e, nameOf, info.id)}
+                      </li>
+                    ))}
+                </ol>
+              )}
+            </section>
+            {yearDay !== undefined && <Diary detail={detail} nameOf={nameOf} now={{ tick, yearDay }} />}
+          </>
+        )}
+        {detail && tab === 'work' && <WorkSection detail={detail} nameOf={nameOf} />}
+        {detail && tab === 'why' && (
+          <>
+            {detail.alive && <ActivityPlan name={info.name} detail={detail} />}
+            <FoodChoices name={info.name} detail={detail} />
+          </>
+        )}
+        {detail && tab === 'learned' && (
+          <>
+            <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
+            {detail.alive && (
+              <WorldFacts name={info.name} elder={info.elder} detail={detail} tick={tick} nameOf={nameOf} />
+            )}
+          </>
+        )}
+      </div>
     </aside>
   );
 }

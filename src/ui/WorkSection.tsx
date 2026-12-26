@@ -60,7 +60,6 @@ export function WorkSection({ detail, nameOf }: { detail: VillagerDetail; nameOf
   );
   return (
     <section aria-label="Work" className="work" data-testid="work">
-      <h3>Work</h3>
       {results.length === 0 && (
         <p className="muted">
           It hasn’t brought any wood or grain, healed anyone or finished scouting yet, so it doesn’t know what it is

@@ -4,6 +4,12 @@ async function currentTick(page: Page): Promise<number> {
   return Number(await page.getByTestId('day').getAttribute('data-tick'));
 }
 
+/** Shows one of the villager panel's tabs. */
+async function openTab(page: Page, name: 'Overview' | 'Diary' | 'Work' | 'Why' | 'Learned'): Promise<void> {
+  await page.getByRole('tab', { name }).click();
+  await expect(page.getByRole('tabpanel', { name })).toBeVisible();
+}
+
 /** Width of the view in playwright.config.ts. */
 const VIEW_WIDTH = 1440;
 
@@ -25,8 +31,8 @@ test('opens straight into a moving village without errors', async ({ page }) => 
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
   // The granary starts unbuilt: villagers cut the wood for it.
-  await expect(page.getByTestId('granary')).toContainText(/Granary: \d+ of 20 logs|Granary: \d+ of 120 grain/);
-  await expect(page.getByTestId('campfire')).toContainText(/Campfire: \d+ of 40 firewood/);
+  await expect(page.getByTestId('granary')).toContainText(/Granary \d+ of (20 logs|120 grain)/);
+  await expect(page.getByTestId('campfire')).toContainText(/Campfire \d+ of 40 firewood/);
   // There is one way into each view: the tabs, named as the views are.
   await expect(page.getByRole('navigation', { name: 'Views' })).toHaveText('WorldVillagersCompare worlds');
   await expect(page.getByRole('button', { name: 'Compare worlds' })).toHaveCount(1);
@@ -67,14 +73,18 @@ test('a seed in the URL changes the world', async ({ page }) => {
 
 test('drought changes regrowth immediately, and rain restores it', async ({ page }) => {
   await page.goto('/');
-  // The sandbox starts in spring; what the season does to food is said beside it.
+  // The sandbox starts in spring; what the season does to food is said under More.
   await expect(page.getByTestId('day')).toContainText('Spring');
-  await expect(page.getByTestId('season')).toContainText('berries grow at 120% of the summer rate');
+  await expect(page.getByTestId('season')).toHaveText(/Spring, day \d+$/);
+  await expect(page.getByTestId('growth')).toBeHidden();
+  await page.getByText('More about the village').click();
+  await expect(page.getByTestId('growth')).toBeVisible();
+  await expect(page.getByTestId('growth')).toContainText('berries grow at 120% of the summer rate');
   await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
   await page.getByRole('button', { name: 'Drought', exact: true }).click();
   await expect(page.getByTestId('weather')).toHaveText(
     // 20% and 80% of a spring's growth.
-    /Drought · regrowth (amber 24%, violet 96%|amber 96%, violet 24%)/,
+    /Drought Regrowth: (amber 24%, violet 96%|amber 96%, violet 24%)\./,
   );
   await page.getByRole('button', { name: 'Rain' }).click();
   await expect(page.getByTestId('weather')).toHaveText(/Normal rainfall/);
@@ -134,6 +144,23 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await expect(panel.getByTestId('personality')).toHaveText(/\.$/);
   await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeVisible();
   await expect(panel.getByRole('button', { name: `Following ${name}` })).toHaveAttribute('aria-pressed', 'true');
+  // The tabs work with the arrow keys, and stay as they are when another villager is shown.
+  await expect(panel.getByRole('region', { name: 'Its last choice' })).toContainText(
+    /chosen on day|No choice made yet/,
+  );
+  await panel.getByRole('tab', { name: 'Overview' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.getByRole('tab', { name: 'Work' })).toBeFocused();
+  await expect(panel.getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByTestId('work')).toBeVisible();
+  await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeHidden();
+  const picker = page.getByRole('combobox', { name: 'Villager to show' });
+  const other = (await picker.locator('option:not(:checked)').first().textContent()) ?? '';
+  await picker.selectOption({ label: other });
+  await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${other}`);
+  await expect(page.getByTestId('work')).toBeVisible();
+  await picker.selectOption({ label: name });
   // The selected villager is labelled (a label whose root remounted used to render empty).
   await expect(page.locator('.name-tag.selected', { hasText: name })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -212,15 +239,18 @@ test("a villager's learned preferences show a real decision and the value it cha
   await page.getByRole('button', { name: 'Meet a villager' }).click();
   await page.getByRole('combobox', { name: 'Villager to show' }).selectOption({ label: 'Mira' });
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
-  const learned = page.getByRole('region', { name: 'What Mira has learned' });
+  await openTab(page, 'Learned');
+  const learned = page.getByRole('region', { name: 'What Mira has learned about food' });
   await expect(learned.getByRole('listitem')).toHaveCount(4);
   await expect(learned).toContainText(/Right now |hasn't learned anything yet/);
   // Mira decides what to seek once she is hungry, and the value moves once the trip is over.
-  await expect(learned.getByTestId('decision')).toContainText(/Chose|random try|Searched for new food/, {
+  await openTab(page, 'Why');
+  await expect(page.getByTestId('decision')).toContainText(/Chose|random try|Searched for new food/, {
     timeout: 45_000,
   });
-  await expect(learned.getByTestId('decision')).toContainText(/Result: .* → /, { timeout: 45_000 });
+  await expect(page.getByTestId('decision')).toContainText(/Result: .* → /, { timeout: 45_000 });
   // What the best value is made of, sense by sense, from Mira's own network; early on, no sense may stand out yet.
+  await openTab(page, 'Learned');
   await expect(learned.getByTestId('value-parts')).toContainText(
     /right now: .*(from its baseline and other senses|with no sense standing out)/,
   );
@@ -231,6 +261,9 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
   await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  // Paused, or later events push its joining off the list of recent ones before this gets to look.
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
   await page.getByRole('button', { name: 'Create a villager' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a villager' });
   await expect(dialog).toBeVisible();
@@ -252,12 +285,13 @@ test('a created villager joins with the chosen traits, labelled and selected', a
 
   await expect(dialog).toBeHidden();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
-  // First: later events push it off the list.
+  await openTab(page, 'Diary');
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
   await expect(panel.getByRole('region', { name: 'Diary' })).toContainText('Joined Riverbend');
-  await expect(panel).toBeVisible();
-  await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
+  await openTab(page, 'Work');
   await expect(panel.getByRole('region', { name: 'Work' })).toContainText('doesn’t know what it is good at');
+  await openTab(page, 'Overview');
+  await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
   await panel.getByText("Ottilie's traits").click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
@@ -273,7 +307,7 @@ test('the Storm tool gathers clouds in the sandbox, and a storm is on its way', 
   await expect(page.getByTestId('sky')).toHaveText('Clear skies');
   const storm = page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Storm' });
   await storm.click();
-  await expect(page.getByTestId('sky')).toContainText('Storm clouds gathering');
+  await expect(page.getByTestId('sky')).toHaveText(/^Storm in \d\.\d days? Clouds are gathering\.$/);
   await expect(storm).toBeDisabled();
   await expect(page.getByTestId('housing')).toContainText('in tents');
 });
@@ -281,7 +315,7 @@ test('the Storm tool gathers clouds in the sandbox, and a storm is on its way', 
 test('food can be dropped on land but not in the river', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(page.getByTestId('food')).not.toContainText('dropped');
+  await expect(page.getByTestId('dropped')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add food' }).click();
 
   await page.mouse.move(RIVER_POINT.x, RIVER_POINT.y, { steps: 4 });
@@ -290,7 +324,7 @@ test('food can be dropped on land but not in the river', async ({ page }) => {
 
   await page.mouse.move(820, 700, { steps: 4 });
   await page.mouse.click(820, 700);
-  await expect(page.getByTestId('food')).toContainText('12 dropped');
+  await expect(page.getByTestId('dropped')).toHaveText('12 portions dropped');
 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
@@ -313,6 +347,13 @@ test('The Long Dry shows its goal and counts down the food drops', async ({ page
   await expect(tools.getByRole('button', { name: /Add food/ })).toContainText('2 left');
   // The tool disarms after each drop in the challenge.
   await expect(tools.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Back in the sandbox Space pauses: the button that was pressed used to turn into World of the day and keep the focus.
+  await page.getByRole('button', { name: 'Back to the sandbox' }).click();
+  await expect(page.getByRole('button', { name: 'World of the day' })).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
+  await expect(page.getByTestId('goal')).toHaveCount(0);
 });
 
 test('The Long Winter shows its goal, runs from autumn and keeps its thaws for winter', async ({ page }) => {
@@ -320,7 +361,7 @@ test('The Long Winter shows its goal, runs from autumn and keeps its thaws for w
   await page.getByRole('button', { name: 'Play The Long Winter' }).click();
   await expect(page.getByTestId('goal')).toContainText('Keep 30 of 50 alive through day 60');
   await expect(page).toHaveURL(/mode=winter/);
-  await expect(page.getByTestId('season')).toContainText('Autumn, day 1 of 30');
+  await expect(page.getByTestId('season')).toHaveText(/Autumn, day 1$/);
   await expect(page.getByTestId('weather')).toHaveText('Winter from day 31');
   const thaw = page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: /Thaw/ });
   await expect(thaw).toContainText('2 left');
@@ -361,22 +402,26 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('epitaph')).toHaveText(/^\w+(, elder)?\. Died of \w+ .+ on day \d+\./, {
     timeout: 60_000,
   });
-  await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ not buried yet/);
+  await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ unburied/);
   await expect(page.getByTestId('task')).toHaveText(/^Buried by \w+ on day \d+$/, { timeout: 60_000 });
-  await expect(page.locator('.events')).toContainText('Was buried by');
   // Its diary holds its whole life, from the first day to the grave.
   const diary = page.getByRole('region', { name: 'Diary' });
   await expect(diary).toContainText(/Was buried by \w+\./);
   await expect(diary).not.toContainText('Arrived at Riverbend');
   await diary.getByRole('button', { name: /^Read all \d+ entries$/ }).click();
+  await expect(page.getByRole('tab', { name: 'Diary' })).toBeFocused();
+  await expect(page.locator('.events')).toContainText('Was buried by');
   await expect(diary).toContainText('Day 1 · spring');
   await expect(diary).toContainText('Arrived at Riverbend with the settlers.');
   await expect(diary).toContainText(/Learned /);
   // By then the living have told each other what they found out.
+  await openTab(page, 'Overview');
   await page.getByRole('button', { name: 'Meet another villager' }).click();
+  await openTab(page, 'Learned');
   await expect(page.getByTestId('telling')).toHaveText(/^Told neighbours something new \d+ times?\./);
   // Anyone who has eaten berries has weighed another portion.
   await page.getByLabel('Villager to show').selectOption(WEIGHED);
+  await openTab(page, 'Why');
   await expect(page.getByTestId('weighing')).toContainText(
     /At hunger \d+, another portion of (amber|violet) berries was worth \+\d+\.\d points/,
   );
@@ -390,6 +435,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
     /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,
   );
   await page.getByLabel('Villager to show').selectOption(FOUND_HERB);
+  await openTab(page, 'Work');
   await expect(page.getByTestId('healer-herb')).toHaveText(/^Gives \w+: it has seen that help\.$/);
   // What it is good at it finds out from its own work.
   await expect(page.getByTestId('work')).toContainText(/Made the sick better (once|twice|\d+ times)/);
@@ -523,7 +569,7 @@ test('a finished Long Dry is kept as a personal best, and its share link replays
     if ((await announcement.textContent())?.includes('press Enter to drop')) break;
   }
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('food')).toContainText('dropped');
+  await expect(page.getByTestId('dropped')).toBeVisible();
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
 
   const end = page.getByRole('dialog', { name: /The Long Dry|fell below/ });
@@ -573,7 +619,7 @@ test('food can be dropped and villagers chosen with the keyboard alone', async (
   await expect(announcement).toContainText('press Enter to drop');
   await page.keyboard.press('Enter');
   // Someone may eat from it before this looks.
-  await expect(page.getByTestId('food')).toContainText(/\d+ dropped/);
+  await expect(page.getByTestId('dropped')).toHaveText(/\d+ portions? dropped$/);
 
   await page.getByRole('button', { name: 'Select' }).click();
   await page.getByRole('button', { name: 'Villagers' }).click();

@@ -1,27 +1,139 @@
-import { CHALLENGES, ENGINE_VERSION, MAX_CREATED_VILLAGERS, SEASON_DAYS, TICKS_PER_DAY, type Sky } from '../sim';
+import { Fragment, type ReactNode } from 'react';
+import {
+  CHALLENGES,
+  ENGINE_VERSION,
+  MAX_CREATED_VILLAGERS,
+  SEASON_DAYS,
+  TICKS_PER_DAY,
+  type Season,
+  type Sky,
+} from '../sim';
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
+import { Alert } from './Alert';
 import { HowItLearnsButton } from './HowItLearns';
-import { challengeWeatherText, dayOf, herbText, SEASON_NAMES, seasonText } from './describe';
+import { challengeWeatherText, dayOf, herbText, plural, SEASON_NAMES, seasonText } from './describe';
 import { CHALLENGE_KINDS, CHALLENGE_TEXT } from './challenges';
-import { PeopleIcon } from './icons';
+import {
+  BackIcon,
+  BerriesIcon,
+  CalendarIcon,
+  ChevronIcon,
+  CompareIcon,
+  CrateIcon,
+  FireIcon,
+  FlowerIcon,
+  FoodIcon,
+  GlobeIcon,
+  GranaryIcon,
+  GraveIcon,
+  HerbIcon,
+  HouseIcon,
+  IllIcon,
+  LeafIcon,
+  LearnedIcon,
+  NewPersonIcon,
+  PeopleIcon,
+  RainIcon,
+  RestartIcon,
+  SnowIcon,
+  SproutIcon,
+  StormIcon,
+  SunIcon,
+  TentIcon,
+  VillageIcon,
+} from './icons';
 import { dailyLabel, dailySeed, resultText } from './runs';
 import { randomSeed } from './seeds';
 
-/** The sky now, and for how long. */
-function skyText(kind: Sky, untilTick: number, tick: number, wintry: boolean): string {
+const SEASON_ICONS: Record<Season, ReactNode> = {
+  spring: <SproutIcon />,
+  summer: <FlowerIcon />,
+  autumn: <LeafIcon />,
+  winter: <SnowIcon />,
+};
+
+/** What the sky is doing to people now, and for how long. Null under clear skies. */
+function skyAlert(kind: Sky, untilTick: number, tick: number, wintry: boolean) {
   const left = Math.max(0, (untilTick - tick) / TICKS_PER_DAY);
-  const days = `${left.toFixed(1)} ${left > 1.05 ? 'days' : 'day'}`;
+  const days = `${left.toFixed(1)} ${left.toFixed(1) === '1.0' ? 'day' : 'days'}`;
   switch (kind) {
     case 'clear':
-      return wintry ? 'Clear skies · chilly outside' : 'Clear skies';
+      return null;
     case 'clouds':
-      return `Storm clouds gathering · a storm in ${days}`;
+      return { tone: 'warn', icon: <StormIcon />, title: `Storm in ${days}`, text: 'Clouds are gathering.' } as const;
     case 'storm':
-      return `${wintry ? 'Snowstorm' : 'Storm'} · ${days} left · tents tear, and anyone outside gets cold`;
+      return {
+        tone: 'bad',
+        icon: <StormIcon />,
+        title: wintry ? 'Snowstorm' : 'Storm',
+        text: `${days} left. Tents tear, and anyone outside gets cold.`,
+      } as const;
     case 'cold':
-      return `Cold spell · ${days} left · warmer inside`;
+      return {
+        tone: 'cold',
+        icon: <SnowIcon />,
+        title: 'Cold spell',
+        text: `${days} left. It is warmer inside.`,
+      } as const;
   }
+}
+
+/** One of the things the village fills or builds: how far it is. The words say it all, so the bar is for the eye only. */
+function Progress({
+  name,
+  icon,
+  note,
+  value,
+  max,
+  unit,
+  testId,
+}: {
+  name: string;
+  icon: ReactNode;
+  note?: string;
+  value: number;
+  max: number;
+  unit: string;
+  testId: string;
+}) {
+  return (
+    <li className={note} data-testid={testId}>
+      {icon}
+      <p>
+        <span>
+          {name}
+          {note && <span className="muted"> {note}</span>}
+        </span>{' '}
+        <span className="amount">
+          {value} of {max} {unit}
+        </span>
+      </p>
+      <div className="bar" aria-hidden="true">
+        <div className="fill" style={{ width: `${(value / max) * 100}%` }} />
+      </div>
+    </li>
+  );
+}
+
+/** One item of a strip: an icon and a few words, set apart from the next by a line. */
+function Item({
+  icon,
+  kind,
+  testId,
+  children,
+}: {
+  icon: ReactNode;
+  /** Colours the icon of what comes in colours. */
+  kind?: 'amber' | 'violet';
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className={kind} data-testid={testId}>
+      {icon} <span>{children}</span>
+    </li>
+  );
 }
 
 function percent(fraction: number): string {
@@ -48,11 +160,20 @@ export function WorldCard() {
   const { food, regrowth } = stats;
   const lost = stats.total - stats.alive;
   const drought = stats.weather === 'drought';
-  const regrowthText = `regrowth amber ${percent(regrowth.amber)}, violet ${percent(regrowth.violet)}`;
+  const regrowthText = `Regrowth: amber ${percent(regrowth.amber)}, violet ${percent(regrowth.violet)}.`;
+  const wintry = stats.season === 'winter' && stats.thaw === 0;
+  const sky = skyAlert(stats.sky.kind, stats.sky.untilTick, tick, wintry);
+  const seasonDay = Math.floor(stats.yearDay % SEASON_DAYS) + 1;
+  // The Long Dry is played entirely in summer.
+  const seasons = challenge?.kind !== 'longDry';
+  const { granary, campfire, housed, plots, herbs } = stats;
 
   return (
     <section className="world-card panel" aria-label="Riverbend status">
-      <h2>{challenge ? CHALLENGE_TEXT[challenge.kind].name : 'Riverbend'}</h2>
+      <div className="village-name">
+        <VillageIcon />
+        <h2>{challenge ? CHALLENGE_TEXT[challenge.kind].name : 'Riverbend'}</h2>
+      </div>
       {challenge && (daily || watching) && (
         <p className="run-kind" data-testid="run-kind">
           {[watching && 'Watching a shared run', daily && `World of the day · ${daily}`].filter(Boolean).join(' · ')}
@@ -74,82 +195,89 @@ export function WorldCard() {
           </span>
         </p>
       )}
-      <p className="stat-row">
-        <span className="stat" data-testid="population">
-          <PeopleIcon /> {stats.alive} people
-        </span>
-        {stats.sick > 0 && (
-          <span className="muted" data-testid="sick-count">
-            {stats.sick} ill
-          </span>
+      <ul className="strip">
+        <Item icon={<PeopleIcon />} testId="population">
+          {stats.alive} people
+        </Item>
+        <Item icon={<IllIcon />} testId="sick-count">
+          {stats.sick} ill
+        </Item>
+        <Item icon={<BerriesIcon />} kind="amber" testId="amber">
+          {food.amber} amber
+        </Item>
+        <Item icon={<BerriesIcon />} kind="violet" testId="violet">
+          {food.violet} violet
+        </Item>
+      </ul>
+      {drought && (
+        <Alert
+          tone="warn"
+          icon={<SunIcon />}
+          title={challenge ? challengeWeatherText(tick, challenge) : 'Drought'}
+          testId="weather"
+        >
+          {regrowthText}
+        </Alert>
+      )}
+      {sky && (
+        <Alert tone={sky.tone} icon={sky.icon} title={sky.title} testId="sky">
+          {sky.text}
+        </Alert>
+      )}
+      <ul className="strip quiet">
+        {seasons && (
+          <Item icon={SEASON_ICONS[stats.season]} testId="season">
+            {SEASON_NAMES[stats.season]}, day {seasonDay}
+          </Item>
+        )}
+        {challenge && !drought && (
+          <Item icon={seasons ? <SnowIcon /> : <RainIcon />} testId="weather">
+            {challengeWeatherText(tick, challenge)}
+          </Item>
+        )}
+        {!sky && !challenge && (
+          <Item icon={<SunIcon />} testId="sky">
+            {wintry ? 'Clear, but chilly' : 'Clear skies'}
+          </Item>
         )}
         {lost > 0 && (
-          <span className="muted" data-testid="lost">
-            {lost} lost{stats.unburied > 0 && `, ${stats.unburied} not buried yet`}
-          </span>
+          <Item icon={<GraveIcon />} testId="lost">
+            {lost} lost{stats.unburied > 0 && `, ${stats.unburied} unburied`}
+          </Item>
         )}
-      </p>
-      {(stats.herbs.found || stats.herbs.useless.length > 0) && (
-        <p className="stat-row" data-testid="herbs">
-          <span className="muted">
-            {herbText(stats.herbs, stats.alive, (id) => world.villagers[id]?.name ?? 'someone')}
-          </span>
-        </p>
-      )}
-      <p className="stat-row" data-testid="food">
-        <span className="stat">
-          <span className="dot amber" aria-hidden="true" /> {food.amber} amber
-        </span>
-        <span className="stat">
-          <span className="dot violet" aria-hidden="true" /> {food.violet} violet
-        </span>
         {food.drop > 0 && (
-          <span className="stat">
-            <span className="dot drop" aria-hidden="true" /> {food.drop} dropped
-          </span>
+          <Item icon={<CrateIcon />} testId="dropped">
+            {plural(food.drop, 'portion', 'portions')} dropped
+          </Item>
         )}
-      </p>
-      <p className="stat-row" data-testid="granary">
-        <span className="stat">
-          <span className="dot grain" aria-hidden="true" />{' '}
-          {stats.granary.built
-            ? `Granary: ${stats.granary.grain} of ${stats.granary.capacity} grain`
-            : `Granary: ${stats.granary.wood} of ${stats.granary.woodNeeded} logs`}
-        </span>
-        <span className="muted fields-ripe">{stats.fields.reduce((t, g) => t + g, 0)} grain ripe in the fields</span>
-      </p>
-      {challenge?.kind !== 'longDry' && (
-        <p className="weather" data-testid="season">
-          {SEASON_NAMES[stats.season]}, day {Math.floor(stats.yearDay % SEASON_DAYS) + 1} of {SEASON_DAYS} ·{' '}
-          {seasonText(stats.seasonGrowth)}
-        </p>
-      )}
-      <p className={drought ? 'weather drought' : 'weather'} data-testid="weather">
-        {challenge
-          ? `${challengeWeatherText(tick, challenge)}${drought ? ` · ${regrowthText}` : ''}`
-          : drought
-            ? `Drought · ${regrowthText}`
-            : 'Normal rainfall'}
-      </p>
-      <p className="weather sky" data-testid="sky">
-        {skyText(stats.sky.kind, stats.sky.untilTick, tick, stats.season === 'winter' && stats.thaw === 0)}
-      </p>
-      <p className="stat-row" data-testid="campfire">
-        <span className="stat">
-          Campfire: {Math.floor(stats.campfire.wood)} of {stats.campfire.capacity} firewood
-        </span>
-        <span className="muted">
-          {stats.campfire.burning ? 'burning' : stats.campfire.wood > 0 ? 'ready to light' : 'no wood'}
-        </span>
-      </p>
-      <p className="stat-row" data-testid="housing">
-        <span className="stat">
-          {stats.housed.tent} in tents · {stats.housed.cottage} in cottages
-        </span>
-        <span className="muted">
-          {stats.plots.filter((p) => p.built).length} of {stats.plots.length} cottages built
-        </span>
-      </p>
+      </ul>
+      <ul className="progress-list">
+        <Progress
+          name="Granary"
+          icon={<GranaryIcon />}
+          value={granary.built ? granary.grain : granary.wood}
+          max={granary.built ? granary.capacity : granary.woodNeeded}
+          unit={granary.built ? 'grain' : 'logs'}
+          testId="granary"
+        />
+        <Progress
+          name="Campfire"
+          icon={<FireIcon />}
+          note={campfire.burning ? 'burning' : ''}
+          value={Math.floor(campfire.wood)}
+          max={campfire.capacity}
+          unit="firewood"
+          testId="campfire"
+        />
+        <Progress
+          name="Cottages"
+          icon={<HouseIcon />}
+          value={plots.filter((p) => p.built).length}
+          max={plots.length}
+          unit="built"
+          testId="cottages"
+        />
+      </ul>
       {yours.length > 0 && (
         <div className="your-villagers" role="group" aria-label="Your villagers">
           <span className="muted">Yours</span>
@@ -170,54 +298,107 @@ export function WorldCard() {
           ))}
         </div>
       )}
-      <p className="notice">
-        Villagers learn what to do from what happens to them and to neighbours they see, and tell each other.{' '}
-        <HowItLearnsButton className="link inline" />
-      </p>
+      <details className="more">
+        <summary>
+          More about the village <ChevronIcon />
+        </summary>
+        <dl>
+          {seasons && (
+            <>
+              <dt>
+                <SproutIcon /> Season
+              </dt>
+              <dd data-testid="growth">
+                Day {seasonDay} of {SEASON_DAYS}: {seasonText(stats.seasonGrowth)}
+              </dd>
+            </>
+          )}
+          {!challenge && !drought && (
+            <>
+              <dt>
+                <RainIcon /> Rain
+              </dt>
+              <dd data-testid="weather">Normal rainfall</dd>
+            </>
+          )}
+          <dt>
+            <FoodIcon /> Fields
+          </dt>
+          <dd>{stats.fields.reduce((t, g) => t + g, 0)} grain ripe</dd>
+          <dt>
+            <TentIcon /> Homes
+          </dt>
+          <dd data-testid="housing">
+            {housed.tent} in tents, {housed.cottage} in cottages
+          </dd>
+          {(herbs.found || herbs.useless.length > 0) && (
+            <>
+              <dt>
+                <HerbIcon /> Herbs
+              </dt>
+              <dd data-testid="herbs">
+                {herbText(herbs, stats.alive, (id) => world.villagers[id]?.name ?? 'someone')}
+              </dd>
+            </>
+          )}
+        </dl>
+        <p className="muted">
+          Villagers learn what to do from what happens to them and to neighbours they see, and tell each other.
+        </p>
+      </details>
       <div className="world-actions">
+        {/* Keyed apart, or a button that was pressed becomes another one and keeps the focus: Space would press that. */}
         {challenge ? (
-          <>
+          <Fragment key="challenge">
             <button
               type="button"
               className={watching ? 'primary small' : 'link'}
               onClick={() => startWorld(world.seed, challenge.kind)}
             >
-              {watching ? 'Play this world yourself' : 'Restart'}
+              {!watching && <RestartIcon />} {watching ? 'Play this world yourself' : 'Restart'}
             </button>
             <button type="button" className="link" onClick={() => startWorld(world.seed, 'sandbox')}>
-              Back to the sandbox
+              <BackIcon /> Back to the sandbox
             </button>
-          </>
+          </Fragment>
         ) : (
-          <>
-            {CHALLENGE_KINDS.map((kind) => (
-              <button key={kind} type="button" className="primary small" onClick={() => startWorld(world.seed, kind)}>
-                Play {CHALLENGE_TEXT[kind].name}
-              </button>
-            ))}
+          <Fragment key="sandbox">
+            <div className="challenge-buttons" role="group" aria-labelledby="challenges-heading">
+              <h3 id="challenges-heading">Challenges</h3>
+              {CHALLENGE_KINDS.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-label={`Play ${CHALLENGE_TEXT[kind].name}`}
+                  onClick={() => startWorld(world.seed, kind)}
+                >
+                  {kind === 'winter' ? <SnowIcon /> : <SunIcon />} {CHALLENGE_TEXT[kind].name}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               className="link"
               title="The Long Dry on a world everyone shares today"
               onClick={() => startWorld(dailySeed(new Date()), 'longDry')}
             >
-              World of the day
+              <CalendarIcon /> World of the day
             </button>
             {yours.length < MAX_CREATED_VILLAGERS && (
               <button type="button" className="link" onClick={() => setCreateVillagerOpen(true)}>
-                Create a villager
+                <NewPersonIcon /> Create a villager
               </button>
             )}
             <button type="button" className="link" onClick={() => startWorld(randomSeed(), 'sandbox')}>
-              New world
+              <GlobeIcon /> New world
             </button>
-          </>
+          </Fragment>
         )}
-        {/* Phones have no tabs, so Compare worlds and How it learns live here. */}
+        {/* Phones have no tabs, so Compare worlds is here too. */}
         <button type="button" className="link phone-only" onClick={startExperiment}>
-          Compare worlds
+          <CompareIcon /> Compare worlds
         </button>
-        <HowItLearnsButton className="link phone-only" />
+        <HowItLearnsButton className="link" icon={<LearnedIcon />} />
       </div>
     </section>
   );

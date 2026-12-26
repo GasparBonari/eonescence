@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { FORAGE_ACTIONS, GRANARY_OPEN_HUNGER, type ForageAction } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import {
@@ -23,14 +22,14 @@ import { HowItLearnsButton } from './HowItLearns';
 /** Bars never get shorter than this scale, so small early values don't fill the bar. */
 const MIN_SCALE = 2;
 
-/**
- * What the villager has learned, in words first: a summary sentence, one
- * diverging bar per option (left worse, right better) with what its network
- * expects right now, what the best value is made of, its last food choice and
- * its latest lesson from a neighbour. Everything is read from the simulation.
- */
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * What the villager has learned about food, in words first: a summary
+ * sentence, one diverging bar per option (left worse, right better) with what
+ * its network expects right now, what the best value is made of and its latest
+ * lesson from a neighbour. Everything is read from the simulation.
+ */
 export function LearnedPreferences({
   name,
   detail,
@@ -40,22 +39,8 @@ export function LearnedPreferences({
   detail: VillagerDetail;
   nameOf: (id: number) => string;
 }) {
-  const headingId = useId();
   const learning = detail.learning;
-  const {
-    now,
-    tries,
-    seen,
-    seenFailed,
-    heard,
-    lastDecision,
-    pending,
-    updates,
-    lastSeen,
-    lastBush,
-    lastPortion,
-    eaten,
-  } = learning;
+  const { now, tries, seen, seenFailed, heard, lastSeen, eaten } = learning;
   const options: ForageAction[] = [...detail.known, 'explore'];
 
   const scale = Math.max(
@@ -71,20 +56,12 @@ export function LearnedPreferences({
   const tried = options.filter((a) => lessons(learning, a) > 0);
   const best = tried.length ? tried.reduce((a, b) => (now.values[b] > now.values[a] ? b : a)) : null;
 
-  const last = updates.at(-1);
-  // The newest own update belongs to the last decision only if it came after it.
-  const outcome = lastDecision && !pending && last && last.tick >= lastDecision.tick ? updateText(last) : null;
-  const choice = lastDecision ? choiceText(name, lastDecision) : null;
-  const bushes = (['amber', 'violet'] as const)
-    .map((food) => bushSenseText(food, detail.mind.beliefs.bushes[food]))
-    .filter((text) => text !== null);
-  const onItsWay = detail.task.kind === 'forage' && detail.task.patchId === lastBush?.patchId;
   const fromNeighbour = lastSeen ? updateText(lastSeen, nameOf) : null;
 
   return (
-    <section aria-labelledby={headingId} data-testid="learned">
+    <section aria-label={`What ${name} has learned about food`} data-testid="learned">
       <div className="section-head">
-        <h3 id={headingId}>What {name} has learned</h3>
+        <h3>About food</h3>
         <HowItLearnsButton className="link small" />
       </div>
       <p className="learned-summary">{preferenceSummary(name, learning, options)}</p>
@@ -139,13 +116,46 @@ export function LearnedPreferences({
         </p>
       )}
       <p className="fine-print">
-        Bars show what {name}&apos;s network expects each choice to bring right now, from what it senses: hunger,
-        health, energy, the food sites and granary it knows and whether the land is dry. Right is better, left is worse.
         Learned from {count(ownTrips, 'trip')} of its own, from {count(mealsSeen, 'meal')},{' '}
         {count(failedSeen, 'failed trip')} and {count(searchesSeen, 'search', 'searches')} it saw neighbours make, and
         told about berries {count(timesHeard, 'time')}.
       </p>
+      <details>
+        <summary>How to read the bars</summary>
+        <p className="fine-print">
+          They show what {name}&apos;s network expects each choice to bring right now, from what it senses: hunger,
+          health, energy, the food sites and granary it knows and whether the land is dry. Right is better, left is
+          worse.
+        </p>
+      </details>
+      {lastSeen && fromNeighbour && (
+        <div className="card" data-testid="from-neighbour">
+          <h4>Learned from a neighbour · Day {dayOf(lastSeen.tick)}</h4>
+          <p>{fromNeighbour.detail}</p>
+          <p>
+            <strong className="card-change">{fromNeighbour.headline}</strong>{' '}
+            <span className="muted">(counts half as much as its own trips)</span>
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
 
+/** How it last chose what to eat: the food, the bush and whether to have another portion. */
+export function FoodChoices({ name, detail }: { name: string; detail: VillagerDetail }) {
+  const { lastDecision, pending, updates, lastBush, lastPortion } = detail.learning;
+  const last = updates.at(-1);
+  // The newest own update belongs to the last decision only if it came after it.
+  const outcome = lastDecision && !pending && last && last.tick >= lastDecision.tick ? updateText(last) : null;
+  const choice = lastDecision ? choiceText(name, lastDecision) : null;
+  const bushes = (['amber', 'violet'] as const)
+    .map((food) => bushSenseText(food, detail.mind.beliefs.bushes[food]))
+    .filter((text) => text !== null);
+  const onItsWay = detail.task.kind === 'forage' && detail.task.patchId === lastBush?.patchId;
+  return (
+    <section aria-label="Its food choices">
+      <h3>What to eat</h3>
       {lastDecision && choice ? (
         <div className="card" data-testid="decision">
           <h4>Last food choice · Day {dayOf(lastDecision.tick)}</h4>
@@ -180,17 +190,6 @@ export function LearnedPreferences({
         <div className="card" data-testid="weighing">
           <h4>Another portion? · Day {dayOf(lastPortion.tick)}</h4>
           <p>{portionText(name, lastPortion)}</p>
-        </div>
-      )}
-
-      {lastSeen && fromNeighbour && (
-        <div className="card" data-testid="from-neighbour">
-          <h4>Learned from a neighbour · Day {dayOf(lastSeen.tick)}</h4>
-          <p>{fromNeighbour.detail}</p>
-          <p>
-            <strong className="card-change">{fromNeighbour.headline}</strong>{' '}
-            <span className="muted">(counts half as much as its own trips)</span>
-          </p>
         </div>
       )}
     </section>

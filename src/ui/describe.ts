@@ -80,7 +80,9 @@ export function taskText(
     }
     case 'eat': {
       const patch = patches[task.patchId];
-      return patch ? `Eating ${foodName(patch.kind)}` : 'Eating';
+      if (!patch) return 'Eating';
+      if (patch.kind === 'granary') return 'Eating grain from the granary';
+      return `Eating ${patch.kind === 'drop' ? 'from ' : ''}${foodName(patch.kind)}`;
     }
     case 'explore':
       return `Looking for food ${placePhrase(terrain, task.destination)}`;

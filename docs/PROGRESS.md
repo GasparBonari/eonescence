@@ -2,6 +2,32 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-26 · Session 49: tabs in the villager panel, a shorter village card ✅
+
+**Done** (details in DECISIONS.md; brief revision 35, still engine version 34).
+
+- The villager panel has five tabs: Overview, Diary, Work, Why and Learned. Name, task and Follow stay in place above them. Before, everything was one column of almost five screens.
+- The Overview shows the needs, any illness as an alert, the last choice in one line, the three latest diary entries and who the villager is. The diary runs from newest to oldest on a line.
+- The name opens the list of villagers. The tabs work with the arrow keys, Home and End.
+- The village card shows people, ill and food as numbers, how far the granary, campfire and cottages are, and an alert only while a storm, cold spell or drought matters. The rest is under More about the village, and the challenge buttons are quieter. Everything on it has an icon beside its word. The counts are on one line under the village's name.
+- On phones the sheet has the same height for every tab, and the card stays clear of the tool bar and the opening prompt.
+- The task of someone at the granary read "Eating the granary". It says "Eating grain from the granary" now.
+- After "Back to the sandbox", Space started World of the day instead of pausing: React turned the pressed button into the new one, which kept the focus. The two sets of buttons are kept apart now.
+
+**Verified**
+
+- `npm run check`: 280 unit tests.
+- `npm run test:e2e`: 21 of 23 browser tests in Chrome, two at a time, on a fresh build. The two that failed expected no space before a text that now has an icon in front of it. With that corrected in the tests they pass; the app is the same, so only those two were run again. They now also check the tabs, by mouse and by keyboard, and the More section. An earlier run found that the arrow keys changed the tab without moving the focus; fixed.
+- Looked at in the built app (seed riverbend) on desktop and phone sizes: every tab, someone ill, someone buried, storm, cold spell, drought, dropped food, The Long Dry and The Long Winter. No errors in the console. Overview and Work fit without scrolling on day 45 of Calder's life; Learned is the longest, about three screens.
+
+**Known issues / notes**
+
+- No portrait yet. It should be the villager's own 3D figure, and what drawing it costs has to be measured first.
+- `npm run bench` is still to do. The scene hasn't changed.
+- Nothing in the simulation changed, so the reports weren't made again.
+
+**Next:** the portrait, or newcomers who know nothing and join a village that does.
+
 ## 2026-12-25 · Session 48: a diary for every villager ✅
 
 **Done** (details in DECISIONS.md; no change to the brief or to what villagers do, still engine version 34).

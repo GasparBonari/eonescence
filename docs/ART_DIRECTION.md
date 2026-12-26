@@ -21,10 +21,10 @@ Three reference images define the look and layout. They are **concept targets, n
 **Interface**
 
 - Top bar: logo and wordmark on the left, **World · Inspect · Experiments** tabs centred with a mint underline on the active tab, then Day, a pause icon button and a speed dropdown on the right.
-- Upper left: compact place card (“Riverbend”, people, food), with weather added.
+- Upper left: compact place card (“Riverbend”, people, food), with building progress and an alert for storms, cold and drought.
 - Bottom centre: tool bar with icon and text label for Select, Add food, Drought and Rain. The active tool has a mint outline.
 - Bottom right: “Compare worlds” opens Experiments.
-- Right panel (Inspect): name, figure, needs as bars, next action, recent memory and a full-width mint **Follow** button.
+- Right panel (Inspect): name, figure, task and a mint **Follow** button that stay in place, then tabs with an icon above each label: Overview, Diary, Work, Why, Learned (brief revision 35).
 
 **Interface colours** (sampled from the references)
 

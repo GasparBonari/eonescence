@@ -64,9 +64,18 @@ const days = (f: Fact) => {
   return `${n} ${n === '1.0' ? 'day' : 'days'}`;
 };
 
-/** What it has learned, one sentence per fact it has observed or been told. Nothing it hasn't. */
-function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: number) => string): string[] {
-  const facts: string[] = [];
+type FactTopic = 'Food and rest' | 'Illness' | 'Weather and fire';
+
+/** What it has learned, by topic: one sentence per fact it has observed or been told. Nothing it hasn't. */
+function learnedFacts(
+  b: Beliefs,
+  tick: number,
+  elder: boolean,
+  nameOf: (id: number) => string,
+): { topic: FactTopic; facts: string[] }[] {
+  const topics: { topic: FactTopic; facts: string[] }[] = [];
+  let facts: string[] = [];
+  const begin = (topic: FactTopic) => topics.push({ topic, facts: (facts = []) });
   /** Adds a sentence, and who told it what it hasn't seen itself of the facts behind it. */
   const add = (sentence: string, ...behind: Fact[]) => {
     const known = behind.filter(has);
@@ -79,6 +88,7 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: num
       `${sentence} (${told.length < known.length ? 'Partly heard' : 'Heard'} from ${names(told.map((t) => t.by))}${found}.)`,
     );
   };
+  begin('Food and rest');
   if (has(b.mealRelief)) {
     facts.push(
       `A food trip takes away about ${Math.round(b.mealRelief.mean)} hunger and takes about ${days(b.mealTicks)}` +
@@ -128,6 +138,7 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: num
       illness,
     );
   }
+  begin('Illness');
   const bands = b.illnessCost.flatMap((cost, i) => (has(cost) ? [{ cost, from: (100 / ILLNESS_BANDS) * i }] : []));
   if (bands.length > 0) {
     const width = 100 / ILLNESS_BANDS;
@@ -171,6 +182,7 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: num
     ].filter(Boolean);
     add(`A serious illness ${parts.join(' and ')}.`, b.seriousResting, b.seriousActive);
   }
+  begin('Weather and fire');
   for (const kind of ['storm', 'cold'] as const) {
     const known = (Object.keys(PLACE_WORDS) as Place[]).filter((p) => has(b.harm[kind][p]));
     if (known.length === 0) continue;
@@ -213,15 +225,65 @@ function learnedFacts(b: Beliefs, tick: number, elder: boolean, nameOf: (id: num
       `Has seen ${sky.storms} ${sky.storms === 1 ? 'storm' : 'storms'} and ${sky.coldSpells} cold ${sky.coldSpells === 1 ? 'spell' : 'spells'} in ${watched} ${watched === 1 ? 'day' : 'days'}${clouds}.`,
     );
   }
-  return facts;
+  return topics.filter((t) => t.facts.length > 0);
+}
+
+/** Its last choice of what to do and what decided it, in one line. */
+export function LastChoice({ detail }: { detail: VillagerDetail }) {
+  const choice = detail.mind.lastChoice;
+  if (!choice) return <p className="muted">No choice made yet.</p>;
+  return (
+    <p>
+      <strong>{ACTIVITY_LABELS[choice.chosen]}</strong>, chosen on day {dayOf(choice.tick)}.{' '}
+      {reasonText(choice.reason, choice.chosen)}
+    </p>
+  );
 }
 
 /**
- * Why a villager is doing what it does: its last choice, the plan it made for
- * each option then (from its learned facts), and the facts themselves. All
- * from simulation state.
+ * Why a villager is doing what it does: its last choice, and what it expected
+ * of each option then, from its learned facts. All from simulation state.
  */
-export function ActivityPlan({
+export function ActivityPlan({ name, detail }: { name: string; detail: VillagerDetail }) {
+  const choice = detail.mind.lastChoice;
+  const options = choice ? ACTIVITIES.filter((k) => choice.values[k]) : [];
+  return (
+    <section aria-label="Why it is doing this" className="activity-plan">
+      <h3>What to do</h3>
+      <LastChoice detail={detail} />
+      {choice && choice.reason !== 'rule' && options.length > 0 && (
+        <table className="plan">
+          <caption className="fine-print">
+            What {name} expected of each option then, in points: the change to its needs over the next day, and what it
+            pays later.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Option</th>
+              <th scope="col">Next day</th>
+              <th scope="col">Later</th>
+            </tr>
+          </thead>
+          <tbody>
+            {options.map((k) => {
+              const plan = choice.values[k]!;
+              return (
+                <tr key={k} className={k === choice.chosen ? 'chosen' : undefined}>
+                  <th scope="row">{ACTIVITY_LABELS[k]}</th>
+                  <td>{signed(plan.needs)}</td>
+                  <td>{plan.later > 0.05 ? signed(plan.later) : '–'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+/** The facts a villager's plans are made from, as far as it has found them out or been told. */
+export function WorldFacts({
   name,
   elder,
   detail,
@@ -234,64 +296,27 @@ export function ActivityPlan({
   tick: number;
   nameOf: (id: number) => string;
 }) {
-  const choice = detail.mind.lastChoice;
-  const facts = learnedFacts(detail.mind.beliefs, tick, elder, nameOf);
+  const topics = learnedFacts(detail.mind.beliefs, tick, elder, nameOf);
   const { times } = detail.telling;
-  const legacy = legacyText(name, detail.telling);
-  const options = choice ? ACTIVITIES.filter((k) => choice.values[k]) : [];
   return (
-    <section aria-label="Why it is doing this" className="activity-plan">
-      <h3>Why</h3>
-      {choice ? (
-        <>
-          <p>
-            <strong>{ACTIVITY_LABELS[choice.chosen]}</strong>, chosen on day {dayOf(choice.tick)}.{' '}
-            {reasonText(choice.reason, choice.chosen)}
-          </p>
-          {choice.reason !== 'rule' && options.length > 0 && (
-            <table className="plan">
-              <caption className="fine-print">
-                What {name} expected of each option then, in points: the change to its needs over the next day, and what
-                it pays later.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Option</th>
-                  <th scope="col">Next day</th>
-                  <th scope="col">Later</th>
-                </tr>
-              </thead>
-              <tbody>
-                {options.map((k) => {
-                  const plan = choice.values[k]!;
-                  return (
-                    <tr key={k} className={k === choice.chosen ? 'chosen' : undefined}>
-                      <th scope="row">{ACTIVITY_LABELS[k]}</th>
-                      <td>{signed(plan.needs)}</td>
-                      <td>{plan.later > 0.05 ? signed(plan.later) : '–'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </>
-      ) : (
-        <p className="muted">No choice made yet.</p>
-      )}
-      <h3>What {name} knows of the world</h3>
-      {facts.length === 0 ? (
+    <section aria-label={`What ${name} knows of the world`} className="world-facts">
+      <h3>About the world</h3>
+      {topics.length === 0 && (
         <p className="muted">Nothing yet: it starts knowing nothing about food, weather or work.</p>
-      ) : (
-        <ul className="facts">
-          {facts.map((f) => (
-            <li key={f}>{f}</li>
-          ))}
-        </ul>
       )}
+      {topics.map(({ topic, facts }) => (
+        <div key={topic}>
+          <h4>{topic}</h4>
+          <ul className="facts">
+            {facts.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
       {times > 0 && (
         <p className="fine-print" data-testid="telling">
-          Told neighbours something new {times} {times === 1 ? 'time' : 'times'}. {legacy}
+          Told neighbours something new {times} {times === 1 ? 'time' : 'times'}. {legacyText(name, detail.telling)}
         </p>
       )}
     </section>

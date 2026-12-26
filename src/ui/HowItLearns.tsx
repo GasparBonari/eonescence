@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
 import { ELDERS_SUMMARY as E } from '../generated/eldersSummary';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
@@ -675,11 +675,11 @@ export function HowItLearns() {
 }
 
 /** Opens the How it learns panel. */
-export function HowItLearnsButton({ className = 'link' }: { className?: string }) {
+export function HowItLearnsButton({ className = 'link', icon }: { className?: string; icon?: ReactNode }) {
   const setOpen = useAppStore((s) => s.setHowItLearnsOpen);
   return (
     <button type="button" className={className} onClick={() => setOpen(true)}>
-      How it learns
+      {icon} How it learns
     </button>
   );
 }
