@@ -122,9 +122,18 @@ export type HerbKind = (typeof HERBS)[number];
 /** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. Herbs add their index in HERBS to theirs, the last one. */
 export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, firewood: 3, body: 4, herbs: 5 };
 export const CARRY_CODE_STEP = 8;
-/** What has become of a body. The dead carry nothing, so in a snapshot this takes the place of their carry code. */
-export type BodyState = 'lying' | 'carried' | 'atGrave' | 'buried';
-export const BODY_CODES: Record<BodyState, number> = { lying: 0, carried: 1, atGrave: 2, buried: 3 };
+/**
+ * What has become of a body; 'madeRoom' once somebody else was buried in its grave. The dead carry nothing, so in a
+ * snapshot this takes the place of their carry code.
+ */
+export type BodyState = 'lying' | 'carried' | 'atGrave' | 'buried' | 'madeRoom';
+export const BODY_CODES: Record<BodyState, number> = {
+  lying: 0,
+  carried: 1,
+  atGrave: 2,
+  buried: 3,
+  madeRoom: 4,
+};
 /** Added to the snapshot activity code while the villager is ill. */
 export const SICK_CODE = 128;
 
@@ -366,23 +375,27 @@ export type Job = (typeof JOBS)[number];
 export const ROLES = ['builder', 'farmer', 'forager', 'healer'] as const;
 export type VillagerRole = (typeof ROLES)[number];
 
-export interface Villager {
-  /** Stable for the life of the world; also the index into snapshot buffers. */
+/** Who someone is: this never changes, and stays known after death. */
+export interface Person {
+  /** Its number for good (people.ts), and its place in snapshot buffers. */
   readonly id: number;
   readonly name: string;
   /** Index into the renderer's clothing palette. */
   readonly clothing: number;
   readonly hair: number;
   readonly traits: Traits;
+  /** Added by the player (Create a villager) rather than generated with the world. */
+  readonly created: boolean;
+  /** Arrived having lived through a year before: remembers how much food grows in each season, and tells neighbours. */
+  readonly elder: boolean;
+}
+
+export interface Villager extends Person {
   /**
    * How good it is at each job, as a share of the usual result. Hidden: neither villagers nor the interface may read
    * it. What a villager knows of it is what its own work brought (Beliefs.brings).
    */
   readonly talents: Readonly<Record<Job, number>>;
-  /** Added by the player (Create a villager) rather than generated with the world. */
-  readonly created: boolean;
-  /** Arrived having lived through a year before: remembers how much food grows in each season, and tells neighbours. */
-  readonly elder: boolean;
   /** Index into World.homes: a tent at first, a cottage once it moves into one. */
   home: number;
   x: number;
@@ -425,6 +438,40 @@ export interface Villager {
   recentWork: Record<Job, number>[];
   /** This villager's own random stream. */
   rng: RngState;
+}
+
+/** What a villager did lately: over the last `days` days it worked `worked` of them, `share` of that on the job it did most. */
+export interface MainWork {
+  /** The job more than half of its work was, or null: too little work to tell, or no one job. */
+  job: Job | null;
+  days: number;
+  worked: number;
+  share: number;
+}
+
+/** What is kept of someone's life once it is buried (people.ts): what the panel shows of the dead. */
+export interface Life {
+  timeSpent: Villager['timeSpent'];
+  skills: Skills;
+  mainWork: MainWork;
+  /** News of food it passed on, and how much of that helped; and times it told someone something about the world. */
+  news: { told: number; helped: number };
+  factsTold: number;
+  mind: { beliefs: Pick<Beliefs, 'brings' | 'others' | 'firewood' | 'herbRelief'>; left: Mind['left'] };
+  /** What it had learned about food, with what its network expected of each option when this was written. */
+  learning: Pick<Learning, 'tries' | 'seen' | 'seenFailed' | 'heard' | 'lastSeen' | 'eaten'> & {
+    now: { values: Record<ForageAction, number> };
+  };
+  /** The latest KEPT_EVENTS. */
+  events: VillagerEvent[];
+  diary: DiaryEntry[];
+}
+
+/** Someone buried. */
+export interface Ancestor extends Person {
+  readonly death: Death;
+  /** Its Life, written down short (pack.ts, with World.shapes). */
+  readonly life: string;
 }
 
 // ── Learning (a value for each food choice; one that fails leads on to the next) ─
@@ -983,7 +1030,13 @@ export interface World {
   /** Visible drought level 0–1, easing toward the current weather. Rendering only. */
   droughtLevel: number;
   patches: FoodPatch[];
+  /** The living and the dead who aren't buried yet, in id order. An id isn't a place in this list: see people.ts. */
   villagers: Villager[];
+  /** The buried, in the order they were. */
+  ancestors: Ancestor[];
+  /** The kinds of object in the ancestors' records (pack.ts). */
+  shapes: string[];
+  /** Of the dead who aren't buried yet, in the order they died. Then it goes with the ancestor: everyDeath (burial.ts) has them all. */
   deaths: Death[];
   commandLog: LoggedCommand[];
   /** The Long Dry's progress, or null in the sandbox. */

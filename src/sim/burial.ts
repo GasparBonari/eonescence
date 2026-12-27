@@ -2,7 +2,8 @@
  * The dead (docs/BRIEF.md §3, learning to survive). A body lies where its
  * villager fell until someone carries it to the graveyard and digs a grave.
  * Left lying for BODY_SAFE_TICKS it begins to make people near it ill, so
- * burying it spares the village that. Anyone may do it, whatever their role;
+ * burying it spares the village that. The graveyard never fills up: once every
+ * grave is taken, the oldest makes room. Anyone may do it, whatever their role;
  * how much illness a body brings is learned (learnFromBodies in activity.ts),
  * and with it what burying one is worth.
  */
@@ -16,17 +17,30 @@ import {
 import { record } from './diary';
 import { cellAt, cellDistance } from './grid';
 import { catchIllness } from './illness';
+import { villagerById } from './people';
 import { nextFloat } from './rng';
 import type { BodyState, Death, GravePlot, Villager, World } from './types';
 
 export function deathOf(world: World, id: number): Death | undefined {
-  return world.deaths.find((d) => d.id === id);
+  return world.deaths.find((d) => d.id === id) ?? world.ancestors.find((a) => a.id === id)?.death;
 }
 
-export function bodyState(world: World, death: Death): BodyState {
-  if (death.grave) return 'buried';
+/** Every death there has been: of the buried, in the order they were, then of those who aren't yet. */
+export function everyDeath(world: World): Death[] {
+  return [...world.ancestors.map((a) => a.death), ...world.deaths];
+}
+
+/** Whoever lies in each grave now, by plot: the last to be buried there. */
+export function gravesNow(world: World): Map<number, Death> {
+  const graves = new Map<number, Death>();
+  for (const death of everyDeath(world)) if (death.grave) graves.set(death.grave.plot, death);
+  return graves;
+}
+
+export function bodyState(world: World, death: Death, graves = gravesNow(world)): BodyState {
+  if (death.grave) return graves.get(death.grave.plot) === death ? 'buried' : 'madeRoom';
   if (death.carrier === null) return 'lying';
-  const task = world.villagers[death.carrier]?.task;
+  const task = villagerById(world, death.carrier)?.task;
   return task?.kind === 'bury' && task.untilTick !== null ? 'atGrave' : 'carried';
 }
 
@@ -38,8 +52,9 @@ export function isSpreading(world: World, death: Death): boolean {
 /** One tick of the bodies left lying: anyone well who is near one may fall ill. */
 export function spreadFromBodies(world: World): void {
   for (const death of world.deaths) {
-    const body = world.villagers[death.id];
-    if (!body || !isSpreading(world, death)) continue;
+    if (!isSpreading(world, death)) continue;
+    const body = villagerById(world, death.id);
+    if (!body) continue;
     const here = cellAt(body.x, body.z);
     for (const v of world.villagers) {
       if (!v.alive || v.sick || cellDistance(cellAt(v.x, v.z), here) > BODY_ILLNESS_RADIUS) continue;
@@ -60,8 +75,9 @@ export function nextBody(world: World, v: Villager): Villager | null {
   let best: Villager | null = null;
   let distance = Infinity;
   for (const { id, grave, carrier } of world.deaths) {
-    const body = world.villagers[id];
-    if (!body || grave || carrier !== null || taken.has(id)) continue;
+    if (grave || carrier !== null || taken.has(id)) continue;
+    const body = villagerById(world, id);
+    if (!body) continue;
     const d = cellDistance(cellAt(body.x, body.z), here);
     if (d >= distance) continue;
     best = body;
@@ -70,14 +86,17 @@ export function nextBody(world: World, v: Villager): Villager | null {
   return best;
 }
 
-/** The first grave that is neither filled nor being dug or walked to by someone else. */
+/** Where to dig: the first empty grave or, once all are taken, the oldest. Never one somebody else is digging or on the way to. */
 export function freePlot(world: World, v: Villager): { plot: number; at: GravePlot } | null {
-  const used = new Set<number>();
-  for (const { grave } of world.deaths) if (grave) used.add(grave.plot);
-  for (const o of world.villagers) if (o.alive && o.id !== v.id && o.task.kind === 'bury') used.add(o.task.plot);
-  const plot = world.terrain.graveyard.graves.findIndex((_, i) => !used.has(i));
-  const at = world.terrain.graveyard.graves[plot];
-  return at ? { plot, at } : null;
+  const taken = new Set<number>();
+  for (const o of world.villagers) if (o.alive && o.id !== v.id && o.task.kind === 'bury') taken.add(o.task.plot);
+  const graves = gravesNow(world);
+  const since = (plot: number) => graves.get(plot)?.grave?.tick ?? -1;
+  let best: { plot: number; at: GravePlot } | null = null;
+  world.terrain.graveyard.graves.forEach((at, plot) => {
+    if (!taken.has(plot) && (!best || since(plot) < since(best.plot))) best = { plot, at };
+  });
+  return best;
 }
 
 /** Takes up a body, if it still lies there. */
@@ -93,7 +112,7 @@ export function pickUp(world: World, v: Villager, bodyId: number): void {
 /** Puts the body this villager carries at a point: with it as it walks, or in the grave it digs. */
 export function moveBody(world: World, v: Villager, to: { x: number; z: number }): void {
   const death = world.deaths.find((d) => d.carrier === v.id);
-  const body = death && world.villagers[death.id];
+  const body = death && villagerById(world, death.id);
   if (!body) return;
   body.x = to.x;
   body.z = to.z;
@@ -112,7 +131,7 @@ export function layDown(world: World, v: Villager): void {
 /** The grave is filled in. */
 export function finishBurial(world: World, v: Villager, plot: number): void {
   const death = world.deaths.find((d) => d.carrier === v.id);
-  const body = death && world.villagers[death.id];
+  const body = death && villagerById(world, death.id);
   const at = world.terrain.graveyard.graves[plot];
   if (!body || !at) return;
   moveBody(world, v, at);

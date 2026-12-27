@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, checkFoodPlacement, placementProblem, replayTo } from './commands';
+import { deathOf } from './burial';
 import { reachableFrom } from './pathfinding';
 import { FOOD_DROP_NOTICE_RADIUS, FOOD_DROP_PORTIONS, TICKS_PER_DAY } from './constants';
 import { Cell, cellAt, cellDistance, cellX, cellZ } from './grid';
@@ -92,7 +93,7 @@ describe('needs and death', () => {
     v.health = 3;
     for (let t = 0; t < TICKS_PER_DAY && v.alive; t++) step(world);
     expect(v.alive).toBe(false);
-    expect(world.deaths.find((d) => d.id === v.id)?.cause).toBe('starvation');
+    expect(deathOf(world, v.id)?.cause).toBe('starvation');
     const [x, z] = [v.x, v.z];
     for (let t = 0; t < 100; t++) step(world);
     expect([v.x, v.z]).toEqual([x, z]);

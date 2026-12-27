@@ -9,7 +9,7 @@ import {
   type Job,
   type Skill,
 } from '../sim';
-import type { VillagerDetail } from '../worker/protocol';
+import type { LifeDetail } from '../worker/protocol';
 import { herbChoiceText, listText, mainWorkReason } from './describe';
 
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
@@ -26,7 +26,7 @@ const SKILL_WORDS: Record<Skill, string> = { building: 'handling wood', farming:
  * The work a villager has done so far, and how good it has found itself and
  * the others to be at it: only what trips brought, never the hidden talents.
  */
-export function WorkSection({ detail, nameOf }: { detail: VillagerDetail; nameOf: (id: number) => string }) {
+export function WorkSection({ detail, nameOf }: { detail: LifeDetail; nameOf: (id: number) => string }) {
   const { skills, timeSpent, news } = detail;
   const { brings, others, firewood } = detail.mind.beliefs;
   const { left } = detail.mind;

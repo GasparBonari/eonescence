@@ -1,5 +1,5 @@
 import { FORAGE_ACTIONS, GRANARY_OPEN_HUNGER, type ForageAction } from '../sim';
-import type { VillagerDetail } from '../worker/protocol';
+import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import {
   ACTION_LABELS,
   berryRecord,
@@ -36,12 +36,13 @@ export function LearnedPreferences({
   nameOf,
 }: {
   name: string;
-  detail: VillagerDetail;
+  detail: VillagerDetail | AncestorDetail;
   nameOf: (id: number) => string;
 }) {
-  const learning = detail.learning;
+  const { learning, alive } = detail;
   const { now, tries, seen, seenFailed, heard, lastSeen, eaten } = learning;
-  const options: ForageAction[] = [...detail.known, 'explore'];
+  // The dead have no options now: all they ever had count.
+  const options: readonly ForageAction[] = detail.buried || !alive ? FORAGE_ACTIONS : [...detail.known, 'explore'];
 
   const scale = Math.max(
     MIN_SCALE,
@@ -64,7 +65,7 @@ export function LearnedPreferences({
         <h3>About food</h3>
         <HowItLearnsButton className="link small" />
       </div>
-      <p className="learned-summary">{preferenceSummary(name, learning, options)}</p>
+      <p className="learned-summary">{preferenceSummary(name, learning, options, alive)}</p>
 
       <ul className="prefs">
         {FORAGE_ACTIONS.map((a) => {
@@ -110,9 +111,9 @@ export function LearnedPreferences({
           );
         })}
       </ul>
-      {best && detail.alive && (
+      {best && !detail.buried && alive && (
         <p className="value-parts" data-testid="value-parts">
-          {ACTION_LABELS[best]} {signed(now.values[best])} right now: {partsText(now.parts[best])}.
+          {ACTION_LABELS[best]} {signed(now.values[best])} right now: {partsText(detail.learning.now.parts[best])}.
         </p>
       )}
       <p className="fine-print">
@@ -123,9 +124,10 @@ export function LearnedPreferences({
       <details>
         <summary>How to read the bars</summary>
         <p className="fine-print">
-          They show what {name}&apos;s network expects each choice to bring right now, from what it senses: hunger,
-          health, energy, the food sites and granary it knows and whether the land is dry. Right is better, left is
-          worse.
+          They show what {name}&apos;s network {alive ? 'expects' : 'expected'} each choice to bring{' '}
+          {alive ? 'right now' : 'in the end'}, from what it {alive ? 'senses' : 'sensed'}: hunger, health, energy, the
+          food sites and granary it {alive ? 'knows' : 'knew'} and whether the land {alive ? 'is' : 'was'} dry. Right is
+          better, left is worse.
         </p>
       </details>
       {lastSeen && fromNeighbour && (

@@ -115,11 +115,11 @@ So 80 people in two villages of 40 would have about 68 left after a year, agains
   _Result:_ 60 FPS (median) in every scene, with 400 people as well. The [performance report](reports/performance.md) has the numbers every later phase is held against.
 - 🟡 **1.2 A faster engine.** The plan was to have villagers tell each other less. That wasn't needed: they tell each other the same as before, and the engine does it with less work.
   _Result:_ about twice as fast with 200 and 400 people, 1.2 to 1.6 times with 50, and 30 worlds of all kinds are identical to the last detail. Old saves still open. **The target of 900 ticks a second with 200 people was missed:** it runs at 615, and 711 at best. Getting there would take villagers who tell each other less. That can wait: phase 3 spreads people over several villages, and four of 50 should run at about 1,400 (an estimate).
-- **1.3 The living and the dead apart.** The buried become short records. Numbers are never reused.
-  _Done when_ 1,000 dead add under 2 MB to a save and slow a tick by under 5%, and every grave and diary still opens.
-- **1.4 A graveyard that doesn't fill up.** Today the 57th body would lie there for good and make people ill. Old graves make room, and their people stay in the records.
-  _Done when_ nobody goes unburied for lack of a plot in 100 years.
-- **1.5 Newcomers without a hitch.** Villager meshes get room to spare instead of being rebuilt for each arrival, the list of villagers becomes searchable, and there are names for hundreds of people.
+- ✅ **1.3 The living and the dead apart.** The buried became short records. Numbers are never reused.
+  _Result:_ 1,000 dead add 1.63 MB to a save and cost no measurable speed. Every grave and diary still opens, in old saves too, and 30 worlds are identical to before. The panel shows the same of the buried as it did, except what they last weighed (the Why tab).
+- ✅ **1.4 A graveyard that doesn't fill up.** The 57th body would have lain there for good and made people ill. Now the oldest grave makes room, and whoever lay there stays in the records.
+  _Result:_ in four villages over 100 years, with people arriving each spring, there was a grave for every body on every day: 1,674 buried in 56 graves. A grave is kept for 10 to 20 years (median), and 3 at the least. On the engine before, the first of those villages filled its graveyard in year 6 and then died out.
+- **1.5 Newcomers without a hitch.** Villager meshes get room to spare instead of being rebuilt for each arrival, the list of villagers becomes searchable, and there are names for hundreds of people. The scene stops keeping a hidden figure for everyone buried.
   _Done when_ 20 arrivals in 10 seconds cause no frame over 50 ms on the target laptop.
 - **1.6 Saves that last.** Several named villages, and a step from each engine version to the next.
   _Done when_ a village saved with version 35 opens in every later version, says that its rules changed, and a test keeps one save per version.
@@ -127,7 +127,7 @@ So 80 people in two villages of 40 would have about 68 left after a year, agains
   _Done when_ wiping it every day changes nothing in how a village lives, and each kind of entry is checked against the state it came from.
 - **1.8 Skip ahead.** A season, a year or ten years, with progress and cancel, then "What happened" from the log.
   _Done when_ skipping gives exactly the world that watching would, ten years with 50 people take under 30 seconds, and the page stays responsive.
-- **1.9 Newcomers.** In the sandbox, a group of 3 to 6 walks in from the edge of the map about once a year while homes stand empty, and you can invite one. Each has its own traits, talents and looks, and starts without any knowledge. The challenges stay without them.
+- **1.9 Newcomers.** In the sandbox, a group of 3 to 6 walks in from the edge of the map about once a year while homes stand empty, and you can invite one. Each has its own traits, talents and looks, and starts without any knowledge. How it learns says that old graves make room. The challenges stay without them.
   _Done when_, over 96 fresh worlds, more people are alive after ten years than without newcomers, the report says what their coming costs those already there, and the panel shows who came when and from whom each learned what it knows.
 - **1.10 The century test.** `npm run century`: 100 years on several seeds.
   _Done when_ it reports people, save size, speed and any broken rule. Until phase 2 only newcomers keep villages alive in it.

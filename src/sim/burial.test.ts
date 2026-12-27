@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { learnFromBodies, observe, planFor, validActivities } from './activity';
-import { bodyState, deathOf, isSpreading, nextBody, spreadFromBodies } from './burial';
+import { bodyState, deathOf, everyDeath, freePlot, isSpreading, nextBody, spreadFromBodies } from './burial';
 import {
   BODY_ILLNESS_RADIUS,
   BODY_SAFE_TICKS,
@@ -10,8 +10,10 @@ import {
   TICKS_PER_DAY,
 } from './constants';
 import { cellAt, cellDistance, cellX, cellZ } from './grid';
+import { headcount, personOf } from './people';
+import { worldStats } from './stats';
 import { step } from './step';
-import { Region, type Fact, type Villager, type World } from './types';
+import { Region, type Ancestor, type Death, type Fact, type Villager, type World } from './types';
 import { die, startWork } from './villager';
 import { createWorld, type WorldOptions } from './world';
 
@@ -109,7 +111,7 @@ describe('a burial', () => {
     stepUntil(world, () => v.carrying === 'body');
     die(world, v);
     expect(death.carrier).toBeNull();
-    expect(world.deaths).toHaveLength(2);
+    expect(everyDeath(world)).toHaveLength(2);
     expect(nextBody(world, other)).not.toBeNull();
   });
 
@@ -121,18 +123,69 @@ describe('a burial', () => {
     expect(a.task.kind === 'fetchBody' && b.task.kind === 'fetchBody' && a.task.bodyId !== b.task.bodyId).toBe(true);
     stepUntil(world, () => {
       for (const v of [a, b]) if (v.carrying === 'body' && v.task.kind !== 'bury') setBurying(world, v);
-      return world.deaths.every((d) => d.grave);
+      return everyDeath(world).every((d) => d.grave);
     });
-    expect(new Set(world.deaths.map((d) => d.grave!.plot)).size).toBe(2);
+    expect(new Set(everyDeath(world).map((d) => d.grave!.plot)).size).toBe(2);
     expect(death.grave).not.toBeNull();
+  });
+
+  describe('once every grave is taken', () => {
+    /** Fills the graveyard, each grave a day after the one before, from plot 5 on: so that one is the oldest. */
+    function fillGraves(world: World, by: Villager): Ancestor[] {
+      const { graves } = world.terrain.graveyard;
+      world.tick = 100 * TICKS_PER_DAY;
+      return graves.map((_, k) => {
+        const plot = (5 + k) % graves.length;
+        const id = headcount(world);
+        const grave = { plot, by: by.id, tick: k * TICKS_PER_DAY };
+        const spread = { points: 0, caught: [] };
+        const death: Death = { id, tick: 0, cause: 'cold', region: Region.Village, carrier: null, grave, spread };
+        const settler: Ancestor = { ...personOf(by), id, name: `Settler ${k}`, death, life: '' };
+        world.ancestors.push(settler);
+        return settler;
+      });
+    }
+
+    it('digs up the oldest, whose record stays', () => {
+      const { world, living, death } = mourners(1);
+      const v = living[0]!;
+      const settlers = fillGraves(world, v);
+      const before = structuredClone(settlers);
+      death.tick = world.tick;
+      expect(worldStats(world).graves).toHaveLength(settlers.length);
+      expect(freePlot(world, v)?.plot).toBe(5);
+      setBurying(world, v);
+      stepUntil(world, () => {
+        if (v.carrying === 'body' && v.task.kind !== 'bury') setBurying(world, v);
+        return death.grave !== null;
+      });
+      expect(death.grave).toMatchObject({ plot: 5, by: v.id });
+      expect(bodyState(world, death)).toBe('buried');
+      expect(settlers.map((a) => bodyState(world, a.death))).toEqual(
+        settlers.map((_, k) => (k === 0 ? 'madeRoom' : 'buried')),
+      );
+      expect(world.ancestors.slice(0, settlers.length)).toEqual(before);
+      // The next oldest is next, and no grave counts twice.
+      expect(freePlot(world, v)?.plot).toBe(6);
+      expect(worldStats(world).graves.sort((a, b) => a - b)).toEqual(world.terrain.graveyard.graves.map((_, k) => k));
+    });
+
+    it('gives two bodies two of the oldest', () => {
+      const { world, living } = mourners(2);
+      const [a, b] = living as [Villager, Villager];
+      fillGraves(world, a);
+      a.task = { kind: 'bury', plot: 5, destination: world.terrain.plaza, untilTick: null };
+      expect(freePlot(world, a)?.plot).toBe(5);
+      expect(freePlot(world, b)?.plot).toBe(6);
+    });
   });
 
   it('happens in a village left to itself, and goes on the same after a save', () => {
     const live = createWorld('riverbend');
     for (const v of live.villagers.slice(0, 6)) die(live, v);
-    stepUntil(live, () => live.deaths.some((d) => d.carrier !== null), 20 * TICKS_PER_DAY);
+    stepUntil(live, () => everyDeath(live).some((d) => d.carrier !== null), 20 * TICKS_PER_DAY);
     const restored = structuredClone(live);
-    const buried = () => live.deaths.some((d) => d.grave);
+    const buried = () => everyDeath(live).some((d) => d.grave);
     for (let t = 0; t < 30 * TICKS_PER_DAY && !buried(); t++) {
       step(live);
       step(restored);
@@ -145,7 +198,7 @@ describe('a burial', () => {
     const world = createWorld('riverbend', { burial: false });
     for (const v of world.villagers.slice(0, 6)) die(world, v);
     for (let t = 0; t < 10 * TICKS_PER_DAY; t++) step(world);
-    expect(world.deaths.some((d) => d.grave)).toBe(false);
+    expect(everyDeath(world).some((d) => d.grave)).toBe(false);
     for (const v of world.villagers) expect(v.timeSpent.bury).toBe(0);
   });
 });

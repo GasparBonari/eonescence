@@ -416,6 +416,10 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(diary).toContainText('Day 1 · spring');
   await expect(diary).toContainText('Arrived at Riverbend with the settlers.');
   await expect(diary).toContainText(/Learned /);
+  // What it learned is kept too, and told as past; what it last weighed isn't.
+  await expect(page.getByRole('tab', { name: 'Why' })).toHaveCount(0);
+  await openTab(page, 'Learned');
+  await expect(page.getByTestId('learned')).toContainText(/In the end /);
   // By then the living have told each other what they found out.
   await openTab(page, 'Overview');
   await page.getByRole('button', { name: 'Meet another villager' }).click();

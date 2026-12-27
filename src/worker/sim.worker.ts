@@ -17,6 +17,8 @@ import {
   applyScheduled,
   bodyState,
   deathOf,
+  everyDeath,
+  gravesNow,
   forkScenario,
   sampleBranch,
   createWorld,
@@ -26,12 +28,16 @@ import {
   knownColours,
   legacyOf,
   placeOf,
-  networkValues,
+  personOf,
   sense,
   valueParts,
   step,
   worldStats,
-  mainWork,
+  everyone,
+  headcount,
+  lifeOf,
+  lifeOfAncestor,
+  villagerById,
   type Activity,
   type ForageAction,
   type ValueParts,
@@ -48,8 +54,9 @@ import {
   type Command,
   type PatchInfo,
   type Speed,
+  type AncestorDetail,
+  type LifeDetail,
   type VillagerDetail,
-  type VillagerInfo,
   type WorkerMessage,
   type WorldMode,
 } from './protocol';
@@ -112,30 +119,50 @@ function activityOf(w: World, v: Villager): Activity {
   return 'standing';
 }
 
-function villagerInfo({ id, name, clothing, hair, traits, created, elder }: Villager): VillagerInfo {
-  return { id, name, clothing, hair, traits: { ...traits }, created, elder };
-}
-
 function patchInfo(w: World, id: number): PatchInfo {
   const p = w.patches[id];
   if (!p) throw new Error(`No patch ${id}`);
   return { id: p.id, kind: p.kind, cell: p.cell, capacity: p.capacity };
 }
 
-function detailOf(w: World, v: Villager): VillagerDetail {
-  const { tries, seen, seenFailed, heard, lastDecision, pending, updates, lastSeen, lastBush, lastPortion, eaten } =
-    v.learning;
+/** What is on record about someone besides its life, and who still goes by what it found out. */
+function onRecord(w: World, id: number): Pick<LifeDetail, 'id' | 'death' | 'deeds' | 'telling'> {
+  const death = deathOf(w, id);
+  const graves = gravesNow(w);
+  const inGrave = death?.grave ? (graves.get(death.grave.plot)?.id ?? null) : null;
+  return {
+    id,
+    death: death ? { ...death, state: bodyState(w, death, graves), inGrave } : null,
+    deeds: {
+      cottages: w.plots.filter((p) => p.built && p.builders.some((b) => b.id === id)).length,
+      burials: everyDeath(w).filter((d) => d.grave?.by === id).length,
+      herb: w.herbs.found?.by === id ? w.herbs.heals : null,
+    },
+    telling: legacyOf(w, id),
+  };
+}
+
+function detailOf(w: World, id: number): VillagerDetail | AncestorDetail | null {
+  const v = villagerById(w, id);
+  if (v) return structuredClone(villagerDetail(w, v));
+  const ancestor = w.ancestors.find((a) => a.id === id);
+  return ancestor ? { ...lifeOfAncestor(w, ancestor), ...onRecord(w, id), alive: false, buried: true } : null;
+}
+
+function villagerDetail(w: World, v: Villager): VillagerDetail {
+  const life = lifeOf(w, v);
   const senses = sense(w, v);
   const home = homeOf(w, v);
-  const death = deathOf(w, v.id);
-  const values = networkValues(v.learning, senses);
+  const { lastDecision, pending, updates, lastBush, lastPortion } = v.learning;
   const parts = Object.fromEntries(FORAGE_ACTIONS.map((a) => [a, valueParts(v.learning, senses, a)])) as Record<
     ForageAction,
     ValueParts
   >;
-  return structuredClone({
-    id: v.id,
+  return {
+    ...life,
+    ...onRecord(w, v.id),
     alive: v.alive,
+    buried: false,
     x: v.x,
     z: v.z,
     hunger: v.hunger,
@@ -147,10 +174,6 @@ function detailOf(w: World, v: Villager): VillagerDetail {
     sick: v.sick,
     home: home ? { kind: home.kind, condition: home.condition } : null,
     place: placeOf(w, v),
-    skills: v.skills,
-    timeSpent: v.timeSpent,
-    mainWork: mainWork(v),
-    news: { told: v.mind.newsTold, helped: v.mind.helped },
     mind: {
       current: v.mind.current,
       lastChoice: v.mind.lastChoice,
@@ -160,38 +183,25 @@ function detailOf(w: World, v: Villager): VillagerDetail {
       instincts: v.mind.instincts,
     },
     memory: v.memory,
-    events: v.events,
-    diary: v.diary,
-    death: death ? { ...death, state: bodyState(w, death) } : null,
-    deeds: {
-      cottages: w.plots.filter((p) => p.built && p.builders.some((b) => b.id === v.id)).length,
-      burials: w.deaths.filter((d) => d.grave?.by === v.id).length,
-      herb: w.herbs.found?.by === v.id ? w.herbs.heals : null,
-    },
-    telling: { times: v.mind.factsTold, ...legacyOf(w, v.id) },
     carrying: v.carrying,
     carryCount: v.carryCount,
     herbs: v.herbs,
     known: knownColours(w, v),
     learning: {
-      now: { senses, values, parts },
-      tries,
-      seen,
-      seenFailed,
-      heard,
+      ...life.learning,
+      now: { ...life.learning.now, senses, parts },
       lastDecision,
       pending: pending !== null,
       updates,
-      lastSeen,
       lastBush,
       lastPortion,
-      eaten,
     },
-  });
+  };
 }
 
+/** Everyone's place by id. The buried are where their graves are. */
 function packPositions(w: World): Float32Array {
-  const positions = new Float32Array(w.villagers.length * SNAPSHOT_STRIDE);
+  const positions = new Float32Array(headcount(w) * SNAPSHOT_STRIDE);
   for (const v of w.villagers) {
     const o = v.id * SNAPSHOT_STRIDE;
     positions[o] = v.x;
@@ -201,7 +211,16 @@ function packPositions(w: World): Float32Array {
       (v.carrying ? CARRY_CODE_STEP * (CARRY_CODES[v.carrying] + (v.herbs[0] ? HERBS.indexOf(v.herbs[0]) : 0)) : 0) +
       (v.alive && v.sick ? SICK_CODE : 0);
   }
-  for (const d of w.deaths) positions[d.id * SNAPSHOT_STRIDE + 2]! += CARRY_CODE_STEP * BODY_CODES[bodyState(w, d)];
+  const graves = gravesNow(w);
+  for (const d of everyDeath(w)) {
+    const o = d.id * SNAPSHOT_STRIDE;
+    const grave = d.grave && w.terrain.graveyard.graves[d.grave.plot];
+    if (grave) {
+      positions[o] = grave.x;
+      positions[o + 1] = grave.z;
+    }
+    positions[o + 2] = ACTIVITY_CODES.dead + CARRY_CODE_STEP * BODY_CODES[bodyState(w, d, graves)];
+  }
   return positions;
 }
 
@@ -214,7 +233,6 @@ function packPortions(w: World): Float32Array {
 function sendSnapshot(w: World): void {
   const positions = packPositions(w);
   const portions = packPortions(w);
-  const selected = selectedId === null ? null : w.villagers[selectedId];
   post(
     {
       type: 'snapshot',
@@ -223,7 +241,7 @@ function sendSnapshot(w: World): void {
       portions,
       droughtLevel: w.droughtLevel,
       stats: worldStats(w),
-      selected: selected ? detailOf(w, selected) : null,
+      selected: selectedId === null ? null : detailOf(w, selectedId),
       challenge: w.challenge ? { ...w.challenge } : null,
       interventions: w.challenge ? structuredClone(w.commandLog) : [],
     },
@@ -271,7 +289,7 @@ async function init(seed: string, mode: WorldMode, resume: boolean, log?: Logged
       seed: w.seed,
       mode: w.challenge?.kind ?? 'sandbox',
       terrain: w.terrain,
-      villagers: w.villagers.map(villagerInfo),
+      villagers: everyone(w).map(personOf),
       patches: w.patches.map((p) => patchInfo(w, p.id)),
     },
   });
@@ -284,10 +302,7 @@ function announcingAdditions<T>(w: World, change: () => T): T {
   const villagers = w.villagers.length;
   const result = change();
   for (let id = patches; id < w.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(w, id) });
-  for (let id = villagers; id < w.villagers.length; id++) {
-    const v = w.villagers[id];
-    if (v) post({ type: 'villagerAdded', villager: villagerInfo(v) });
-  }
+  for (const v of w.villagers.slice(villagers)) post({ type: 'villagerAdded', villager: personOf(v) });
   return result;
 }
 

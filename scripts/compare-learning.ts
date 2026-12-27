@@ -86,6 +86,7 @@ import {
   type Job,
   applyCommand,
   createWorld,
+  everyDeath,
   type ActivityPolicy,
   type ChoicePolicy,
   type DeathCause,
@@ -136,6 +137,8 @@ const meanSd = (xs: number[], f: (x: number) => string) => `${f(mean(xs))} ± ${
 
 const day = (tick: number) => Math.floor(tick / TICKS_PER_DAY) + 1;
 const alive = (w: World) => w.villagers.filter((v) => v.alive).length;
+/** Everyone in a new world, to look back on after a run: the buried leave World.villagers. */
+const settlers = (w: World): readonly Villager[] => [...w.villagers];
 
 // ── 1. Controlled test: equal access to both foods ─────────────────────────
 
@@ -178,11 +181,10 @@ function survival(
   learner: Learner = 'network',
 ): number {
   const world = createWorld(seed, { policy, socialLearning, learner, startSeason: longDry ? 'summer' : 'spring' });
+  const people = settlers(world);
   runDays(world, 30, undefined, longDry ? LONG_DRY_WEATHER : {});
   if (policy === 'learning' && socialLearning && learner === 'network')
-    traitOutcomes[longDry ? 'longDry' : 'normal'].push(
-      world.villagers.map((v) => ({ traits: v.traits, alive: v.alive })),
-    );
+    traitOutcomes[longDry ? 'longDry' : 'normal'].push(people.map((v) => ({ traits: v.traits, alive: v.alive })));
   return alive(world);
 }
 
@@ -247,6 +249,7 @@ function learningSpeed(seed: string, socialLearning: boolean, talk = true): Wind
   const hardy = hardyColour(world);
   const windows = SPEED_WINDOWS.map(() => ({ harmful: 0, total: 0 }));
   let seen = 0;
+  const people = settlers(world);
   runDays(world, CONTROLLED_DAYS, (c) => {
     if (!c.valid.includes('amber') || !c.valid.includes('violet')) return;
     const d = day(c.tick);
@@ -255,7 +258,7 @@ function learningSpeed(seed: string, socialLearning: boolean, talk = true): Wind
     w.total += 1;
     if (c.action === hardy) w.harmful += 1;
   });
-  for (const v of world.villagers) seen += v.learning.seen.low[hardy] + v.learning.seen.high[hardy];
+  for (const v of people) seen += v.learning.seen.low[hardy] + v.learning.seen.high[hardy];
   if (talk) socialSeen.set(`${seed}/${socialLearning}`, seen);
   return windows;
 }
@@ -339,7 +342,7 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
     }
   }
   const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
-  for (const d of world.deaths) deaths[d.cause] += 1;
+  for (const d of everyDeath(world)) deaths[d.cause] += 1;
   const stormHarm: Partial<Record<Place, number>> = {};
   for (const place of PLACES) {
     const learned = world.villagers.filter((v) => v.alive && v.mind.beliefs.harm.storm[place].count > 0);
@@ -367,11 +370,11 @@ const JOB_UNITS: Record<Job, string> = {
 /** For one villager and job: its talent, how often it did the job (loads, doses that helped, scouting trips), and what it believes a trip of its own brings (null: it hasn't found out). */
 type JobRecord = [talent: number, done: number, belief: number | null];
 type TalentWork = Record<Job, JobRecord[]>;
-function talentWork(world: World): TalentWork {
+function talentWork(people: readonly Villager[]): TalentWork {
   return Object.fromEntries(
     JOBS.map((job) => [
       job,
-      world.villagers.map((v): JobRecord => {
+      people.map((v): JobRecord => {
         const own = v.mind.beliefs.brings[job];
         const done = job === 'foraging' ? own.count : v.skills[job].loads;
         if (job !== 'building') return [v.talents[job], done, own.count > 0 ? own.mean : null];
@@ -428,6 +431,7 @@ interface RoleRun {
 }
 function roleRun(seed: string, options: WorldOptions): RoleRun {
   const world = createWorld(seed, options);
+  const people = settlers(world);
   const t = { lived: 0, ill: 0, illResting: 0, illnesses: 0, fromCold: 0 };
   const wasIll = new Set<number>();
   while (world.tick < CONTROLLED_DAYS * TICKS_PER_DAY) {
@@ -447,11 +451,11 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
       if (v.sick.cause === 'cold') t.fromCold += 1;
     }
   }
-  const lived = world.villagers.reduce((n, v) => n + ACTIVITIES.reduce((m, a) => m + v.timeSpent[a], 0), 0);
+  const lived = people.reduce((n, v) => n + ACTIVITIES.reduce((m, a) => m + v.timeSpent[a], 0), 0);
   const time = Object.fromEntries(
     JOBS.map((job) => [
       job,
-      world.villagers.reduce((n, v) => n + JOB_WORK[job].reduce((m, a) => m + v.timeSpent[a], 0), 0) / lived,
+      people.reduce((n, v) => n + JOB_WORK[job].reduce((m, a) => m + v.timeSpent[a], 0), 0) / lived,
     ]),
   ) as Record<Job, number>;
   return {
@@ -461,9 +465,9 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
     stored: world.granary.stored,
     ...t,
     doses: dosesOf(world),
-    deaths: world.deaths.filter((d) => d.cause === 'sickness').length,
+    deaths: everyDeath(world).filter((d) => d.cause === 'sickness').length,
     time,
-    work: talentWork(world),
+    work: talentWork(people),
   };
 }
 const ROLE_VARIANTS = [
@@ -532,10 +536,11 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
     outlived: 0,
     told: 0,
   };
+  const people = settlers(world);
   let midYear: Villager['timeSpent'][] = [];
   while (run.alive.length < SEASONS.length) {
     const start = world.tick;
-    if (run.alive.length === SEASONS.length / 2) midYear = world.villagers.map((v) => ({ ...v.timeSpent }));
+    if (run.alive.length === SEASONS.length / 2) midYear = people.map((v) => ({ ...v.timeSpent }));
     while (world.tick < start + SEASON_DAYS * TICKS_PER_DAY) {
       if (endlessSummer)
         (world as { firstYearDay: number }).firstYearDay =
@@ -553,7 +558,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
       if (world.campfire.burning) run.litDays += 1 / TICKS_PER_DAY;
     }
     const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
-    for (const d of world.deaths) if (d.tick >= start) deaths[d.cause] += 1;
+    for (const d of everyDeath(world)) if (d.tick >= start) deaths[d.cause] += 1;
     run.alive.push(alive(world));
     run.grain.push(world.patches[world.granary.patchId]?.portions ?? 0);
     run.deaths.push(deaths);
@@ -561,14 +566,14 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
   run.cottages = world.plots.filter((p) => p.built).length;
   run.firewood = world.campfire.brought;
   run.doses = dosesOf(world);
-  run.waits = world.deaths.flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : []));
+  run.waits = everyDeath(world).flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : []));
   const foundOutByTheDead = (v: Villager) =>
-    FACT_TOPICS.some((t) => factsOn(v.mind.beliefs, t).some((f) => f.told && !world.villagers[f.told.from]?.alive));
+    FACT_TOPICS.some((t) => factsOn(v.mind.beliefs, t).some((f) => f.told && !people[f.told.from]?.alive));
   run.outlived = world.villagers.filter((v) => v.alive && foundOutByTheDead(v)).length;
-  run.told = world.villagers.reduce((n, v) => n + v.mind.factsTold, 0);
-  run.work = talentWork(world);
+  run.told = people.reduce((n, v) => n + v.mind.factsTold, 0);
+  run.work = talentWork(people);
   run.main = mainWork(world, midYear);
-  const sumLeft = (job: Job, key: 'times' | 'done') => world.villagers.reduce((n, v) => n + v.mind.left[job][key], 0);
+  const sumLeft = (job: Job, key: 'times' | 'done') => people.reduce((n, v) => n + v.mind.left[job][key], 0);
   run.left = Object.fromEntries(
     JOBS.map((job) => [job, { times: sumLeft(job, 'times'), done: sumLeft(job, 'done') }]),
   ) as YearRun['left'];
@@ -611,7 +616,7 @@ function weighingRun(seed: string, longDry: boolean, weighing: boolean): Weighin
     }
   }
   run.alive = alive(world);
-  for (const d of world.deaths) run.deaths[d.cause] += 1;
+  for (const d of everyDeath(world)) run.deaths[d.cause] += 1;
   return run;
 }
 
@@ -650,7 +655,7 @@ function herbRun(seed: string, longDry: boolean, options: WorldOptions): HerbRun
     }
   }
   run.alive = alive(world);
-  run.sickness = world.deaths.filter((d) => d.cause === 'sickness').length;
+  run.sickness = everyDeath(world).filter((d) => d.cause === 'sickness').length;
   run.doses = dosesOf(world);
   run.useless = run.doses - world.herbs.doses[world.herbs.heals];
   run.found = world.herbs.found && world.herbs.found.tick / TICKS_PER_DAY;
@@ -689,7 +694,7 @@ function bushRun(seed: string, longDry: boolean, options: WorldOptions = {}): Bu
     longDry ? LONG_DRY_WEATHER : {},
   );
   run.alive = alive(world);
-  run.starved = world.deaths.filter((d) => d.cause === 'starvation').length;
+  run.starved = everyDeath(world).filter((d) => d.cause === 'starvation').length;
   return run;
 }
 

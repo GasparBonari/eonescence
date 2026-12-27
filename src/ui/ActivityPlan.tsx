@@ -298,7 +298,7 @@ export function WorldFacts({
   nameOf: (id: number) => string;
 }) {
   const topics = learnedFacts(detail.mind.beliefs, tick, elder, nameOf);
-  const { times } = detail.telling;
+  const times = detail.factsTold;
   return (
     <section aria-label={`What ${name} knows of the world`} className="world-facts">
       <h3>About the world</h3>

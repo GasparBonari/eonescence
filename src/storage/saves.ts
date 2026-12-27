@@ -3,7 +3,7 @@
  * data, so it stores as-is: learned values, pending choices, random streams and
  * challenge progress included). Works in the worker and on the main thread.
  */
-import { ENGINE_VERSION, type Villager, type World } from '../sim';
+import { ENGINE_VERSION, layToRest, type Villager, type World } from '../sim';
 
 const DB_NAME = 'eonescence';
 const STORE = 'saves';
@@ -90,5 +90,9 @@ export function savedWorld({ engineVersion, world }: SaveRecord): World | null {
   if (!world || engineVersion !== ENGINE_VERSION || world.engineVersion !== ENGINE_VERSION) return null;
   // Engine 35 first came without a record of recent work. It changes nothing villagers do, so such a village goes on and starts one.
   for (const v of world.villagers) (v as Partial<Villager>).recentWork ??= [];
+  // Nor did it first keep the buried apart. Theirs become records now.
+  (world as Partial<World>).ancestors ??= [];
+  (world as Partial<World>).shapes ??= [];
+  layToRest(world);
   return world;
 }

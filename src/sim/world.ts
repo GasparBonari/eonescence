@@ -28,6 +28,7 @@ import { createMind } from './activity';
 import { createCampfire } from './fire';
 import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
 import { createSkills, createTalents, createTimeSpent } from './skills';
+import { headcount } from './people';
 import { firstDayOf } from './seasons';
 import { createSky } from './weather';
 import {
@@ -157,6 +158,8 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     droughtLevel: 0,
     patches,
     villagers,
+    ancestors: [],
+    shapes: [],
     deaths: [],
     commandLog: [],
     challenge: options.challenge ? createChallenge(options.challenge) : null,
@@ -364,7 +367,7 @@ function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatc
  */
 export function addCreatedVillager(world: World, name: string, traits: Traits, looks?: Looks): Villager {
   const { terrain } = world;
-  const id = world.villagers.length;
+  const id = headcount(world);
   const home = homeForNewcomer(world);
   const door = doorOf(world, world.homes[home]);
   const start = terrain.plaza;

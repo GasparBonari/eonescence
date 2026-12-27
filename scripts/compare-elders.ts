@@ -14,6 +14,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   createWorld,
+  everyDeath,
   ELDER_COUNT,
   ELDER_TRUST,
   ENGINE_VERSION,
@@ -61,7 +62,7 @@ function run(seed: string, variant: Variant): Run {
     r.grain.push(world.patches[world.granary.patchId]?.portions ?? 0);
     until(year * YEAR_DAYS);
     r.alive.push(alive());
-    r.starved.push(world.deaths.filter((d) => d.cause === 'starvation' && d.tick >= start).length);
+    r.starved.push(everyDeath(world).filter((d) => d.cause === 'starvation' && d.tick >= start).length);
   }
   return r;
 }

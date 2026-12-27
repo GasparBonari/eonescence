@@ -2,6 +2,72 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 55: a graveyard that doesn't fill up ✅
+
+Task 1.4 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 40, engine version stays 35).
+
+**Done**
+
+- Once all 56 graves are taken, the next body goes into the oldest one. Whoever lay there keeps their record.
+- The panel says who lies in that grave now, and a click on it opens that person.
+
+**Measured** (throwaway script: 100 years each, filled up to 45 people every spring, since nobody is born or arrives yet)
+
+| Village                           | People ever | Buried | Full from | Days a body had no grave | Days until buried, median, before and after it was full | Longest wait |
+| --------------------------------- | ----------- | ------ | --------- | ------------------------ | ------------------------------------------------------- | ------------ |
+| `cent-1`                          | 560         | 516    | year 6    | 0                        | 12.6 and 11.8                                           | 254 days     |
+| `cent-2`                          | 562         | 521    | year 10   | 0                        | 10.3 and 10.6                                           | 251 days     |
+| `cent-3`                          | 336         | 295    | year 12   | 0                        | 12.6 and 12.9                                           | 115 days     |
+| `cent-4`                          | 383         | 342    | year 17   | 0                        | 12.0 and 21.0                                           | 329 days     |
+| `cent-1`, engine before, 40 years | 1,411       | 56     | year 6    | 2,240                    | 12.6 and never                                          | –            |
+
+- After 100 years such a save is 1.3 to 1.7 MB.
+- With 1,000 dead spread over the 56 graves, the engine was 1.1% slower in the median round and 2.5% over all of them, and a save 1.63 MB bigger.
+
+**Verified**
+
+- 30 worlds are identical to the committed engine (the same 30 as in session 54), so no report had to be made again.
+- `npm run check`: 299 unit tests. `npm run test:e2e` with two workers: 23 of 23, in 6.1 minutes.
+- In Chrome, a village of 11 years with 66 buried: a click on each of the 56 graves opened whoever lies there now, and all 10 whose grave had made room still opened in full.
+
+**Known issues / notes**
+
+- Some bodies still wait most of a year, though there is a grave for them. At their worst, 21 to 28 lay there at once. The reason wasn't looked into; the century test (1.10) should.
+- These villages lost up to two thirds of their people in the worst years, with new ones coming only in spring.
+- How it learns doesn't mention that graves make room. Add it with newcomers (1.9), when it can happen.
+
+**Next:** task 1.5, newcomers without a hitch.
+
+## 2026-12-27 · Session 54: the living and the dead apart ✅
+
+Task 1.3 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 39, engine version stays 35).
+
+**Done**
+
+- Whoever is buried leaves the list of villagers. A short record takes its place: who it was, how it died, its grave, its diary, its work and what it had learned.
+- Nobody ever gets the number of someone else, or the name of someone who died.
+- The panel shows the buried from their record. It has no Why tab for them, and tells what they had learned in the past tense.
+- Saves from before open as they did, and their buried become records then.
+
+**Measured** (throwaway script, 59 real lives of up to four years copied to 1,000 dead)
+
+- A save of a year-old village grows from 0.65 to 2.29 MB, so 1,000 dead add 1.63 MB.
+- Speed with and without them, in turns: 1.0% slower in the median round, 2.7% faster overall. That is noise. Before the deaths went into the records too, it was 20 to 24% slower.
+
+**Verified**
+
+- 30 worlds are identical to the engine before, the whole state compared every ten days (the same 30 as last session). All 308 records in them say the same as the villager they came from.
+- In Chrome, a year-old village saved by the engine before opened with all 10 of its buried: every panel complete, and a click on each of the 10 graves opened the right one. Saved and opened again, they were still there.
+- The learning, elders and burials reports came out the same to the last digit. The first run of the learning report didn't: `runDays`, a helper only the reports use, took someone's place in the list for their number and counted 36 old choices again. It is fixed and has a test.
+- Unit tests, and the browser tests together with session 55: 23 of 23.
+
+**Known issues / notes**
+
+- The 1,000 dead share one grave in that measurement, because the graveyard has room for 56. That is task 1.4.
+- The scene still keeps a hidden figure for everyone buried. With 1,000 of them the page stays at a median of 60 FPS, but the mean falls from 59 to between 50 and 54. Task 1.5 takes them out.
+
+**Next:** task 1.4, a graveyard that doesn't fill up.
+
 ## 2026-12-26 · Session 53: a faster engine, and a baseline for big villages
 
 Tasks 1.1 and 1.2 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; engine version stays 35).

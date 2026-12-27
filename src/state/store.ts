@@ -25,6 +25,7 @@ import {
   type PatchInfo,
   type Speed,
   type StaticWorld,
+  type AncestorDetail,
   type VillagerDetail,
   type WorldMode,
 } from '../worker/protocol';
@@ -53,7 +54,7 @@ interface AppState {
   patches: PatchInfo[];
   tick: number;
   stats: WorldStats | null;
-  selected: VillagerDetail | null;
+  selected: VillagerDetail | AncestorDetail | null;
   paused: boolean;
   speed: Speed;
   selectedId: number | null;

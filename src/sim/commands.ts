@@ -12,6 +12,7 @@ import { seasonOf } from './seasons';
 import { startStorm } from './weather';
 import { Cell, cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
+import { everyone } from './people';
 import { TRAIT_KEYS } from './types';
 import type { LoggedCommand, Looks, Traits, World, WorldCommand } from './types';
 import { CLOTHING_COLOURS, HAIR_COLOURS, addCreatedVillager } from './world';
@@ -216,8 +217,8 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
       break;
     case 'addVillager': {
       const problem = newVillagerProblem(
-        world.villagers.map((v) => v.name),
-        world.villagers.filter((v) => v.created).length,
+        everyone(world).map((v) => v.name),
+        everyone(world).filter((v) => v.created).length,
         command.name,
         command.traits,
         command.looks,

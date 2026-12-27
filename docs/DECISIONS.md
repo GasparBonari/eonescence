@@ -2,6 +2,33 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-27 · A graveyard that doesn't fill up (brief revision 40, engine version stays 35)
+
+Task 1.4 of the plan.
+
+| Decision                                                                                                                                        | Reason                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Once every grave is taken, the oldest makes room.** The graveyard keeps its 56 graves.                                                        | A bigger one would only fill up later. In a village of about 40 people a grave is kept for 10 to 20 years, longer than a life of 10.                               |
+| **Which grave to dig is built in**, as the first empty one already was.                                                                         | It is how to do the job, not whether to do it. Whether to bury anyone is still learned.                                                                            |
+| **Whoever lay there keeps their record**: diary, epitaph and all. The panel says "Buried by Nico on day 18, in the grave where Maren lies now". | Nobody is forgotten, and the panel doesn't say someone has a grave of their own when it is somebody else's now. A click on the grave opens whoever lies there now. |
+| **No new engine version**, and old saves open.                                                                                                  | At most 55 people can live in a village today and there are 56 graves, so nothing changes until people arrive or are born.                                         |
+| **How it learns doesn't mention it yet.**                                                                                                       | It can't happen in the app before newcomers (task 1.9), which should add it.                                                                                       |
+
+Without it a village ends: on the engine before, a village with people arriving each spring filled its graveyard in year 6. After that everyone who came died, and in year 40 there were 1,355 bodies on the grass.
+
+## 2026-12-27 · The living and the dead apart (brief revision 39, engine version stays 35)
+
+Task 1.3 of the plan.
+
+| Decision                                                                                                                   | Reason                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The buried leave the list of villagers and become short records.** The unburied stay in it.                              | A dead villager kept 11 to 14 KB in every save, and every tick went through them all: 1,000 dead made the engine about a quarter slower. A body can still be carried and make people ill, so it stays until its grave is filled. |
+| **The record keeps everything the panel shows of the dead, except what they last weighed.** The buried have no Why tab.    | Everything else fits. Their last choices of food and bush would take about 380 characters more for each of them, which goes over the plan's limit of 2 KB, for the part that says least about a life.                            |
+| **Records are packed:** names and words are written once per world, and each life has only its numbers, with two decimals. | Written out, a life takes 4.8 KB, more than twice what the plan allows. Packed it takes about 1.4 KB, and nothing had to be dropped from the diary.                                                                              |
+| **The death goes into the record too.**                                                                                    | With the deaths left in one list, 1,000 dead still made the engine 20 to 24% slower: villagers go through it when they look for a body or a free grave.                                                                          |
+| **What the dead had learned is told in the past tense:** "In the end Mira expected the most from amber berries".           | It said "right now", also years after a burial.                                                                                                                                                                                  |
+| **Old saves are brought up to date when they open**, without a new engine version.                                         | No rule changed, so there is no reason to end anyone's village.                                                                                                                                                                  |
+
 ## 2026-12-26 · A faster engine with the same worlds (engine version stays 35)
 
 Tasks 1.1 and 1.2 of the plan.

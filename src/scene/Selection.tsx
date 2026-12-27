@@ -65,7 +65,7 @@ export function Selection() {
   const ring = useFollow(selectedId);
 
   const route = useMemo(() => {
-    if (!selected || selected.route.length === 0) return null;
+    if (!selected || selected.buried || selected.route.length === 0) return null;
     return [
       [selected.x, 0.1, selected.z] as [number, number, number],
       ...selected.route.map((c) => [cellX(c), 0.1, cellZ(c)] as [number, number, number]),

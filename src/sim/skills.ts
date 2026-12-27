@@ -22,6 +22,7 @@ import {
   ROLES,
   type ActivityKind,
   type Job,
+  type MainWork,
   type Skill,
   type Skills,
   type Traits,
@@ -111,15 +112,6 @@ export function noteWork(world: World, v: Villager): void {
   const { current } = v.mind;
   const job = current && JOBS.find((j) => JOB_WORK[j].includes(current));
   if (job) log[log.length - 1]![job] += 1;
-}
-
-/** What a villager did lately: over the last `days` days it worked `worked` of them, `share` of that on the job it did most. */
-export interface MainWork {
-  /** The job more than half of its work was, or null: too little work to tell, or no one job. */
-  job: Job | null;
-  days: number;
-  worked: number;
-  share: number;
 }
 
 /**

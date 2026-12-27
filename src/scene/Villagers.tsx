@@ -11,8 +11,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { ACTIVITY_CODES, BODY_CODES, CARRY_CODES, CARRY_CODE_STEP, HERBS, SICK_CODE } from '../sim';
-import type { VillagerInfo } from '../worker/protocol';
+import { ACTIVITY_CODES, BODY_CODES, CARRY_CODES, CARRY_CODE_STEP, HERBS, SICK_CODE, type Person } from '../sim';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
@@ -172,7 +171,7 @@ interface Rig {
 /** Which model draws a villager: alternating, so both appear in every world. */
 const modelOf = (id: number) => id % 2;
 
-function createRig(character: Character, ids: number[], villagers: readonly VillagerInfo[]): Rig {
+function createRig(character: Character, ids: number[], villagers: readonly Person[]): Rig {
   const count = ids.length;
   const matrices = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 16), 16).setUsage(
     DynamicDrawUsage,
@@ -465,8 +464,8 @@ export function Villagers() {
         position.z -= Math.cos(heading) * BODY_MIDDLE * BUILD.z;
       }
       figure.compose(position, rotation, BUILD);
-      // Buried, only its grave shows (Graveyard.tsx).
-      if (inside || body === BODY_CODES.buried) figure.copy(HIDDEN);
+      // Buried, only its grave shows (Graveyard.tsx). A grave that made room belongs to whoever lies there now.
+      if (inside || body === BODY_CODES.buried || body === BODY_CODES.madeRoom) figure.copy(HIDDEN);
       figure.toArray(rig.matrices.array, slot * 16);
 
       if (body === BODY_CODES.buried) part.copy(GRAVE_BOX).premultiply(place.makeTranslation(x, 0, z));

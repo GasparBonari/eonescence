@@ -85,10 +85,18 @@ function Need({ label, icon, value, invert }: { label: string; icon: ReactNode; 
 }
 
 /** The panel's tabs: left and right arrows, Home and End move between them, as in any tab list. */
-function PanelTabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+function PanelTabs({
+  tabs,
+  tab,
+  onChange,
+}: {
+  tabs: readonly (typeof TABS)[number][];
+  tab: Tab;
+  onChange: (tab: Tab) => void;
+}) {
   const onKeyDown = (event: KeyboardEvent) => {
-    const at = TABS.findIndex(([t]) => t === tab);
-    const last = TABS.length - 1;
+    const at = tabs.findIndex(([t]) => t === tab);
+    const last = tabs.length - 1;
     const to = {
       ArrowRight: at === last ? 0 : at + 1,
       ArrowLeft: at === 0 ? last : at - 1,
@@ -99,11 +107,11 @@ function PanelTabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }
     event.preventDefault();
     // The arrow keys also move a food drop.
     event.stopPropagation();
-    onChange(TABS[to]![0]);
+    onChange(tabs[to]![0]);
   };
   return (
     <div className="panel-tabs" role="tablist" aria-label="About this villager" onKeyDown={onKeyDown}>
-      {TABS.map(([t, label, TabIcon]) => (
+      {tabs.map(([t, label, TabIcon]) => (
         <button
           key={t}
           type="button"
@@ -124,7 +132,7 @@ function PanelTabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }
 
 export function VillagerPanel() {
   // Stays when another villager is shown, so the same thing can be compared between them.
-  const [tab, setTab] = useState<Tab>('overview');
+  const [chosenTab, setTab] = useState<Tab>('overview');
   const world = useAppStore((s) => s.world);
   const patches = useAppStore((s) => s.patches);
   const selectedId = useAppStore((s) => s.selectedId);
@@ -139,7 +147,12 @@ export function VillagerPanel() {
   const info = world.villagers[selectedId];
   if (!info) return null;
 
-  const home = detail?.home;
+  // Of the buried only the life is kept, not what they last weighed.
+  const inLife = detail && !detail.buried ? detail : null;
+  const tabs = detail?.buried ? TABS.filter(([t]) => t !== 'why') : TABS;
+  const tab = tabs.some(([t]) => t === chosenTab) ? chosenTab : 'overview';
+
+  const home = inLife?.home;
   const homeText = !home
     ? null
     : home.kind === 'cottage'
@@ -208,7 +221,7 @@ export function VillagerPanel() {
         <p className="task" data-testid="task">
           {detail && taskText(detail, patches, world.terrain, nameOf)}
         </p>
-        <PanelTabs tab={tab} onChange={goTo} />
+        <PanelTabs tabs={tabs} tab={tab} onChange={goTo} />
       </header>
       {/* A new element for each tab, so each opens at its top. */}
       <div key={tab} className="panel-body" role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)} tabIndex={0}>
@@ -226,23 +239,23 @@ export function VillagerPanel() {
                 Meet another villager
               </button>
             )}
-            {detail.alive && (
+            {inLife?.alive && (
               <section aria-label="Needs">
-                <Need label="Hunger" icon={<HungerIcon />} value={detail.hunger} invert />
-                <Need label="Energy" icon={<EnergyIcon />} value={detail.energy} />
-                <Need label="Health" icon={<HealthIcon />} value={detail.health} />
-                <Need label="Warmth" icon={<FireIcon />} value={detail.warmth} />
-                {detail.sick && (
+                <Need label="Hunger" icon={<HungerIcon />} value={inLife.hunger} invert />
+                <Need label="Energy" icon={<EnergyIcon />} value={inLife.energy} />
+                <Need label="Health" icon={<HealthIcon />} value={inLife.health} />
+                <Need label="Warmth" icon={<FireIcon />} value={inLife.warmth} />
+                {inLife.sick && (
                   <>
-                    <Need label="Sickness" icon={<IllIcon />} value={detail.sick.level} invert />
+                    <Need label="Sickness" icon={<IllIcon />} value={inLife.sick.level} invert />
                     <Alert
-                      tone={isSerious(detail) ? 'bad' : 'warn'}
+                      tone={isSerious(inLife) ? 'bad' : 'warn'}
                       icon={<IllIcon />}
-                      title={`${isSerious(detail) ? 'Seriously ill' : 'Ill'} since day ${dayOf(detail.sick.since)}, ${ILLNESS_CAUSES[detail.sick.cause]}.`}
+                      title={`${isSerious(inLife) ? 'Seriously ill' : 'Ill'} since day ${dayOf(inLife.sick.since)}, ${ILLNESS_CAUSES[inLife.sick.cause]}.`}
                       testId="sick"
                     >
                       It loses health until it is well.{' '}
-                      {isSerious(detail)
+                      {isSerious(inLife)
                         ? 'Only the herb that heals can make it better; rest keeps it from getting worse.'
                         : 'Rest and the herb that heals help.'}
                     </Alert>
@@ -250,7 +263,7 @@ export function VillagerPanel() {
                 )}
               </section>
             )}
-            {detail.alive && (
+            {inLife?.alive && (
               <section aria-label="Its last choice" className="activity-plan">
                 <div className="section-head">
                   <h3>Why</h3>
@@ -258,7 +271,7 @@ export function VillagerPanel() {
                     See its options
                   </button>
                 </div>
-                <LastChoice detail={detail} />
+                <LastChoice detail={inLife} />
               </section>
             )}
             {yearDay !== undefined && (
@@ -273,7 +286,7 @@ export function VillagerPanel() {
                   and warns neighbours when a leaner one is coming.
                 </p>
               )}
-              {detail.alive && homeText && (
+              {inLife?.alive && homeText && (
                 <p className="home-line">
                   <HouseIcon /> {homeText}
                 </p>
@@ -309,14 +322,11 @@ export function VillagerPanel() {
                 <p className="muted">Nothing notable yet.</p>
               ) : (
                 <ol className="events">
-                  {[...detail.events]
-                    .reverse()
-                    .slice(0, 5)
-                    .map((e, i) => (
-                      <li key={`${e.tick}-${i}`}>
-                        <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e, nameOf, info.id)}
-                      </li>
-                    ))}
+                  {[...detail.events].reverse().map((e, i) => (
+                    <li key={`${e.tick}-${i}`}>
+                      <span className="event-day">Day {dayOf(e.tick)}</span> {eventText(e, nameOf, info.id)}
+                    </li>
+                  ))}
                 </ol>
               )}
             </section>
@@ -324,17 +334,17 @@ export function VillagerPanel() {
           </>
         )}
         {detail && tab === 'work' && <WorkSection detail={detail} nameOf={nameOf} />}
-        {detail && tab === 'why' && (
+        {inLife && tab === 'why' && (
           <>
-            {detail.alive && <ActivityPlan name={info.name} detail={detail} />}
-            <FoodChoices name={info.name} detail={detail} />
+            {inLife.alive && <ActivityPlan name={info.name} detail={inLife} />}
+            <FoodChoices name={info.name} detail={inLife} />
           </>
         )}
         {detail && tab === 'learned' && (
           <>
             <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
-            {detail.alive && (
-              <WorldFacts name={info.name} elder={info.elder} detail={detail} tick={tick} nameOf={nameOf} />
+            {inLife?.alive && (
+              <WorldFacts name={info.name} elder={info.elder} detail={inLife} tick={tick} nameOf={nameOf} />
             )}
           </>
         )}

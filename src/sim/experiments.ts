@@ -62,14 +62,14 @@ export function runDays(
   schedule: Record<number, (w: World) => void> = {},
 ): void {
   const end = world.tick + days * TICKS_PER_DAY;
-  const counts = world.villagers.map((v) => v.learning.decisions);
+  const counts = new Map(world.villagers.map((v) => [v.id, v.learning.decisions]));
   while (world.tick < end) {
     if (world.tick % TICKS_PER_DAY === 0) schedule[world.tick / TICKS_PER_DAY + 1]?.(world);
     step(world);
     if (!onChoice) continue;
     for (const v of world.villagers) {
-      if (v.learning.decisions === counts[v.id]) continue;
-      counts[v.id] = v.learning.decisions;
+      if (v.learning.decisions === counts.get(v.id)) continue;
+      counts.set(v.id, v.learning.decisions);
       if (v.learning.lastDecision) onChoice({ ...v.learning.lastDecision, villager: v.id });
     }
   }

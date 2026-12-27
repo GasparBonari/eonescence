@@ -90,6 +90,7 @@ import {
 import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
 import { bushOptions, expectsBerries, expectsToEat, isBush, learnFromTrip, type BushOption } from './bushes';
 import { findPath } from './pathfinding';
+import { villagerById } from './people';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
 import { abilityFor, canDo, noteWork, practise } from './skills';
@@ -1012,7 +1013,7 @@ function treat(world: World, v: Villager, patient: Villager): void {
 /** On the way to a patient: gives the herbs once close, follows if it moved, and stops if it no longer needs them. */
 function followPatient(world: World, v: Villager): void {
   if (v.task.kind !== 'treat') return;
-  const patient = world.villagers[v.task.patientId];
+  const patient = villagerById(world, v.task.patientId);
   if (!patient?.alive || !patient.sick) {
     takeBreak(world, v);
     return;

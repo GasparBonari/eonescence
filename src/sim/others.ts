@@ -14,6 +14,7 @@
 import { forWatchers, known, nextPatient, observe, seenWeight } from './activity';
 import { LONG_HORIZON_DAYS, TICKS_PER_DAY } from './constants';
 import { nextPlot } from './homes';
+import { villagerById } from './people';
 import { JOBS, type ActivityKind, type Beliefs, type Job, type Mind, type Villager, type World } from './types';
 
 /** As far ahead as a plan counts what work pays. */
@@ -83,7 +84,7 @@ function close(world: World, v: Villager, job: Job, doer: Villager | null): void
   if (!open) return;
   left.open = null;
   // Someone it left ill who got well alone needed nobody.
-  const patient = job === 'healing' && open.about !== null ? world.villagers[open.about] : undefined;
+  const patient = job === 'healing' && open.about !== null ? villagerById(world, open.about) : undefined;
   if (!doer && patient?.alive && !patient.sick) return;
   left.times += 1;
   if (doer) {

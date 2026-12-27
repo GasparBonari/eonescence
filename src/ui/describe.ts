@@ -31,6 +31,7 @@ import {
   type ForageDecision,
   type LearningUpdate,
   type LoggedCommand,
+  type Person,
   type RegionId,
   type Sense,
   SENSES,
@@ -43,7 +44,7 @@ import {
   type WorldStats,
   type VillagerEvent,
 } from '../sim';
-import type { PatchInfo, VillagerDetail, VillagerInfo } from '../worker/protocol';
+import type { AncestorDetail, LifeDetail, PatchInfo, VillagerDetail } from '../worker/protocol';
 
 export function foodName(kind: FoodKind | PatchKind): string {
   if (kind === 'drop') return 'the food drop';
@@ -61,11 +62,12 @@ export function dayOf(tick: number): number {
 }
 
 export function taskText(
-  v: VillagerDetail,
+  v: VillagerDetail | AncestorDetail,
   patches: PatchInfo[],
   terrain: Terrain,
   nameOf: (id: number) => string = () => 'a neighbour',
 ): string {
+  if (v.buried) return bodyText(v, nameOf);
   const task = v.task;
   switch (task.kind) {
     case 'dead':
@@ -141,9 +143,14 @@ function doseText(points: number): string {
 }
 
 /** What has become of someone who died. */
-function bodyText({ death }: VillagerDetail, nameOf: (id: number) => string): string {
+function bodyText({ death }: LifeDetail, nameOf: (id: number) => string): string {
   if (!death) return 'Dead';
-  if (death.grave) return `Buried by ${nameOf(death.grave.by)} on day ${dayOf(death.grave.tick)}`;
+  if (death.grave) {
+    const buried = `Buried by ${nameOf(death.grave.by)} on day ${dayOf(death.grave.tick)}`;
+    return death.state === 'madeRoom' && death.inGrave !== null
+      ? `${buried}, in the grave where ${nameOf(death.inGrave)} lies now`
+      : buried;
+  }
   if (death.carrier === null) return 'Not buried yet';
   const carrier = nameOf(death.carrier);
   return death.state === 'atGrave'
@@ -152,10 +159,7 @@ function bodyText({ death }: VillagerDetail, nameOf: (id: number) => string): st
 }
 
 /** The words on a grave, from what is on record: who it was, how, where and when it died, and what it did for others. */
-export function epitaph(
-  info: VillagerInfo,
-  { death, deeds }: VillagerDetail,
-): { died: string; deeds: string | null } | null {
+export function epitaph(info: Person, { death, deeds }: LifeDetail): { died: string; deeds: string | null } | null {
   if (!death) return null;
   const { cottages, burials, herb } = deeds;
   const did = [
@@ -179,12 +183,12 @@ const WORK_WORDS: Record<Job, [now: string, then: string, doing: string]> = {
 };
 
 /** What it mostly works at, in a few words. It is about the time it spent, not about how good it is. */
-export function mainWorkText({ alive, mainWork: { job } }: VillagerDetail): string {
+export function mainWorkText({ alive, mainWork: { job } }: LifeDetail): string {
   return job ? WORK_WORDS[job][alive ? 0 : 1] : 'No main work';
 }
 
 /** What that goes by. */
-export function mainWorkReason({ alive, mainWork: { job, days, worked, share } }: VillagerDetail): string {
+export function mainWorkReason({ alive, mainWork: { job, days, worked, share } }: LifeDetail): string {
   const span = days <= 1 ? (alive ? 'Today' : 'On its last day') : `In ${alive ? 'the' : 'its'} last ${days} days`;
   const time = `${span} it worked ${worked.toFixed(1)} days`;
   if (job) return `${time}, ${Math.round(share * 100)}% of that ${WORK_WORDS[job][2]}.`;
@@ -206,7 +210,7 @@ const TOPIC_WORDS: Record<Topic, string> = {
 };
 
 /** Who still goes by what a villager found out, or null if nobody does. */
-export function legacyText(name: string, { people, topics }: VillagerDetail['telling']): string | null {
+export function legacyText(name: string, { people, topics }: LifeDetail['telling']): string | null {
   if (people === 0) return null;
   return `${plural(people, 'neighbour goes', 'neighbours go')} by what ${name} found out about ${listText(topics.map((t) => TOPIC_WORDS[t]))}, without having seen it themselves.`;
 }
@@ -308,7 +312,7 @@ export function herbText(
 }
 
 /** Which herb a villager gives the sick and why, from what it has learned (herbsToGive). */
-export function herbChoiceText({ herbRelief: relief }: Beliefs): string {
+export function herbChoiceText({ herbRelief: relief }: Pick<Beliefs, 'herbRelief'>): string {
   const tried = HERBS.filter((h) => relief[h].count > 0);
   const best = tried.reduce<HerbKind | null>((a, h) => (relief[h].mean > (a ? relief[a].mean : 0) ? h : a), null);
   if (best) return `Gives ${best}: ${relief[best].told ? 'it was told that helps' : 'it has seen that help'}.`;
@@ -401,7 +405,7 @@ function knownText(valid: readonly ForageAction[]): string {
   return `knew of amber and violet bushes${granary}`;
 }
 
-type Lessons = Pick<VillagerDetail['learning'], 'tries' | 'seen' | 'seenFailed' | 'heard'>;
+type Lessons = Pick<LifeDetail['learning'], 'tries' | 'seen' | 'seenFailed' | 'heard'>;
 
 /** Times neighbours told it about an option: they only talk about berries. */
 export function timesTold(heard: Lessons['heard'], a: ForageAction): number {
@@ -418,22 +422,27 @@ export function lessons({ tries, seen, seenFailed, heard }: Lessons, a: ForageAc
   return HUNGER_BANDS.reduce((n, b) => n + tries[b][a] + seen[b][a], timesTold(heard, a) + failuresSeen(seenFailed, a));
 }
 
-/** One sentence on what the villager's network expects right now, among the options it has now. */
+/**
+ * One sentence on what the villager's network expects right now, among the options it has now; of the dead, on what
+ * it expected in the end.
+ */
 export function preferenceSummary(
   name: string,
   learning: Lessons & { now: { values: Record<ForageAction, number> } },
   options: readonly ForageAction[],
+  alive = true,
 ): string {
   const tried = options.filter((a) => lessons(learning, a) > 0);
   if (FORAGE_ACTIONS.every((a) => lessons(learning, a) === 0))
-    return `${name} hasn't learned anything yet. Every option starts at 0.`;
+    return alive ? `${name} hasn't learned anything yet. Every option starts at 0.` : `${name} never learned anything.`;
   if (tried.length === 0) return `Right now ${name} has only options it has never tried, so they count as 0.`;
   const v = learning.now.values;
   const best = tried.reduce((a, b) => (v[b] > v[a] ? b : a));
   if (v[best] > NOTABLE_PART) {
     const avoided = tried.filter((a) => a !== best && v[a] < -NOTABLE_PART).map((a) => OPTION_NAMES[a]);
-    return `Right now ${name} expects the most from ${OPTION_NAMES[best]}${avoided.length ? ` and avoids ${listText(avoided)}` : ''}.`;
+    return `${alive ? `Right now ${name} expects` : `In the end ${name} expected`} the most from ${OPTION_NAMES[best]}${avoided.length ? ` and ${alive ? 'avoids' : 'avoided'} ${listText(avoided)}` : ''}.`;
   }
+  if (!alive) return `In the end nothing looked good to ${name}: ${OPTION_NAMES[best]} looked least bad.`;
   const untried = tried.length < options.length ? ' Untried options still count as 0.' : '';
   return `Right now nothing looks good to ${name}: ${OPTION_NAMES[best]} ${best === 'explore' ? 'looks' : 'look'} least bad.${untried}`;
 }

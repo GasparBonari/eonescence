@@ -93,6 +93,8 @@ export const SCOUTED_SITES = 3;
 /** How many food sites a villager can remember. */
 export const MEMORY_SIZE = 8;
 export const RECENT_EVENTS = 10;
+/** Of those, the ones that stay in the record of the buried: as many as the panel shows. */
+export const KEPT_EVENTS = 5;
 // The diary (diary.ts). What is written, never what a villager does.
 /** Health below this is a close call, over once it is back at SAFE_HEALTH. */
 export const CLOSE_CALL_HEALTH = 25;

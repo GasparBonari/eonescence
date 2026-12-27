@@ -92,6 +92,7 @@ import { homeDoor, homeOf, isInside, nextPlot } from './homes';
 import { isSerious } from './illness';
 import { hungerCost } from './learning';
 import { added, createLeft, createOthers, noteLeft } from './others';
+import { villagerById } from './people';
 import { deriveRng, nextFloat, nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
 import { abilityFor, canDo, herbCure } from './skills';
@@ -441,12 +442,13 @@ export function learnFromPortion(world: World, v: Villager, food: BerryColour, r
 export function learnFromBodies(world: World): void {
   for (const death of world.deaths) {
     const spreadingFor = world.tick - death.tick - BODY_SAFE_TICKS;
-    const body = world.villagers[death.id];
-    if (!body || spreadingFor <= 0 || spreadingFor % TICKS_PER_DAY !== 0 || !isSpreading(world, death)) continue;
+    if (spreadingFor <= 0 || spreadingFor % TICKS_PER_DAY !== 0 || !isSpreading(world, death)) continue;
+    const body = villagerById(world, death.id);
+    if (!body) continue;
     const { points, caught } = death.spread;
     death.spread = { points: 0, caught: [] };
     for (const id of caught) {
-      const v = world.villagers[id];
+      const v = villagerById(world, id);
       if (!v?.alive) continue;
       observe(v.mind.beliefs.bodyIllness, points);
       noteFoundOut(v, world.tick, 'bodies', points, body.id);

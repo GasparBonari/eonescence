@@ -8,6 +8,7 @@
  */
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, TENT_CAPACITY, TENT_STORM_PROTECTION } from './constants';
 import { cellAt } from './grid';
+import { villagerById } from './people';
 import { Region, type Home, type PlotState, type RegionId, type Terrain, type Villager, type World } from './types';
 
 export function createHomes(terrain: Terrain): Home[] {
@@ -105,7 +106,7 @@ export function moveIn(world: World, plotIndex: number): { villager: Villager; b
   const builders = plot.builders
     .map((b, order) => ({ ...b, order }))
     .sort((a, b) => b.logs - a.logs || a.order - b.order)
-    .map((b) => world.villagers[b.id])
+    .map((b) => villagerById(world, b.id))
     .filter(inTent);
   const others = world.villagers.filter((v) => inTent(v) && !builders.includes(v));
   const residents = [...builders, ...others].slice(0, COTTAGE_CAPACITY);

@@ -1,0 +1,76 @@
+/**
+ * Everyone who ever lived in the village. The living, and the dead who aren't
+ * buried yet, are in World.villagers. Once buried, someone is an Ancestor: who it
+ * was, how it died, and its life written down short (pack.ts). So the dead cost
+ * next to nothing, however long a village lasts.
+ *
+ * A villager's id is its number for good: nobody else ever gets it. It isn't its
+ * place in World.villagers, so look people up here.
+ */
+import { KEPT_EVENTS } from './constants';
+import { networkValues } from './learning';
+import { pack, unpack } from './pack';
+import { mainWork } from './skills';
+import type { Ancestor, Life, Person, Villager, World } from './types';
+import { sense } from './villager';
+
+/** One of the living or the unburied; undefined once buried. */
+export function villagerById(world: World, id: number): Villager | undefined {
+  return world.villagers.find((v) => v.id === id);
+}
+
+/** How many people there have ever been. Also the next newcomer's id: they are given out in order. */
+export function headcount(world: World): number {
+  return world.villagers.length + world.ancestors.length;
+}
+
+/** Everyone there has ever been, in id order. */
+export function everyone(world: World): Person[] {
+  return [...world.ancestors, ...world.villagers].sort((a, b) => a.id - b.id);
+}
+
+/** Only who someone is, without the rest of its life. */
+export function personOf({ id, name, clothing, hair, traits, created, elder }: Person): Person {
+  return { id, name, clothing, hair, traits: { ...traits }, created, elder };
+}
+
+/** What a life comes to so far: what is kept of it once it is over. */
+export function lifeOf(world: World, v: Villager): Life {
+  const { tries, seen, seenFailed, heard, lastSeen, eaten } = v.learning;
+  const { brings, others, firewood, herbRelief } = v.mind.beliefs;
+  return {
+    timeSpent: v.timeSpent,
+    skills: v.skills,
+    mainWork: mainWork(v),
+    news: { told: v.mind.newsTold, helped: v.mind.helped },
+    factsTold: v.mind.factsTold,
+    mind: { beliefs: { brings, others, firewood, herbRelief }, left: v.mind.left },
+    learning: {
+      now: { values: networkValues(v.learning, sense(world, v)) },
+      tries,
+      seen,
+      seenFailed,
+      heard,
+      lastSeen,
+      eaten,
+    },
+    events: v.events.slice(-KEPT_EVENTS),
+    diary: v.diary,
+  };
+}
+
+export function lifeOfAncestor(world: World, a: Ancestor): Life {
+  return unpack(a.life, world.shapes) as Life;
+}
+
+/** Whoever has been buried leaves the villagers, and its record takes its place. */
+export function layToRest(world: World): void {
+  const buried = world.deaths.filter((d) => d.grave);
+  if (buried.length === 0) return;
+  for (const death of buried) {
+    const v = villagerById(world, death.id)!;
+    world.ancestors.push({ ...personOf(v), death, life: pack(lifeOf(world, v), world.shapes) });
+  }
+  world.villagers = world.villagers.filter((v) => !buried.some((d) => d.id === v.id));
+  world.deaths = world.deaths.filter((d) => !d.grave);
+}

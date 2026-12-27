@@ -16,6 +16,7 @@ import {
   BODY_ILLNESS_RADIUS,
   BODY_SAFE_TICKS,
   createWorld,
+  everyDeath,
   ENGINE_VERSION,
   step,
   TICKS_PER_DAY,
@@ -55,6 +56,8 @@ interface Run {
 
 function run(seed: string, variant: Variant): Run {
   const world = createWorld(seed, VARIANTS[variant]);
+  // Everyone, to look back on: the buried leave world.villagers.
+  const people = [...world.villagers];
   let caught = 0;
   while (world.tick < YEAR_DAYS * TICKS_PER_DAY) {
     const now = world.tick;
@@ -62,15 +65,15 @@ function run(seed: string, variant: Variant): Run {
     for (const v of world.villagers) if (v.sick?.cause === 'body' && v.sick.since === now) caught += 1;
   }
   const causes: Run['causes'] = { starvation: 0, sickness: 0, cold: 0 };
-  for (const d of world.deaths) causes[d.cause] += 1;
+  for (const d of everyDeath(world)) causes[d.cause] += 1;
   return {
     seed,
     variant,
     alive: world.villagers.filter((v) => v.alive).length,
     causes,
-    waits: world.deaths.flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : [])),
+    waits: everyDeath(world).flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : [])),
     caught,
-    work: world.villagers.reduce((t, v) => t + v.timeSpent.bury, 0) / TICKS_PER_DAY,
+    work: people.reduce((t, v) => t + v.timeSpent.bury, 0) / TICKS_PER_DAY,
   };
 }
 

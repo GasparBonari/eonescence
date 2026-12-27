@@ -5,6 +5,8 @@ import {
   CLOSE_CALL_HEALTH,
   RECENT_EVENTS,
   SAFE_HEALTH,
+  everyDeath,
+  lifeOfAncestor,
   step,
   TICKS_PER_DAY,
   type DiaryEntry,
@@ -166,14 +168,22 @@ describe('a life with a diary', () => {
       live(wiped, 1);
       for (const v of wiped.villagers) v.diary = [];
     }
-    const without = (w: World) => ({ ...w, villagers: w.villagers.map((v) => ({ ...v, diary: null })) });
+    const without = (w: World) => ({
+      ...w,
+      villagers: w.villagers.map((v) => ({ ...v, diary: null })),
+      ancestors: w.ancestors.map((a) => ({ ...a, life: { ...lifeOfAncestor(w, a), diary: null } })),
+      shapes: null,
+    });
+    expect(kept.ancestors.length).toBeGreaterThan(0);
     expect(without(wiped)).toEqual(without(kept));
   });
 
   it('is written in order, says when everyone who died did, and stays short', () => {
-    const world = live(createWorld('riverbend'), 40);
-    expect(world.deaths.length).toBeGreaterThan(0);
-    for (const v of world.villagers) {
+    const world = createWorld('riverbend');
+    const everyoneThen = [...world.villagers];
+    live(world, 40);
+    expect(everyDeath(world).length).toBeGreaterThan(0);
+    for (const v of everyoneThen) {
       const ticks = v.diary.map((e) => e.tick);
       expect(ticks).toEqual([...ticks].sort((a, b) => a - b));
       expect(only(v, 'died')).toHaveLength(v.alive ? 0 : 1);

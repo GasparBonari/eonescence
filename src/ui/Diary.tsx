@@ -1,4 +1,4 @@
-import type { VillagerDetail } from '../worker/protocol';
+import type { LifeDetail } from '../worker/protocol';
 import { diaryDays, latestLines, type DiaryTopic } from './diaryText';
 
 const TOPIC_LABELS: Record<DiaryTopic, string> = { learned: 'Learned', did: 'Did', survived: 'Survived', life: 'Life' };
@@ -16,7 +16,7 @@ export function Diary({
   now,
   onReadAll,
 }: {
-  detail: VillagerDetail;
+  detail: LifeDetail;
   nameOf: (id: number) => string;
   now: { tick: number; yearDay: number };
   onReadAll?: () => void;

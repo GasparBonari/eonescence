@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createWorld, step, TICKS_PER_DAY, type DiaryEntry } from '../sim';
+import { createWorld, everyone, lifeOfAncestor, step, TICKS_PER_DAY, type DiaryEntry } from '../sim';
 import { diaryDays, latestLines } from './diaryText';
 
 const NAMES = ['Mira', 'Nico', 'Halle'];
@@ -70,8 +70,11 @@ describe('the diary in words', () => {
   it('has words for every entry of a whole village, with no loose decimals', () => {
     const world = createWorld('riverbend');
     for (let i = 0; i < 40 * TICKS_PER_DAY; i++) step(world);
-    for (const v of world.villagers)
-      for (const d of diaryDays(v.diary, (id) => world.villagers[id]!.name, v.id, { tick: world.tick, yearDay: 40 }))
+    const people = everyone(world);
+    const buried = world.ancestors.map((a) => ({ id: a.id, diary: lifeOfAncestor(world, a).diary }));
+    expect(buried.length).toBeGreaterThan(0);
+    for (const v of [...world.villagers, ...buried])
+      for (const d of diaryDays(v.diary, (id) => people[id]!.name, v.id, { tick: world.tick, yearDay: 40 }))
         for (const { text } of d.lines) {
           expect(text).toMatch(/^[A-Z]/);
           expect(text).not.toMatch(/undefined|null|NaN|\d\.\d\d/);

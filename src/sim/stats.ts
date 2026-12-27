@@ -1,6 +1,8 @@
 import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, FIRE_WOOD_CAPACITY, GRANARY_WOOD, TENT_CAPACITY } from './constants';
+import { everyDeath, gravesNow } from './burial';
 import { housedShare } from './homes';
+import { headcount } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
 import { HERBS, type DeathCause, type HerbKind, type Sky, type Season, type Weather, type World } from './types';
 
@@ -54,11 +56,12 @@ export function worldStats(world: World): WorldStats {
   const tents = world.homes.filter((h) => h.kind === 'tent');
   const cottageHome = (plot: number) => world.homes.findIndex((h) => h.kind === 'cottage' && h.site === plot);
   const inCottages = living.filter((v) => world.homes[v.home]?.kind === 'cottage').length;
-  for (const d of world.deaths) losses[d.cause] += 1;
+  const deaths = everyDeath(world);
+  for (const d of deaths) losses[d.cause] += 1;
   const yearDay = yearDayAt(world.tick, world.firstYearDay);
   return {
     alive: living.length,
-    total: world.villagers.length,
+    total: headcount(world),
     food: edibleCounts(world),
     weather: world.weather,
     season: seasonAt(yearDay),
@@ -67,8 +70,8 @@ export function worldStats(world: World): WorldStats {
     thaw: thawLevel(world),
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
-    graves: world.deaths.flatMap((d) => (d.grave ? [d.grave.plot] : [])),
-    unburied: world.deaths.filter((d) => !d.grave).length,
+    graves: [...gravesNow(world).keys()],
+    unburied: deaths.filter((d) => !d.grave).length,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
     sick: living.filter((v) => v.sick).length,
     herbs: {
