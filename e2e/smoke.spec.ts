@@ -595,6 +595,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   // It has found out who does it good, and every tie says what it comes from.
   await openTab(page, 'Learned');
   await expect(page.getByTestId('ties')).toContainText(/Friends?: \w+, for |\w+ did it most good so far, for /);
+  await expect(page.getByTestId('ties')).toContainText(/So it cares for them \d\.\d× as much as for a stranger/);
   const ties = page.getByTestId('ties').locator('.tie');
   await expect(ties).toHaveCount(16);
   for (const tie of await ties.all())
@@ -723,31 +724,37 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   test.setTimeout(90_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Drought', exact: true }).click();
+  // Paused, so that a slow computer has all the time it needs: a day lasts six seconds.
+  await page.getByRole('button', { name: 'Pause (Space)' }).click();
   const open = page.getByRole('button', { name: 'Chronicle' });
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Chronicle' });
   await expect(dialog.getByRole('heading', { name: 'Spring, year 1' })).toBeVisible();
   await expect(dialog).toContainText('Founded by 50 people, 5 elders among them.');
-  await expect(dialog).toContainText('You brought on a drought on day 1.');
-  await expect(dialog).toContainText('Weather a drought since day 1.');
-  await expect(dialog).not.toContainText('amber berries');
+  const drought = dialog.getByText(/^You brought on a drought on day [12]\.$/);
+  await expect(drought).toBeVisible();
+  const mine = await drought.innerText();
+  await expect(dialog).toContainText(`a drought since ${/day \d/.exec(mine)![0]}.`);
+  const before = await dialog.innerText();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
 
   // In this village someone falls ill from amber berries on the second day.
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
+  await page.getByRole('button', { name: 'Resume (Space)' }).click();
   await open.click();
   const illness = dialog.getByText(/^First to fall ill from amber berries: \w+, on day \d+\.$/);
   await expect(illness).toBeVisible({ timeout: 40_000 });
   const told = await illness.innerText();
+  expect(await dialog.innerText()).not.toBe(before);
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Pause (Space)' }).click(); // Saves.
   await page.waitForTimeout(500);
   await page.reload();
   await open.click();
-  await expect(dialog).toContainText('You brought on a drought on day 1.');
+  await expect(dialog).toContainText(mine);
   await expect(dialog).toContainText(told);
 });
 

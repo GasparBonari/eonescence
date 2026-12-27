@@ -12,7 +12,7 @@ src/
   generated/  Written by scripts (do not edit): the How it learns numbers from `compare`, `elders`, `burials` and `company`.
   storage/    IndexedDB: saved villages and how old ones come up to date, Your villagers and personal bests.
               kept/ has a real save from each engine version, for the tests.
-scripts/      Node tools: `compare`, `elders`, `burials`, `company` and `balance` (headless, through Vite's module runner) and
+scripts/      Node tools: `compare`, `elders`, `burials`, `company`, `care` and `balance` (headless, through Vite's module runner) and
               `bench` (times the engine alone, then drives the production build in
               Chrome with Playwright; `crowds.ts` makes villages bigger than the
               app allows, which it opens as saved villages).
@@ -37,7 +37,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | `seasons.ts`     | The calendar: `yearDayAt`, `seasonAt`, `seasonOf` from the tick and the world's `firstYearDay`; what a season does is `SEASON_RULES` in `constants.ts`, read by `food.ts` and `weather.ts`                                                                                                                                                     |
 | `ages.ts`        | Ages: `yearsOld`, `stageOf`, `vigour`, `strengthOf`, and `createAge` (stream `ages/<id>`), which draws when someone was born and how long it lives (see Ages below)                                                                                                                                                                            |
 | `company.ts`     | Company, a need: whose company does what (`worthOf`), whom someone turns to, what it learns from it (`keepCompany`) and whom it goes to see (`bestVisit`) (see Company below)                                                                                                                                                                  |
-| `ties.ts`        | What each person has been worth to a villager: `experience` adds to a tie and decides who is forgotten, `worthSoFar` adds it up, `closest` picks the best few (see Ties below)                                                                                                                                                                 |
+| `ties.ts`        | What each person has been worth to a villager: `experience` adds to a tie and decides who is forgotten, `worthSoFar` adds it up, `careFor` and `usualCare` say how much it counts what happens to them, `closest` picks the best few (see Ties below)                                                                                          |
 | `elders`         | Not a module: `createVillagers` (`world.ts`, stream `elders`) chooses the `ELDER_COUNT` oldest settlers, whose mind starts with a year of `seasonGrowth` facts; `tellOfSeason` (`villager.ts`) warns neighbours; `comingLack` (`activity.ts`) makes grain worth more to who knows a leaner season is coming                                    |
 | `fire.ts`        | The campfire: who may light it (`canLightFire`), how long it burns (`lightCampfire`), what it uses up, who it warms (`byTheFire`, read by `weather.ts`). It never lights itself. `fireSpares` (`activity.ts`) values lighting it, `firewoodWorth` and `firewoodComing` a trip for wood; `terrain.campfire` has its cell and the seats round it |
 | `homes.ts`       | Tents and cottage plots: who lives where, tearing and mending, building, moving in, taking down empty tents                                                                                                                                                                                                                                    |
@@ -208,6 +208,18 @@ Every villager has `traits` (curiosity, stamina, sociability, restfulness, stren
 For that a `Memory` of food says whose word it is (`by`) until its owner has seen the place, and the tasks `forage` and `eat` carry it along. A walk counts as the hunger it brings by the villager's own `hungerPerTick`. What someone told it about the world (`talk.ts`) isn't an experience here.
 
 `experience` is the only way in. When a new person needs a place, whoever matters least goes (`matters`): how far their company is from anyone's, over `LONG_HORIZON_DAYS` and in full only after `TELLING_DAYS` together, plus all that their help and news did. `lifeOf` keeps the `closest` three for the buried.
+
+**Caring** (`careFor(world, v, id)`) is how much a villager counts what happens to someone, against 1 for itself: `VILLAGE_SHARE × sociability × (1 + worthSoFar / CARE_POINTS)`, between 0 and 1. A stranger is worth 0. Where the plan can't say who will benefit it takes the average (`usualCare`):
+
+| Choice                               | Cares for                                           |
+| ------------------------------------ | --------------------------------------------------- |
+| `heal`                               | each patient its herbs would go to                  |
+| `nextPatient`, whom to treat         | whoever is worth most for the time it takes (below) |
+| `mend`                               | each of its tent-mates                              |
+| `buildCottage`                       | those who still live in tents, on average           |
+| granary, harvest, campfire, scouting | everyone in the village, on average                 |
+
+`nextPatient` still looks at the seriously ill first, as they don't get well by themselves. Among those it picks the most `careFor / (PLAN_HORIZON_TICKS + walk)`. What burying a neighbour is worth (`BURIAL_CARE`) doesn't follow the tie. `world.careByTie` is false only for `npm run care`: then everyone counts as a stranger.
 
 **Names** such as "friend" are in `src/ui/tieText.ts` (`tieName`), and nowhere else. Lint keeps `src/sim` from importing it, so no choice can read them.
 

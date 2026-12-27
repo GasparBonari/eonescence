@@ -2,6 +2,49 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-27 · Caring for those who matter (brief revision 47, engine version 39)
+
+Task 2.4 of the plan.
+
+| Decision                                                                                                                                                                                             | Reason                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **How much a villager counts what happens to somebody is a stranger's share × (1 + what they have been worth / 100)**, never below 0 or above what it counts for itself.                             | It follows what somebody did for it, step by step, so no choice needs to know the word "friend". 100 points take a need from its worst to its best, and are also where the page begins to say friend: a friend counts at least twice as much. |
+| **A stranger counts what everybody counted until now** (0.2 × sociability).                                                                                                                          | Nothing the village shares is taken away. Only whoever cost a villager more than they gave counts for less than before.                                                                                                                       |
+| **It holds wherever a plan counts others:** herbs for each patient, mending for each tent-mate, and cottages, the granary, harvests, the campfire and scouting by the average of those they are for. | One rule for all work. For what serves everyone the average is close to a stranger's share, as there are far more strangers than friends.                                                                                                     |
+| **A healer takes its herbs to whoever it cares for most for the time it takes**, a day and the walk there. It was the nearest.                                                                       | With the plan alone, friends who were ill were treated 3.4 ± 0.3 times as often as strangers, against 2.4 ± 0.2 when everyone cared alike; with this, 7.8 ± 0.6 (24 worlds, 240 days).                                                        |
+| **The seriously ill still come first, whoever they are.**                                                                                                                                            | They don't get well without herbs. Letting friends come before them was tried: 1.7 ± 0.7 fewer alive after 120 days in the same 24 worlds, and no more help for friends.                                                                      |
+| **What people tell each other goes to whoever is near**, friend or not.                                                                                                                              | Telling costs nothing, so there is nothing to choose between.                                                                                                                                                                                 |
+| **Burying a neighbour is worth the same for everyone** (`BURIAL_CARE`).                                                                                                                              | What a loss does to those left behind is task 2.9.                                                                                                                                                                                            |
+| **No rule for family.**                                                                                                                                                                              | Nobody has any yet. Once there are couples and children (2.5 to 2.8), what they do for each other makes ties like any other, and care follows. Whether that is enough is measured there.                                                      |
+| **Older villages care by the ties they have** from the moment they open.                                                                                                                             | The ties are what people lived through, so there is nothing to make up.                                                                                                                                                                       |
+
+**Judged on 96 worlds that weren't used to choose the rule, over 240 days** ([care report](reports/care.md)). Both conditions were written down before the first run: people had to treat friends more often than strangers, and by more than when everyone cares alike; and survival is reported either way.
+
+|                                                      | As played           | Everyone cares alike |
+| ---------------------------------------------------- | ------------------- | -------------------- |
+| A friend who was ill was treated, against a stranger | 7.3× ± 0.3 as often | 2.5× ± 0.1 as often  |
+| Doses that went to friends                           | 10%                 | 4%                   |
+| Doses in all, a world                                | 197                 | 197                  |
+| Alive after 30, 120 and 240 days                     | 45.2, 39.3, 31.6    | 45.1, 39.4, 31.8     |
+
+Even people who care for all alike treat friends more often, as they go to whoever is nearest and friends keep each other's company. Caring moves herbs from strangers (0.40 to 0.33 doses for every 100 days ill) to friends (0.97 to 2.44) without adding any. It neither saves nor costs lives that we can measure: +0.1 ± 0.2, −0.1 ± 0.3 and −0.2 ± 0.4 of 50.
+
+**What the change of version did to the other reports.**
+
+| 20 worlds each                                             | Engine 38  | Engine 39  |
+| ---------------------------------------------------------- | ---------- | ---------- |
+| Alive after 30 days, normal weather                        | 44.8       | 45.0       |
+| Alive after 30 days, The Long Dry's weather                | 34.3       | 34.8       |
+| Alive after a year                                         | 40.4       | 39.9       |
+| The Long Dry won: nothing done, random play, sensible plan | 1, 14, 17  | 5, 13, 15  |
+| The Long Winter won: the same three                        | 0, 4, 14   | 0, 8, 12   |
+| Alive after two winters, with elders and without           | 34.0, 30.4 | 33.1, 31.4 |
+| Alive after a year, burying the dead and not               | 40.4, 38.7 | 39.9, 38.1 |
+
+The challenges are as hard as they were. Because doing nothing won The Long Dry five times instead of once, both versions also played 96 other worlds: nothing done 25 and 23 wins, random play 80 and 81, the sensible plan 85 and 82; in The Long Winter nothing done 1 and 0, the plan 71 and 76. So doing nothing wins about a quarter of the time in The Long Dry, and the 1 of 20 was a low draw.
+
+Knowing whose company one likes is now also good for survival: 39.3 of 50 alive after a year against 38.1 with what they learned mixed up (+1.2 ± 0.4, more in 52 worlds of 96, fewer in 32). It made no difference before (−0.0 ± 0.4). Why hasn't been looked into. Wellbeing is 4.4 ± 0.2 points higher (3.8 ± 0.2 before).
+
 ## 2026-12-27 · Ties (brief revision 46, engine version 38)
 
 Task 2.3 of the plan.

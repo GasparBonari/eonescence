@@ -44,6 +44,10 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'People remember who gave them herbs and whose news fed them, besides whose company does them good.',
     run: keepTies,
   },
+  38: {
+    what: 'People care more for whoever has done them good, and take their herbs to friends before strangers.',
+    run: (world) => void Object.assign(world, { careByTie: true }),
+  },
 };
 
 /**

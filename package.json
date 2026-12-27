@@ -20,6 +20,7 @@
     "elders": "node scripts/run-ts.mjs scripts/compare-elders.ts",
     "burials": "node scripts/run-ts.mjs scripts/compare-burials.ts",
     "company": "node scripts/run-ts.mjs scripts/compare-company.ts",
+    "care": "node scripts/run-ts.mjs scripts/compare-care.ts",
     "balance": "node scripts/run-ts.mjs scripts/balance.ts",
     "balance:winter": "node scripts/run-ts.mjs scripts/balance.ts winter",
     "keep-save": "node scripts/run-ts.mjs scripts/keep-save.ts",

@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 38;
+export const ENGINE_VERSION = 39;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -388,8 +388,10 @@ export const FIRST_GUESS_TICKS = TICKS_PER_DAY / 2;
 /** Wellbeing, in points: hunger costs hungerCost(); each point of tiredness costs this (× restfulness); each point of health is worth this. */
 export const FATIGUE_COST = 0.25;
 export const HEALTH_VALUE = 1;
-/** How much a villager counts what its work does for others, times its sociability. */
+/** How much a villager counts what happens to a stranger, against 1 for itself, times its sociability. */
 export const VILLAGE_SHARE = 0.2;
+/** For every so many points of good someone has done it, a villager counts them once more what it counts a stranger. */
+export const CARE_POINTS = 100;
 /** Instincts, labelled as such: at or above this hunger it seeks food; at or below this energy it rests. */
 export const INSTINCT_HUNGER = 85;
 export const INSTINCT_ENERGY = 5;

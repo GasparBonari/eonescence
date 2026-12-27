@@ -1,17 +1,27 @@
 /**
  * What people are to each other, in words. A tie is what came of knowing
  * someone (src/sim/ties.ts). "Friend" and "rival" are only names for a tie that
- * has come to so much, and are given here, where the engine can't read them: no
- * choice goes by them.
+ * has come to so much, and are given here, where the engine can't read them:
+ * choices go by what the tie has come to, not by the word.
  */
-import { EXPERIENCES, TELLING_DAYS, worthSoFar, type Beliefs, type Experience, type Fact, type Tie } from '../sim';
+import {
+  CARE_POINTS,
+  careAt,
+  EXPERIENCES,
+  TELLING_DAYS,
+  worthSoFar,
+  type Beliefs,
+  type Experience,
+  type Fact,
+  type Tie,
+} from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
 import { listText, plural, signed } from './describe';
 
 type NameOf = (id: number) => string;
 
-/** As much as takes a need from its worst to its best makes a friend. */
-export const FRIEND_POINTS = 100;
+/** A friend is someone it cares for at least twice as much as for a stranger: 100 points, as much as takes a need from its worst to its best. */
+export const FRIEND_POINTS = CARE_POINTS;
 /** People soon keep away from whoever does them no good, so it never gets far: this much is a lot. */
 export const RIVAL_POINTS = 20;
 
@@ -78,6 +88,22 @@ const SAY: Record<Experience, (f: Fact) => string> = {
 /** Everything a tie comes from, a line for each kind of experience. */
 export function experiencesOf(tie: Tie): string[] {
   return EXPERIENCES.flatMap((kind) => (tie[kind] ? [SAY[kind](tie[kind])] : []));
+}
+
+/** How much it cares for someone, against a stranger. It follows from the tie, and its plans go by it. */
+export function careText(tie: Tie, sociability: number): string {
+  const times = careAt(sociability, worthSoFar(tie)) / careAt(sociability, 0);
+  if (times < 0.05) return 'So it doesn’t care what happens to them';
+  return Math.abs(times - 1) < 0.05
+    ? 'So it cares for them as for a stranger'
+    : `So it cares for them ${times.toFixed(1)}× as much as for a stranger`;
+}
+
+/** What someone it is helping is to it, to go after their name. */
+export function asFriend(ties: readonly Tie[], id: number): string {
+  const tie = ties.find((t) => t.id === id);
+  const name = tie && tieName(tie);
+  return name ? `, a ${name}` : '';
 }
 
 /** Whom it is with now, and what a day of that company has done for it. Null while it is alone or asleep. */

@@ -73,12 +73,10 @@ import {
   STARVATION_HEALTH_PER_DAY,
   STARVING_HUNGER,
   TASK_PERSISTENCE_BONUS,
-  TENT_CAPACITY,
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
   TORN_TENT,
   WOOD_LOAD,
-  VILLAGE_SHARE,
   VISIT_TICKS,
   WALK_SPEED_PER_SECOND,
   WANDER_UTILITY,
@@ -100,6 +98,7 @@ import { deriveRng, nextFloat, nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
 import { strengthOf } from './ages';
 import { abilityFor, canDo, herbCure } from './skills';
+import { careFor, usualCare } from './ties';
 import {
   SEASONS,
   HERBS,
@@ -610,16 +609,16 @@ function spared(world: World, v: Villager, from: Place, to: Place, days = LONG_H
   return days * (rates.storms * diff('storm') + rates.cold * diff('cold'));
 }
 
-/** How much a villager counts a benefit to each other villager. */
-function care(v: Villager): number {
-  return VILLAGE_SHARE * v.traits.sociability;
-}
-
-/** What a benefit shared by the whole village counts for: its own share, one in as many as live here, and the others' by how much it cares. */
-function villageShare(world: World, v: Villager): number {
+function living(world: World): number {
   let n = 0;
   for (const x of world.villagers) if (x.alive) n += 1;
-  return (1 + care(v) * (n - 1)) / n;
+  return n;
+}
+
+/** What a benefit shared by the whole village counts for: its own share, one in as many as live here, and the others' by how much it cares for each. */
+function villageShare(world: World, v: Villager): number {
+  const n = living(world);
+  return (1 + usualCare(world, v) * (n - 1)) / n;
 }
 
 /** Portions the village will lack over the coming season against one like the present, by what it knows: 0 if it knows nothing of it. */
@@ -653,9 +652,9 @@ function grainWorth(world: World, v: Villager): number {
  */
 function fireSpares(world: World, v: Villager, sky: 'cold' | 'storm'): number {
   const b = v.mind.beliefs;
-  let n = 0;
-  for (const x of world.villagers) if (x.alive) n += 1;
-  return Math.max(0, known(b.withoutFire[sky]) - known(b.withFire[sky])) * (1 + care(v) * (n - 1));
+  return (
+    Math.max(0, known(b.withoutFire[sky]) - known(b.withFire[sky])) * (1 + usualCare(world, v) * (living(world) - 1))
+  );
 }
 
 /**
@@ -844,16 +843,18 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   if (kind === 'buildCottage') {
     const self = home?.kind === 'tent' ? 1 : 0;
     // A cottage stands for good: what it spares counts over BUILDING_HORIZON_DAYS.
+    // Who will live in it with it isn't settled yet: some of those still in tents.
+    const care = usualCare(world, v, (x) => homeOf(world, x)?.kind === 'tent');
     later =
       (spared(world, v, 'tent', 'cottage', BUILDING_HORIZON_DAYS) *
-        (self + care(v) * (COTTAGE_CAPACITY - self)) *
+        (self + care * (COTTAGE_CAPACITY - self)) *
         load('wood')) /
       COTTAGE_WOOD;
   } else if (kind === 'mend' && home?.kind === 'tent') {
-    let others = 0;
-    for (const x of world.villagers) if (x.alive && x.id !== v.id && x.home === v.home) others += 1;
+    let care = 0;
+    for (const x of world.villagers) if (x.alive && x.id !== v.id && x.home === v.home) care += careFor(world, v, x.id);
     const torn = Math.min(1, (1 - home.condition) / (1 - TORN_TENT));
-    later = spared(world, v, 'tornTent', 'tent') * torn * (1 + care(v) * Math.min(others, TENT_CAPACITY - 1));
+    later = spared(world, v, 'tornTent', 'tent') * torn * (1 + care);
   } else if (kind === 'buildGranary') {
     later = (grainWorth(world, v) * GRANARY_CAPACITY * load('wood')) / GRANARY_WOOD;
   } else if (kind === 'harvest') {
@@ -886,7 +887,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     const trip = known(b.foodShortage) * known(b.mealRelief) * 0.5;
     // Before its first trip it hopes to turn up one.
     const finds = added(world, v, 'foraging', world.results ? known(b.brings.foraging, 1) : 1, (n) => n);
-    later = trip * (finds / (1 + sites) + care(v) * known(b.helpedPerScout));
+    later = trip * (finds / (1 + sites) + usualCare(world, v) * known(b.helpedPerScout));
   }
   if (kind === 'heal') {
     // What the illness its herbs would take away has been seen to cost, where they spare the most.
@@ -896,7 +897,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
         const level = p.sick?.level ?? 0;
         const spares = (dose: number) => illnessToll(b, level) - illnessToll(b, level - dose);
         const adds = v.carrying === 'herbs' ? spares(cure) : added(world, v, 'healing', cure, spares);
-        return adds * (p.id === v.id ? 1 : care(v));
+        return adds * careFor(world, v, p.id);
       })
       .sort((x, y) => y - x)
       .slice(0, v.carrying === 'herbs' ? v.carryCount : HERB_DOSES)
@@ -936,18 +937,24 @@ export function patientsFor(world: World, v: Villager): Villager[] {
   return world.villagers.filter((p) => p.alive && (p.sick?.level ?? 0) >= HEAL_FROM && !taken.has(p.id));
 }
 
-/** The nearest of those seriously ill, who won't get well without herbs, or else the nearest of them all. */
+/**
+ * Whom it takes its herbs to: one of those seriously ill, who won't get well
+ * without them, if there are any. Of these, whoever it cares for most for the
+ * time it takes, reckoned as a day and the walk there: a friend comes before a
+ * stranger, unless the stranger is much nearer.
+ */
 export function nextPatient(world: World, v: Villager): Villager | null {
   const here = cellAt(v.x, v.z);
-  let best: Villager | null = null;
-  let distance = Infinity;
   const patients = patientsFor(world, v);
   const serious = patients.filter(isSerious);
+  let best: Villager | null = null;
+  let most = -1;
   for (const p of serious.length > 0 ? serious : patients) {
-    const d = cellDistance(cellAt(p.x, p.z), here);
-    if (d >= distance) continue;
+    const walk = cellDistance(cellAt(p.x, p.z), here) / STEP_PER_TICK;
+    const matters = careFor(world, v, p.id) / (PLAN_HORIZON_TICKS + walk);
+    if (matters <= most) continue;
     best = p;
-    distance = d;
+    most = matters;
   }
   return best;
 }

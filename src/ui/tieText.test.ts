@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXPERIENCES, type Beliefs, type Tie } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
-import { companionText, dayCompanyText, experiencesOf, tieName, tiesText } from './tieText';
+import { asFriend, careText, companionText, dayCompanyText, experiencesOf, tieName, tiesText } from './tieText';
 
 const NAMES = ['Mira', 'Nico', 'Halle', 'Zeke'];
 const nameOf = (id: number) => NAMES[id]!;
@@ -42,6 +42,25 @@ describe('ties, in words', () => {
     expect(tiesText('Tobin', [rival], true, nameOf)).toBe(
       'Tobin can’t say yet who does it good. Rival: Zeke, for their company.',
     );
+  });
+
+  it('says how much it cares for someone, as its plans do', () => {
+    expect(careText({ id: 0, company: fact(65, 2) }, 1)).toBe('So it cares for them 2.3× as much as for a stranger');
+    expect(careText(rival, 1.5)).toBe('So it cares for them 0.7× as much as for a stranger');
+    expect(careText({ id: 0, herbs: fact(1, 1) }, 0.5)).toBe('So it cares for them as for a stranger');
+    expect(careText({ id: 0, misled: fact(-50, 3) }, 1)).toBe('So it doesn’t care what happens to them');
+    // Never more than for itself, which is 1 / 0.3 as much as for a stranger here.
+    expect(careText({ id: 0, herbs: fact(50, 20) }, 1.5)).toBe('So it cares for them 3.3× as much as for a stranger');
+  });
+
+  it('says whom it is helping, if they are anything to it', () => {
+    expect([0, 1, 2, 3, 7].map((id) => asFriend([friend, healer, passing, rival], id))).toEqual([
+      ', a friend',
+      ', a friend',
+      '',
+      ', a rival',
+      '',
+    ]);
   });
 
   it('says every experience a tie comes from, whatever the kind', () => {

@@ -1,0 +1,178 @@
+/**
+ * Do people help their friends sooner than strangers, and what does it do to
+ * the village? The same villages over two years as played, and with everyone
+ * caring for all others alike. Writes docs/reports/care.md and
+ * src/generated/careSummary.ts, whose numbers How it learns shows.
+ *
+ *   npm run care           # 96 seeds
+ *
+ * Deterministic, like the other reports. Giving herbs is the one thing people do
+ * for somebody in particular, so that is what is counted: for every day someone
+ * is ill, how often each of the others treats them, by what they are to them.
+ */
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  CARE_POINTS,
+  createWorld,
+  ENGINE_VERSION,
+  HEAL_FROM,
+  step,
+  TICKS_PER_DAY,
+  VILLAGER_COUNT,
+  worthSoFar,
+  YEAR_DAYS,
+  type Villager,
+  type WorldOptions,
+} from '../src/sim';
+import { perSeed } from './per-seed';
+
+const VARIANTS = { played: {}, alike: { careByTie: false } } satisfies Record<string, WorldOptions>;
+type Variant = keyof typeof VARIANTS;
+const LABELS: Record<Variant, string> = { played: 'As played', alike: 'Everyone cares for all others alike' };
+const KEYS = Object.keys(VARIANTS) as Variant[];
+
+/** What someone is to a villager, by what they have been worth to it. */
+const SORTS = ['friend', 'good', 'bad', 'stranger'] as const;
+type Sort = (typeof SORTS)[number];
+const SORT_LABELS: Record<Sort, string> = {
+  friend: 'A friend',
+  good: 'Did it some good',
+  bad: 'Did it no good',
+  stranger: 'A stranger',
+};
+function sortOf(v: Villager, other: number): Sort {
+  const tie = v.mind.beliefs.ties.find((t) => t.id === other);
+  if (!tie) return 'stranger';
+  const worth = worthSoFar(tie);
+  return worth >= CARE_POINTS ? 'friend' : worth > 0 ? 'good' : 'bad';
+}
+
+const DAYS = 2 * YEAR_DAYS;
+const SEEDS = Array.from({ length: 96 }, (_, i) => `compare-${i + 1}`);
+/** The days the living are counted at the end of. */
+const COUNTED = [30, YEAR_DAYS, DAYS] as const;
+/** Ticks between looks at who is ill. */
+const LOOK_EVERY = 10;
+
+interface Run {
+  alive: number[];
+  /** Days that someone was ill enough to treat, for each other villager alive then, by what they were to that villager. */
+  illDays: Record<Sort, number>;
+  doses: Record<Sort, number>;
+}
+
+function run(seed: string, variant: Variant): Run {
+  const world = createWorld(seed, VARIANTS[variant]);
+  const none = () => ({ friend: 0, good: 0, bad: 0, stranger: 0 });
+  const [illDays, doses, alive] = [none(), none(), [] as number[]];
+  while (world.tick < DAYS * TICKS_PER_DAY) {
+    const now = world.tick;
+    if (now % LOOK_EVERY === 0)
+      for (const p of world.villagers)
+        if (p.alive && (p.sick?.level ?? 0) >= HEAL_FROM)
+          for (const v of world.villagers)
+            if (v.alive && v !== p) illDays[sortOf(v, p.id)] += LOOK_EVERY / TICKS_PER_DAY;
+    step(world);
+    for (const v of world.villagers) {
+      const last = v.events.at(-1);
+      if (!last || last.tick < now) continue;
+      for (const e of v.events)
+        if (e.kind === 'gaveHerbs' && e.tick === now && e.patientId !== v.id) doses[sortOf(v, e.patientId)] += 1;
+    }
+    if (COUNTED.some((d) => d * TICKS_PER_DAY === world.tick))
+      alive.push(world.villagers.filter((v) => v.alive).length);
+  }
+  return { alive, illDays, doses };
+}
+
+const runs = await perSeed(SEEDS, (seed) => ({ played: run(seed, 'played'), alike: run(seed, 'alike') }));
+
+const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+const signed = (x: number, digits = 1) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(digits);
+type Runs = readonly Record<Variant, Run>[];
+/** Doses for every 100 days ill, over all worlds together. */
+const rate = (of: Runs, key: Variant, sort: Sort) =>
+  (100 * of.reduce((s, r) => s + r[key].doses[sort], 0)) / of.reduce((s, r) => s + r[key].illDays[sort], 0);
+const sooner = (of: Runs, key: Variant) => rate(of, key, 'friend') / rate(of, key, 'stranger');
+/** The standard error of a figure over all worlds together, from what it is with each world left out in turn. */
+function errorOf(figure: (of: Runs) => number): number {
+  const without = runs.map((_, i) => figure(runs.filter((_, j) => j !== i)));
+  return Math.sqrt(((runs.length - 1) / runs.length) * without.reduce((s, x) => s + (x - mean(without)) ** 2, 0));
+}
+const doses = (key: Variant) => mean(runs.map((r) => SORTS.reduce((s, sort) => s + r[key].doses[sort], 0)));
+const toFriends = (key: Variant) => mean(runs.map((r) => r[key].doses.friend)) / doses(key);
+/** As played minus alike, world by world. */
+const against = (day: number) => {
+  const d = runs.map((r) => r.played.alive[day]! - r.alike.alive[day]!);
+  return {
+    gap: mean(d),
+    error: Math.sqrt(d.reduce((s, x) => s + (x - mean(d)) ** 2, 0) / (d.length - 1) / d.length),
+    more: d.filter((x) => x > 0).length,
+    less: d.filter((x) => x < 0).length,
+  };
+};
+
+const lines = [
+  '# Care: do people help their friends sooner?',
+  '',
+  `Generated by \`npm run care\` (engine version ${ENGINE_VERSION}, ${SEEDS.length} seeds \`${SEEDS[0]}\` … \`${SEEDS.at(-1)}\`, ${DAYS} days each). Deterministic: rerunning gives the same numbers. Do not edit by hand.`,
+  '',
+  `How much a villager counts what its work does for somebody follows what they have been worth to it: a friend, worth ${CARE_POINTS} points or more, counts at least twice as much as a stranger. In the second village everyone counts as a stranger does. Nothing tells anybody to look after their friends: it comes from the plan and from whom they take their herbs to, and the seriously ill still come first.`,
+  '',
+  'Giving herbs is the one thing people do for somebody in particular. The figures are doses for every 100 days that someone was ill, for each other villager living then, by what the one who was ill was to that villager. "±" is the standard error over the worlds.',
+  '',
+  `| Village | ${SORTS.map((s) => SORT_LABELS[s]).join(' | ')} | A friend against a stranger | Doses | Of those to friends |`,
+  `|---|${SORTS.map(() => '---|').join('')}---|---|---|`,
+  ...KEYS.map(
+    (key) =>
+      `| ${LABELS[key]} | ${SORTS.map((s) => rate(runs, key, s).toFixed(2)).join(' | ')} | ${sooner(runs, key).toFixed(1)}× ± ${errorOf((of) => sooner(of, key)).toFixed(1)} | ${doses(key).toFixed(0)} | ${(100 * toFriends(key)).toFixed(0)}% |`,
+  ),
+  '',
+  'Friends are treated more often even by people who care for all alike: these go to whoever is nearest, and friends keep each other’s company.',
+  '',
+  '## Alive',
+  '',
+  'As played against alike, world by world: the average difference ± its standard error, and in how many worlds it was more / less. A difference of less than two standard errors may be chance. Nobody is born.',
+  '',
+  `| After | ${KEYS.map((k) => LABELS[k]).join(' | ')} | Difference |`,
+  '|---|---|---|---|',
+  ...COUNTED.map((day, i) => {
+    const { gap, error, more, less } = against(i);
+    return `| ${day} days | ${KEYS.map((k) => mean(runs.map((r) => r[k].alive[i]!)).toFixed(1)).join(' | ')} | ${signed(gap)} ± ${error.toFixed(1)} (${more} / ${less}) |`;
+  }),
+  '',
+  `<details><summary>Every seed: alive after ${COUNTED.join(' / ')} days</summary>`,
+  '',
+  `| Seed | ${KEYS.map((k) => LABELS[k]).join(' | ')} |`,
+  '|---|---|---|',
+  ...SEEDS.map((s, i) => `| ${s} | ${KEYS.map((k) => runs[i]![k].alive.join(' / ')).join(' | ')} |`),
+  '',
+  '</details>',
+  '',
+];
+writeFileSync(resolve('docs/reports/care.md'), lines.join('\n'));
+
+const round = (x: number, digits = 1) => Number(x.toFixed(digits));
+const summary = {
+  seeds: SEEDS.length,
+  days: DAYS,
+  people: VILLAGER_COUNT,
+  ...Object.fromEntries(
+    KEYS.map((k) => [
+      k,
+      {
+        sooner: round(sooner(runs, k)),
+        error: round(errorOf((of) => sooner(of, k))),
+        toFriends: round(toFriends(k), 2),
+        alive: COUNTED.map((_, i) => round(mean(runs.map((r) => r[k].alive[i]!)))),
+      },
+    ]),
+  ),
+  gap: COUNTED.map((_, i) => ({ gap: round(against(i).gap), error: round(against(i).error) })),
+};
+writeFileSync(
+  resolve('src/generated/careSummary.ts'),
+  `// Generated by \`npm run care\` (scripts/compare-care.ts). Do not edit by hand.\nexport const CARE_SUMMARY = ${JSON.stringify(summary, null, 2)} as const;\n`,
+);
+console.log(lines.join('\n'));

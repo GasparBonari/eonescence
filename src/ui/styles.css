@@ -1220,6 +1220,9 @@ button.link.small {
   grid-column: 1;
   align-self: start;
 }
+.tie-care {
+  color: var(--text);
+}
 .tie-experiences {
   grid-column: 2 / -1;
   list-style: none;

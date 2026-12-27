@@ -14,8 +14,10 @@ import {
   step,
   TICKS_PER_DAY,
   worldStats,
+  worthSoFar,
   type World,
 } from '../sim';
+import { careFor } from '../sim/ties';
 import { worldFromText, worldToText } from './kept/format';
 import { keptVillage } from './kept/recipe';
 import { bringUpToDate, OLDEST_VERSION, STEPS } from './upgrade';
@@ -184,6 +186,20 @@ describe('ties in a village from before there were any', () => {
         were[i]!.map(({ id, perDay, days }) => ({ id, company: { mean: perDay, count: days } })),
       ),
     );
+  });
+});
+
+describe('caring in a village from before it followed the tie', () => {
+  it('goes by what everyone has been worth to them until then', async () => {
+    const world = await kept('38-ties');
+    const cares = (v: World['villagers'][number]) => v.mind.beliefs.ties.map((t) => careFor(world, v, t.id));
+    expect(world).not.toHaveProperty('careByTie');
+    bringUpToDate(world);
+    for (const v of world.villagers) {
+      const stranger = careFor(world, v, -1);
+      v.mind.beliefs.ties.forEach((t, i) => expect(Math.sign(cares(v)[i]! - stranger)).toBe(Math.sign(worthSoFar(t))));
+    }
+    expect(world.villagers.flatMap((v) => v.mind.beliefs.ties).length).toBeGreaterThan(100);
   });
 });
 

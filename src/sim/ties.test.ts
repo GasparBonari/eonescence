@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { WALK_PER_TICK } from './activity';
-import { CLOSEST_KEPT, TICKS_PER_DAY, TIES_KEPT } from './constants';
+import { CARE_POINTS, CLOSEST_KEPT, TICKS_PER_DAY, TIES_KEPT, VILLAGE_SHARE } from './constants';
 import { cellX, cellZ } from './grid';
 import { catchIllness, giveHerbs, holdHerbs } from './illness';
 import { step } from './step';
-import { closest, experience, worthSoFar } from './ties';
+import { careFor, closest, experience, usualCare, worthSoFar } from './ties';
 import { EXPERIENCES, HERBS, type FoodPatch, type Tie, type Villager, type World } from './types';
 import { decide, perceive, resolveClaims, startForaging, tellNeighbours } from './villager';
 import { createWorld } from './world';
@@ -164,5 +164,50 @@ describe('the people it keeps in mind', () => {
       expect(facts.every((f) => f.count > 0 && !f.told)).toBe(true);
     }
     expect(Math.max(...world.villagers.map((v) => v.mind.beliefs.ties.length))).toBe(TIES_KEPT);
+  });
+});
+
+describe('caring', () => {
+  /** A counts what happens to someone who has been worth so many points to it. */
+  function caresFor(points: number, options = {}): number {
+    const world = createWorld('riverbend', options);
+    const [a, b] = world.villagers as [Villager, Villager];
+    Object.assign(a, { traits: { ...a.traits, sociability: 1.5 } });
+    if (points !== 0) experience(a, b.id, 'herbs', points);
+    return careFor(world, a, b.id);
+  }
+  const stranger = VILLAGE_SHARE * 1.5;
+
+  it('follows what somebody has been worth, from nothing to as much as for itself', () => {
+    expect(caresFor(0)).toBeCloseTo(stranger);
+    expect(caresFor(CARE_POINTS)).toBeCloseTo(2 * stranger);
+    expect(caresFor(-CARE_POINTS / 2)).toBeCloseTo(stranger / 2);
+    expect(caresFor(-2 * CARE_POINTS)).toBe(0);
+    expect(caresFor(9 * CARE_POINTS)).toBe(1);
+    const { world, a } = pair();
+    expect(careFor(world, a, a.id)).toBe(1);
+  });
+
+  it('is the same for everybody only in comparisons, as for a stranger', () => {
+    expect(createWorld('riverbend').careByTie).toBe(true);
+    expect(caresFor(CARE_POINTS, { careByTie: false })).toBeCloseTo(stranger);
+  });
+
+  it('for whoever it may be is the average for the living, or for those it may be', () => {
+    for (const careByTie of [true, false]) {
+      const world = createWorld('riverbend', { careByTie });
+      const [a, friend, rival, dead] = world.villagers as [Villager, Villager, Villager, Villager];
+      experience(a, friend.id, 'herbs', 120);
+      experience(a, rival.id, 'misled', -30);
+      experience(a, dead.id, 'herbs', 300);
+      dead.alive = false;
+      const others = world.villagers.filter((v) => v.alive && v !== a);
+      const average = (of: Villager[]) => of.reduce((sum, v) => sum + careFor(world, a, v.id), 0) / of.length;
+      expect(usualCare(world, a)).toBeCloseTo(average(others));
+      const few = [a, friend, dead, others[5]!];
+      expect(usualCare(world, a, (v) => few.includes(v))).toBeCloseTo(average([friend, others[5]!]));
+      expect(usualCare(world, a, () => false)).toBeCloseTo(careFor(world, a, others[5]!.id));
+      expect(usualCare(world, a) > careFor(world, a, others[5]!.id) + 1e-9).toBe(careByTie);
+    }
   });
 });

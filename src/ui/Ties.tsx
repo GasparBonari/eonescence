@@ -2,7 +2,7 @@ import { worthSoFar, type Tie } from '../sim';
 import { isAlive } from '../state/store';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import { signed } from './describe';
-import { dayCompanyText, experiencesOf, tieName, tiesText } from './tieText';
+import { careText, dayCompanyText, experiencesOf, tieName, tiesText } from './tieText';
 
 /** So many people are shown at either end of the list at first. */
 const SHOWN = 3;
@@ -17,10 +17,13 @@ export function tiesOf(detail: VillagerDetail | AncestorDetail): readonly Tie[] 
 /** What people have been worth to a villager, and what each tie comes from: only what it lived through, never the hidden nature behind it. */
 export function TiesSection({
   name,
+  sociability,
   detail,
   nameOf,
 }: {
   name: string;
+  /** Null once it is dead: it cares for nobody any more. */
+  sociability: number | null;
   detail: VillagerDetail | AncestorDetail;
   nameOf: (id: number) => string;
 }) {
@@ -30,7 +33,7 @@ export function TiesSection({
     <section aria-label={`What ${name} has learned about people`} data-testid="ties" className="ties-learned">
       <h3>About people</h3>
       <p className="learned-summary">{tiesText(name, ties, !detail.buried && detail.alive, nameOf)}</p>
-      {ties.length > 0 && <People ties={ties} nameOf={nameOf} />}
+      {ties.length > 0 && <People ties={ties} sociability={sociability} nameOf={nameOf} />}
       <p className="fine-print">
         Points of its needs: + is what someone gave it, − what they cost it.
         {!detail.buried && ` ${dayCompanyText(detail.mind.beliefs.company)}`}
@@ -39,7 +42,15 @@ export function TiesSection({
   );
 }
 
-function People({ ties, nameOf }: { ties: readonly Tie[]; nameOf: (id: number) => string }) {
+function People({
+  ties,
+  sociability,
+  nameOf,
+}: {
+  ties: readonly Tie[];
+  sociability: number | null;
+  nameOf: (id: number) => string;
+}) {
   const scale = Math.max(MIN_SCALE, ...ties.map((t) => Math.abs(worthSoFar(t))));
   const rows = (some: readonly Tie[]) => (
     <ul className="prefs">
@@ -64,6 +75,7 @@ function People({ ties, nameOf }: { ties: readonly Tie[]; nameOf: (id: number) =
               {experiencesOf(tie).map((line) => (
                 <li key={line}>{line}</li>
               ))}
+              {sociability !== null && isAlive(tie.id) && <li className="tie-care">{careText(tie, sociability)}</li>}
             </ul>
           </li>
         );

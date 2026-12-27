@@ -2,6 +2,45 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 62: caring for those who matter ✅
+
+Task 2.4 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 47, engine version 39).
+
+**Done**
+
+- `careFor` in `src/sim/ties.ts`: how much a villager counts what happens to somebody follows what they have been worth to it. A stranger counts what everybody counted before; 100 points of good count twice that; whoever cost it more than they gave counts less, down to nothing.
+- The plan goes by it wherever work is for others: herbs, mending, cottages, the granary, harvests, the campfire and scouting. Where it can't say for whom, it takes the average.
+- Whoever has herbs takes them to the one it cares for most for the time it takes. The seriously ill still come first.
+- The panel says under every tie how much more it cares for that person than for a stranger, and "Taking mallow to Odile, a friend". How it learns and Create a villager explain it.
+- `STEPS[38]`: older villages care by the ties they have. New kept save `39-caring`.
+- `npm run care`: a new report over 96 worlds and 240 days, with its result in How it learns.
+
+**Measured**
+
+- 96 worlds that weren't used for tuning: a friend who is ill is treated 7.3 ± 0.3 times as often as a stranger, against 2.5 ± 0.1 when everyone cares alike. One dose in ten goes to a friend, against one in 25.
+- No clear change in who survives: +0.1 ± 0.2 of 50 after 30 days, −0.1 ± 0.3 after 120 and −0.2 ± 0.4 after 240.
+- Tried and dropped: friends before the seriously ill. 1.7 ± 0.7 fewer were alive after 120 days (24 worlds).
+- Whose company one likes, over the same worlds and a year: knowing it is worth 4.4 ± 0.2 points of wellbeing over mixed-up ties (3.8 before), and now also 1.2 ± 0.4 lives of 50 (none before). Why hasn't been looked into.
+- The Long Dry: doing nothing wins 5 of 20 worlds (1 before), random play 13 (14), the sensible plan 15 (17). The Long Winter: 0 (0), 8 (4) and 12 (14). On 96 other worlds the two versions don't differ: in The Long Dry 23 against 25, 81 against 80 and 82 against 85; in The Long Winter the plan wins 76 against 71.
+- Elders: 33.1 alive after two winters against 31.4 without their memory (better in 11 of 20 worlds, worse in 6), not clear. Burials: 39.9 against 38.1 when nobody is buried (better in 11, worse in 4).
+- Speed, with the laptop plugged in this time: 60 FPS (median) in every scene, with 400 people too. The engine does 4,896 ticks per second with 50 people and 576 with 200. That is less than the last report's 5,777 and 633 (engine 37), but part of it is the laptop: timed in turn, this version is as fast as the last with 50 people (5,766 and 5,715 ticks per second) and 3.8 ± 0.7% slower with 200 (eight villages). Caring itself takes 1.4% of the time there; where the rest comes from wasn't looked into.
+
+**Verified**
+
+- `ties.test.ts`, `illness.test.ts` and `tieText.test.ts`: how much it cares, from nothing to as much as for itself; the average for the living; whom a healer goes to; what a plan to heal is worth for a friend and for whoever did it harm; the words. A village of version 38 cares by the ties it had.
+- In Chrome: the panel of a village of 204 days on a desktop and at phone size, How it learns, and a village saved by the version before.
+- `npm run check`: 403 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 28 of 28, in 4.4 minutes. The first run was 27 of 28: the chronicle's test counted on bringing a drought within the first six seconds. It pauses the village first now.
+
+**Known issues / notes**
+
+- Herbs are the only thing people do for somebody in particular, so that is where caring shows. Food is shared by nobody yet; feeding children comes with 2.7.
+- A villager forgets some of those who helped it, and then cares for them as for a stranger.
+- Every village still ends in its ninth or tenth year unless the player adds people (births are 2.5).
+- The overview and phases 2 and 3 of the plan still mention newcomers and skipping years, which were taken out of phase 1.
+
+**Next:** task 2.5, couples and births.
+
 ## 2026-12-27 · Session 61: ties ✅
 
 Task 2.3 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 46, engine version 38).

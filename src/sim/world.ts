@@ -101,6 +101,8 @@ export interface WorldOptions {
   company?: boolean;
   /** What each learned about people's company is mixed up between them. Never in the app; true only for headless comparisons. */
   shuffledTies?: boolean;
+  /** Villagers care more for whoever has been worth more to them. Always on in the app; false only for headless comparisons. */
+  careByTie?: boolean;
   /** Facts of life villagers are told instead of finding them out. None in the app; others only for headless comparisons. */
   told?: readonly FactOfLife[];
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
@@ -203,6 +205,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     bodiesSpread: options.bodiesSpread ?? true,
     company: options.company ?? true,
     shuffledTies: options.shuffledTies ?? false,
+    careByTie: options.careByTie ?? true,
     told: options.told ?? [],
     herbs: createHerbs(seed),
     streams: { claims: deriveRng(seed, 'claims'), sky, bodies: deriveRng(seed, 'bodies') },

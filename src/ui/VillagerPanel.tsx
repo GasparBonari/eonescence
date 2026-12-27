@@ -36,7 +36,7 @@ import {
 } from './icons';
 import { traitEffects } from './CreateVillager';
 import { TiesSection, tiesOf } from './Ties';
-import { companionText, tiesText } from './tieText';
+import { asFriend, companionText, tiesText } from './tieText';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
 import { VillagerPicker } from './VillagerPicker';
 import { WorkSection } from './WorkSection';
@@ -226,6 +226,7 @@ export function VillagerPanel() {
         </div>
         <p className="task" data-testid="task">
           {detail && taskText(detail, patches, world.terrain, nameOf)}
+          {inLife?.task.kind === 'treat' && asFriend(inLife.mind.beliefs.ties, inLife.task.patientId)}
         </p>
         <PanelTabs tabs={tabs} tab={tab} onChange={goTo} />
       </header>
@@ -365,7 +366,12 @@ export function VillagerPanel() {
         {detail && tab === 'learned' && (
           <>
             <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
-            <TiesSection name={info.name} detail={detail} nameOf={nameOf} />
+            <TiesSection
+              name={info.name}
+              sociability={inLife?.alive ? info.traits.sociability : null}
+              detail={detail}
+              nameOf={nameOf}
+            />
             {inLife?.alive && (
               <WorldFacts name={info.name} elder={info.elder} detail={inLife} tick={tick} nameOf={nameOf} />
             )}

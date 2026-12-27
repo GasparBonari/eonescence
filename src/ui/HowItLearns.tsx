@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
+import { CARE_SUMMARY as K } from '../generated/careSummary';
 import { COMPANY_SUMMARY as C } from '../generated/companySummary';
 import { ELDERS_SUMMARY as E } from '../generated/eldersSummary';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
@@ -24,6 +25,7 @@ import {
   ACTIVITY_RANDOM_TRY_CHANCE,
   BUILDING_HORIZON_DAYS,
   BUSH_LEARNING_RATE,
+  CARE_POINTS,
   ELDER_COUNT,
   FAILED_TRIP_PENALTY,
   FIRE_RADIUS,
@@ -61,6 +63,7 @@ import {
   REWARD_PER_HUNGER_REDUCED,
   REWARD_PER_URGENT_HUNGER_REDUCED,
   URGENT_HUNGER,
+  VILLAGE_SHARE,
 } from '../sim';
 import { FRIEND_POINTS, RIVAL_POINTS } from './tieText';
 import { useAppStore } from '../state/store';
@@ -265,11 +268,19 @@ export function HowItLearns() {
             forgets whoever made least difference to it.
           </p>
           <p>
-            Once somebody has done it {FRIEND_POINTS} points of good, as much as takes a need from its worst to its
-            best, this page calls them a friend; once somebody has cost it {RIVAL_POINTS}, a rival. Those are only
-            words: no villager&apos;s choice goes by them. Whom it seeks out follows from what it remembers of their
-            company. Friendship can be one-sided, as what two people did for each other differs. The villager panel
-            shows every tie and what it comes from, under Learned.
+            By that it also cares for them. What its work does for a stranger counts {VILLAGE_SHARE} as much as what it
+            does for itself, times its sociability. For whoever has done it {CARE_POINTS} points of good, as much as
+            takes a need from its worst to its best, it counts twice as much, and so on up to as much as for itself; for
+            whoever has cost it more than they gave, less, down to nothing. So it sooner goes for herbs when a friend is
+            ill, and takes them to a friend before a stranger, unless the stranger is much nearer. The seriously ill
+            come first, whoever they are. It also counts a tent-mate who is a friend for more when it thinks of mending
+            their tent, and the whole village for more once it has friends there.
+          </p>
+          <p>
+            This page calls somebody a friend from {FRIEND_POINTS} points on, and a rival once they have cost it{' '}
+            {RIVAL_POINTS}. The words are only for you: no villager&apos;s choice goes by them, but by the points.
+            Friendship can be one-sided, as what two people did for each other differs. The villager panel shows every
+            tie, what it comes from and how much it makes it care, under Learned.
           </p>
         </section>
 
@@ -301,12 +312,13 @@ export function HowItLearns() {
             thing it could do, it predicts its hunger, tiredness, health and company a day ahead, and adds what the work
             pays later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS}{' '}
             days; a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared by the
-            whole village and worth less as the granary fills). Work for others counts by its sociability, and work of
-            every kind by what its own trips have brought. It does what comes out best. When it has finished something,{' '}
-            {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something at random, and something it has never
-            done counts a little higher; in the middle of a trip it only weighs what is left of it, and with a load in
-            hand it delivers first unless the weather or an instinct interrupts. What a building is for is known; what
-            it is worth is learned. The villager panel shows the plan behind each choice and the facts behind the plan.
+            whole village and worth less as the granary fills). Work for others counts by its sociability and by what
+            they have been worth to it, and work of every kind by what its own trips have brought. It does what comes
+            out best. When it has finished something, {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something
+            at random, and something it has never done counts a little higher; in the middle of a trip it only weighs
+            what is left of it, and with a load in hand it delivers first unless the weather or an instinct interrupts.
+            What a building is for is known; what it is worth is learned. The villager panel shows the plan behind each
+            choice and the facts behind the plan.
           </p>
           <p>
             Practice makes a villager better: each load of wood, firewood or grain, or dose of herbs, closes{' '}
@@ -585,6 +597,13 @@ export function HowItLearns() {
               suit. {one(C.played.alive)} of {C.people} were alive, against {one(C.none.alive)} if nobody needed
               company. What they expected of someone&apos;s company was off by {one(C.off)} points a day; expecting the
               average of everyone would be off by {one(C.guess)}.
+            </li>
+            <li data-testid="care-result">
+              <strong>Caring for friends</strong>, over {K.seeds} worlds and {K.days} days: villagers treated a friend
+              who was ill {one(K.played.sooner)}× as often as a stranger, against {one(K.alike.sooner)}× if everyone
+              cared for all others alike. {one(K.played.alive[2])} of {K.people} were alive at the end, against{' '}
+              {one(K.alike.alive[2])}
+              {Math.abs(K.gap[2].gap) < 2 * K.gap[2].error && ', a difference that may be chance'}.
             </li>
             <li data-testid="facts-result">
               <strong>Finding out for itself</strong>: {one(S.facts.alive[0])} were alive after {SEASON_DAYS} days and{' '}

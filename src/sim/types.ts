@@ -1194,6 +1194,8 @@ export interface World {
   readonly company: boolean;
   /** Each goes by what it learned of somebody else than whom it is dealing with. Always false in the app; true only for headless comparisons. */
   readonly shuffledTies: boolean;
+  /** Villagers care more for whoever has been worth more to them (ties.ts). Always true in the app; false only for headless comparisons. */
+  readonly careByTie: boolean;
   /** Facts of life villagers are told instead of finding them out. Always none in the app; others only in headless comparisons. */
   readonly told: readonly FactOfLife[];
   /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { illnessBand, isDecisionPoint, nextPatient, planFor, validActivities } from './activity';
+import { illnessBand, isDecisionPoint, nextPatient, planFor, validActivities, WALK_PER_TICK } from './activity';
 import {
   COLD_HARM_WARMTH,
   HEAL_FROM,
@@ -17,6 +17,7 @@ import {
 } from './constants';
 import { catchIllness, giveHerbs, holdHerbs, updateIllness } from './illness';
 import { step } from './step';
+import { experience } from './ties';
 import { HERBS, type Fact, type HerbKind, type Villager, type World } from './types';
 import { startWork } from './villager';
 import { updateWarmth } from './weather';
@@ -195,6 +196,41 @@ describe('healers', () => {
     expect(nextPatient(world, healer)).toBe(near);
     catchIllness(world, patient, SERIOUS_ILLNESS, 'food');
     expect(nextPatient(world, healer)).toBe(patient);
+  });
+
+  it('go to a friend before a stranger, unless the stranger is much nearer or worse off', () => {
+    const { world, healer, patient: friend } = pair();
+    const stranger = world.villagers[1]!;
+    stranger.alive = true;
+    healer.x = -20;
+    const lay = (v: Villager, cells: number) => Object.assign(v, { x: healer.x + cells, z: healer.z });
+    for (const p of [stranger, friend]) catchIllness(world, p, SERIOUS_ILLNESS, 'food');
+    lay(stranger, 4);
+    lay(friend, 8);
+    expect(nextPatient(world, healer)).toBe(stranger);
+    experience(healer, friend.id, 'company', 30, 4);
+    expect(nextPatient(world, healer)).toBe(friend);
+    // Days on the way are too many, and so is the stranger's life.
+    lay(friend, 40);
+    expect(40 / WALK_PER_TICK).toBeGreaterThan(3 * TICKS_PER_DAY);
+    expect(nextPatient(world, healer)).toBe(stranger);
+    lay(friend, 1);
+    friend.sick!.level = MILD;
+    expect(nextPatient(world, healer)).toBe(stranger);
+  });
+
+  it('find it worth more to go for a friend, and less for whoever did them harm', () => {
+    const { world, healer, patient } = pair();
+    catchIllness(world, patient, 60, 'food');
+    healer.mind.beliefs.illnessCost = costs({ mean: 0.5, count: 5 });
+    healer.mind.beliefs.herbRelief[world.herbs.heals] = { mean: HERB_CURE, count: 1 };
+    const worth = () => planFor(world, healer, 'heal').later;
+    const forStranger = worth();
+    expect(forStranger).toBeGreaterThan(0);
+    experience(healer, patient.id, 'company', 25, 4);
+    expect(worth()).toBeCloseTo(2 * forStranger);
+    experience(healer, patient.id, 'misled', -50, 3);
+    expect(worth()).toBeCloseTo(forStranger / 2);
   });
 
   it('pick herbs, take them to the sick and make them better', () => {
