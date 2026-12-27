@@ -33,6 +33,7 @@ export {
   type ExperimentScenario,
 } from './branches';
 export { bushChance } from './bushes';
+export { closest, createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
 export { createAge, stageOf, strengthOf, vigour, yearsOld } from './ages';
 export { chronicleFromRecords } from './chronicle';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';

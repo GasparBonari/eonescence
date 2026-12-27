@@ -2,6 +2,45 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 60: company ✅
+
+Task 2.2 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 45, engine version 37).
+
+**Done**
+
+- `src/sim/company.ts`: a new need. Alone, a villager grows lonelier; with someone it depends on how close their hidden natures are and on the other's mood of the day. Each finds out from what it feels whose company does it good, for up to 16 people, and turns to whoever it expects most of.
+- A new thing to do, **Go and see someone**: it walks over, stays for half a day and goes along where they go. Loneliness counts in the plan, more for the sociable. It costs no health.
+- The panel has a Company bar, says whom someone is with, and lists under Learned whose company did it most and least good. The diary notes the first good company. The dead keep the three whose company did them most good.
+- In the scene, people who stand together face each other.
+- `STEPS[36]`: older villages open, say that people need company now, and start content and knowing nobody. New kept save `37-company`.
+- `npm run company`: a new report over 96 worlds, with its result in How it learns.
+- Not part of the task: a message on the page now stays until it can be read, also while a slow device is still loading (DECISIONS).
+
+**Measured**
+
+- 96 worlds that weren't used for tuning, one year: wellbeing 70.7 points as played, 66.6 with what each learned about people mixed up (+4.1 ± 0.2, more in 93 worlds, less in 3), 71.3 if everyone knew from the start (−0.6 ± 0.2). Company is 66.5 of 100, against 41.9 and 70.1.
+- 39.4 of 50 are alive after a year, against 39.5 if nobody needed company (−0.1 ± 0.4). After 30 days on 96 other worlds: +0.2 ± 0.3, and −0.3 ± 0.4 in The Long Dry's weather.
+- What villagers expect of someone's company is off by 3.8 points a day after a year; always expecting the average would be off by 20.4. They spend 5% of their time visiting, and 15% of their days lonely (below 25).
+- The Long Dry: doing nothing wins 1 of 20 worlds (1 before), random play 14 (16), the sensible plan 17 (18). The Long Winter: 1 (0), 6 (6) and 11 (11).
+- Elders: 33.5 alive after two winters against 32.0 without their memory (better in 11 of 20 worlds, worse in 6). Burials: 40.4 against 39.2 when nobody is buried (better in 9, worse in 8). Neither is clear any more; it was 34.2 against 31.6, and 42.2 against 39.5.
+- Speed: 60 FPS (median) in every scene, as before. The engine is 16% slower with 50 people and 11% with 200 and 400 (633 ticks per second with 200, 715 before).
+
+**Verified**
+
+- `company.test.ts` (19 tests): the need, natures and moods, learning only from what is felt, whom someone turns to, forgetting, visits, the diary, and that no plan or belief changes when the hidden natures do. Also texts, and a village of version 36.
+- In Chrome: visits and the panel on a desktop, and the panel at phone size.
+- `npm run check`: 384 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 28 of 28, in 4.6 minutes. The first run was 27 of 28, because of the message that disappeared too soon.
+
+**Known issues / notes**
+
+- Someone whose first meetings go badly expects little of anyone, and then finds out about others only by chance (one time in ten).
+- A visitor is out of reach for about 8% of the visit, when the other walks on.
+- Every village still ends in its ninth or tenth year unless the player adds people (births are 2.5), and the settlers' children look after themselves until 2.8.
+- The overview and phases 2 and 3 of the plan still mention newcomers and skipping years, which were taken out of phase 1.
+
+**Next:** task 2.3, ties.
+
 ## 2026-12-27 · Session 59: ages and old age ✅
 
 Task 2.1 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 44, engine version 36).
@@ -30,7 +69,7 @@ Task 2.1 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md
 - `ages.test.ts`: strength by age, loads and speed at work, the diary, ages of settlers, elders and newcomers, death of old age for someone well fed and healthy, and that nobody is old enough to die of it during a challenge.
 - In Chrome, on a desktop: a child, an elder at 8 and at 9, a village of version 35, and an empty one. The panel and the empty village at phone size too.
 - `npm run check`: 359 unit tests.
-- `npm run test:e2e -- --fully-parallel --workers=3`: 26 of 28 at first; one of the 28 is new. The burial test waited for the first person buried in Riverbend, who is Gideon now instead of Tobin; with the new name it passes. The error-screen test ran out of time while the page loaded, and passed four times out of four on its own.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 26 of 28 at first; one of the 28 is new. The burial test waited for the first person buried in Riverbend, who is Gideon now instead of Tobin; with the new name it passes. The error-screen test ran out of time while the page loaded, and passed four times out of four on its own. A last run with nothing beside it: 28 of 28, in 4.7 minutes.
 
 **Known issues / notes**
 

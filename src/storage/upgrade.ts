@@ -7,6 +7,9 @@
 import {
   chronicleFromRecords,
   createAge,
+  createCompanySense,
+  createNature,
+  deriveRng,
   ELDER_YEARS,
   ENGINE_VERSION,
   layToRest,
@@ -33,6 +36,7 @@ export interface Step {
 /** STEPS[35] makes a 35 into a 36, and so on up to ENGINE_VERSION. */
 export const STEPS: Readonly<Record<number, Step>> = {
   35: { what: 'Everyone has an age now: people weaken when they are old, and die at about ten years.', run: giveAges },
+  36: { what: 'People need company now, and find out whose does them good.', run: needCompany },
 };
 
 /**
@@ -50,12 +54,28 @@ function giveAges(world: World): void {
   }
 }
 
+/** Everyone gets the nature their village always had in store for them, needs company from now on, and knows nobody's yet. */
+function needCompany(world: World): void {
+  const { seed } = world;
+  Object.assign(world, { company: true, shuffledTies: false });
+  for (const v of world.villagers) {
+    Object.assign(v, { nature: createNature(seed, v.id), mood: 0, company: 100, companion: null });
+    v.companyRng = deriveRng(seed, `company/${v.id}`);
+    v.mind.beliefs.company = createCompanySense();
+    v.timeSpent.visit = 0;
+  }
+}
+
 /**
  * What version 35 came to keep without a new version, as no rule changed: a
  * record of recent work, the buried apart from the others, and the chronicle.
  */
 function complete35(world: World): void {
-  for (const v of world.villagers) (v as Partial<Villager>).recentWork ??= [];
+  for (const v of world.villagers) {
+    (v as Partial<Villager>).recentWork ??= [];
+    // The lives of the buried are written down below as they are today, company included: they found nothing out about it.
+    v.mind.beliefs.company = createCompanySense();
+  }
   (world as Partial<World>).ancestors ??= [];
   (world as Partial<World>).shapes ??= [];
   layToRest(world);

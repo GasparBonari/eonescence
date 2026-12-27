@@ -34,6 +34,7 @@ import {
   BODY_SAFE_TICKS,
   BUILDING_HORIZON_DAYS,
   BURIAL_CARE,
+  COMPANY_ENOUGH,
   CURIOSITY_BONUS,
   DIG_GRAVE_TICKS,
   COTTAGE_CAPACITY,
@@ -78,10 +79,12 @@ import {
   TORN_TENT,
   WOOD_LOAD,
   VILLAGE_SHARE,
+  VISIT_TICKS,
   WALK_SPEED_PER_SECOND,
   WANDER_UTILITY,
   WORK_UTILITY,
 } from './constants';
+import { bestVisit, createCompanySense, lonelinessCost } from './company';
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
 import { bushChance, createBushSense, isBush } from './bushes';
@@ -180,6 +183,7 @@ export function createBeliefs(tick: number): Beliefs {
     firewoodPerDay: fact(),
     skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
     collapseTicks: fact(),
+    company: createCompanySense(),
     sky: { since: tick, changed: null, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
 }
@@ -721,6 +725,8 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
       return PLAN_HORIZON_TICKS;
     case 'wander':
       return FIRST_GUESS_TICKS / 2;
+    case 'visit':
+      return (bestVisit(world, v)?.walk ?? 0) + VISIT_TICKS;
     default:
       return left(known(b.workTicks[kind], FIRST_GUESS_TICKS));
   }
@@ -815,6 +821,16 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
       hungerCost(
         clamp100(after + hungerRate * (world.told.includes('collapse') ? TICKS_PER_DAY : known(b.collapseTicks))),
       ) - hungerCost(after);
+  }
+
+  // Company: as it usually changes, but not asleep, and with whom it means to see.
+  if (world.company) {
+    const { usual } = b.company;
+    const visit = kind === 'visit' ? bestVisit(world, v) : null;
+    const together = visit ? Math.min(VISIT_TICKS, Math.max(0, H - visit.walk)) : 0;
+    const change = known(usual) * (H - restTicks - together) + (visit?.expected ?? 0) * together;
+    const company = clamp100(v.company + change / TICKS_PER_DAY);
+    needs += (lonelinessCost(v.company) - lonelinessCost(company)) * v.traits.sociability;
   }
 
   // Longer-term payoffs.
@@ -976,6 +992,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (v.hunger >= SATED_HUNGER) valid.push('eat');
   if (v.energy < RESTED_ENERGY || v.sick) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
+  if (world.company && v.company < COMPANY_ENOUGH && bestVisit(world, v)) valid.push('visit');
   const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
   if (firewoodFits(world) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
   if (world.sky.kind !== 'clear' && canLightFire(world, v)) valid.push('lightFire');
@@ -1011,6 +1028,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   rest: 'rest',
   shelter: 'shelter',
   wander: 'wander',
+  visit: 'wander',
   buildCottage: 'work',
   buildGranary: 'work',
   harvest: 'work',

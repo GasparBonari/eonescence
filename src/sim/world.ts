@@ -26,6 +26,7 @@ import { generateTerrain } from './terrain';
 import { createAge } from './ages';
 import { createChallenge } from './challenge';
 import { createChronicle } from './chronicle';
+import { createNature } from './company';
 import { record } from './diary';
 import { yearGrowth } from './food';
 import { createLearning } from './learning';
@@ -96,6 +97,10 @@ export interface WorldOptions {
   burial?: boolean;
   /** Bodies left unburied make people ill. Always on in the app; false only for headless comparisons. */
   bodiesSpread?: boolean;
+  /** Villagers need company. Always on in the app; false only for headless comparisons. */
+  company?: boolean;
+  /** What each learned about people's company is mixed up between them. Never in the app; true only for headless comparisons. */
+  shuffledTies?: boolean;
   /** Facts of life villagers are told instead of finding them out. None in the app; others only for headless comparisons. */
   told?: readonly FactOfLife[];
   /** How villagers choose what to do. The app always uses 'learning'; 'random' and 'rules' are headless baselines. */
@@ -196,6 +201,8 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     healing: options.healing ?? true,
     burial: options.burial ?? true,
     bodiesSpread: options.bodiesSpread ?? true,
+    company: options.company ?? true,
+    shuffledTies: options.shuffledTies ?? false,
     told: options.told ?? [],
     herbs: createHerbs(seed),
     streams: { claims: deriveRng(seed, 'claims'), sky, bodies: deriveRng(seed, 'bodies') },
@@ -315,6 +322,8 @@ function createVillagers(
       hair,
       traits: own,
       talents: createTalents(seed, id, sameTalents),
+      nature: createNature(seed, id),
+      mood: 0,
       created: false,
       elder: elderIds.has(id),
       ...createAge(seed, id, 0, oldIds.has(id) ? ELDER_YEARS : SETTLER_YEARS),
@@ -325,6 +334,8 @@ function createVillagers(
       energy: nextRange(gen, 60, 100),
       health: 100,
       warmth: 100,
+      company: 100,
+      companion: null,
       sick: null,
       alive: true,
       task: { kind: 'idle', untilTick: nextInt(gen, 20) },
@@ -345,6 +356,7 @@ function createVillagers(
       timeSpent: createTimeSpent(),
       recentWork: [],
       rng: deriveRng(seed, `agent/${id}`),
+      companyRng: deriveRng(seed, `company/${id}`),
     });
   }
   return villagers;
@@ -389,6 +401,8 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     hair: looks?.hair ?? id % HAIR_COLOURS,
     traits: { ...traits },
     talents: createTalents(world.seed, id, world.sameTalents),
+    nature: createNature(world.seed, id),
+    mood: 0,
     created: true,
     elder: false,
     ...createAge(world.seed, id, world.tick, NEWCOMER_YEARS),
@@ -399,6 +413,8 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     energy: 80,
     health: 100,
     warmth: 100,
+    company: 100,
+    companion: null,
     sick: null,
     alive: true,
     task: { kind: 'idle', untilTick: world.tick },
@@ -419,6 +435,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     timeSpent: createTimeSpent(),
     recentWork: [],
     rng: deriveRng(world.seed, `agent/${id}`),
+    companyRng: deriveRng(world.seed, `company/${id}`),
   };
   const region = (terrain.regions[start] ?? Region.None) as RegionId;
   record(villager, { tick: world.tick, kind: 'joined', region });

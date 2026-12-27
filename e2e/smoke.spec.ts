@@ -157,6 +157,7 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await expect(panel.getByTestId('main-work')).toHaveText('No main work');
   await expect(panel.getByTestId('personality')).toHaveText(/\.$/);
   await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeVisible();
+  await expect(panel.getByRole('meter', { name: 'Company' })).toBeVisible();
   await expect(panel.getByRole('button', { name: `Following ${name}` })).toHaveAttribute('aria-pressed', 'true');
   // The tabs work with the arrow keys, and stay as they are when another villager is shown.
   await expect(panel.getByRole('region', { name: 'Its last choice' })).toContainText(
@@ -540,9 +541,9 @@ test('a tab left open does not undo what another tab played since', async ({ pag
 });
 
 /** The first to be buried in seed "riverbend". Update it if a rule change gives the village another life. */
-const FIRST_BURIED = 'Gideon';
-/** Someone alive then who has weighed a portion of berries. */
-const WEIGHED = 'Calder';
+const FIRST_BURIED = 'Linus';
+/** Someone alive then who has weighed a portion of berries, and has found out whose company does it good. */
+const WEIGHED = 'Perrin';
 /** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others. */
 const FOUND_HERB = 'Zeke';
 
@@ -591,6 +592,9 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
     /set out for (amber|violet) berries .+ It expected a \d+% chance of eating there\./,
   );
   await expect(page.getByTestId('bush')).toContainText(/Learned from \d+ trips? of its own and \d+ it saw\./);
+  // It has found out whose company does it good.
+  await openTab(page, 'Learned');
+  await expect(page.getByTestId('company')).toContainText(/\w+’s company does \w+ most good, about \d+ points a day/);
   // Someone has found out which herb heals, and the others hear of it.
   await expect(page.getByTestId('herbs')).toHaveText(
     /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,
@@ -685,6 +689,9 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog).toContainText('They notice good meals and illness alike.');
   await expect(dialog.getByTestId('seasons-result')).toContainText(/\d+\.\d after winter/);
   await expect(dialog.getByTestId('campfire-result')).toContainText(/\d+\.\d of 50 were alive with it/);
+  await expect(dialog.getByTestId('company-result')).toContainText(
+    /\d+\.\d points on average, against \d+\.\d if what each had learned about people was mixed up/,
+  );
   await expect(dialog.getByTestId('facts-result')).toContainText(/\d+\.\d were alive after 30 days/);
   await expect(dialog.getByTestId('herbs-result')).toContainText(/a village found it on day \d+\.\d/);
   await expect(dialog.getByTestId('weighing-result')).toContainText(/\d+\.\d were alive after a year, against \d+\.\d/);

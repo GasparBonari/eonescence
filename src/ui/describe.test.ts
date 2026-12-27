@@ -12,6 +12,9 @@ import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import {
   agesText,
   ageText,
+  closestText,
+  companionText,
+  dayCompanyText,
   epitaph,
   mainWorkReason,
   mainWorkText,
@@ -94,6 +97,58 @@ describe('ages, in words', () => {
     expect(vigourText(5)).toBeNull();
     expect(vigourText(9.5)).toBe('It is old, and 75% of its strength is left.');
     expect(agesText({ child: 1, adult: 40, old: 9 })).toBe('1 child, 40 grown up, 9 old');
+  });
+});
+
+describe('company, in words', () => {
+  const nameOf = (id: number) => ['Mira', 'Nico', 'Halle'][id]!;
+  const fact = (mean: number, count = 2) => ({ mean, count });
+  const beside = (id: number | null, people: { id: number; mean: number; count: number }[] = []) =>
+    companionText({ companion: id, mind: { beliefs: { company: { people } } } } as unknown as VillagerDetail, nameOf);
+
+  it('says whom someone is with, and only what it has found of their company', () => {
+    expect(beside(null)).toBeNull();
+    expect(beside(1)).toBe('With Nico, whom it doesn’t know well yet.');
+    expect(beside(1, [{ id: 1, ...fact(30, 0.5) }])).toBe('With Nico, whom it doesn’t know well yet.');
+    expect(beside(1, [{ id: 1, ...fact(21.6) }])).toBe('With Nico, whose company does it good: about 22 points a day.');
+    expect(beside(2, [{ id: 2, ...fact(-8.2) }])).toBe(
+      'With Halle, whose company does it no good: it costs about 8 points a day.',
+    );
+    expect(beside(2, [{ id: 2, ...fact(0.2) }])).toBe('With Halle, whose company does it no good.');
+  });
+
+  it('says whose company did it most good, if it can tell', () => {
+    const [a, b, c] = [31.2, 20, 5].map((perDay, id) => ({ id, perDay, days: 3 }));
+    expect(closestText('Tobin', [], true, nameOf)).toBe('Tobin can’t say yet whose company does it good.');
+    expect(closestText('Tobin', [], false, nameOf)).toBe('Tobin never found out whose company does it good.');
+    expect(closestText('Tobin', [a!], true, nameOf)).toBe(
+      'Mira’s company does Tobin most good, about 31 points a day.',
+    );
+    expect(closestText('Tobin', [a!, b!, c!], false, nameOf)).toBe(
+      'Mira’s company did Tobin most good, about 31 points a day; then Nico’s (20) and Halle’s (5).',
+    );
+  });
+
+  it('says what being alone and being with people does to it', () => {
+    const none = fact(0, 0);
+    const say = (alone: typeof none, anyone: typeof none) => dayCompanyText({ alone, anyone, usual: none, people: [] });
+    expect(say(none, none)).toBe('It hasn’t felt yet what being alone or with someone does to it.');
+    expect(say(fact(-15), none)).toBe('A day alone costs it about 15 points.');
+    expect(say(fact(-15), fact(9.4))).toBe(
+      'A day alone costs it about 15 points. A day with someone gives it about 9 points on average.',
+    );
+  });
+
+  it('says where someone is going to see whom, and with whom it stays', () => {
+    const visit = (untilTick: number | null) =>
+      taskText(
+        { task: { kind: 'visit', hostId: 1, destination: 0, untilTick } } as VillagerDetail,
+        [],
+        { regions: [0] } as unknown as Terrain,
+        nameOf,
+      );
+    expect(visit(null)).toBe('Going to see Nico');
+    expect(visit(30)).toMatch(/^Keeping Nico company /);
   });
 });
 

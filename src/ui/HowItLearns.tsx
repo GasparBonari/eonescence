@@ -1,9 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
+import { COMPANY_SUMMARY as C } from '../generated/companySummary';
 import { ELDERS_SUMMARY as E } from '../generated/eldersSummary';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
   ADULT_YEARS,
+  ALONE_PER_DAY,
+  COMPANIONS_KNOWN,
+  COMPANY_BEST_PER_DAY,
+  COMPANY_MOOD_PER_DAY,
+  COMPANY_WORST_PER_DAY,
   BODY_ILLNESS_RADIUS,
   BODY_SAFE_TICKS,
   HERB_CURE,
@@ -231,6 +237,25 @@ export function HowItLearns() {
         </section>
 
         <section>
+          <h3>Whose company does one good</h3>
+          <p>
+            People need company. A day alone makes a villager lonelier by {ALONE_PER_DAY} of 100 points. A day with
+            someone depends on whom: everyone has a hidden nature, and two people suit each other the better the closer
+            theirs are, from −{-COMPANY_WORST_PER_DAY} points a day to +{COMPANY_BEST_PER_DAY}. And nobody is good
+            company every day: their mood adds or takes up to {COMPANY_MOOD_PER_DAY}. Being lonely doesn&apos;t harm a
+            villager&apos;s health. It counts when it plans, like hunger, and more for the sociable.
+          </p>
+          <p>
+            Nobody is told who suits them, and neither are you. A villager only feels itself get more or less lonely,
+            and remembers what each person&apos;s company did for it, for up to {COMPANIONS_KNOWN} people. Of anyone
+            else it expects what people&apos;s company has been like so far. Of those beside it, it turns to whoever it
+            expects most of, or keeps to itself if it expects more of that, and {share(RANDOM_TRY_CHANCE)} of the time
+            to anyone. When it plans, it may also go and see someone who isn&apos;t far, and stay with them for half a
+            day. The villager panel shows what it has found out about people, under Learned.
+          </p>
+        </section>
+
+        <section>
           <h3>The campfire</h3>
           <p>
             The fire beside the plaza never lights itself. When the weather turns bad, any villager within {FIRE_RADIUS}{' '}
@@ -255,11 +280,11 @@ export function HowItLearns() {
           </p>
           <p>
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
-            thing it could do, it predicts its hunger, tiredness and health a day ahead, and adds what the work pays
-            later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS} days;
-            a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared by the whole
-            village and worth less as the granary fills). Work for others counts by its sociability, and work of every
-            kind by what its own trips have brought. It does what comes out best. When it has finished something,{' '}
+            thing it could do, it predicts its hunger, tiredness, health and company a day ahead, and adds what the work
+            pays later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS}{' '}
+            days; a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared by the
+            whole village and worth less as the granary fills). Work for others counts by its sociability, and work of
+            every kind by what its own trips have brought. It does what comes out best. When it has finished something,{' '}
             {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something at random, and something it has never
             done counts a little higher; in the middle of a trip it only weighs what is left of it, and with a load in
             hand it delivers first unless the weather or an instinct interrupts. What a building is for is known; what
@@ -337,8 +362,8 @@ export function HowItLearns() {
             through it or see it themselves; what was only heard counts {share(TOLD_WEIGHT)} as much as what happens to
             them, times their intelligence, so experience soon outweighs it. Of two stories they believe the one with
             more experience behind it. The villager panel says who told a villager what, and who found it out. Nobody
-            passes on what is only its own: its hunger and tiredness, how long its trips and work take, and its luck
-            with food.
+            passes on what is only its own: its hunger and tiredness, how long its trips and work take, its luck with
+            food, and whose company it likes.
           </p>
         </section>
 
@@ -533,6 +558,15 @@ export function HowItLearns() {
               if nobody was ever buried and {one(B.alive.harmless)} if nobody was and bodies did no harm.{' '}
               {share(B.buriedShare)} of the dead were buried within the year, half of them within {one(B.medianWait)}{' '}
               days.
+            </li>
+            <li data-testid="company-result">
+              <strong>Whose company does one good</strong>, over {C.seeds} worlds and a year: villagers&apos; wellbeing
+              was {one(C.played.wellbeing)} points on average, against {one(C.shuffled.wellbeing)} if what each had
+              learned about people was mixed up between them (more in {C.overShuffled.wellbeing.more} worlds, less in{' '}
+              {C.overShuffled.wellbeing.less}), and {one(C.told.wellbeing)} if everyone knew from the start whom they
+              suit. {one(C.played.alive)} of {C.people} were alive, against {one(C.none.alive)} if nobody needed
+              company. What they expected of someone&apos;s company was off by {one(C.off)} points a day; expecting the
+              average of everyone would be off by {one(C.guess)}.
             </li>
             <li data-testid="facts-result">
               <strong>Finding out for itself</strong>: {one(S.facts.alive[0])} were alive after {SEASON_DAYS} days and{' '}

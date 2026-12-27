@@ -11,6 +11,8 @@
 import {
   ADULT_YEARS,
   CLOSE_CALL_HEALTH,
+  DIARY_GOOD_COMPANY,
+  TELLING_DAYS,
   DIARY_TOLD_POINTS,
   DIARY_WEATHER_HARM,
   OLD_YEARS,
@@ -19,7 +21,7 @@ import {
   TICKS_PER_DAY,
   YEAR_DAYS,
 } from './constants';
-import type { DiaryEntry, HerbKind, Place, Topic, Villager, VillagerEvent } from './types';
+import type { DiaryEntry, Fact, HerbKind, Place, Topic, Villager, VillagerEvent } from './types';
 
 /** What it can find out that the diary keeps. Storms and cold spells are written as it comes through them (noteWeather). */
 type FoundOut = Extract<DiaryEntry, { kind: 'foundOut' }>['topic'];
@@ -143,6 +145,12 @@ export function noteDanger(v: Villager, tick: number): void {
   const open = openCall(v);
   if (!open) note(v, { tick, kind: 'closeCall', cause, lowest: v.health, over: null });
   else if (v.health < open.lowest) Object.assign(open, { cause, lowest: v.health });
+}
+
+/** It has been with someone: written down the first time it finds that somebody's company does it good. */
+export function noteCompany(v: Villager, tick: number, person: Fact & { id: number }): void {
+  if (person.count < TELLING_DAYS || person.mean < DIARY_GOOD_COMPANY || all(v, 'goodCompany').length > 0) return;
+  note(v, { tick, kind: 'goodCompany', neighbourId: person.id, perDay: person.mean });
 }
 
 /** Looked at once a day: it has grown up, or grown old. */

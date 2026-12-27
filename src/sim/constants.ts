@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 36;
+export const ENGINE_VERSION = 37;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -124,6 +124,8 @@ export const SAFE_HEALTH = 50;
 export const DIARY_WEATHER_HARM = 10;
 /** Points a berry must be ahead of the other for a villager to have come to prefer it. */
 export const DIARY_PREFERENCE_LEAD = 2;
+/** Someone's company is written down as good once a day of it has done this much for a villager. */
+export const DIARY_GOOD_COMPANY = 15;
 /** Being told what a berry is worth is written down once it is this many points from nothing. */
 export const DIARY_TOLD_POINTS = 0.5;
 /** How far one trip of its own moves the chance of food a villager expects of a bush like that one, toward how the trip ended (bushes.ts). */
@@ -278,6 +280,32 @@ export const LIGHT_FIRE_TICKS = 3;
 export const FIRE_SEAT_RADIUS = 2.5;
 /** Rules baseline: brings firewood while the pile is lower than this. */
 export const RULE_FIREWOOD = 8;
+
+// ── Company (0–100) ─────────────────────────────────────────────────────────
+/** How far a day alone, awake, lets it fall. */
+export const ALONE_PER_DAY = 15;
+/** What a day of someone's company does: from two people of opposite natures to two alike, and how much their mood of the day adds or takes. */
+export const COMPANY_WORST_PER_DAY = -20;
+export const COMPANY_BEST_PER_DAY = 40;
+export const COMPANY_MOOD_PER_DAY = 15;
+/** Someone awake within this distance (cells) is company, for whoever turns to them. */
+export const COMPANY_RADIUS = 2;
+/** How often a villager looks whom it is with. */
+export const COMPANY_INTERVAL_TICKS = 5;
+/** So many people it keeps in mind, with what their company does for it. */
+export const COMPANIONS_KNOWN = 16;
+/** A villager can say whose company does it good once they have been together this many days; of the dead, so many are kept. */
+export const TELLING_DAYS = 1;
+export const CLOSEST_KEPT = 3;
+/** It goes to see people within this distance (cells), and stays this long once there. */
+export const VISIT_MAX_DISTANCE = 10;
+export const VISIT_TICKS = TICKS_PER_DAY / 2;
+/** Above this it needs no visit. */
+export const COMPANY_ENOUGH = 95;
+/** How close a visitor comes (cells). */
+export const VISIT_REACH = 1.5;
+/** What being quite alone (0) costs in points of wellbeing, times sociability; half as lonely costs a quarter. */
+export const LONELINESS_COST = 0.15;
 
 // ── Sickness (0–100) ────────────────────────────────────────────────────────
 export const ILLNESS_PER_PORTION = 20;

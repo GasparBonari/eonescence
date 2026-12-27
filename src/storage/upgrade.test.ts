@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ADULT_YEARS,
+  createNature,
   ELDER_YEARS,
   ENGINE_VERSION,
   OLD_YEARS,
@@ -141,6 +142,26 @@ describe('ages in a village from before there were any', () => {
     const ages = world.villagers.filter((v) => v.alive).map((v) => yearsOld(v, world.tick)!);
     expect(Math.min(...ages)).toBeGreaterThanOrEqual(OLD_YEARS);
     expect(Math.max(...ages)).toBeLessThan(ELDER_YEARS[1]);
+  });
+});
+
+describe('company in a village from before anybody needed it', () => {
+  it('begins as the village opens: nobody is lonely yet, and nobody knows whom they like', async () => {
+    const world = await kept('36-ages');
+    bringUpToDate(world);
+    for (const v of world.villagers) {
+      expect(v).toMatchObject({ company: 100, companion: null, nature: createNature(world.seed, v.id) });
+      expect(v.mind.beliefs.company.people).toEqual([]);
+    }
+    for (const a of world.ancestors) {
+      const life = lifeOfAncestor(world, a);
+      expect([life.closest, life.timeSpent.visit]).toEqual([[], 0]);
+    }
+    live(world, 20);
+    const living = world.villagers.filter((v) => v.alive);
+    expect(living.filter((v) => v.company < 100).length).toBeGreaterThan(living.length / 2);
+    expect(living.some((v) => v.timeSpent.visit > 0)).toBe(true);
+    expect(living.some((v) => v.mind.beliefs.company.people.length > 1)).toBe(true);
   });
 });
 

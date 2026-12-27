@@ -114,7 +114,8 @@ export function WorkSection({ detail, nameOf }: { detail: LifeDetail; nameOf: (i
         )}
         <li>
           Time so far: {share(worked)} working (wood, grain, the sick and scouting), {share(timeSpent.eat)} seeking
-          food, {share(timeSpent.rest + timeSpent.shelter)} resting or sheltering.
+          food, {share(timeSpent.visit)} going to see people, {share(timeSpent.rest + timeSpent.shelter)} resting or
+          sheltering.
         </li>
       </ul>
     </section>

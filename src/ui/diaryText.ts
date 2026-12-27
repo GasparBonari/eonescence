@@ -36,6 +36,7 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   foundOut: 'learned',
   foundHerb: 'learned',
   prefers: 'learned',
+  goodCompany: 'learned',
   delivered: 'did',
   builtGranary: 'did',
   builtCottage: 'did',
@@ -123,6 +124,8 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
       const start = has(earlier, 'prefers').length > 0 ? 'Changed its mind: now expects' : 'Came to expect';
       return `${start} more from ${foodName(e.food)} (${signed(e.expects[e.food])} points) than from ${other} ones (${signed(e.expects[other])})`;
     }
+    case 'goodCompany':
+      return `Came to find that ${nameOf(e.neighbourId)}’s company does it good: about ${Math.round(e.perDay)} points a day`;
     case 'weathered': {
       const name = e.sky === 'storm' ? 'storm' : 'cold spell';
       const which = has(earlier, 'weathered').some((x) => x.sky === e.sky)

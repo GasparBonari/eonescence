@@ -92,6 +92,13 @@ export const FollowIcon = () => (
 /** Icons beside a line of text. */
 const SMALL = { width: 18, height: 18 };
 
+export const CompanyIcon = () => (
+  <Icon {...SMALL}>
+    <circle cx="8" cy="8" r="3" />
+    <circle cx="16" cy="8" r="3" />
+    <path d="M2.5 19c0-3.3 2.3-5.5 5.5-5.5 1.6 0 3 .6 4 1.6 1-1 2.4-1.6 4-1.6 3.2 0 5.5 2.2 5.5 5.5" />
+  </Icon>
+);
 export const HungerIcon = () => (
   <Icon {...SMALL}>
     <path d="M7 3v6a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 3c-1.7 1.5-2.5 4-2.5 7 0 1.6 1 2.5 2.5 2.5zM17 12v9" />

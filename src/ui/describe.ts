@@ -17,6 +17,7 @@ import {
   PATCH_CAPACITY,
   RANDOM_TRY_CHANCE,
   REGIONS,
+  TELLING_DAYS,
   TICKS_PER_DAY,
   type BerryColour,
   type BushChoice,
@@ -25,6 +26,8 @@ import {
   type DeathCause,
   type FoodKind,
   type Beliefs,
+  type Closest,
+  type Fact,
   type HerbKind,
   type Job,
   type PatchKind,
@@ -108,6 +111,10 @@ export function taskText(
       return task.resting ? 'Resting' : 'Walking home to rest';
     case 'wander':
       return `Strolling ${placePhrase(terrain, task.destination)}`;
+    case 'visit':
+      return task.untilTick === null
+        ? `Going to see ${nameOf(task.hostId)}`
+        : `Keeping ${nameOf(task.hostId)} company ${placePhrase(terrain, task.destination)}`;
     case 'scout':
       return `Scouting for food ${placePhrase(terrain, task.destination)}`;
     case 'chop':
@@ -336,6 +343,8 @@ export function eventText(
       return e.fed ? 'Put more wood on the campfire' : 'Lit the campfire';
     case 'tentDamaged':
       return 'The storm tore its tent';
+    case 'visited':
+      return `Went to see ${nameOf(e.neighbourId)} ${where}`;
   }
 }
 
@@ -358,6 +367,47 @@ export function herbChoiceText({ herbRelief: relief }: Pick<Beliefs, 'herbRelief
   if (best) return `Gives ${best}: ${relief[best].told ? 'it was told that helps' : 'it has seen that help'}.`;
   if (tried.length === 0) return 'Doesn’t know yet which herb helps: it will try different ones.';
   return `Doesn’t know yet which herb helps, only that ${listText(tried)} ${tried.length === 1 ? 'does' : 'do'} nothing: it will try the others.`;
+}
+
+// ── Company ─────────────────────────────────────────────────────────────────
+
+/** Whom it is with now, and what a day of that company has done for it. Null while it is alone or asleep. */
+export function companionText(
+  { companion, mind }: Pick<VillagerDetail, 'companion' | 'mind'>,
+  nameOf: (id: number) => string,
+): string | null {
+  if (companion === null) return null;
+  const felt = mind.beliefs.company.people.find((p) => p.id === companion);
+  const who = `With ${nameOf(companion)}`;
+  if (!felt || felt.count < TELLING_DAYS) return `${who}, whom it doesn’t know well yet.`;
+  const points = Math.round(felt.mean);
+  if (points > 0) return `${who}, whose company does it good: about ${points} points a day.`;
+  return `${who}, whose company does it no good${points < 0 ? `: it costs about ${-points} points a day` : ''}.`;
+}
+
+/** Whose company did it most good, most first. */
+export function closestText(
+  name: string,
+  closest: readonly Closest[],
+  inLife: boolean,
+  nameOf: (id: number) => string,
+): string {
+  const [first, ...rest] = closest;
+  if (!first) return `${name} ${inLife ? 'can’t say yet' : 'never found out'} whose company does it good.`;
+  const most = `${nameOf(first.id)}’s company ${inLife ? 'does' : 'did'} ${name} most good, about ${Math.round(first.perDay)} points a day`;
+  if (rest.length === 0) return `${most}.`;
+  return `${most}; then ${listText(rest.map((c) => `${nameOf(c.id)}’s (${Math.round(c.perDay)})`))}.`;
+}
+
+/** What it has found that being alone does to it, and being with people. */
+export function dayCompanyText({ alone, anyone }: Beliefs['company']): string {
+  const does = (f: Fact) =>
+    `${f.mean < 0 ? 'costs' : 'gives'} it about ${plural(Math.abs(Math.round(f.mean)), 'point', 'points')}`;
+  const found = [
+    alone.count > 0 && `A day alone ${does(alone)}.`,
+    anyone.count > 0 && `A day with someone ${does(anyone)} on average.`,
+  ].filter((x) => x !== false);
+  return found.join(' ') || 'It hasn’t felt yet what being alone or with someone does to it.';
 }
 
 // ── Learning ────────────────────────────────────────────────────────────────

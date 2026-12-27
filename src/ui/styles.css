@@ -1008,6 +1008,16 @@ button.link.small {
 .world-facts h3 {
   margin: 0;
 }
+.company-learned {
+  display: grid;
+  gap: 10px;
+}
+.company-learned > * {
+  margin: 0;
+}
+.company-learned details[open] .prefs {
+  margin: 10px 0 0;
+}
 .home-line {
   display: flex;
   align-items: center;

@@ -38,6 +38,8 @@ import {
   STARVING_HUNGER,
   TICKS_PER_DAY,
   TICKS_PER_SECOND,
+  VISIT_REACH,
+  VISIT_TICKS,
   WALK_SPEED_PER_SECOND,
 } from './constants';
 import {
@@ -94,6 +96,7 @@ import { villagerById } from './people';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
 import { isSpent } from './ages';
+import { chooseHost, hostOf } from './company';
 import { abilityFor, canDo, noteWork, practise } from './skills';
 import {
   Region,
@@ -454,6 +457,8 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
       return kind === 'scout';
     case 'mend':
       return kind === 'mend';
+    case 'visit':
+      return kind === 'visit';
     case 'pickHerbs':
     case 'treat':
       return kind === 'heal';
@@ -514,6 +519,10 @@ export function decide(world: World, v: Villager): void {
     followPatient(world, v);
     return;
   }
+  if (v.task.kind === 'visit' && kind === 'visit') {
+    followHost(world, v);
+    return;
+  }
   if (taskBelongsTo(v, kind)) return;
   if (kind === 'wander' && v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
 
@@ -527,6 +536,9 @@ export function decide(world: World, v: Villager): void {
       return;
     case 'wander':
       startWander(world, v);
+      return;
+    case 'visit':
+      startVisit(world, v);
       return;
     case 'scout':
       startScout(world, v);
@@ -883,6 +895,45 @@ export function startScout(world: World, v: Villager): void {
     return;
   }
   v.task = { kind: 'scout', destination: path[path.length - 1] ?? currentCell(v) };
+  setRoute(v, path);
+}
+
+/** Goes to see someone (company.ts, chooseHost). */
+function startVisit(world: World, v: Villager): void {
+  const host = chooseHost(world, v);
+  if (!host) {
+    v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
+    setRoute(v, []);
+    return;
+  }
+  v.task = { kind: 'visit', hostId: host.id, destination: currentCell(v), untilTick: null };
+  setRoute(v, []);
+  followHost(world, v);
+}
+
+/** Walks to whoever it is visiting and stays beside them, wherever they go, until the visit is over or they turn in. */
+function followHost(world: World, v: Villager): void {
+  if (v.task.kind !== 'visit') return;
+  const host = hostOf(world, v);
+  if (!host || (v.task.untilTick !== null && world.tick >= v.task.untilTick)) {
+    takeBreak(world, v);
+    return;
+  }
+  const there = currentCell(host);
+  if (cellDistance(there, currentCell(v)) <= VISIT_REACH) {
+    setRoute(v, []);
+    if (v.task.untilTick !== null) return;
+    v.task.untilTick = world.tick + VISIT_TICKS;
+    record(v, { tick: world.tick, kind: 'visited', neighbourId: host.id, region: regionAt(world, there) });
+    return;
+  }
+  if (there === v.task.destination && isWalking(v)) return;
+  const path = findPath(world.terrain.cells, currentCell(v), there);
+  if (!path) {
+    takeBreak(world, v);
+    return;
+  }
+  v.task.destination = there;
   setRoute(v, path);
 }
 
@@ -1263,6 +1314,9 @@ function arrive(world: World, v: Villager): void {
     case 'treat':
       followPatient(world, v);
       break;
+    case 'visit':
+      followHost(world, v);
+      break;
     case 'chop':
       v.task.untilTick = world.tick + workTicks(world, v, 'building', CUT_WOOD_TICKS);
       break;
@@ -1393,6 +1447,11 @@ export function finishTimedTasks(world: World, v: Villager): void {
   // The fire it sat by went out.
   if (v.task.kind === 'shelter' && v.task.fire && !world.campfire.burning) {
     takeBreak(world, v);
+    return;
+  }
+  // Beside whoever it is visiting, it goes along when they walk on.
+  if (v.task.kind === 'visit') {
+    if (!isWalking(v)) followHost(world, v);
     return;
   }
   if (v.task.kind === 'mend') {

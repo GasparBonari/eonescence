@@ -46,14 +46,25 @@ export function OpeningPrompt() {
   );
 }
 
+/** How long a message stays, in milliseconds of a page that keeps drawing. */
+const TOAST_MS = 2600;
+/** A frame that took longer than this counts as this much. */
+const LONGEST_FRAME_MS = 100;
+
 export function Toast() {
   const toast = useAppStore((s) => s.toast);
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => {
-      if (useAppStore.getState().toast?.id === toast.id) useAppStore.setState({ toast: null });
-    }, 2600);
-    return () => window.clearTimeout(timer);
+    // Counted in frames: while a slow device is still loading the scene nobody can read a message, or see it at all.
+    let left = TOAST_MS;
+    let last = performance.now();
+    let frame = requestAnimationFrame(function count(now) {
+      left -= Math.min(Math.max(0, now - last), LONGEST_FRAME_MS);
+      last = now;
+      if (left > 0) frame = requestAnimationFrame(count);
+      else if (useAppStore.getState().toast?.id === toast.id) useAppStore.setState({ toast: null });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [toast]);
   if (!toast) return null;
   return (

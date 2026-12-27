@@ -167,6 +167,8 @@ export type Task =
   | { kind: 'pickHerbs'; herbs: HerbKind[]; destination: number; untilTick: number | null }
   /** Taking herbs to a sick villager. */
   | { kind: 'treat'; patientId: number; destination: number }
+  /** Going to see someone, and staying beside them until `untilTick` (set on arrival). */
+  | { kind: 'visit'; hostId: number; destination: number; untilTick: number | null }
   /** Walking to a body that lies unburied. */
   | { kind: 'fetchBody'; bodyId: number; destination: number }
   /** Carrying a body to grave `plot` (index into Terrain.graveyard.graves), then digging until `untilTick` (null while walking). */
@@ -227,6 +229,8 @@ export type VillagerEvent =
   /** Warmth fell low enough to cost health, in a cold spell or a storm, and where it was. */
   | { tick: number; kind: 'cold'; storm: boolean; where: 'outside' | 'tent' | 'cottage' }
   | { tick: number; kind: 'mended' }
+  /** It went to see someone, and was with them. */
+  | { tick: number; kind: 'visited'; neighbourId: number; region: RegionId }
   /** Lit the campfire, or (`fed`) put more wood on while it still burned. */
   | { tick: number; kind: 'litFire'; fed: boolean }
   | { tick: number; kind: 'caughtCold' }
@@ -298,6 +302,8 @@ export type DiaryEntry =
   /** Someone who shared its tent or cottage died. */
   | { tick: number; kind: 'lostHousemate'; neighbourId: number; cause: DeathCause; home: 'tent' | 'cottage' }
   /** Turned ADULT_YEARS, or OLD_YEARS. */
+  /** The first person whose company it found does it good, by this many points a day. */
+  | { tick: number; kind: 'goodCompany'; neighbourId: number; perDay: number }
   | { tick: number; kind: 'grewUp' }
   | { tick: number; kind: 'grewOld' };
 
@@ -410,6 +416,12 @@ export interface Villager extends Person {
    * it. What a villager knows of it is what its own work brought (Beliefs.brings).
    */
   readonly talents: Readonly<Record<Job, number>>;
+  /**
+   * What it is like to be with, on a circle from 0 to 1, and today's mood, −1 to 1 (company.ts). Hidden like talents:
+   * what others know of it is what its company did for them.
+   */
+  readonly nature: number;
+  mood: number;
   /** Index into World.homes: a tent at first, a cottage once it moves into one. */
   home: number;
   x: number;
@@ -419,6 +431,10 @@ export interface Villager extends Person {
   health: number;
   /** 100 is warm. Falls outside in cold spells and storms, and in a tent in a storm; below COLD_HARM_WARMTH it costs health. */
   warmth: number;
+  /** 100 is content. Falls while it is alone and awake; with someone it changes by whose company it is (company.ts). */
+  company: number;
+  /** Whom it is with, by id, or null. */
+  companion: number | null;
   /** Null while well. */
   sick: Illness | null;
   alive: boolean;
@@ -452,6 +468,8 @@ export interface Villager extends Person {
   recentWork: Record<Job, number>[];
   /** This villager's own random stream. */
   rng: RngState;
+  /** Another, for now and then turning to somebody at random. */
+  companyRng: RngState;
 }
 
 /** What a villager did lately: over the last `days` days it worked `worked` of them, `share` of that on the job it did most. */
@@ -463,6 +481,13 @@ export interface MainWork {
   share: number;
 }
 
+/** Someone whose company does a villager good: by how many points a day of it, over how many days together. */
+export interface Closest {
+  id: number;
+  perDay: number;
+  days: number;
+}
+
 /** What is kept of someone's life once it is buried (people.ts): what the panel shows of the dead. */
 export interface Life {
   timeSpent: Villager['timeSpent'];
@@ -471,6 +496,8 @@ export interface Life {
   /** News of food it passed on, and how much of that helped; and times it told someone something about the world. */
   news: { told: number; helped: number };
   factsTold: number;
+  /** Whose company did it most good: the first CLOSEST_KEPT, most first. */
+  closest: Closest[];
   mind: { beliefs: Pick<Beliefs, 'brings' | 'others' | 'firewood' | 'herbRelief'>; left: Mind['left'] };
   /** What it had learned about food, with what its network expected of each option when this was written. */
   learning: Pick<Learning, 'tries' | 'seen' | 'seenFailed' | 'heard' | 'lastSeen' | 'eaten'> & {
@@ -636,6 +663,7 @@ export const ACTIVITIES = [
   'rest',
   'shelter',
   'wander',
+  'visit',
   'buildCottage',
   'buildGranary',
   'harvest',
@@ -713,6 +741,7 @@ export const FACTS_OF_LIFE = [
   'collapse',
   'graves',
   'talents',
+  'company',
 ] as const;
 export type FactOfLife = (typeof FACTS_OF_LIFE)[number];
 
@@ -835,6 +864,15 @@ export interface Beliefs {
   skyTicks: Record<'clouds' | 'cold' | 'storm', Fact>;
   /** Ticks it had to rest after running out of energy. Own. */
   collapseTicks: Fact;
+  /** What company does for it, in points a day of it. Own. */
+  company: {
+    /** Being alone; how it changes when it isn't visiting anyone; and with whoever it was. */
+    alone: Fact;
+    usual: Fact;
+    anyone: Fact;
+    /** With each of the COMPANIONS_KNOWN people it keeps in mind. */
+    people: (Fact & { id: number })[];
+  };
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
   sky: {
     since: number;
@@ -1143,6 +1181,10 @@ export interface World {
   readonly burial: boolean;
   /** Bodies left unburied make people ill. Always true in the app; false only for headless comparisons. */
   readonly bodiesSpread: boolean;
+  /** Villagers need company (company.ts). Always true in the app; false only for headless comparisons. */
+  readonly company: boolean;
+  /** Each goes by what it learned of somebody else than whom it is dealing with. Always false in the app; true only for headless comparisons. */
+  readonly shuffledTies: boolean;
   /** Facts of life villagers are told instead of finding them out. Always none in the app; others only in headless comparisons. */
   readonly told: readonly FactOfLife[];
   /**

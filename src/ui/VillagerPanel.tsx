@@ -5,6 +5,7 @@ import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
 import {
   ageText,
+  companionText,
   dayOf,
   epitaph,
   eventText,
@@ -18,6 +19,7 @@ import { Diary } from './Diary';
 import {
   BerriesIcon,
   CloseIcon,
+  CompanyIcon,
   DiaryIcon,
   EnergyIcon,
   FireIcon,
@@ -34,6 +36,7 @@ import {
   WorkIcon,
 } from './icons';
 import { traitEffects } from './CreateVillager';
+import { CompanySection } from './Company';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
 import { VillagerPicker } from './VillagerPicker';
 import { WorkSection } from './WorkSection';
@@ -181,6 +184,7 @@ export function VillagerPanel() {
   const legacy = detail && legacyText(info.name, detail.telling);
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
+  const companion = inLife?.alive ? companionText(inLife, nameOf) : null;
   /** Also moves the focus to the tab: by arrow key it must follow, and a button inside the old tab is gone. */
   const goTo = (to: Tab) => {
     setTab(to);
@@ -247,6 +251,7 @@ export function VillagerPanel() {
                 <Need label="Energy" icon={<EnergyIcon />} value={inLife.energy} />
                 <Need label="Health" icon={<HealthIcon />} value={inLife.health} />
                 <Need label="Warmth" icon={<FireIcon />} value={inLife.warmth} />
+                <Need label="Company" icon={<CompanyIcon />} value={inLife.company} />
                 {inLife.sick && (
                   <>
                     <Need label="Sickness" icon={<IllIcon />} value={inLife.sick.level} invert />
@@ -262,6 +267,11 @@ export function VillagerPanel() {
                         : 'Rest and the herb that heals help.'}
                     </Alert>
                   </>
+                )}
+                {companion && (
+                  <p className="fine-print" data-testid="companion">
+                    {companion}
+                  </p>
                 )}
               </section>
             )}
@@ -346,6 +356,7 @@ export function VillagerPanel() {
         {detail && tab === 'learned' && (
           <>
             <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
+            <CompanySection name={info.name} detail={detail} nameOf={nameOf} />
             {inLife?.alive && (
               <WorldFacts name={info.name} elder={info.elder} detail={inLife} tick={tick} nameOf={nameOf} />
             )}

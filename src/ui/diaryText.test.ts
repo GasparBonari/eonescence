@@ -57,6 +57,7 @@ describe('the diary in words', () => {
         { ...found, tick: 3, topic: 'herbs', value: 16, of: 2, herb: 'mallow' },
         { tick: 4, kind: 'closeCall', cause: 'starvation', lowest: 8.4, over: day(3) },
         { tick: 5, kind: 'closeCall', cause: 'cold', lowest: 0.2, over: null },
+        { tick: 6, kind: 'goodCompany', neighbourId: 1, perDay: 18.4 },
       ]),
     ).toEqual([
       'Starved for the first time: it costs about 25 health a day',
@@ -64,6 +65,7 @@ describe('the diary in words', () => {
       'Saw Halle give mallow: it took away 16 points of illness',
       'Came close to dying of starvation: health down to 8, out of danger by day 3',
       'In danger of dying of cold: health below 25',
+      'Came to find that Nico’s company does it good: about 18 points a day',
     ]);
   });
 

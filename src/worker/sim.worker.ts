@@ -176,6 +176,8 @@ function villagerDetail(w: World, v: Villager): VillagerDetail {
     task: v.task,
     route: v.path.slice(v.pathIndex),
     warmth: v.warmth,
+    company: v.company,
+    companion: v.companion,
     sick: v.sick,
     home: home ? { kind: home.kind, condition: home.condition } : null,
     place: placeOf(w, v),
@@ -215,6 +217,7 @@ function packPositions(w: World): Float32Array {
       ACTIVITY_CODES[activityOf(w, v)] +
       (v.carrying ? CARRY_CODE_STEP * (CARRY_CODES[v.carrying] + (v.herbs[0] ? HERBS.indexOf(v.herbs[0]) : 0)) : 0) +
       (v.alive && v.sick ? SICK_CODE : 0);
+    positions[o + 3] = v.alive ? (v.companion ?? -1) : -1;
   }
   const graves = gravesNow(w);
   for (const d of everyDeath(w)) {
@@ -225,6 +228,7 @@ function packPositions(w: World): Float32Array {
       positions[o + 1] = grave.z;
     }
     positions[o + 2] = ACTIVITY_CODES.dead + CARRY_CODE_STEP * BODY_CODES[bodyState(w, d, graves)];
+    positions[o + 3] = -1;
   }
   return positions;
 }

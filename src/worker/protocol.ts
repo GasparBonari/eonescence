@@ -119,6 +119,9 @@ export interface VillagerDetail extends LifeDetail {
   /** Remaining route, as cells. */
   route: number[];
   warmth: number;
+  company: number;
+  /** Whom it is with, by id. */
+  companion: number | null;
   /** Null while well. */
   sick: Illness | null;
   /** Its home, and whether the weather reaches it where it is now. */
@@ -163,8 +166,11 @@ export interface BranchFrame {
   stats: WorldStats;
 }
 
-/** Floats per villager in `positions`: x, z, activity code (plus what it carries, or what has become of its body, and whether it is ill). Indexed by villager id. */
-export const SNAPSHOT_STRIDE = 3;
+/**
+ * Floats per villager in `positions`: x, z, activity code (plus what it carries, or what has become of its body, and
+ * whether it is ill), and whom it is with (an id, or -1). Indexed by villager id.
+ */
+export const SNAPSHOT_STRIDE = 4;
 
 /** Worker → main thread. */
 export type WorkerMessage =

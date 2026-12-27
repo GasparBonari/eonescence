@@ -7,6 +7,7 @@
  * A villager's id is its number for good: nobody else ever gets it. It isn't its
  * place in World.villagers, so look people up here.
  */
+import { closest } from './company';
 import { KEPT_EVENTS } from './constants';
 import { networkValues } from './learning';
 import { pack, unpack } from './pack';
@@ -44,6 +45,7 @@ export function lifeOf(world: World, v: Villager): Life {
     mainWork: mainWork(v),
     news: { told: v.mind.newsTold, helped: v.mind.helped },
     factsTold: v.mind.factsTold,
+    closest: closest(v),
     mind: { beliefs: { brings, others, firewood, herbRelief }, left: v.mind.left },
     learning: {
       now: { values: networkValues(v.learning, sense(world, v)) },
@@ -60,7 +62,9 @@ export function lifeOf(world: World, v: Villager): Life {
 }
 
 export function lifeOfAncestor(world: World, a: Ancestor): Life {
-  return unpack(a.life, world.shapes) as Life;
+  const life = unpack(a.life, world.shapes) as Life;
+  // Nobody needed company yet when those buried before engine version 37 lived.
+  return { ...life, closest: life.closest ?? [], timeSpent: { ...life.timeSpent, visit: life.timeSpent.visit ?? 0 } };
 }
 
 /** Whoever has been buried leaves the villagers, and its record takes its place. */

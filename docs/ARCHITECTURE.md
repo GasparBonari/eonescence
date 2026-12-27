@@ -9,10 +9,10 @@ src/
   state/      Main-thread bridge to the worker, and the Zustand store for UI state.
   scene/      React Three Fiber scene: terrain, villagers, lights, camera.
   ui/         HTML overlay: panels, controls, keyboard shortcuts, loading and error screens.
-  generated/  Written by scripts (do not edit): the How it learns numbers from `compare`, `elders` and `burials`.
+  generated/  Written by scripts (do not edit): the How it learns numbers from `compare`, `elders`, `burials` and `company`.
   storage/    IndexedDB: saved villages and how old ones come up to date, Your villagers and personal bests.
               kept/ has a real save from each engine version, for the tests.
-scripts/      Node tools: `compare`, `elders`, `burials` and `balance` (headless, through Vite's module runner) and
+scripts/      Node tools: `compare`, `elders`, `burials`, `company` and `balance` (headless, through Vite's module runner) and
               `bench` (times the engine alone, then drives the production build in
               Chrome with Playwright; `crowds.ts` makes villages bigger than the
               app allows, which it opens as saved villages).
@@ -36,6 +36,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | `weather.ts`     | Cold spells and storms (`advanceWeather`, `advanceSky`, the Storm command), warmth by place; outside on a clear winter day it settles at `SEASON_RULES.winter.clearWarmth`                                                                                                                                                                     |
 | `seasons.ts`     | The calendar: `yearDayAt`, `seasonAt`, `seasonOf` from the tick and the world's `firstYearDay`; what a season does is `SEASON_RULES` in `constants.ts`, read by `food.ts` and `weather.ts`                                                                                                                                                     |
 | `ages.ts`        | Ages: `yearsOld`, `stageOf`, `vigour`, `strengthOf`, and `createAge` (stream `ages/<id>`), which draws when someone was born and how long it lives (see Ages below)                                                                                                                                                                            |
+| `company.ts`     | Company, a need: whose company does what (`worthOf`), whom someone turns to, what it learns from it (`keepCompany`) and whom it goes to see (`bestVisit`) (see Company below)                                                                                                                                                                  |
 | `elders`         | Not a module: `createVillagers` (`world.ts`, stream `elders`) chooses the `ELDER_COUNT` oldest settlers, whose mind starts with a year of `seasonGrowth` facts; `tellOfSeason` (`villager.ts`) warns neighbours; `comingLack` (`activity.ts`) makes grain worth more to who knows a leaner season is coming                                    |
 | `fire.ts`        | The campfire: who may light it (`canLightFire`), how long it burns (`lightCampfire`), what it uses up, who it warms (`byTheFire`, read by `weather.ts`). It never lights itself. `fireSpares` (`activity.ts`) values lighting it, `firewoodWorth` and `firewoodComing` a trip for wood; `terrain.campfire` has its cell and the seats round it |
 | `homes.ts`       | Tents and cottage plots: who lives where, tearing and mending, building, moving in, taking down empty tents                                                                                                                                                                                                                                    |
@@ -56,7 +57,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | `challenge.ts`   | The challenges, The Long Dry and The Long Winter: drought schedule, charges, rain bursts and thaws, win and loss checks                                                                                                                                                                                                                        |
 | `strategies.ts`  | Headless only: scripted challenge strategies (none, random, sensible plan) and `playChallenge`                                                                                                                                                                                                                                                 |
 | `branches.ts`    | Experiment branches: `clonePlain`, `forkBranch` (a sandbox copy with its own weather), `forkScenario` (A and B for a scenario), daily samples                                                                                                                                                                                                  |
-| `step.ts`        | One fixed tick: challenge weather → drought and rain → sky (learns from sky changes) → campfire → what grew today (`learnFromDay`) → regrowth → needs and warmth (learns rates and weather harm) → decisions → movement → claims (learns meals) → timers → chronicle → challenge end check                                                     |
+| `step.ts`        | One fixed tick: challenge weather → drought and rain → sky (learns from sky changes) → campfire → what grew today (`learnFromDay`) → regrowth → needs and warmth (learns rates and weather harm) → bodies → company → talk → decisions → movement → claims (learns meals) → timers → chronicle → challenge end check                           |
 | `stats.ts`       | HUD numbers, read straight from the world                                                                                                                                                                                                                                                                                                      |
 
 ## Data flow
@@ -71,9 +72,9 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 ```
 
 - **Commands** (`src/worker/protocol.ts`) are a discriminated union. Add a variant there first, and the compiler shows everything that must handle it. From milestone 1, commands that change the world carry the tick at which they execute, so runs can be replayed.
-- **Snapshots** pack `x, z, activity` of everyone there has ever been into a `Float32Array` indexed by id and transfer it without copying. The buried are where their graves are. The renderer interpolates between the last two snapshots.
+- **Snapshots** pack `x, z, activity, companion` of everyone there has ever been into a `Float32Array` indexed by id and transfer it without copying. The buried are where their graves are. The renderer interpolates between the last two snapshots.
 - **React state** holds only slow-changing UI data (static world, patches, stats, selected villager's detail, pause, speed, tool). Per-frame positions, portions and drought level never go through React.
-- **The selected villager** gets a full detail record in every snapshot (`VillagerDetail`: needs, warmth, home and place, task, remaining route, memory, events, diary, learned values, last decision and recent updates, and its mind: current activity, last choice with its plan, learned facts, instinct counts). Of someone buried it is an `AncestorDetail`, only the life that is kept (see The dead below), so the panel has no Why tab for them. Everyone else is just `x, z, activity`; the activity code also carries what a villager holds (`activity + CARRY_CODE_STEP × carry code`: wood 1, grain 2), so the scene can show logs and sacks.
+- **The selected villager** gets a full detail record in every snapshot (`VillagerDetail`: needs, warmth, company and whom it is with, home and place, task, remaining route, memory, events, diary, learned values, last decision and recent updates, and its mind: current activity, last choice with its plan, learned facts, instinct counts). Of someone buried it is an `AncestorDetail`, only the life that is kept (see The dead below), so the panel has no Why tab for them. Everyone else is just `x, z, activity` and whom they are with (an id, or −1), so that two people who stand together can face each other; the activity code also carries what a villager holds (`activity + CARRY_CODE_STEP × carry code`: wood 1, grain 2), so the scene can show logs and sacks.
 - **The chronicle** is sent only when asked for: the dialog sends `chronicle` when it opens and once a day while it stays open, and `src/ui/chronicleText.ts` puts it into words.
 - **`frames.works`** holds the granary's wood, whether it is built, the ripe grain per field, each tent's condition and whether it stands, each plot's wood and whether it is built, the graves filled, the sky and the day of the year, from each snapshot's stats. Villagers inside a home have activity `inside` and are hidden. The granary's grain is its food site's portions (`frames.portions[granary.patchId]`).
 - **Saves**: any number of villages, in one IndexedDB store (`src/storage/saves.ts`). Each has two records: `world:<id>` (the whole world) and `village:<id>` (name, seed, mode, day, people, when it was last played: what the list shows, see `villages.ts`). Only the worker touches them. It saves every 10 s, on pause, when a challenge ends and before another world opens. A village only just begun isn't kept until its first day is over, the player does something in it, pauses, or opens the list. Of the challenges only the latest game is kept. The one save from before there were several (`autosave`) becomes a village when the list is first read.
@@ -142,7 +143,7 @@ If a world only comes to hold something new and no rule changes, the version sta
 
 ## Randomness
 
-`src/sim/rng.ts` provides sfc32 streams with plain-object state. Derive independent streams by name with `deriveRng(seed, 'stream-name')`. World generation uses `world-gen`, each villager has `agent/<id>` for movement and sickness, and `choices/<id>` for foraging choices (so the learning and random policies draw from the same stream structure). Adding draws to one stream never shifts another, so tuning one system doesn't reshuffle the rest of the world.
+`src/sim/rng.ts` provides sfc32 streams with plain-object state. Derive independent streams by name with `deriveRng(seed, 'stream-name')`. World generation uses `world-gen`, each villager has `agent/<id>` for movement and sickness, `choices/<id>` for foraging choices (so the learning and random policies draw from the same stream structure), and `company/<id>` for turning to someone at random. Adding draws to one stream never shifts another, so tuning one system doesn't reshuffle the rest of the world.
 
 ## Learning
 
@@ -180,6 +181,16 @@ Every villager has `traits` (curiosity, stamina, sociability, restfulness, stren
 **No choice reads an age.** Someone who weakens learns it from `Beliefs.brings`, which follows what its latest trips brought. `lifespan` is hidden like a talent: the worker doesn't send it, and no text hints at it. `noteAge` writes growing up and growing old into the diary, once a day.
 
 `Harm` is what can hurt someone (`lastHarm`, `closeCall`); `DeathCause` adds old age. A hard season in the chronicle counts early deaths only.
+
+## Company
+
+`Villager.company` is a need like warmth, 0–100. Every `COMPANY_INTERVAL_TICKS`, `keepCompany` (`company.ts`) looks who is awake within `COMPANY_RADIUS`, has the villager turn to one of them or to nobody (`turnTo`, kept in `Villager.companion`), and changes `company` by `worthOf(v, other)` plus the other's mood, or by `−ALONE_PER_DAY`. `worthOf` depends on two hidden numbers, `Villager.nature`: places on a circle from 0 to 1 (stream `nature/<id>`), the closer the better, the same both ways. `mood` is drawn afresh each day by `wakeUp`, from a stream for that person and day, so no state is kept for it.
+
+**What it learns** is `Beliefs.company`, running means in points a day like every other fact: `alone`, `anyone`, `usual` (how it changes when it isn't visiting) and one per person in `people`, at most `COMPANIONS_KNOWN`. When that is full, whoever is most like `anyone` is forgotten, as that changes its choices least. At either end of the scale nothing is felt and nothing learned. `expectedCompany` is the only way in for choices: what it has learned of that person, or else `anyone`. It isn't a topic of `talk.ts`, since whose company suits one says nothing about another.
+
+**The plan** (`planFor`) counts `lonelinessCost`, a square of what is missing, times sociability, now against a day ahead: by `usual`, and for the activity `visit` by what it expects of the host while it is there. `bestVisit` picks the host by what is gained over `usual` for the time it takes, walk included. The task `visit` follows its host (`followHost`, every tick once there) until `VISIT_TICKS` are over or the host turns in.
+
+`nature` and `mood` are hidden like talents: the worker doesn't send them, and only `company.ts` reads them. `lifeOf` keeps the `closest` three for the buried. `world.company`, `world.shuffledTies` and `told: ['company']` exist for `npm run company` only: without the need, going by what was learned of somebody else, and knowing from the start.
 
 ## Work and talents
 

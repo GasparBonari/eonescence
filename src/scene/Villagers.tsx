@@ -373,6 +373,13 @@ export function Villagers() {
         const dz = (curr[id * SNAPSHOT_STRIDE + 1] ?? 0) - (prev[id * SNAPSHOT_STRIDE + 1] ?? 0);
         if (dx * dx + dz * dz > 1e-6) m.targetHeading = Math.atan2(dx, dz);
       }
+      // Standing with someone, it turns to them.
+      const companion = curr[id * SNAPSHOT_STRIDE + 3] ?? -1;
+      if (activity === ACTIVITY_CODES.standing && companion >= 0) {
+        const dx = (curr[companion * SNAPSHOT_STRIDE] ?? x) - x;
+        const dz = (curr[companion * SNAPSHOT_STRIDE + 1] ?? z) - z;
+        if (dx * dx + dz * dz > 0.01) m.targetHeading = Math.atan2(dx, dz);
+      }
       // In its grave it lies with its head to the stone.
       if (body === BODY_CODES.atGrave) m.targetHeading = Math.PI;
 
