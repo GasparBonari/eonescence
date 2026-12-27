@@ -3,12 +3,12 @@
  * the engine wrote down when it happened (src/sim/chronicle.ts), or a count of it.
  */
 import {
+  DEATH_CAUSES,
   SEASON_DAYS,
   SEASONS,
   TICKS_PER_DAY,
   type Chronicle,
   type ChronicleEntry,
-  type DeathCause,
   type Terrain,
   type WorldCommand,
 } from '../sim';
@@ -31,7 +31,7 @@ export interface ChronicleSeason {
   lines: ChronicleLine[];
 }
 
-/** A season is called hard if this many died in it, and this share of those there at its start. */
+/** A season is called hard if this many died in it before their time, and this share of those there at its start. */
 const HARD_DEATHS = 3;
 const HARD_SHARE = 0.1;
 
@@ -117,8 +117,7 @@ function actionLines(done: readonly Entry<'you'>[], player: string, terrain: Ter
 }
 
 function deathLines(deaths: readonly Entry<'died'>[], nameOf: (id: number) => string): ChronicleLine[] {
-  const causes: DeathCause[] = ['starvation', 'sickness', 'cold'];
-  return causes.flatMap((cause) => {
+  return DEATH_CAUSES.flatMap((cause) => {
     const who = deaths.filter((e) => e.cause === cause).map((e) => `${nameOf(e.id)} (day ${dayOf(e.tick)})`);
     return who.length === 0 ? [] : [{ label: 'Died', tone: 'bad', text: `of ${cause}: ${listText(who)}` }];
   });
@@ -188,6 +187,7 @@ export function chronicleSeasons(
     const inIt = bySeason.get(index) ?? [];
     const now = index === seasonThen(tick);
     const deaths = only(inIt, 'died');
+    const early = deaths.filter((e) => e.cause !== 'old age').length;
     const [founded] = only(inIt, 'founded');
     const atStart = people + (founded?.people ?? 0);
     const joined = only(inIt, 'you').filter((e) => e.command.type === 'addVillager').length;
@@ -231,8 +231,8 @@ export function chronicleSeasons(
         ? `Since day ${from} · ${plural(atStart, 'person', 'people')} at its start, ${people} now`
         : `Days ${from}–${to} · ${plural(atStart, 'person', 'people')} at its start, ${people} at its end`,
       hard:
-        deaths.length >= HARD_DEATHS && deaths.length >= atStart * HARD_SHARE
-          ? `A hard season: ${deaths.length} of ${atStart} died`
+        early >= HARD_DEATHS && early >= atStart * HARD_SHARE
+          ? `A hard season: ${early} of ${atStart} died before their time`
           : null,
       lines: [
         ...only(inIt, 'season').flatMap(figures),

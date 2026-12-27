@@ -125,7 +125,7 @@ interface AppState {
   setSpeed: (speed: Speed) => void;
   select: (id: number | null) => void;
   setHovered: (id: number | null) => void;
-  /** Selects and follows a random living villager: nobody is the protagonist. */
+  /** Selects and follows a random living villager: nobody is the protagonist. One of the dead if nobody is left. */
   meetVillager: () => void;
   setFollowing: (following: boolean) => void;
   setTool: (tool: Tool) => void;
@@ -280,11 +280,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
   meetVillager: () => {
     const { world, selectedId } = get();
     if (!world) return;
-    const living = world.villagers.filter((v) => v.id !== selectedId && isAlive(v.id));
-    const pick = living[Math.floor(Math.random() * living.length)];
+    const others = world.villagers.filter((v) => v.id !== selectedId);
+    const living = others.filter((v) => isAlive(v.id));
+    // Once nobody is left, the dead can still be looked up.
+    const from = living.length > 0 ? living : others;
+    const pick = from[Math.floor(Math.random() * from.length)];
     if (!pick) return;
     get().select(pick.id);
-    set({ following: true });
+    set({ following: living.length > 0 });
   },
   setFollowing: (following) => set({ following }),
   follow: (id) => {

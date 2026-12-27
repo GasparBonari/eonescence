@@ -3,6 +3,7 @@ import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
 import { ELDERS_SUMMARY as E } from '../generated/eldersSummary';
 import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
+  ADULT_YEARS,
   BODY_ILLNESS_RADIUS,
   BODY_SAFE_TICKS,
   HERB_CURE,
@@ -24,7 +25,10 @@ import {
   FIRE_WOOD_PER_DAY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
+  LIFE_YEARS_MAX,
+  LIFE_YEARS_MIN,
   LISTEN_TO_EXPERIENCE,
+  OLD_YEARS,
   HIDDEN_UNITS,
   HIGH_HUNGER,
   INSTINCT_ENERGY,
@@ -209,10 +213,20 @@ export function HowItLearns() {
           </p>
           <p>
             Villagers are not told what a season does. Each day they see how much food is growing, and remember it by
-            season. {ELDER_COUNT} of the settlers are elders, with grey hair: the game gives them the memory of a year
-            lived before. When the season to come grows clearly less food than this one, elders tell the neighbours near
-            them, who believe it about halfway. Whoever knows a leaner season is coming counts stored grain as worth
-            more. Villagers without that warning only find out by living through a winter.
+            season. The {ELDER_COUNT} oldest settlers are elders: the game gives them the memory of a year like the ones
+            here. When the season to come grows clearly less food than this one, elders tell the neighbours near them,
+            who believe it about halfway. Whoever knows a leaner season is coming counts stored grain as worth more.
+            Villagers without that warning only find out by living through a winter.
+          </p>
+        </section>
+
+        <section>
+          <h3>Growing up and growing old</h3>
+          <p>
+            A villager is grown up at {ADULT_YEARS} years, begins to grow old at {OLD_YEARS}, and dies of old age
+            between {LIFE_YEARS_MIN} and {LIFE_YEARS_MAX} if nothing else comes first. Children and the old are weaker,
+            so they carry less and work more slowly. Nobody tells them, and no choice looks at their age: like
+            everything about their work, they find it out from what their own trips bring.
           </p>
         </section>
 

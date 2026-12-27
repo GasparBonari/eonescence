@@ -89,6 +89,7 @@ import {
   everyDeath,
   type ActivityPolicy,
   type ChoicePolicy,
+  DEATH_CAUSES,
   type DeathCause,
   type HungerBand,
   type LearningUpdate,
@@ -341,7 +342,7 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
       if (placeOf(world, v) === 'outside') stormOutside += 1;
     }
   }
-  const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
+  const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0, 'old age': 0 };
   for (const d of everyDeath(world)) deaths[d.cause] += 1;
   const stormHarm: Partial<Record<Place, number>> = {};
   for (const place of PLACES) {
@@ -557,7 +558,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
       run.badDays += 1 / TICKS_PER_DAY;
       if (world.campfire.burning) run.litDays += 1 / TICKS_PER_DAY;
     }
-    const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
+    const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0, 'old age': 0 };
     for (const d of everyDeath(world)) if (d.tick >= start) deaths[d.cause] += 1;
     run.alive.push(alive(world));
     run.grain.push(world.patches[world.granary.patchId]?.portions ?? 0);
@@ -593,7 +594,7 @@ function weighingRun(seed: string, longDry: boolean, weighing: boolean): Weighin
   const hardy = hardyColour(world);
   const run: WeighingRun = {
     alive: 0,
-    deaths: { starvation: 0, sickness: 0, cold: 0 },
+    deaths: { starvation: 0, sickness: 0, cold: 0, 'old age': 0 },
     serious: 0,
     meals: { low: { meals: 0, portions: 0 }, high: { meals: 0, portions: 0 } },
   };
@@ -1410,7 +1411,7 @@ out(
 );
 out();
 out(
-  '| End of | Alive, with seasons | Alive, always summer | Died that season: starvation / sickness / cold (per run) | Always summer | Grain in the granary |',
+  '| End of | Alive, with seasons | Alive, always summer | Died that season: starvation / sickness / cold / old age (per run) | Always summer | Grain in the granary |',
 );
 out('|---|---|---|---|---|---|');
 SEASONS.forEach((season, i) => {
@@ -1420,9 +1421,7 @@ SEASONS.forEach((season, i) => {
       (x) => x.toFixed(1),
     );
   const died = (key: 'seasons' | 'summer') =>
-    (['starvation', 'sickness', 'cold'] as const)
-      .map((c) => mean(yearRuns.map((r) => r[key].deaths[i]?.[c] ?? 0)).toFixed(1))
-      .join(' / ');
+    DEATH_CAUSES.map((c) => mean(yearRuns.map((r) => r[key].deaths[i]?.[c] ?? 0)).toFixed(1)).join(' / ');
   out(
     `| ${season} (day ${(i + 1) * SEASON_DAYS}) | ${at('seasons')} | ${at('summer')} | ${died('seasons')} | ${died('summer')} | ${mean(yearRuns.map((r) => r.seasons.grain[i] ?? 0)).toFixed(1)} |`,
   );
@@ -1461,12 +1460,10 @@ out();
 const fireMean = (key: 'seasons' | 'noFire', f: (r: YearRun) => number) =>
   mean(yearRuns.map((r) => f(r[key]))).toFixed(1);
 const yearDeaths = (key: 'seasons' | 'noFire') =>
-  (['starvation', 'sickness', 'cold'] as const)
-    .map((c) => fireMean(key, (r) => r.deaths.reduce((t, d) => t + d[c], 0)))
-    .join(' / ');
+  DEATH_CAUSES.map((c) => fireMean(key, (r) => r.deaths.reduce((t, d) => t + d[c], 0))).join(' / ');
 out('| Over the year, per run | With the campfire | Without |');
 out('|---|---|---|');
-out(`| Died of starvation / sickness / cold | ${yearDeaths('seasons')} | ${yearDeaths('noFire')} |`);
+out(`| Died of starvation / sickness / cold / old age | ${yearDeaths('seasons')} | ${yearDeaths('noFire')} |`);
 out(`| Cottages built | ${fireMean('seasons', (r) => r.cottages)} | ${fireMean('noFire', (r) => r.cottages)} |`);
 out(`| Pieces of firewood brought | ${fireMean('seasons', (r) => r.firewood)} | – |`);
 out(`| Times someone lit the fire | ${fireMean('seasons', (r) => r.lit)} | – |`);
@@ -1511,12 +1508,10 @@ const medianWait = (key: 'seasons' | 'told') => {
   return (waits[Math.floor(waits.length / 2)] ?? 0).toFixed(1);
 };
 const causes = (key: 'seasons' | 'told') =>
-  (['starvation', 'sickness', 'cold'] as const)
-    .map((c) => toldMean(key, (r) => r.deaths.reduce((t, d) => t + d[c], 0)))
-    .join(' / ');
+  DEATH_CAUSES.map((c) => toldMean(key, (r) => r.deaths.reduce((t, d) => t + d[c], 0))).join(' / ');
 out('| Over the year, per run | Finding out | Told |');
 out('|---|---|---|');
-out(`| Died of starvation / sickness / cold | ${causes('seasons')} | ${causes('told')} |`);
+out(`| Died of starvation / sickness / cold / old age | ${causes('seasons')} | ${causes('told')} |`);
 out(`| Doses of herbs given | ${toldMean('seasons', (r) => r.doses)} | ${toldMean('told', (r) => r.doses)} |`);
 out(
   `| Buried / median days until the grave | ${toldMean('seasons', (r) => r.waits.length)} / ${medianWait('seasons')} | ${toldMean('told', (r) => r.waits.length)} / ${medianWait('told')} |`,

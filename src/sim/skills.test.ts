@@ -38,8 +38,8 @@ describe('skills', () => {
       farming: { level: 0, loads: 0 },
       healing: { level: 0, loads: 0 },
     });
-    expect(abilityFor(v, 'building')).toBeCloseTo(building * (1 + SKILL_BONUS * SKILL_RATE * 1.2));
-    expect(abilityFor(v, 'farming')).toBe(farming);
+    expect(abilityFor(v, 'building', world.tick)).toBeCloseTo(building * (1 + SKILL_BONUS * SKILL_RATE * 1.2));
+    expect(abilityFor(v, 'farming', world.tick)).toBe(farming);
     for (let k = 0; k < 50; k++) practise(world, v, 'building');
     expect(v.skills.building.level).toBeLessThanOrEqual(1);
     expect(v.skills.building.level).toBeGreaterThan(0.99);

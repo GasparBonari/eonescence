@@ -18,6 +18,7 @@ import {
   VILLAGE_SHARE,
   VILLAGER_NAME_MAX_LENGTH,
   loadOf,
+  NEWCOMER_YEARS,
   newVillagerProblem,
   type CommandProblem,
   type Looks,
@@ -232,10 +233,11 @@ export function CreateVillager() {
         )}
 
         <p className="muted">
-          Your villager joins at the plaza, moves into a home with room and knows the berry sites near it, like everyone
-          else. It learns which berry to seek from scratch, and what work it is good at: nobody knows that yet, and it
-          is different in every world. Each trait changes real rules; 1 is the village norm. It is kept in this browser,
-          so you can bring it into other worlds.
+          Your villager comes grown up, between {NEWCOMER_YEARS.join(' and ')} years old. It joins at the plaza, moves
+          into a home with room and knows the berry sites near it, like everyone else. It learns which berry to seek
+          from scratch, and what work it is good at: nobody knows that yet, and it is different in every world. Each
+          trait changes real rules; 1 is the village norm. It is kept in this browser, so you can bring it into other
+          worlds.
         </p>
 
         <label className="field">

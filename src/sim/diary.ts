@@ -8,7 +8,17 @@
  * Nothing in the engine decides by the diary, and writing it draws no random
  * numbers, so a village lives the same life with it or without.
  */
-import { CLOSE_CALL_HEALTH, DIARY_TOLD_POINTS, DIARY_WEATHER_HARM, RECENT_EVENTS, SAFE_HEALTH } from './constants';
+import {
+  ADULT_YEARS,
+  CLOSE_CALL_HEALTH,
+  DIARY_TOLD_POINTS,
+  DIARY_WEATHER_HARM,
+  OLD_YEARS,
+  RECENT_EVENTS,
+  SAFE_HEALTH,
+  TICKS_PER_DAY,
+  YEAR_DAYS,
+} from './constants';
 import type { DiaryEntry, HerbKind, Place, Topic, Villager, VillagerEvent } from './types';
 
 /** What it can find out that the diary keeps. Storms and cold spells are written as it comes through them (noteWeather). */
@@ -133,6 +143,19 @@ export function noteDanger(v: Villager, tick: number): void {
   const open = openCall(v);
   if (!open) note(v, { tick, kind: 'closeCall', cause, lowest: v.health, over: null });
   else if (v.health < open.lowest) Object.assign(open, { cause, lowest: v.health });
+}
+
+/** Looked at once a day: it has grown up, or grown old. */
+export function noteAge(v: Villager, tick: number): void {
+  if (v.born === null) return;
+  // Since yesterday, or since it came.
+  const since = Math.max(tick - TICKS_PER_DAY, v.diary[0]?.tick ?? 0);
+  const turned = (years: number) => {
+    const at = v.born! + years * YEAR_DAYS * TICKS_PER_DAY;
+    return at > since && at <= tick;
+  };
+  if (turned(ADULT_YEARS)) note(v, { tick, kind: 'grewUp' });
+  if (turned(OLD_YEARS)) note(v, { tick, kind: 'grewOld' });
 }
 
 /** Looked at once a day: it is out of danger once its health is back at SAFE_HEALTH. */

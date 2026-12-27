@@ -2,6 +2,44 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 59: ages and old age ✅
+
+Task 2.1 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 44, engine version 36).
+
+**Done**
+
+- `src/sim/ages.ts`: everyone has a birth tick and a hidden length of life of 9 to 11 years. Strength grows until 2, stays until 8 and fades after that. Old age is a cause of death of its own. No choice reads an age.
+- Settlers come between 1 and 8 years old, the elders are the five oldest, and whoever the player adds is 2 to 5.
+- The panel gives the age and what it does to strength, the village card counts children, grown up and old, epitaphs say how old someone was, and the diary notes growing up and growing old.
+- In the scene children are smaller, and the old go grey over two years and stoop. A carried body lies in the arms of a bearer of any size.
+- `STEPS[35]`, the first real step between versions: villages from version 35 open, say what is new and give the living an age. Their dead keep none. New kept save `36-ages`.
+- When nobody is left, the card says so and opens the lives of the dead, as Villagers does, and the opening prompt stays away.
+
+**Measured**
+
+- Ten years in eight villages: 265 people died of old age, at 9.08 to 10.93 years, half of them by 9.97. Alive at the end of each year: 42.0, 33.9, 25.9, 19.4, 15.1, 11.0, 6.8, 3.6, 0.6 and 0.0 of 50. With engine 35 it was 42.8 after one year and 24.1 after ten.
+- The first year is about as before: 42.2 of 50 alive against 42.5 (20 worlds).
+- The Long Dry: doing nothing wins 1 of 20 worlds (3 before), random play 16 (13), the sensible plan 18 (17). The Long Winter: 0, 6 (8) and 11 (11).
+- Elders: 34.2 alive after two winters against 31.6 when the same five old people don't remember (better in 13 of 20 worlds, worse in 5).
+- Burials: 42.2 alive after a year against 39.5 when nobody is buried (better in 16 of 20 worlds, worse in 2). With engine 35 it was 42.5 against 42.0. Why burying helps more now hasn't been looked into.
+- Two differences of engine 35 are gone, so they were probably chance: curious villagers no longer survive more often in The Long Dry's weather (+2.2 points, better in 11 worlds, worse in 9; it was +9.3), nor intelligent ones in normal weather.
+- Speed: 60 FPS (median) in every scene, with 400 people too. In the scene with two worlds side by side, 95% of frames took up to 33.3 ms in this run, against 16.8 before. That is chance: old and new version in turns, three times each, had 5.6% and 4.0% late frames. The engine is as fast as before (1,844 and 1,904 ticks per second over a year, medians of three).
+
+**Verified**
+
+- `ages.test.ts`: strength by age, loads and speed at work, the diary, ages of settlers, elders and newcomers, death of old age for someone well fed and healthy, and that nobody is old enough to die of it during a challenge.
+- In Chrome, on a desktop: a child, an elder at 8 and at 9, a village of version 35, and an empty one. The panel and the empty village at phone size too.
+- `npm run check`: 359 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 26 of 28 at first; one of the 28 is new. The burial test waited for the first person buried in Riverbend, who is Gideon now instead of Tobin; with the new name it passes. The error-screen test ran out of time while the page loaded, and passed four times out of four on its own.
+
+**Known issues / notes**
+
+- **Every village ends in its ninth or tenth year** unless the player adds people. Births are 2.5.
+- The settlers' children look after themselves until 2.8. In the first year 12 of 45 died, against 64 of all 400 (eight villages, so small numbers).
+- Task 1.8 (skip ahead) was taken out of the roadmap by hand during this session, after 1.9 and 1.10. The overview and phases 2 and 3 of the plan still mention newcomers and skipping years.
+
+**Next:** task 2.2, company.
+
 ## 2026-12-27 · Session 58: the chronicle's log ✅
 
 Task 1.7 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 43, engine version stays 35).

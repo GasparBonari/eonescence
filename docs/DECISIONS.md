@@ -2,6 +2,28 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-27 · Ages and old age (brief revision 44, engine version 36)
+
+Task 2.1 of the plan.
+
+| Decision                                                                                                                                          | Reason                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A life lasts 9 to 11 years, and most die near 10.** Child until 2, old from 8.                                                                  | The length and both limits are the user's plan. The end is the mean of two draws, so few die at either end of the range.                                    |
+| **Strength follows age:** a newborn has 0.2 of what it will have, all of it at 2, and from 8 on a sixth less each year.                           | At 9 five sixths are left and at 11 half, so the old bring less but aren't helpless. These are first values, chosen and not measured.                       |
+| **No choice reads an age.**                                                                                                                       | The main goal. An old villager notices that its trips bring less, and its idea of what it brings (`Beliefs.brings`) follows.                                |
+| **Nobody knows when it will die**, and the panel doesn't tell.                                                                                    | It is hidden like a talent: a villager can't find it out, so nothing may act or hint as if it could.                                                        |
+| **Settlers are 1 to 8 years old when they come.**                                                                                                 | Then deaths of old age spread over years instead of coming all at once. Nobody under 1, as a baby can't live alone and nobody cares for children yet (2.8). |
+| **The elders are the five oldest, 8 to 8.5.**                                                                                                     | They were elders by name only, and could have been any age. Nobody comes older than that, so nobody dies of old age in a challenge.                         |
+| **The comparison without elders has the same five old people**, who just don't remember.                                                          | Otherwise it would compare strength as well as memory.                                                                                                      |
+| **Whoever the player adds is 2 to 5.**                                                                                                            | They come alone, so grown up, with most of a life ahead.                                                                                                    |
+| **Hair greys from 6 to 8, in four shades. Children are smaller, and the old stoop.**                                                              | You should see age without opening the panel. Greying slowly means nobody changes overnight.                                                                |
+| **A hard season counts early deaths only.**                                                                                                       | Someone who dies at ten says nothing about the season.                                                                                                      |
+| **Older villages get ages when they open.** Elders are 8 to 8.5, others 2 to 8, and within that at least as old as the time they have been there. | Nobody dies the moment the village opens, and nobody shrinks back into a child.                                                                             |
+| **Those who died before keep no age**, and their panel shows none.                                                                                | Nobody aged then, so any number would be made up.                                                                                                           |
+| **With nobody left, the card says so** and opens the lives of the dead.                                                                           | It can happen in any village now.                                                                                                                           |
+
+**What this does to a village:** nobody is born until 2.5, so every village now ends in its ninth or tenth year unless the player adds people.
+
 ## 2026-12-27 · The chronicle's log (brief revision 43, engine version stays 35)
 
 Task 1.7 of the plan.

@@ -15,6 +15,7 @@ import {
   TICKS_PER_DAY,
   WORK_LOG_DAYS,
 } from './constants';
+import { strengthOf } from './ages';
 import { deriveRng, nextRange } from './rng';
 import {
   ACTIVITIES,
@@ -48,9 +49,9 @@ export function createTimeSpent(): Record<ActivityKind, number> {
   return Object.fromEntries(ACTIVITIES.map((a) => [a, 0])) as Record<ActivityKind, number>;
 }
 
-/** Strength as it counts for this work: times its talent, and up to 1 + SKILL_BONUS times as much with practice. */
-export function abilityFor(v: Villager, skill: Skill): number {
-  return v.traits.strength * v.talents[skill] * (1 + SKILL_BONUS * v.skills[skill].level);
+/** Strength at its age as it counts for this work: times its talent, and up to 1 + SKILL_BONUS times as much with practice. */
+export function abilityFor(v: Villager, skill: Skill, tick: number): number {
+  return strengthOf(v, tick) * v.talents[skill] * (1 + SKILL_BONUS * v.skills[skill].level);
 }
 
 /** Points of illness one dose of this healer's herbs takes away: by its talent, and more with practice. */

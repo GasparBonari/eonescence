@@ -11,7 +11,7 @@ import { loadBests, recordResult } from '../storage/results';
 import { CHALLENGE_TEXT } from '../ui/challenges';
 import { dayOf } from '../ui/describe';
 import { encodeRun, type RunResult } from '../ui/runs';
-import type { Command, Start, WorkerMessage, WorldMode } from '../worker/protocol';
+import type { BranchFrame, Command, Start, WorkerMessage, WorldMode } from '../worker/protocol';
 import { useAppStore } from './store';
 
 /**
@@ -44,6 +44,8 @@ export interface FrameData {
   prev: Float32Array | null;
   curr: Float32Array | null;
   receivedAt: number;
+  /** The world's tick in `curr`. */
+  tick: number;
   portions: Float32Array | null;
   droughtLevel: number;
   /**
@@ -67,7 +69,7 @@ export interface FrameData {
 }
 
 function emptyFrames(): FrameData {
-  return { prev: null, curr: null, receivedAt: 0, portions: null, droughtLevel: 0, works: null };
+  return { prev: null, curr: null, receivedAt: 0, tick: 0, portions: null, droughtLevel: 0, works: null };
 }
 
 /**
@@ -82,16 +84,11 @@ export const frames: FrameData & {
 /** The two experiment branches' latest data. */
 export const experimentFrames: { a: FrameData; b: FrameData } = { a: emptyFrames(), b: emptyFrames() };
 
-function receive(
-  target: FrameData,
-  positions: Float32Array,
-  portions: Float32Array,
-  droughtLevel: number,
-  stats: WorldStats,
-): void {
+function receive(target: FrameData, { tick, positions, portions, droughtLevel, stats }: BranchFrame): void {
   target.prev = target.curr;
   target.curr = positions;
   target.receivedAt = performance.now();
+  target.tick = tick;
   target.portions = portions;
   target.droughtLevel = droughtLevel;
   target.works = {
@@ -156,7 +153,7 @@ function handleMessage(message: WorkerMessage): void {
       }));
       break;
     case 'snapshot':
-      receive(frames, message.positions, message.portions, message.droughtLevel, message.stats);
+      receive(frames, message);
       noteChallengeEnd(useAppStore.getState().challenge, message);
       // A challenge that has just ended stops the clock: pause so animations stop too.
       if (message.challenge && message.challenge.status !== 'playing' && !useAppStore.getState().paused) {
@@ -173,8 +170,8 @@ function handleMessage(message: WorkerMessage): void {
       }));
       break;
     case 'experimentSnapshot':
-      receive(experimentFrames.a, message.a.positions, message.a.portions, message.a.droughtLevel, message.a.stats);
-      receive(experimentFrames.b, message.b.positions, message.b.portions, message.b.droughtLevel, message.b.stats);
+      receive(experimentFrames.a, message.a);
+      receive(experimentFrames.b, message.b);
       useAppStore.setState({
         experiment: {
           scenario: message.scenario,

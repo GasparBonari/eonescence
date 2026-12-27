@@ -95,6 +95,7 @@ import { added, createLeft, createOthers, noteLeft } from './others';
 import { villagerById } from './people';
 import { deriveRng, nextFloat, nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
+import { strengthOf } from './ages';
 import { abilityFor, canDo, herbCure } from './skills';
 import {
   SEASONS,
@@ -305,9 +306,9 @@ export function learnFromHerbs(
  */
 export function expectedLoad(world: World, v: Villager, item: 'wood' | 'grain' | 'firewood'): number {
   const job = item === 'grain' ? 'farming' : 'building';
-  if (world.told.includes('talents')) return loadOf(abilityFor(v, job), item);
+  if (world.told.includes('talents')) return loadOf(abilityFor(v, job, world.tick), item);
   const { brings, others, firewood } = v.mind.beliefs;
-  const carries = loadOf(v.traits.strength, item);
+  const carries = loadOf(strengthOf(v, world.tick), item);
   if (!world.results) return carries;
   if (item === 'firewood') return known(firewood.brings, known(firewood.others, carries));
   return known(brings[job], known(others[job].brings, carries));
@@ -667,7 +668,7 @@ function firewoodWorth(world: World, v: Villager): number {
   // Before it has seen the fire burn, it guesses that a load lasts a day.
   const burns = world.told.includes('firewood')
     ? FIRE_WOOD_PER_DAY
-    : known(b.firewoodPerDay, loadOf(v.traits.strength, 'firewood'));
+    : known(b.firewoodPerDay, loadOf(strengthOf(v, world.tick), 'firewood'));
   const needed = Math.min(1, (badDays * LONG_HORIZON_DAYS * burns) / (firewoodComing(world, v) + 1));
   return (perDay / burns) * needed;
 }

@@ -156,6 +156,7 @@ export interface VillagerDetail extends LifeDetail {
 
 /** Per-frame data for one experiment branch. */
 export interface BranchFrame {
+  tick: number;
   positions: Float32Array;
   portions: Float32Array;
   droughtLevel: number;

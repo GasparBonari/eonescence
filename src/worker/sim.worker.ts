@@ -378,7 +378,13 @@ async function sendVillages(change?: () => Promise<void>): Promise<void> {
 // ── Experiments ─────────────────────────────────────────────────────────────
 
 function branchFrame(w: World): BranchFrame {
-  return { positions: packPositions(w), portions: packPortions(w), droughtLevel: w.droughtLevel, stats: worldStats(w) };
+  return {
+    tick: w.tick,
+    positions: packPositions(w),
+    portions: packPortions(w),
+    droughtLevel: w.droughtLevel,
+    stats: worldStats(w),
+  };
 }
 
 function startExperiment(source: World, scenario: ExperimentScenario): void {

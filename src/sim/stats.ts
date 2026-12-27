@@ -1,10 +1,27 @@
 import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
-import { COTTAGE_CAPACITY, COTTAGE_WOOD, FIRE_WOOD_CAPACITY, GRANARY_WOOD, TENT_CAPACITY } from './constants';
+import {
+  ADULT_YEARS,
+  COTTAGE_CAPACITY,
+  COTTAGE_WOOD,
+  FIRE_WOOD_CAPACITY,
+  GRANARY_WOOD,
+  TENT_CAPACITY,
+} from './constants';
+import { stageOf, yearsOld } from './ages';
 import { everyDeath, gravesNow } from './burial';
 import { housedShare } from './homes';
 import { headcount } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
-import { HERBS, type DeathCause, type HerbKind, type Sky, type Season, type Weather, type World } from './types';
+import {
+  HERBS,
+  type DeathCause,
+  type HerbKind,
+  type Sky,
+  type Season,
+  type Stage,
+  type Weather,
+  type World,
+} from './types';
 
 export interface WorldStats {
   alive: number;
@@ -22,6 +39,8 @@ export interface WorldStats {
   regrowth: { amber: number; violet: number };
   /** Deaths so far, by cause. */
   losses: Record<DeathCause, number>;
+  /** Living villagers by age. */
+  ages: Record<Stage, number>;
   /** Graves filled (indices into Terrain.graveyard.graves) and who lies in each (a villager's id); and bodies not buried yet. */
   graves: { plot: number; id: number }[];
   unburied: number;
@@ -50,7 +69,9 @@ export interface WorldStats {
 export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
   const { herbs } = world;
-  const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0 };
+  const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0, 'old age': 0 };
+  const ages: Record<Stage, number> = { child: 0, adult: 0, old: 0 };
+  for (const v of living) ages[stageOf(yearsOld(v, world.tick) ?? ADULT_YEARS)] += 1;
   const residents = world.homes.map(() => 0);
   for (const v of living) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const tents = world.homes.filter((h) => h.kind === 'tent');
@@ -70,6 +91,7 @@ export function worldStats(world: World): WorldStats {
     thaw: thawLevel(world),
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
+    ages,
     graves: [...gravesNow(world)].map(([plot, { id }]) => ({ plot, id })),
     unburied: deaths.filter((d) => !d.grave).length,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,

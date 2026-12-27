@@ -128,7 +128,7 @@ describe('finding out what it is good at', () => {
     // Whoever saw it expects as much of itself, until it has tried.
     expect(expectedLoad(world, watcher, 'firewood')).toBeCloseTo(7);
     expect(expectedLoad(world, far, 'firewood')).toBe(loadOf(1, 'firewood'));
-    expect(abilityFor(v, 'building')).toBeGreaterThan(v.talents.building);
+    expect(abilityFor(v, 'building', world.tick)).toBeGreaterThan(v.talents.building);
   });
 
   it('expects of a first trip what its strength lets it carry, whatever its talent', () => {

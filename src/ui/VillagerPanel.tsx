@@ -1,9 +1,19 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { isSerious, TORN_TENT, type IllnessCause, type Job } from '../sim';
+import { isSerious, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
-import { dayOf, epitaph, eventText, legacyText, mainWorkText, personalityText, taskText } from './describe';
+import {
+  ageText,
+  dayOf,
+  epitaph,
+  eventText,
+  legacyText,
+  mainWorkText,
+  personalityText,
+  taskText,
+  vigourText,
+} from './describe';
 import { Diary } from './Diary';
 import {
   BerriesIcon,
@@ -159,6 +169,11 @@ export function VillagerPanel() {
       ? 'Lives in a cottage.'
       : `Lives in a tent${home.condition < TORN_TENT ? ', torn by storms' : home.condition < 1 ? ', a little worn' : ''}.`;
 
+  const years = inLife?.alive ? yearsOld(info, tick) : null;
+  // The effects of its traits are those it has now: a child and the old have less strength.
+  const traits = { ...info.traits, strength: info.traits.strength * (years === null ? 1 : vigour(years)) };
+  const weaker = years === null ? null : vigourText(years);
+
   const job = detail?.mainWork.job ?? null;
   const JobIcon = job ? JOB_ICONS[job] : WorkIcon;
 
@@ -194,14 +209,17 @@ export function VillagerPanel() {
             </button>
           </div>
         </div>
-        {/* What it turned out to do: the Work tab says what it goes by. */}
-        <p className={job ? 'main-work' : 'main-work none'} data-testid="main-work">
-          {detail && (
-            <>
-              <JobIcon /> {mainWorkText(detail)}
-            </>
-          )}
-        </p>
+        <div className="in-short">
+          {/* What it turned out to do: the Work tab says what it goes by. */}
+          <p className={job ? 'main-work' : 'main-work none'} data-testid="main-work">
+            {detail && (
+              <>
+                <JobIcon /> {mainWorkText(detail)}
+              </>
+            )}
+          </p>
+          <p data-testid="age">{detail && ageText(info, detail, tick)}</p>
+        </div>
         <p className="task" data-testid="task">
           {detail && taskText(detail, patches, world.terrain, nameOf)}
         </p>
@@ -266,10 +284,11 @@ export function VillagerPanel() {
               <p data-testid="personality">{personalityText(info.traits)}</p>
               {info.elder && (
                 <p data-testid="elder">
-                  An elder: arrived having lived through a year before. It remembers how much food each season grows,
-                  and warns neighbours when a leaner one is coming.
+                  An elder, one of the oldest settlers. It has known years like the ones here, remembers how much food
+                  each season grows, and warns neighbours when a leaner one is coming.
                 </p>
               )}
+              {weaker && <p data-testid="vigour">{weaker}</p>}
               {inLife?.alive && homeText && (
                 <p className="home-line">
                   <HouseIcon /> {homeText}
@@ -289,7 +308,7 @@ export function VillagerPanel() {
                   <ul className="fine-print trait-effects">
                     {TRAIT_LABELS.map(([key, label]) => (
                       <li key={key}>
-                        {label}: {traitEffects(info.traits)[key]}
+                        {label}: {traitEffects(traits)[key]}
                       </li>
                     ))}
                   </ul>

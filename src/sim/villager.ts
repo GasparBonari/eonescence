@@ -93,11 +93,13 @@ import { findPath } from './pathfinding';
 import { villagerById } from './people';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
+import { isSpent } from './ages';
 import { abilityFor, canDo, noteWork, practise } from './skills';
 import {
   Region,
   type ActivityKind,
   type BerryColour,
+  type DeathCause,
   type ForageAction,
   type HerbKind,
   type FoodPatch,
@@ -164,10 +166,10 @@ export function updateNeeds(world: World, v: Villager): void {
   updateWarmth(world, v);
   noteDanger(v, world.tick);
   if (v.health <= 0) die(world, v);
+  else if (isSpent(v, world.tick)) die(world, v, 'old age');
 }
 
-export function die(world: World, v: Villager): void {
-  const cause = v.lastHarm ?? 'starvation';
+export function die(world: World, v: Villager, cause: DeathCause = v.lastHarm ?? 'starvation'): void {
   // The choice in progress resolves with the health lost so far; learning stops here.
   resolveChoice(world, v, 'died');
   if (cause === 'starvation') learnFromStarved(world, v);
@@ -900,8 +902,8 @@ export function startMend(world: World, v: Villager): void {
 // ── Work: wood, cottages and the granary ────────────────────────────────────
 
 /** Ticks this villager needs for a job that takes `ticks` at strength 1 without practice. */
-function workTicks(v: Villager, skill: Skill, ticks: number): number {
-  return Math.max(1, Math.round(ticks / abilityFor(v, skill)));
+function workTicks(world: World, v: Villager, skill: Skill, ticks: number): number {
+  return Math.max(1, Math.round(ticks / abilityFor(v, skill, world.tick)));
 }
 
 /** One of the `count` spots nearest `here`, chosen with the villager's stream so workers spread out, and a route to it. */
@@ -945,7 +947,7 @@ function startDelivery(world: World, v: Villager, to: DeliverTo): boolean {
 function startChop(world: World, v: Villager): boolean {
   const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
   if (!route) return false;
-  const untilTick = route.path.length === 0 ? world.tick + workTicks(v, 'building', CUT_WOOD_TICKS) : null;
+  const untilTick = route.path.length === 0 ? world.tick + workTicks(world, v, 'building', CUT_WOOD_TICKS) : null;
   v.task = { kind: 'chop', destination: route.spot, untilTick };
   setRoute(v, route.path);
   return true;
@@ -959,7 +961,7 @@ function startGather(world: World, v: Villager): boolean {
   const nearest = [...world.terrain.woodcuts].sort((a, b) => way(a) - way(b) || a - b).slice(0, 4);
   const route = routeToNearby(world, v, nearest, 4);
   if (!route) return false;
-  const untilTick = route.path.length === 0 ? world.tick + workTicks(v, 'building', FIREWOOD_TICKS) : null;
+  const untilTick = route.path.length === 0 ? world.tick + workTicks(world, v, 'building', FIREWOOD_TICKS) : null;
   v.task = { kind: 'gather', destination: route.spot, untilTick };
   setRoute(v, route.path);
   return true;
@@ -1068,7 +1070,7 @@ function startHarvest(world: World, v: Villager): boolean {
   for (const { index, f } of fields) {
     const route = routeToNearby(world, v, f.edges, 4);
     if (!route) continue;
-    const untilTick = route.path.length === 0 ? world.tick + workTicks(v, 'farming', HARVEST_TICKS) : null;
+    const untilTick = route.path.length === 0 ? world.tick + workTicks(world, v, 'farming', HARVEST_TICKS) : null;
     v.task = { kind: 'harvest', field: index, destination: route.spot, untilTick };
     setRoute(v, route.path);
     return true;
@@ -1253,7 +1255,7 @@ function arrive(world: World, v: Villager): void {
       v.task.untilTick = world.tick + PICK_HERBS_TICKS;
       break;
     case 'gather':
-      v.task.untilTick = world.tick + workTicks(v, 'building', FIREWOOD_TICKS);
+      v.task.untilTick = world.tick + workTicks(world, v, 'building', FIREWOOD_TICKS);
       break;
     case 'lightFire':
       v.task.untilTick = world.tick + LIGHT_FIRE_TICKS;
@@ -1262,10 +1264,10 @@ function arrive(world: World, v: Villager): void {
       followPatient(world, v);
       break;
     case 'chop':
-      v.task.untilTick = world.tick + workTicks(v, 'building', CUT_WOOD_TICKS);
+      v.task.untilTick = world.tick + workTicks(world, v, 'building', CUT_WOOD_TICKS);
       break;
     case 'harvest':
-      v.task.untilTick = world.tick + workTicks(v, 'farming', HARVEST_TICKS);
+      v.task.untilTick = world.tick + workTicks(world, v, 'farming', HARVEST_TICKS);
       break;
     case 'deliver':
       deliver(world, v);
@@ -1427,14 +1429,14 @@ export function finishTimedTasks(world: World, v: Villager): void {
   if (v.task.kind === 'gather') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'firewood';
-    v.carryCount = loadOf(abilityFor(v, 'building'), 'firewood');
+    v.carryCount = loadOf(abilityFor(v, 'building', world.tick), 'firewood');
     takeBreak(world, v);
     return;
   }
   if (v.task.kind === 'chop') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     v.carrying = 'wood';
-    v.carryCount = loadOf(abilityFor(v, 'building'), 'wood');
+    v.carryCount = loadOf(abilityFor(v, 'building', world.tick), 'wood');
     takeBreak(world, v);
     return;
   }
@@ -1442,7 +1444,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
     // Villagers finish in id order; whoever comes after the grain runs out gets nothing.
     const field = world.fields[v.task.field];
-    const taken = field ? Math.min(loadOf(abilityFor(v, 'farming'), 'grain'), field.grain) : 0;
+    const taken = field ? Math.min(loadOf(abilityFor(v, 'farming', world.tick), 'grain'), field.grain) : 0;
     if (field && taken > 0) {
       field.grain -= taken;
       v.carrying = 'grain';

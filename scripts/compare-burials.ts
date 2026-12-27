@@ -21,6 +21,7 @@ import {
   step,
   TICKS_PER_DAY,
   YEAR_DAYS,
+  DEATH_CAUSES,
   type DeathCause,
   type WorldOptions,
 } from '../src/sim';
@@ -64,7 +65,7 @@ function run(seed: string, variant: Variant): Run {
     step(world);
     for (const v of world.villagers) if (v.sick?.cause === 'body' && v.sick.since === now) caught += 1;
   }
-  const causes: Run['causes'] = { starvation: 0, sickness: 0, cold: 0 };
+  const causes: Run['causes'] = { starvation: 0, sickness: 0, cold: 0, 'old age': 0 };
   for (const d of everyDeath(world)) causes[d.cause] += 1;
   return {
     seed,
@@ -121,7 +122,7 @@ function report(runs: Run[]): void {
   const against = (key: Variant) => of(key).map((r, i) => r.alive - (of('unburied')[i]?.alive ?? 0));
 
   const played = of('played');
-  const deaths = (r: Run) => r.causes.starvation + r.causes.sickness + r.causes.cold;
+  const deaths = (r: Run) => DEATH_CAUSES.reduce((t, c) => t + r.causes[c], 0);
   const waits = played.flatMap((r) => r.waits).sort((a, b) => a - b);
   const at = (q: number) => waits[Math.floor(waits.length * q)] ?? 0;
   const buried = waits.length / played.reduce((t, r) => t + deaths(r), 0);
@@ -133,7 +134,7 @@ function report(runs: Run[]): void {
     '',
     `A body left unburied for ${BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within ${BODY_ILLNESS_RADIUS} cells ill. Anyone may carry it to the graveyard and dig a grave, which takes them days they could have spent on food, wood or rest. "±" is the standard deviation across seeds. Nobody is born.`,
     '',
-    '| Village | Alive after a year | Against nobody buried, per seed | Better / same / worse | Fell ill from a body (times) | Starved / died ill / died of cold |',
+    '| Village | Alive after a year | Against nobody buried, per seed | Better / same / worse | Fell ill from a body (times) | Starved / died ill / died of cold / of old age |',
     '|---|---|---|---|---|---|',
     ...KEYS.map((key) => {
       const rs = of(key);
@@ -141,7 +142,7 @@ function report(runs: Run[]): void {
       const n = (f: (x: number) => boolean) => d.filter(f).length;
       const alive = rs.map((r) => r.alive);
       const cause = (c: DeathCause) => mean(rs.map((r) => r.causes[c])).toFixed(1);
-      return `| ${LABELS[key]} | ${mean(alive).toFixed(1)} ± ${sd(alive).toFixed(1)} | ${key === 'unburied' ? '–' : `${signed(mean(d))} ± ${sd(d).toFixed(1)}`} | ${key === 'unburied' ? '–' : `${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)}`} | ${mean(rs.map((r) => r.caught)).toFixed(1)} | ${cause('starvation')} / ${cause('sickness')} / ${cause('cold')} |`;
+      return `| ${LABELS[key]} | ${mean(alive).toFixed(1)} ± ${sd(alive).toFixed(1)} | ${key === 'unburied' ? '–' : `${signed(mean(d))} ± ${sd(d).toFixed(1)}`} | ${key === 'unburied' ? '–' : `${n((x) => x > 0)} / ${n((x) => x === 0)} / ${n((x) => x < 0)}`} | ${mean(rs.map((r) => r.caught)).toFixed(1)} | ${DEATH_CAUSES.map(cause).join(' / ')} |`;
     }),
     '',
     `As played, ${Math.round(buried * 100)}% of the dead were in a grave by the end of the year. Half of those buried waited ${at(0.5).toFixed(1)} days or less, and one in ten more than ${at(0.9).toFixed(1)} (the longest ${at(1 - 1e-9).toFixed(1)}). Burials took ${mean(played.map((r) => r.work)).toFixed(0)} days of work a village.`,

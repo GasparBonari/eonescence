@@ -5,14 +5,17 @@ import {
   GRANARY_CAPACITY,
   DECISION_INTERVAL_TICKS,
   ELDER_COUNT,
+  ELDER_YEARS,
   ENGINE_VERSION,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   HOME_KNOWLEDGE_RADIUS,
   SCOUTED_SITES,
   MEMORY_SIZE,
+  NEWCOMER_YEARS,
   PATCH_CAPACITY,
   PERCEPTION_RADIUS,
+  SETTLER_YEARS,
   VILLAGER_COUNT,
 } from './constants';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
@@ -20,6 +23,7 @@ import { VILLAGER_NAMES } from './names';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
+import { createAge } from './ages';
 import { createChallenge } from './challenge';
 import { createChronicle } from './chronicle';
 import { record } from './diary';
@@ -273,7 +277,10 @@ function createVillagers(
   const scouting = deriveRng(seed, 'scouting');
   // Who is an elder: their own stream too. They remember years like the ones here.
   const remembered = yearGrowth(patches.length, terrain.fields.length);
-  const elderIds = pickElders(deriveRng(seed, 'elders'), elders);
+  const oldestFirst = shuffledIds(deriveRng(seed, 'elders'));
+  const elderIds = new Set(oldestFirst.slice(0, elders));
+  // As many are old however many remember, so that comparing villages with and without elders compares memory alone.
+  const oldIds = new Set(oldestFirst.slice(0, ELDER_COUNT));
   for (let id = 0; id < VILLAGER_COUNT; id++) {
     const home = startingTent(id, terrain);
     const door = terrain.tents[home]?.door ?? terrain.plaza;
@@ -310,6 +317,7 @@ function createVillagers(
       talents: createTalents(seed, id, sameTalents),
       created: false,
       elder: elderIds.has(id),
+      ...createAge(seed, id, 0, oldIds.has(id) ? ELDER_YEARS : SETTLER_YEARS),
       home,
       x: cellX(start),
       z: cellZ(start),
@@ -342,13 +350,10 @@ function createVillagers(
   return villagers;
 }
 
-function pickElders(rng: RngState, count: number): Set<number> {
+/** The settlers in a random order: the elders are the first of them. */
+function shuffledIds(rng: RngState): number[] {
   const ids = Array.from({ length: VILLAGER_COUNT }, (_, id) => id);
-  const elders = new Set<number>();
-  while (elders.size < Math.min(count, VILLAGER_COUNT)) {
-    for (const id of ids.splice(nextInt(rng, ids.length), 1)) elders.add(id);
-  }
-  return elders;
+  return ids.map(() => ids.splice(nextInt(rng, ids.length), 1)[0]!);
 }
 
 /** Sites a resident knows on arrival: near its home door, or within sight of where it starts. */
@@ -386,6 +391,7 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
     talents: createTalents(world.seed, id, world.sameTalents),
     created: true,
     elder: false,
+    ...createAge(world.seed, id, world.tick, NEWCOMER_YEARS),
     home,
     x: cellX(start),
     z: cellZ(start),

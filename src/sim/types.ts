@@ -292,11 +292,14 @@ export type DiaryEntry =
   /** A cold spell or storm is over: where it spent most of it, and the health it cost, the illness it brought on included. */
   | { tick: number; kind: 'weathered'; sky: 'cold' | 'storm'; place: Place; lost: number }
   /** Its health fell below CLOSE_CALL_HEALTH: how low, from what, and when it was out of danger. */
-  | { tick: number; kind: 'closeCall'; cause: DeathCause; lowest: number; over: number | null }
+  | { tick: number; kind: 'closeCall'; cause: Harm; lowest: number; over: number | null }
   /** Got over an illness that had become serious. */
   | { tick: number; kind: 'gotWell'; days: number; worst: number; cause: IllnessCause }
   /** Someone who shared its tent or cottage died. */
-  | { tick: number; kind: 'lostHousemate'; neighbourId: number; cause: DeathCause; home: 'tent' | 'cottage' };
+  | { tick: number; kind: 'lostHousemate'; neighbourId: number; cause: DeathCause; home: 'tent' | 'cottage' }
+  /** Turned ADULT_YEARS, or OLD_YEARS. */
+  | { tick: number; kind: 'grewUp' }
+  | { tick: number; kind: 'grewOld' };
 
 export type IllnessCause = 'food' | 'cold' | 'body';
 
@@ -312,7 +315,10 @@ export interface Illness {
   cause: IllnessCause;
 }
 
-export type DeathCause = 'starvation' | 'sickness' | 'cold';
+export const DEATH_CAUSES = ['starvation', 'sickness', 'cold', 'old age'] as const;
+export type DeathCause = (typeof DEATH_CAUSES)[number];
+/** What costs health, and so can be survived. */
+export type Harm = Exclude<DeathCause, 'old age'>;
 
 /** Someone who died, and what has become of the body. It lies where the dead villager's x and z say. */
 export interface Death {
@@ -335,7 +341,8 @@ export interface Death {
  * curiosity: how far a search for food goes. stamina: divides the energy cost of
  * walking and standing. sociability: how far away it notices a neighbour's meal.
  * restfulness: how strongly tiredness pulls it to rest, so how early it stops to rest.
- * strength: divides the time to cut wood and reap grain, and sets how much it carries (loadOf).
+ * strength: divides the time to cut wood and reap grain, and sets how much it carries (loadOf). It is what a
+ * villager has when grown up: a child and the old have less (ages.ts).
  * intelligence: multiplies how fast its food network learns, and how much what it
  * sees happen to neighbours counts among the facts it learns. It adds no knowledge.
  */
@@ -386,11 +393,18 @@ export interface Person {
   readonly traits: Traits;
   /** Added by the player (Create a villager) rather than generated with the world. */
   readonly created: boolean;
-  /** Arrived having lived through a year before: remembers how much food grows in each season, and tells neighbours. */
+  /** One of the oldest settlers, who has known years like the ones here: remembers how much food grows in each season, and tells neighbours. */
   readonly elder: boolean;
+  /** The tick it was born at, before the first one for whoever came grown up. Null if it died before villagers had ages (engine 36). */
+  readonly born: number | null;
 }
 
+/** Child, adult or old, by age (ages.ts). Words for the interface and the scene: no choice reads them. */
+export type Stage = 'child' | 'adult' | 'old';
+
 export interface Villager extends Person {
+  /** Ticks it lives if nothing else kills it. Hidden: neither villagers nor the interface may read it. */
+  readonly lifespan: number;
   /**
    * How good it is at each job, as a share of the usual result. Hidden: neither villagers nor the interface may read
    * it. What a villager knows of it is what its own work brought (Beliefs.brings).
@@ -424,7 +438,7 @@ export interface Villager extends Person {
   /** The doses of herbs it carries, in the order it gives them; empty unless it carries herbs. */
   herbs: HerbKind[];
   /** What last cost health, used to name the cause of death. */
-  lastHarm: DeathCause | null;
+  lastHarm: Harm | null;
   /** Health lost from sickness and starvation over the villager's life. */
   healthLost: number;
   learning: Learning;

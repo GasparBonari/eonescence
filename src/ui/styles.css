@@ -491,6 +491,11 @@ button.link.small {
   display: block;
   color: var(--tone);
 }
+.world-card .alert .link {
+  display: block;
+  padding: 2px 0;
+  color: var(--mint);
+}
 .alert.warn {
   --tone: var(--warn);
 }
@@ -729,12 +734,23 @@ button.link.small {
 .epitaph p {
   margin: 0;
 }
+/* What it mostly does, and its age. */
+.in-short {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 1.35em;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
 .main-work {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 1.35em;
-  margin-top: 4px;
+  color: var(--text);
   font-size: 0.9rem;
   line-height: 1.35;
 }
@@ -750,7 +766,7 @@ button.link.small {
   line-height: 1.4;
 }
 .main-work.none {
-  color: var(--text-muted);
+  color: inherit;
 }
 .task {
   /* Two lines are kept free, so the tabs don't jump when it changes. */

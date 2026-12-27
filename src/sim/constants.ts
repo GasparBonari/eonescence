@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 35;
+export const ENGINE_VERSION = 36;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -68,8 +68,24 @@ export const SEASON_RULES: Record<Season, SeasonRules> = {
   },
 };
 
+// ── Ages ────────────────────────────────────────────────────────────────────
+/** In years of YEAR_DAYS days. A villager is a child until the first of these, and old from the second. */
+export const ADULT_YEARS = 2;
+export const OLD_YEARS = 8;
+/** It dies of old age between these, mostly near the middle. */
+export const LIFE_YEARS_MIN = 9;
+export const LIFE_YEARS_MAX = 11;
+/** The share of its full strength a newborn has. It grows evenly to all of it at ADULT_YEARS. */
+export const NEWBORN_STRENGTH = 0.2;
+/** The share of its full strength someone old loses each year. */
+export const OLD_WEAKENING = 1 / 6;
+/** How old people are when they come: the settlers, the elders among them, and whoever the player adds. */
+export const SETTLER_YEARS = [1, 8] as const;
+export const ELDER_YEARS = [8, 8.5] as const;
+export const NEWCOMER_YEARS = [2, 5] as const;
+
 // ── Elders ──────────────────────────────────────────────────────────────────
-/** Settlers who have lived through a year before and remember how much food grows in each season. */
+/** The oldest settlers, who have known years like the ones here and remember how much food grows in each season. */
 export const ELDER_COUNT = 5;
 /** How far a villager moves from what it sees growing now toward what an elder tells it of the coming season. */
 export const ELDER_TRUST = 0.5;

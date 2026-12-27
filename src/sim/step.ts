@@ -5,7 +5,7 @@ import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
 import { advanceCampfire } from './fire';
 import { growFields, regrowPatches } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
-import { noteSafe } from './diary';
+import { noteAge, noteSafe } from './diary';
 import { notePreference } from './learning';
 import { layToRest } from './people';
 import type { World } from './types';
@@ -42,11 +42,12 @@ export function step(world: World): void {
   checkChallengeEnd(world);
 }
 
-/** Once a day, what only shows over time: out of danger, and a new favourite berry. */
+/** Once a day, what only shows over time: out of danger, grown up or old, and a new favourite berry. */
 function writeDiaries(world: World): void {
   for (const v of world.villagers) {
     if (!v.alive) continue;
     noteSafe(v, world.tick);
+    noteAge(v, world.tick);
     notePreference(world, v);
   }
 }

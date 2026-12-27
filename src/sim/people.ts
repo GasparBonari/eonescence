@@ -30,8 +30,8 @@ export function everyone(world: World): Person[] {
 }
 
 /** Only who someone is, without the rest of its life. */
-export function personOf({ id, name, clothing, hair, traits, created, elder }: Person): Person {
-  return { id, name, clothing, hair, traits: { ...traits }, created, elder };
+export function personOf({ id, name, clothing, hair, traits, created, elder, born }: Person): Person {
+  return { id, name, clothing, hair, traits: { ...traits }, created, elder, born };
 }
 
 /** What a life comes to so far: what is kept of it once it is over. */

@@ -178,6 +178,26 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await expect(panel).toBeHidden();
 });
 
+test('the panel gives everyone’s age, and what it does to the strength of the young and the old', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/?seed=riverbend');
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await page.getByText('More about the village').click();
+  await expect(page.getByTestId('ages')).toHaveText('8 children, 37 grown up, 5 old');
+  await page.getByRole('button', { name: 'Meet a villager' }).click();
+  const age = page.getByTestId('age');
+  const vigour = page.getByTestId('vigour');
+  await show(page, 'Fenna');
+  await expect(age).toHaveText('Child, 1 year');
+  await expect(vigour).toHaveText(/^It is still growing, and has 6\d% of the strength it will have at 2 years\.$/);
+  await show(page, 'Kestrel');
+  await expect(age).toHaveText('Old, 8 years');
+  await expect(vigour).toHaveText(/^It is old, and 9\d% of its strength is left\.$/);
+  await show(page, 'Dalia');
+  await expect(age).toHaveText(/^Grown up, [45] years$/);
+  await expect(vigour).toHaveCount(0);
+});
+
 test('villagers can be pointed at and clicked in the 3D view, with the mouse over it while it loads', async ({
   page,
 }) => {
@@ -303,6 +323,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await expect(panel.getByRole('region', { name: 'Work' })).toContainText('doesn’t know what it is good at');
   await openTab(page, 'Overview');
   await expect(panel.getByTestId('personality')).toHaveText('Tires slowly and rests often.');
+  await expect(panel.getByTestId('age')).toHaveText(/^Grown up, [2-5] years$/);
   await panel.getByText("Ottilie's traits").click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
@@ -519,7 +540,7 @@ test('a tab left open does not undo what another tab played since', async ({ pag
 });
 
 /** The first to be buried in seed "riverbend". Update it if a rule change gives the village another life. */
-const FIRST_BURIED = 'Tobin';
+const FIRST_BURIED = 'Gideon';
 /** Someone alive then who has weighed a portion of berries. */
 const WEIGHED = 'Calder';
 /** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others. */
@@ -532,9 +553,12 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
   await show(page, FIRST_BURIED);
-  await expect(page.getByTestId('epitaph')).toHaveText(/^\w+(, elder)?\. Died of \w+ .+ on day \d+\./, {
-    timeout: 60_000,
-  });
+  await expect(page.getByTestId('epitaph')).toHaveText(
+    /^\w+(, elder)?\. Died of [\w ]+ .+ on day \d+, aged \d+ years?\./,
+    {
+      timeout: 60_000,
+    },
+  );
   await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ unburied/);
   await expect(page.getByTestId('task')).toHaveText(/^Buried by \w+ on day \d+$/, { timeout: 60_000 });
   // Its diary holds its whole life, from the first day to the grave.

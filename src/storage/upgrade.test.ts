@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ADULT_YEARS,
+  ELDER_YEARS,
   ENGINE_VERSION,
+  OLD_YEARS,
+  YEAR_DAYS,
+  yearsOld,
   everyDeath,
   everyone,
   lifeOf,
@@ -98,7 +103,7 @@ describe('kept saves', () => {
 describe('the chronicle of a village saved before there was one', () => {
   it('tells what its records still do, and begins now with the rest', async () => {
     const [before, after] = [await kept('35-ancestors'), await kept('35-chronicle')];
-    bringUpToDate(before);
+    for (const world of [before, after]) bringUpToDate(world);
     // The same village, which had a chronicle all along.
     const recorded = ['founded', 'discovery', 'built', 'died', 'you'];
     expect(before.chronicle.entries).toEqual(after.chronicle.entries.filter((e) => recorded.includes(e.kind)));
@@ -107,6 +112,35 @@ describe('the chronicle of a village saved before there was one', () => {
     live(after, 12);
     const season = (world: World) => world.chronicle.entries.filter((e) => e.kind === 'season').at(-1);
     expect(season(before)).toEqual({ ...season(after), fellIll: null });
+  });
+});
+
+describe('ages in a village from before there were any', () => {
+  it('are given to the living, never less than their time here, and to none of the dead', async () => {
+    const world = await kept('35-chronicle');
+    const arrived = new Map(world.villagers.map((v) => [v.id, v.diary[0]!.tick]));
+    const died = everyDeath(world).map((d) => d.id);
+    bringUpToDate(world);
+    for (const p of everyone(world)) if (died.includes(p.id)) expect(p.born).toBeNull();
+    for (const v of world.villagers.filter((v) => v.alive)) {
+      const years = yearsOld(v, world.tick)!;
+      expect(years).toBeGreaterThanOrEqual(ADULT_YEARS);
+      expect(years * YEAR_DAYS * TICKS_PER_DAY).toBeGreaterThanOrEqual(world.tick - arrived.get(v.id)!);
+      expect(years).toBeGreaterThanOrEqual(v.elder ? ELDER_YEARS[0] : ADULT_YEARS);
+      expect(years).toBeLessThan(ELDER_YEARS[1]);
+      // Nobody dies of age as the village opens.
+      expect(world.tick - v.born!).toBeLessThan(v.lifespan);
+    }
+  });
+
+  it('leave nobody too old to live on, however long the village has stood', async () => {
+    const world = await kept('35-chronicle');
+    // Twelve years later, as far as anybody's age goes.
+    (world as { tick: number }).tick += 12 * YEAR_DAYS * TICKS_PER_DAY;
+    bringUpToDate(world);
+    const ages = world.villagers.filter((v) => v.alive).map((v) => yearsOld(v, world.tick)!);
+    expect(Math.min(...ages)).toBeGreaterThanOrEqual(OLD_YEARS);
+    expect(Math.max(...ages)).toBeLessThan(ELDER_YEARS[1]);
   });
 });
 
@@ -122,11 +156,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('35-chronicle');
+    const world = await kept('36-ages');
     const before = worldToText(world);
-    expect(bringUpToDate(world, {}, 35)).toEqual([]);
+    expect(bringUpToDate(world, {}, 36)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 36)).toThrow('No step from engine version 35 to 36');
+    expect(() => bringUpToDate(world, {}, 37)).toThrow('No step from engine version 36 to 37');
   });
 });
 

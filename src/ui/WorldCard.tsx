@@ -12,7 +12,7 @@ import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { Alert } from './Alert';
 import { HowItLearnsButton } from './HowItLearns';
-import { challengeWeatherText, dayOf, herbText, plural, SEASON_NAMES, seasonText } from './describe';
+import { agesText, challengeWeatherText, dayOf, herbText, plural, SEASON_NAMES, seasonText } from './describe';
 import { CHALLENGE_KINDS, CHALLENGE_TEXT } from './challenges';
 import {
   BackIcon,
@@ -239,6 +239,14 @@ export function WorldCard() {
           {food.violet} violet
         </Item>
       </ul>
+      {stats.alive === 0 && !challenge && (
+        <Alert tone="bad" icon={<GraveIcon />} title="Nobody is left" testId="nobody-left">
+          All {stats.total} people who lived here have died. The chronicle tells their story.{' '}
+          <button type="button" className="link small" onClick={() => useAppStore.getState().meetVillager()}>
+            Look up one of them
+          </button>
+        </Alert>
+      )}
       {drought && (
         <Alert
           tone="warn"
@@ -351,6 +359,10 @@ export function WorldCard() {
               <dd data-testid="weather">Normal rainfall</dd>
             </>
           )}
+          <dt>
+            <PeopleIcon /> Ages
+          </dt>
+          <dd data-testid="ages">{stats.alive > 0 ? agesText(stats.ages) : 'Nobody is left'}</dd>
           <dt>
             <FoodIcon /> Fields
           </dt>

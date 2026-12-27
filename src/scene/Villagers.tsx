@@ -12,16 +12,27 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { ACTIVITY_CODES, BODY_CODES, CARRY_CODES, CARRY_CODE_STEP, HERBS, SICK_CODE, type Person } from '../sim';
+import {
+  ACTIVITY_CODES,
+  ADULT_YEARS,
+  BODY_CODES,
+  CARRY_CODES,
+  CARRY_CODE_STEP,
+  HERBS,
+  OLD_YEARS,
+  SICK_CODE,
+  yearsOld,
+  type Person,
+} from '../sim';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
-import { GRIPS, LOG } from './carrying';
+import { CARRIED_HIPS, GRIPS, LOG } from './carrying';
 import { GRIP_FRAMES, partMaterials, useCharacter, type Character, type Clip } from './characters';
 import { addCopy, copiesOf, disposeCopies, dropBounds, perCopy, showCopies, START_ROOM, type Copies } from './copies';
 import { useKit, type Kit } from './kit';
-import { CLOTHING, ELDER_HAIR, HAIR, HERB_COLOURS, SKIN, WHEAT, WOOD } from './palette';
+import { CLOTHING, GREY_HAIR, HAIR, HERB_COLOURS, SKIN, WHEAT, WOOD } from './palette';
 import { pointingAt } from './pointing';
 import { interpolatedPosition } from './positions';
 
@@ -31,12 +42,35 @@ const rotation = new Quaternion();
 const euler = new Euler();
 const position = new Vector3();
 const colour = new Color();
+const build = new Vector3();
+const offset = new Vector3();
 const SICKLY = new Color('#a9c98a');
+const GREY = new Color(GREY_HAIR);
 /** Sack colours by what is in it: grain, then each herb in HERBS order. */
 const SACK_COLOURS = [new Color(WHEAT), ...HERBS.map((h) => new Color(HERB_COLOURS[h]))];
 /** Stockier and a little taller than the model, so villagers read at the usual zoom. */
 const BUILD = new Vector3(1.3, 1.2, 1.3);
 const NO_VILLAGERS: never[] = [];
+
+/** A newborn's size next to a grown-up's. It grows evenly until ADULT_YEARS. */
+const NEWBORN_SIZE = 0.5;
+/** The old shrink and stoop a little more each year, up to this much (size; radians). */
+const OLD_SHRINK = 0.03;
+const OLD_STOOP = 0.09;
+const MOST_BENT_YEARS = 2;
+/** Hair turns grey over these years before OLD_YEARS, in this many shades. */
+const GREYING_YEARS = 2;
+const GREY_SHADES = 4;
+
+const sizeAt = (years: number) => {
+  if (years < ADULT_YEARS) return NEWBORN_SIZE + (1 - NEWBORN_SIZE) * (years / ADULT_YEARS);
+  return 1 - OLD_SHRINK * bentAt(years);
+};
+/** How bent with age someone is: 0 until OLD_YEARS, 1 a year later, and at most MOST_BENT_YEARS. */
+const bentAt = (years: number) => Math.min(Math.max(years - OLD_YEARS, 0), MOST_BENT_YEARS);
+/** Which shade of grey, 0 (none) to GREY_SHADES (all). */
+const greyAt = (years: number) =>
+  Math.round(Math.min(Math.max(1 + (years - OLD_YEARS) / GREYING_YEARS, 0), 1) * GREY_SHADES);
 
 /** Seconds per loop of the idle and work animations. */
 const IDLE_SECONDS = 3;
@@ -109,6 +143,8 @@ interface Motion {
   rest: number;
   eat: number;
   dead: number;
+  /** Its age; for the dead, when they died or were first seen here. */
+  years: number;
   /** How far a neighbour has lifted the body, 0–1. */
   lift: number;
   /** How far the arms are in the hold of `grip`, 0–1, and which hold it is (an index into GRIPS). */
@@ -126,6 +162,7 @@ const createMotion = (x: number, z: number): Motion => ({
   rest: 0,
   eat: 0,
   dead: 0,
+  years: ADULT_YEARS,
   lift: 0,
   hold: 0,
   grip: 0,
@@ -133,10 +170,11 @@ const createMotion = (x: number, z: number): Motion => ({
 
 const ease = (from: number, to: number, t: number) => from + (to - from) * t;
 
-/** Who a figure is painted as, and whether it looks ill. */
+/** Who a figure is painted as, whether it looks ill, and how grey it is. */
 interface Look {
   person: Person;
   sick: boolean;
+  grey: number;
 }
 
 /** Every villager drawn by one character model: one instanced mesh per part, sharing matrices and frames. */
@@ -196,20 +234,33 @@ function paint(mesh: InstancedMesh, place: number, colour: Color): void {
 }
 
 /** Paints a figure as this villager. The ill look pale and greenish; everyone else their own colour. */
-function paintFigure(rig: Rig, place: number, person: Person, sick: boolean): void {
+function paintFigure(rig: Rig, place: number, person: Person, sick: boolean, grey: number): void {
   const now = rig.shown[place];
-  if (now?.person === person && now.sick === sick) return;
-  rig.shown[place] = { person, sick };
+  if (now?.person === person && now.sick === sick && now.grey === grey) return;
+  rig.shown[place] = { person, sick, grey };
   rig.character.parts.forEach((p, k) => {
     if (p.name === 'fixed') return;
     if (p.name === 'shirt') colour.set(CLOTHING[person.clothing] ?? '#888888');
-    else if (p.name === 'hair') colour.set(person.elder ? ELDER_HAIR : (HAIR[person.hair] ?? '#3b2a1e'));
+    else if (p.name === 'hair') colour.set(HAIR[person.hair] ?? '#3b2a1e').lerp(GREY, grey / GREY_SHADES);
     else {
       colour.set(SKIN[(person.id * 7) % SKIN.length] ?? '#f1c7a0');
       if (sick) colour.lerp(SICKLY, 0.7);
     }
     paint(rig.meshes[k]!, place, colour);
   });
+}
+
+/** The size of whoever carries this body: the one with a body in its arms in the same place. */
+function bearerSize(curr: Float32Array, body: number, count: number, tick: number, people: readonly Person[]): number {
+  const [x, z] = [curr[body * SNAPSHOT_STRIDE], curr[body * SNAPSHOT_STRIDE + 1]];
+  for (let id = 0; id < count; id++) {
+    const o = id * SNAPSHOT_STRIDE;
+    const code = curr[o + 2]! % SICK_CODE;
+    if (curr[o] !== x || curr[o + 1] !== z || code % CARRY_CODE_STEP === ACTIVITY_CODES.dead) continue;
+    if (Math.floor(code / CARRY_CODE_STEP) === CARRY_CODES.body)
+      return sizeAt(yearsOld(people[id]!, tick) ?? ADULT_YEARS);
+  }
+  return 1;
 }
 
 /** Paints a sack by what is in it (an index into SACK_COLOURS). */
@@ -339,7 +390,10 @@ export function Villagers() {
       const moved = Math.hypot(x - m.lastX, z - m.lastZ);
       m.lastX = x;
       m.lastZ = z;
-      if (walking && moved < MAX_STEP_DISTANCE) m.phase += moved * STRIDE_PER_UNIT;
+      if (!dead || fresh) m.years = yearsOld(person, frames.tick) ?? ADULT_YEARS;
+      const size = sizeAt(m.years);
+      // Short legs take more steps.
+      if (walking && moved < MAX_STEP_DISTANCE) m.phase += (moved * STRIDE_PER_UNIT) / size;
       m.walk = ease(m.walk, walking ? 1 : 0, fresh ? 1 : blend);
       m.rest = ease(m.rest, resting ? 1 : 0, fresh ? 1 : blend);
       m.eat = ease(m.eat, eating ? 1 : 0, fresh ? 1 : blend);
@@ -395,17 +449,22 @@ export function Villagers() {
       // Eating bends over the food, as before; the rest is in the animation.
       const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
       position.set(x, 0, z);
-      rotation.setFromEuler(euler.set(eat * nod, heading, 0, 'YXZ'));
+      const stoop = OLD_STOOP * bentAt(m.years) * (1 - rest) * (1 - down);
+      rotation.setFromEuler(euler.set(eat * nod + stoop, heading, 0, 'YXZ'));
       // In its grave the middle of the body is where it is, not its feet. (Carried, it is where its bearer is,
       // facing the same way: the pose itself lies across the bearer's arms.)
       if (body === BODY_CODES.atGrave) {
-        position.x -= Math.sin(heading) * BODY_MIDDLE * BUILD.z;
-        position.z -= Math.cos(heading) * BODY_MIDDLE * BUILD.z;
+        position.x -= Math.sin(heading) * BODY_MIDDLE * BUILD.z * size;
+        position.z -= Math.cos(heading) * BODY_MIDDLE * BUILD.z * size;
+      } else if (body === BODY_CODES.carried) {
+        // The arms of someone taller or shorter are higher or lower than its own size says.
+        const taller = (bearerSize(curr, id, known, frames.tick, villagers) - size) * lift;
+        position.addScaledVector(offset.copy(CARRIED_HIPS).multiply(BUILD).applyQuaternion(rotation), taller);
       }
-      figure.compose(position, rotation, BUILD);
+      figure.compose(position, rotation, build.copy(BUILD).multiplyScalar(size));
       const at = addCopy(rig, figure);
       framesOf(rig).setXYZ(at, pose.a, pose.b, pose.t);
-      paintFigure(rig, at, person, sick);
+      paintFigure(rig, at, person, sick, greyAt(m.years));
 
       addCopy(boxes, part.multiplyMatrices(figure, lift > 0.5 ? CARRIED_BOX : HIT_BOX), id);
       if (down > 0.01) continue;

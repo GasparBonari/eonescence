@@ -3,9 +3,11 @@
  * recorded events; nothing here invents a villager's reasoning.
  */
 import {
+  ADULT_YEARS,
   bushChance,
   CHALLENGES,
   challengeEndTick,
+  DEATH_CAUSES,
   DROUGHT_END_TICK,
   DROUGHT_START_TICK,
   FORAGE_ACTIONS,
@@ -36,6 +38,11 @@ import {
   type Sense,
   SENSES,
   SEASON_DAYS,
+  stageOf,
+  vigour,
+  YEAR_DAYS,
+  yearsOld,
+  type Stage,
   type Season,
   type Terrain,
   type Traits,
@@ -161,6 +168,7 @@ function bodyText({ death }: LifeDetail, nameOf: (id: number) => string): string
 /** The words on a grave, from what is on record: who it was, how, where and when it died, and what it did for others. */
 export function epitaph(info: Person, { death, deeds }: LifeDetail): { died: string; deeds: string | null } | null {
   if (!death) return null;
+  const years = yearsOld(info, death.tick);
   const { cottages, burials, herb } = deeds;
   const did = [
     herb !== null && `was the first to heal with ${herb}`,
@@ -169,9 +177,41 @@ export function epitaph(info: Person, { death, deeds }: LifeDetail): { died: str
   ].filter((x) => x !== false);
   const list = listText(did);
   return {
-    died: `${info.name}${info.elder ? ', elder' : ''}. Died of ${death.cause} ${REGIONS[death.region].phrase} on day ${dayOf(death.tick)}.`,
+    died: `${info.name}${info.elder ? ', elder' : ''}. Died of ${death.cause} ${REGIONS[death.region].phrase} on day ${dayOf(death.tick)}${years === null ? '' : `, aged ${yearsText(years)}`}.`,
     deeds: list ? `${list.charAt(0).toUpperCase()}${list.slice(1)}.` : null,
   };
+}
+
+const STAGE_WORDS: Record<Stage, string> = { child: 'Child', adult: 'Grown up', old: 'Old' };
+
+/** "4 years", or in days before the first birthday. */
+function yearsText(years: number): string {
+  return years < 1 ? plural(Math.floor(years * YEAR_DAYS), 'day', 'days') : plural(Math.floor(years), 'year', 'years');
+}
+
+/** How old someone is, or was when it died. Null for those who died before villagers had ages. */
+export function ageText(info: Person, { alive, death }: LifeDetail, tick: number): string | null {
+  const years = yearsOld(info, death?.tick ?? tick);
+  if (years === null) return null;
+  return alive ? `${STAGE_WORDS[stageOf(years)]}, ${yearsText(years)}` : `Lived ${yearsText(years)}`;
+}
+
+/** What age does to the strength of the young and the old. Null in between. */
+export function vigourText(years: number): string | null {
+  const has = `${Math.round(vigour(years) * 100)}%`;
+  switch (stageOf(years)) {
+    case 'child':
+      return `It is still growing, and has ${has} of the strength it will have at ${ADULT_YEARS} years.`;
+    case 'adult':
+      return null;
+    case 'old':
+      return `It is old, and ${has} of its strength is left.`;
+  }
+}
+
+/** Living villagers by age: "6 children, 39 grown up, 5 old". */
+export function agesText({ child, adult, old }: WorldStats['ages']): string {
+  return `${plural(child, 'child', 'children')}, ${adult} grown up, ${old} old`;
 }
 
 /** What a villager mostly works at: for the living, for the dead, and as what the time went to. */
@@ -630,9 +670,7 @@ export function challengeWeatherText(tick: number, challenge: ChallengeState): s
 }
 
 export function lossesText(losses: Record<DeathCause, number>): string {
-  const parts = (['starvation', 'sickness', 'cold'] as const)
-    .filter((c) => losses[c] > 0)
-    .map((c) => `${losses[c]} to ${c}`);
+  const parts = DEATH_CAUSES.filter((c) => losses[c] > 0).map((c) => `${losses[c]} to ${c}`);
   return parts.length ? parts.join(', ') : 'none';
 }
 

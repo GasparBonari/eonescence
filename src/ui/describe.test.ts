@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { FORAGE_ACTIONS, TICKS_PER_DAY, type MainWork, type Terrain } from '../sim';
+import {
+  FORAGE_ACTIONS,
+  TICKS_PER_DAY,
+  YEAR_DAYS,
+  type DeathCause,
+  type MainWork,
+  type Person,
+  type Terrain,
+} from '../sim';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
-import { mainWorkReason, mainWorkText, preferenceSummary, taskText } from './describe';
+import {
+  agesText,
+  ageText,
+  epitaph,
+  mainWorkReason,
+  mainWorkText,
+  preferenceSummary,
+  taskText,
+  vigourText,
+} from './describe';
 
 const say = (mainWork: MainWork, alive = true) => {
   const detail = { alive, mainWork } as VillagerDetail;
@@ -41,6 +58,42 @@ describe('what has become of the dead, in words', () => {
     };
     expect(say('buried', 0)).toBe('Buried by Nico on day 18');
     expect(say('madeRoom', 2)).toBe('Buried by Nico on day 18, in the grave where Halle lies now');
+  });
+});
+
+describe('ages, in words', () => {
+  const YEAR = YEAR_DAYS * TICKS_PER_DAY;
+  const person = (born: number | null) => ({ name: 'Mira', elder: false, born }) as Person;
+  const living = { alive: true, death: null } as VillagerDetail;
+  const died = (cause: DeathCause) =>
+    ({
+      alive: false,
+      death: { tick: 5 * YEAR, cause, region: 0, grave: null, carrier: null },
+      deeds: { cottages: 0, burials: 0, herb: null },
+    }) as unknown as AncestorDetail;
+
+  it('gives the age of the living now, and of the dead when they died', () => {
+    expect(ageText(person(0), living, 0.25 * YEAR)).toBe('Child, 30 days');
+    expect(ageText(person(0), living, 1.9 * YEAR)).toBe('Child, 1 year');
+    expect(ageText(person(-3 * YEAR), living, 1.9 * YEAR)).toBe('Grown up, 4 years');
+    expect(ageText(person(-7 * YEAR), living, 2.5 * YEAR)).toBe('Old, 9 years');
+    expect(ageText(person(-4 * YEAR), died('cold'), 30 * YEAR)).toBe('Lived 9 years');
+    // Died in a village saved before there were ages.
+    expect(ageText(person(null), died('cold'), 30 * YEAR)).toBeNull();
+  });
+
+  it('says on the grave how old someone was, if that is known', () => {
+    expect(epitaph(person(-4.9 * YEAR), died('old age'))!.died).toMatch(
+      /^Mira\. Died of old age .+ on day 601, aged 9 years\.$/,
+    );
+    expect(epitaph(person(null), died('cold'))!.died).toMatch(/^Mira\. Died of cold .+ on day 601\.$/);
+  });
+
+  it('says what age does to strength, of the young and the old only', () => {
+    expect(vigourText(1)).toBe('It is still growing, and has 60% of the strength it will have at 2 years.');
+    expect(vigourText(5)).toBeNull();
+    expect(vigourText(9.5)).toBe('It is old, and 75% of its strength is left.');
+    expect(agesText({ child: 1, adult: 40, old: 9 })).toBe('1 child, 40 grown up, 9 old');
   });
 });
 

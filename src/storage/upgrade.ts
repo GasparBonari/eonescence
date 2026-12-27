@@ -4,7 +4,20 @@
  * to it here, and keeps a save of it (`npm run keep-save`): upgrade.test.ts
  * fails until both are there.
  */
-import { chronicleFromRecords, ENGINE_VERSION, layToRest, type Villager, type World } from '../sim';
+import {
+  chronicleFromRecords,
+  createAge,
+  ELDER_YEARS,
+  ENGINE_VERSION,
+  layToRest,
+  OLD_YEARS,
+  SETTLER_YEARS,
+  TICKS_PER_DAY,
+  YEAR_DAYS,
+  type Ancestor,
+  type Villager,
+  type World,
+} from '../sim';
 
 /** Saves from before this version can't be opened: there are no steps from them. */
 export const OLDEST_VERSION = 35;
@@ -18,7 +31,24 @@ export interface Step {
 }
 
 /** STEPS[35] makes a 35 into a 36, and so on up to ENGINE_VERSION. */
-export const STEPS: Readonly<Record<number, Step>> = {};
+export const STEPS: Readonly<Record<number, Step>> = {
+  35: { what: 'Everyone has an age now: people weaken when they are old, and die at about ten years.', run: giveAges },
+};
+
+/**
+ * Everyone alive gets an age: an elder that of an elder, others grown up and no younger than the time they have been
+ * here, but nobody so old that they would die the moment the village opens. The dead keep none: nobody aged then.
+ */
+function giveAges(world: World): void {
+  const { seed, tick } = world;
+  for (const a of world.ancestors) (a as { born: Ancestor['born'] }).born = null;
+  for (const v of world.villagers) {
+    const here = (tick - (v.diary[0]?.tick ?? 0)) / (YEAR_DAYS * TICKS_PER_DAY);
+    const youngest = Math.min(OLD_YEARS, SETTLER_YEARS[0] + Math.max(1, here));
+    const age = createAge(seed, v.id, tick, v.elder ? ELDER_YEARS : [youngest, OLD_YEARS]);
+    Object.assign(v, v.alive ? age : { ...age, born: null });
+  }
+}
 
 /**
  * What version 35 came to keep without a new version, as no rule changed: a

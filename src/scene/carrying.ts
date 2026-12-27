@@ -55,7 +55,7 @@ const HANDS: Record<Grip, Hand[]> = {
 };
 
 /** Where the hips of a carried body are. */
-const CARRIED_HIPS = new Vector3(-0.08, 0.7, 0.24);
+export const CARRIED_HIPS = new Vector3(-0.08, 0.7, 0.24);
 /** Lying face up across the arms: the head to the bearer's left (+x), the face up. */
 const LYING = new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, 1, 0));
 

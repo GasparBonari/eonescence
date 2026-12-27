@@ -73,7 +73,11 @@ describe('the chronicle in words', () => {
     const deaths = (n: number) =>
       Array.from({ length: n }, (_, id): ChronicleEntry => ({ tick: day(4), kind: 'died', id, cause: 'starvation' }));
     expect(seasonsOf([founded, ...deaths(2)], 5)[0]!.hard).toBeNull();
-    expect(seasonsOf([founded, ...deaths(3)], 5)[0]!.hard).toBe('A hard season: 3 of 5 died');
+    expect(seasonsOf([founded, ...deaths(3)], 5)[0]!.hard).toBe('A hard season: 3 of 5 died before their time');
+    // Dying of old age makes no season hard.
+    const old: ChronicleEntry = { tick: day(4), kind: 'died', id: 4, cause: 'old age' };
+    expect(seasonsOf([founded, ...deaths(2), old], 5)[0]).toMatchObject({ hard: null });
+    expect(texts([founded, old], 5)[0]).toContain('Died: of old age: Ed (day 4)');
     expect(seasonsOf([{ ...founded, people: 31 }, ...deaths(3)], 5)[0]!.hard).toBeNull();
   });
 
