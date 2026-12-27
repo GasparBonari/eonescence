@@ -1,10 +1,10 @@
 import { MapControls } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Suspense, useRef } from 'react';
+import { memo, Suspense, useRef } from 'react';
 import type { DirectionalLight } from 'three';
+import type { Terrain as Land } from '../sim';
 import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore } from '../state/store';
-import type { StaticWorld } from '../worker/protocol';
 import { Bridge, Mill } from './Buildings';
 import { Campfire } from './Campfire';
 import { Granary } from './Granary';
@@ -70,29 +70,30 @@ preloadCharacters();
 
 /**
  * Everything that shows one world. Reads per-frame data from FramesContext.
- * The models load once; until then the world is empty sky.
+ * The models load once; until then the world is empty sky. Someone who comes
+ * changes neither the land nor the seed, so nothing here has to look again.
  */
-export function WorldContent({ world }: { world: StaticWorld }) {
+export const WorldContent = memo(function WorldContent({ terrain, seed }: { terrain: Land; seed: string }) {
   return (
     <Suspense fallback={null}>
-      <Terrain terrain={world.terrain} seed={world.seed} />
-      <Water terrain={world.terrain} seed={world.seed} />
-      <RiverBanks terrain={world.terrain} seed={world.seed} />
-      <Bridge terrain={world.terrain} />
-      <Tents terrain={world.terrain} />
-      <Plots terrain={world.terrain} />
-      <Mill terrain={world.terrain} />
-      <Fields terrain={world.terrain} seed={world.seed} />
-      <Granary terrain={world.terrain} />
-      <Campfire terrain={world.terrain} />
-      <Graveyard terrain={world.terrain} seed={world.seed} />
-      <Vegetation terrain={world.terrain} seed={world.seed} />
+      <Terrain terrain={terrain} seed={seed} />
+      <Water terrain={terrain} seed={seed} />
+      <RiverBanks terrain={terrain} seed={seed} />
+      <Bridge terrain={terrain} />
+      <Tents terrain={terrain} />
+      <Plots terrain={terrain} />
+      <Mill terrain={terrain} />
+      <Fields terrain={terrain} seed={seed} />
+      <Granary terrain={terrain} />
+      <Campfire terrain={terrain} />
+      <Graveyard terrain={terrain} seed={seed} />
+      <Vegetation terrain={terrain} seed={seed} />
       <Food />
       <Villagers />
-      <Weather seed={world.seed} />
+      <Weather seed={seed} />
     </Suspense>
   );
-}
+});
 
 /**
  * Elevated three-quarter view: drag to pan, scroll or pinch to zoom, right-drag
@@ -121,7 +122,7 @@ export function Scene() {
       <Lights shadowMapSize={experiment ? 1024 : 2048} />
       {world && (
         <FramesContext.Provider value={experiment ? experimentFrames.a : frames}>
-          <WorldContent world={world} />
+          <WorldContent terrain={world.terrain} seed={world.seed} />
           {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
           <GroundInput />

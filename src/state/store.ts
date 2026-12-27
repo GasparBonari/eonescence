@@ -254,11 +254,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   meetVillager: () => {
     const { world, selectedId } = get();
     if (!world) return;
-    // Alive or not comes from the latest snapshot (read once, at click time).
-    const curr = frames.curr;
-    const living = world.villagers.filter(
-      (v) => v.id !== selectedId && (curr?.[v.id * SNAPSHOT_STRIDE + 2] ?? 0) % CARRY_CODE_STEP !== ACTIVITY_CODES.dead,
-    );
+    const living = world.villagers.filter((v) => v.id !== selectedId && isAlive(v.id));
     const pick = living[Math.floor(Math.random() * living.length)];
     if (!pick) return;
     get().select(pick.id);
@@ -304,6 +300,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
   showToast: (text) => set({ toast: { id: ++toastCounter, text } }),
   dismissPrompt: () => set({ promptDismissed: true }),
 }));
+
+/** Whether a villager lives, by the latest snapshot. For events: it doesn't make anything render again. */
+export const isAlive = (id: number): boolean =>
+  (frames.curr?.[id * SNAPSHOT_STRIDE + 2] ?? 0) % CARRY_CODE_STEP !== ACTIVITY_CODES.dead;
 
 export const selectDay = (s: AppState): number => Math.floor(s.tick / TICKS_PER_DAY) + 1;
 

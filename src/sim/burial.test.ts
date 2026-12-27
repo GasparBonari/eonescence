@@ -167,7 +167,8 @@ describe('a burial', () => {
       expect(world.ancestors.slice(0, settlers.length)).toEqual(before);
       // The next oldest is next, and no grave counts twice.
       expect(freePlot(world, v)?.plot).toBe(6);
-      expect(worldStats(world).graves.sort((a, b) => a - b)).toEqual(world.terrain.graveyard.graves.map((_, k) => k));
+      const filled = worldStats(world).graves.sort((a, b) => a.plot - b.plot);
+      expect(filled.map((g) => g.plot)).toEqual(world.terrain.graveyard.graves.map((_, k) => k));
     });
 
     it('gives two bodies two of the oldest', () => {

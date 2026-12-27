@@ -7,7 +7,6 @@ import { dayOf, epitaph, eventText, legacyText, mainWorkText, personalityText, t
 import { Diary } from './Diary';
 import {
   BerriesIcon,
-  ChevronIcon,
   CloseIcon,
   DiaryIcon,
   EnergyIcon,
@@ -26,6 +25,7 @@ import {
 } from './icons';
 import { traitEffects } from './CreateVillager';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
+import { VillagerPicker } from './VillagerPicker';
 import { WorkSection } from './WorkSection';
 
 const JOB_ICONS: Record<Job, () => ReactNode> = {
@@ -176,23 +176,7 @@ export function VillagerPanel() {
     <aside className="villager-panel panel" aria-label={`Selected villager: ${info.name}`}>
       <header className="villager-head">
         <div className="panel-heading">
-          {/* The name is the list of villagers: the keyboard and screen reader route to every one of them. */}
-          <div className="villager-picker">
-            <h2>{info.name}</h2>
-            <ChevronIcon />
-            <select
-              aria-label="Villager to show"
-              title="Show another villager"
-              value={selectedId}
-              onChange={(e) => select(Number(e.target.value))}
-            >
-              {world.villagers.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <VillagerPicker name={info.name} />
           <div className="heading-actions">
             {detail?.alive && (
               <button

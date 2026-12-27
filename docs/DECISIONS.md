@@ -2,6 +2,22 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-27 · Newcomers without a hitch (brief revision 41, engine version stays 35)
+
+Task 1.5 of the plan.
+
+| Decision                                                                                                             | Reason                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Figures are laid out afresh every frame, in buffers with room to spare.** They double when full, starting at 64.   | Each arrival threw away every villager mesh, and its shaders compiled again: that alone was most of the wait. Everyone's place and pose is sent every frame anyway, so nobody needs a place of their own. |
+| **Nobody indoors or buried is laid out at all**, instead of being drawn at size zero.                                | A hidden figure still cost the GPU its whole shape.                                                                                                                                                       |
+| **Graves take their own clicks.**                                                                                    | Everyone ever buried had a box over their grave. Now there is one for each grave, for whoever lies there now.                                                                                             |
+| **The list of villagers is our own**, not the browser's menu.                                                        | A browser menu can't be searched by part of a name, or tell the living from the dead. With 1,000 people that matters.                                                                                     |
+| **The living come first, then the dead, each by name.**                                                              | You mostly look for someone alive, and in a long list a name is easier to find than an order of arrival.                                                                                                  |
+| **Nobody gets a name that someone here has or had.** After 420 people they come round again: Mira II, then Mira III. | Stories tell people apart by name. Family names come with families (2.10).                                                                                                                                |
+| **The settlers keep their names**, and no new engine version.                                                        | The first 50 names are the old list, in the same order. No rule changed.                                                                                                                                  |
+
+One thing looks different: someone within two metres of the middle of the map used to start their first steps in the wrong place of the stride when a village opened.
+
 ## 2026-12-27 · A graveyard that doesn't fill up (brief revision 40, engine version stays 35)
 
 Task 1.4 of the plan.

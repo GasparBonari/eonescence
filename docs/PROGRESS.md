@@ -2,6 +2,44 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 56: newcomers without a hitch ✅
+
+Task 1.5 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 41, engine version stays 35).
+
+**Done**
+
+- Someone who arrives takes the next free place among the figures. No mesh is made again, and nothing else in the scene renders.
+- The buried have no figure and no box of their own any more. Each grave has one box, which opens whoever lies there now.
+- The name in the panel opens a list of everyone who ever lived here, with a search field. It looks past accents and capitals, and works with the keyboard and on a phone.
+- 420 names instead of 50, and `freshName` for whoever comes next. The app uses it from task 1.9 on; the benchmark's crowds do already.
+
+**Measured** (throwaway scripts in Chrome at 1080p: 20 people arrive in 10 seconds, old and new version in turns)
+
+|                                                 | Before                | Now                   |
+| ----------------------------------------------- | --------------------- | --------------------- |
+| Slowest frame of each run, plugged in           | 50, 50, 50, 33, 33 ms | 33, 33, 17, 17, 17 ms |
+| The page's 20 longest pieces of work in one run | 11 to 43 ms           | 8 to 14 ms            |
+| Compiling shaders in that run                   | 292 ms                | 53 ms                 |
+
+- On battery in power-saver mode, before: 67 and 83 ms, with two frames over 50 ms in each run. Now: one frame of 83 ms in each run, as in both runs where nobody arrived; in the run that was looked into it was the late shader below.
+- With 1,000 dead the page is busy 30 to 32% of the time, as it is without them (30.6%). Before, it was 35 to 38%. Plugged in, both versions stay at 60 FPS.
+- The list of 1,050 people opens and searches with no frame over 33 ms.
+
+**Verified**
+
+- Four saved moments drawn by both versions look the same, apart from water, weather and the mill, which move by themselves, and one villager's first step (in DECISIONS.md).
+- A click on every grave opens whoever lies there now: 46 of 46 in a village of nine years, 56 of 56 with 1,000 dead.
+- No rule of the engine changed, so no report had to be made again.
+- `npm run check`: 307 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 23 of 23, in 3.1 minutes. In a first run one failed for lack of time: it opens the new list twice, which takes about 32 seconds in software rendering, and it had 30. It has 90 now.
+
+**Known issues / notes**
+
+- About 15 seconds after a village opens, one shader compiles for something that shows for the first time. On battery that is a frame of about 80 ms, once. It was there before and has nothing to do with arrivals. It could be compiled while the village loads.
+- The battery figures for the new version are from just before the last tidying up.
+
+**Next:** task 1.6, saves that last.
+
 ## 2026-12-27 · Session 55: a graveyard that doesn't fill up ✅
 
 Task 1.4 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 40, engine version stays 35).

@@ -2,7 +2,8 @@
  * Crowds for the benchmark (scripts/benchmark.mjs): more people than a village
  * can have today, kept fed so that they stay alive while they are measured.
  */
-import { createWorld, step, TICKS_PER_DAY, type World } from '../src/sim';
+import { createWorld, deriveRng, step, TICKS_PER_DAY, type World } from '../src/sim';
+import { freshName } from '../src/sim/names';
 import { addCreatedVillager } from '../src/sim/world';
 
 export { ENGINE_VERSION } from '../src/sim';
@@ -16,7 +17,12 @@ function feed(world: World, portions: number): void {
 /** A village of this many people, after three days of settling in. With more than 50, every bush has more berries than they can eat. */
 export function crowd(seed: string, people: number): World {
   const world = createWorld(seed);
-  while (world.villagers.length < people) addCreatedVillager(world, `Villager ${world.villagers.length}`, AVERAGE);
+  const names = world.villagers.map((v) => v.name);
+  const rng = deriveRng(seed, 'crowd');
+  while (names.length < people) {
+    names.push(freshName(names, rng));
+    addCreatedVillager(world, names.at(-1)!, AVERAGE);
+  }
   if (people > 50) feed(world, 10 * people);
   for (let i = 0; i < 3 * TICKS_PER_DAY; i++) step(world);
   return world;

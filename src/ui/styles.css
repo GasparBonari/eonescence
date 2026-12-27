@@ -566,6 +566,7 @@ button.link.small {
 }
 /* Name, task and tabs stay in place; what a tab holds scrolls below them. */
 .villager-head {
+  position: relative;
   flex: none;
   padding: 14px 18px 0;
   border-bottom: 1px solid var(--line);
@@ -582,32 +583,91 @@ button.link.small {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The list of villagers lies unseen over the name, so the name opens it. */
+/* The name opens the list of villagers, which lies over the panel below it. */
 .villager-picker {
-  position: relative;
+  min-width: 0;
+  margin-left: -8px;
+}
+.villager-picker h2 {
+  overflow: visible;
+}
+.villager-picker h2 button {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  margin-left: -8px;
+  max-width: 100%;
   padding: 2px 8px;
-  border-radius: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.villager-picker h2 button:hover {
+  background: var(--surface-raised);
+}
+.villager-picker h2 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .villager-picker svg {
   flex: none;
   color: var(--text-muted);
 }
-.villager-picker select {
+.villager-list {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
+  top: 54px;
+  left: 10px;
+  right: 10px;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-deep);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 }
-.villager-picker:hover {
+.villager-list input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+.villager-list input:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.villager-list [role='listbox'] {
+  outline: none;
+  /* The sheet on a phone is 55% of the screen, with the name and the search field above this. */
+  max-height: min(22rem, 55vh - 150px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.villager-list [role='group'] p {
+  position: sticky;
+  top: 0;
+  padding: 4px 10px;
+  background: var(--surface-deep);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.villager-list [role='option'] {
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.villager-list [role='option']:hover,
+.villager-list [role='option'][aria-selected='true'] {
   background: var(--surface-raised);
 }
-.villager-picker:has(select:focus-visible) {
-  outline: 2px solid var(--mint);
+.villager-list .current {
+  color: var(--mint);
+}
+.villager-list [role='status']:empty {
+  display: none;
 }
 .panel-tabs {
   display: flex;

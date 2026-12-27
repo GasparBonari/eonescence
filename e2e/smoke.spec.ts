@@ -10,6 +10,16 @@ async function openTab(page: Page, name: 'Overview' | 'Diary' | 'Work' | 'Why' |
   await expect(page.getByRole('tabpanel', { name })).toBeVisible();
 }
 
+const villagerList = (page: Page) => page.getByRole('listbox', { name: 'Villagers' });
+
+/** Shows a villager by name, from the list under the name in the panel. */
+async function show(page: Page, name: string): Promise<void> {
+  await page.getByTitle('Show another villager').click();
+  await page.getByRole('combobox', { name: 'Find a villager' }).fill(name);
+  await villagerList(page).getByRole('option', { name, exact: true }).click();
+  await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${name}`);
+}
+
 /** Width of the view in playwright.config.ts. */
 const VIEW_WIDTH = 1440;
 
@@ -134,6 +144,8 @@ test('your villager wears the chosen colours, can be found again, and comes back
 });
 
 test('Meet a villager opens a random villager’s panel with real needs, labelled and followed', async ({ page }) => {
+  // Many clicks, and in software rendering each waits a second or two for its frames.
+  test.setTimeout(90_000);
   await page.goto('/');
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
   await page.getByRole('button', { name: 'Meet a villager' }).click();
@@ -157,12 +169,9 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   await expect(panel.getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByTestId('main-work-reason')).toHaveText(/it worked \d+\.\d days: too little to say/);
   await expect(panel.getByRole('meter', { name: 'Hunger' })).toBeHidden();
-  const picker = page.getByRole('combobox', { name: 'Villager to show' });
-  const other = (await picker.locator('option:not(:checked)').first().textContent()) ?? '';
-  await picker.selectOption({ label: other });
-  await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${other}`);
+  await show(page, name === 'Mira' ? 'Nico' : 'Mira');
   await expect(page.getByTestId('work')).toBeVisible();
-  await picker.selectOption({ label: name });
+  await show(page, name);
   // The selected villager is labelled (a label whose root remounted used to render empty).
   await expect(page.locator('.name-tag.selected', { hasText: name })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -239,7 +248,7 @@ test("a villager's learned preferences show a real decision and the value it cha
   test.setTimeout(60_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Meet a villager' }).click();
-  await page.getByRole('combobox', { name: 'Villager to show' }).selectOption({ label: 'Mira' });
+  await show(page, 'Mira');
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   await openTab(page, 'Learned');
   const learned = page.getByRole('region', { name: 'What Mira has learned about food' });
@@ -387,12 +396,12 @@ test('reloading resumes the saved world instead of starting over', async ({ page
   await expect.poll(async () => Number(await day.getAttribute('data-tick'))).toBeGreaterThanOrEqual(savedTick);
 });
 
-/** The first to be buried in seed "riverbend", by id. Update it if a rule change gives the village another life. */
-const FIRST_BURIED = '1';
-/** Someone alive then who has weighed a portion of berries, by id. */
-const WEIGHED = '4';
-/** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others, by id. */
-const FOUND_HERB = '27';
+/** The first to be buried in seed "riverbend". Update it if a rule change gives the village another life. */
+const FIRST_BURIED = 'Tobin';
+/** Someone alive then who has weighed a portion of berries. */
+const WEIGHED = 'Calder';
+/** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others. */
+const FOUND_HERB = 'Zeke';
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
   // About eighteen days of the village at 4×, in software rendering.
@@ -400,7 +409,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await page.goto('/?seed=riverbend');
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
-  await page.getByLabel('Villager to show').selectOption(FIRST_BURIED);
+  await show(page, FIRST_BURIED);
   await expect(page.getByTestId('epitaph')).toHaveText(/^\w+(, elder)?\. Died of \w+ .+ on day \d+\./, {
     timeout: 60_000,
   });
@@ -426,7 +435,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await openTab(page, 'Learned');
   await expect(page.getByTestId('telling')).toHaveText(/^Told neighbours something new \d+ times?\./);
   // Anyone who has eaten berries has weighed another portion.
-  await page.getByLabel('Villager to show').selectOption(WEIGHED);
+  await show(page, WEIGHED);
   await openTab(page, 'Why');
   await expect(page.getByTestId('weighing')).toContainText(
     /At hunger \d+, another portion of (amber|violet) berries was worth \+\d+\.\d points/,
@@ -440,7 +449,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('herbs')).toHaveText(
     /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,
   );
-  await page.getByLabel('Villager to show').selectOption(FOUND_HERB);
+  await show(page, FOUND_HERB);
   await openTab(page, 'Work');
   await expect(page.getByTestId('healer-herb')).toHaveText(/^Gives \w+: it has seen that help\.$/);
   // What it is good at it finds out from its own work.
@@ -629,8 +638,28 @@ test('food can be dropped and villagers chosen with the keyboard alone', async (
 
   await page.getByRole('button', { name: 'Select' }).click();
   await page.getByRole('button', { name: 'Villagers' }).click();
-  const picker = page.getByRole('combobox', { name: 'Villager to show' });
-  const fifth = (await picker.locator('option').nth(5).textContent()) ?? '';
-  await picker.selectOption({ index: 5 });
-  await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${fifth}`);
+  // The name opens the list of villagers. Typing goes to the best match, and the arrow keys on from there.
+  const panel = page.getByRole('complementary');
+  const opener = page.getByTitle('Show another villager');
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const search = page.getByRole('combobox', { name: 'Find a villager' });
+  await expect(search).toBeFocused();
+  await expect(villagerList(page).getByRole('option')).toHaveCount(50);
+  await page.keyboard.type('AN');
+  await expect(villagerList(page).getByRole('option')).toHaveText(['Ansel', 'Xander']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveAccessibleName('Selected villager: Xander');
+  await expect(opener).toBeFocused();
+  // Escape closes the list and leaves the panel; so does leaving it with Tab.
+  await page.keyboard.press('Enter');
+  await search.fill('nobody');
+  await expect(page.getByText('Nobody called “nobody” has lived here.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toBeHidden();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(search).toBeHidden();
 });

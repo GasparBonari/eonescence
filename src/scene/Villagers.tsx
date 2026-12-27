@@ -1,13 +1,14 @@
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import {
+  BoxGeometry,
   BufferGeometry,
   Color,
-  DynamicDrawUsage,
   Euler,
-  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
   Quaternion,
   Vector3,
 } from 'three';
@@ -18,22 +19,18 @@ import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
 import { GRIPS, LOG } from './carrying';
 import { GRIP_FRAMES, partMaterials, useCharacter, type Character, type Clip } from './characters';
+import { addCopy, copiesOf, disposeCopies, dropBounds, perCopy, showCopies, START_ROOM, type Copies } from './copies';
 import { useKit, type Kit } from './kit';
 import { CLOTHING, ELDER_HAIR, HAIR, HERB_COLOURS, SKIN, WHEAT, WOOD } from './palette';
+import { pointingAt } from './pointing';
 import { interpolatedPosition } from './positions';
-
-/** Pointer travel in pixels above which a release counts as a drag, not a click. */
-const DRAG_THRESHOLD_PX = 5;
-
-const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 const figure = new Matrix4();
 const part = new Matrix4();
-const place = new Matrix4();
 const rotation = new Quaternion();
 const euler = new Euler();
 const position = new Vector3();
-const skin = new Color();
+const colour = new Color();
 const SICKLY = new Color('#a9c98a');
 /** Sack colours by what is in it: grain, then each herb in HERBS order. */
 const SACK_COLOURS = [new Color(WHEAT), ...HERBS.map((h) => new Color(HERB_COLOURS[h]))];
@@ -46,12 +43,10 @@ const IDLE_SECONDS = 3;
 const SWING_SECONDS = 1.3;
 /** The sitting pose sits on a chair: resting villagers get a log stool this tall (model units, before BUILD). */
 const STOOL_HEIGHT = 0.3;
-/** An invisible box per villager takes clicks and hover. */
+/** The box that takes clicks and hover, over someone standing. */
 const HIT_BOX = new Matrix4().compose(new Vector3(0, 0.55, 0), new Quaternion(), new Vector3(0.5, 1.1, 0.5));
 
-/** The same over a grave: its stone and mound (Graveyard.tsx). */
-const GRAVE_BOX = new Matrix4().compose(new Vector3(0, 0.25, 0), new Quaternion(), new Vector3(0.46, 0.5, 0.95));
-/** And over a body in a neighbour's arms (carrying.ts). */
+/** The same over a body in a neighbour's arms (carrying.ts). */
 const CARRIED_BOX = new Matrix4().compose(
   new Vector3(0.05, 0.75, 0.28),
   new Quaternion(),
@@ -103,81 +98,57 @@ const TURN_RATE = 10;
 const POSE_RATE = 8;
 const FALL_RATE = 4;
 
-/** Display-only motion per villager: never read by the simulation. */
+/** Display-only motion of one villager: never read by the simulation. */
 interface Motion {
-  heading: Float32Array;
-  targetHeading: Float32Array;
-  phase: Float32Array;
-  lastX: Float32Array;
-  lastZ: Float32Array;
-  walk: Float32Array;
-  rest: Float32Array;
-  eat: Float32Array;
-  work: Float32Array;
-  dead: Float32Array;
+  heading: number;
+  targetHeading: number;
+  phase: number;
+  lastX: number;
+  lastZ: number;
+  walk: number;
+  rest: number;
+  eat: number;
+  dead: number;
   /** How far a neighbour has lifted the body, 0–1. */
-  lift: Float32Array;
+  lift: number;
   /** How far the arms are in the hold of `grip`, 0–1, and which hold it is (an index into GRIPS). */
-  hold: Float32Array;
-  grip: Uint8Array;
-  /** 1 until the first frame, which takes the current pose without easing. */
-  fresh: Uint8Array;
+  hold: number;
+  grip: number;
 }
 
-function createMotion(count: number): Motion {
-  const f = () => new Float32Array(count);
-  return {
-    heading: f(),
-    targetHeading: f(),
-    phase: f(),
-    lastX: f(),
-    lastZ: f(),
-    walk: f(),
-    rest: f(),
-    eat: f(),
-    work: f(),
-    dead: f(),
-    lift: f(),
-    hold: f(),
-    grip: new Uint8Array(count),
-    fresh: new Uint8Array(count).fill(1),
-  };
-}
+const createMotion = (x: number, z: number): Motion => ({
+  heading: 0,
+  targetHeading: 0,
+  phase: 0,
+  lastX: x,
+  lastZ: z,
+  walk: 0,
+  rest: 0,
+  eat: 0,
+  dead: 0,
+  lift: 0,
+  hold: 0,
+  grip: 0,
+});
 
-/** Resizes motion for a changed villager count, keeping everyone's current pose. */
-function resizeMotion(old: Motion | null, count: number): Motion {
-  const next = createMotion(count);
-  if (!old) return next;
-  for (const key of Object.keys(next) as (keyof Motion)[]) {
-    const from = old[key];
-    (next[key] as Float32Array | Uint8Array).set(from.subarray(0, Math.min(from.length, count)));
-  }
-  return next;
-}
+const ease = (from: number, to: number, t: number) => from + (to - from) * t;
 
-function ease(from: number | undefined, to: number, t: number): number {
-  const a = from ?? 0;
-  return a + (to - a) * t;
+/** Who a figure is painted as, and whether it looks ill. */
+interface Look {
+  person: Person;
+  sick: boolean;
 }
 
 /** Every villager drawn by one character model: one instanced mesh per part, sharing matrices and frames. */
-interface Rig {
+interface Rig extends Copies<Look> {
   character: Character;
-  meshes: InstancedMesh[];
-  matrices: InstancedBufferAttribute;
-  frames: InstancedBufferAttribute;
 }
 
 /** Which model draws a villager: alternating, so both appear in every world. */
 const modelOf = (id: number) => id % 2;
 
-function createRig(character: Character, ids: number[], villagers: readonly Person[]): Rig {
-  const count = ids.length;
-  const matrices = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 16), 16).setUsage(
-    DynamicDrawUsage,
-  );
-  const frames = new InstancedBufferAttribute(new Float32Array(Math.max(count, 1) * 3), 3).setUsage(DynamicDrawUsage);
-  const c = new Color();
+function createRig(character: Character): Rig {
+  const frames = perCopy(3);
   const meshes = character.parts.map((p) => {
     // Own geometry per rig, so the main world and branch B keep separate frames.
     const geometry = new BufferGeometry();
@@ -188,50 +159,64 @@ function createRig(character: Character, ids: number[], villagers: readonly Pers
     geometry.setAttribute('vatFrame', frames);
     geometry.boundingSphere = p.geometry.boundingSphere;
     const { surface, depth } = partMaterials(p);
-    const mesh = new InstancedMesh(geometry, surface, count);
+    const mesh = new InstancedMesh(geometry, surface, START_ROOM);
     mesh.customDepthMaterial = depth;
-    mesh.instanceMatrix = matrices;
     mesh.castShadow = true;
-    mesh.frustumCulled = false;
-    if (p.name !== 'fixed') {
-      ids.forEach((id, slot) => {
-        const v = villagers[id];
-        const value =
-          p.name === 'shirt'
-            ? (CLOTHING[v?.clothing ?? 0] ?? '#888888')
-            : p.name === 'hair'
-              ? v?.elder
-                ? ELDER_HAIR
-                : (HAIR[v?.hair ?? 0] ?? '#3b2a1e')
-              : (SKIN[(id * 7) % SKIN.length] ?? '#f1c7a0');
-        mesh.setColorAt(slot, c.set(value));
-      });
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    if (p.name !== 'fixed') mesh.instanceColor = perCopy(3);
     return mesh;
   });
-  return { character, meshes, matrices, frames };
+  return { ...copiesOf<Look>(meshes), character };
 }
 
-function paint(mesh: InstancedMesh, index: number, colour: Color): void {
-  mesh.setColorAt(index, colour);
+/** The frames each figure of a rig is in, shared by its parts. */
+const framesOf = (rig: Rig) => rig.meshes[0]!.geometry.getAttribute('vatFrame');
+
+/** What someone may carry or sit on: one instanced mesh per part of the model. */
+function createProps(kit: Kit, { painted = false, receiveShadow = false } = {}): Copies<number> {
+  return copiesOf(
+    kit.parts.map((p) => {
+      const material = new MeshLambertMaterial({ flatShading: true });
+      if (!painted) material.color.set(p.material === 'Wood' ? WOOD : p.colour);
+      const mesh = new InstancedMesh(p.geometry, material, START_ROOM);
+      if (painted) mesh.instanceColor = perCopy(3);
+      mesh.castShadow = true;
+      mesh.receiveShadow = receiveShadow;
+      return mesh;
+    }),
+  );
+}
+
+/** An unseen box per villager takes clicks and hover; it shows whose it is (an id). */
+const createBoxes = (): Copies<number> =>
+  copiesOf([new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial({ visible: false }), START_ROOM)]);
+
+function paint(mesh: InstancedMesh, place: number, colour: Color): void {
+  mesh.setColorAt(place, colour);
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 }
 
-/** The ill look pale and greenish; everyone else their own colour. */
-function paintSkin(rig: Rig, slot: number, id: number, sick: boolean): void {
-  const at = rig.character.parts.findIndex((p) => p.name === 'skin');
-  const mesh = rig.meshes[at];
-  if (!mesh) return;
-  skin.set(SKIN[(id * 7) % SKIN.length] ?? '#f1c7a0');
-  if (sick) skin.lerp(SICKLY, 0.7);
-  paint(mesh, slot, skin);
+/** Paints a figure as this villager. The ill look pale and greenish; everyone else their own colour. */
+function paintFigure(rig: Rig, place: number, person: Person, sick: boolean): void {
+  const now = rig.shown[place];
+  if (now?.person === person && now.sick === sick) return;
+  rig.shown[place] = { person, sick };
+  rig.character.parts.forEach((p, k) => {
+    if (p.name === 'fixed') return;
+    if (p.name === 'shirt') colour.set(CLOTHING[person.clothing] ?? '#888888');
+    else if (p.name === 'hair') colour.set(person.elder ? ELDER_HAIR : (HAIR[person.hair] ?? '#3b2a1e'));
+    else {
+      colour.set(SKIN[(person.id * 7) % SKIN.length] ?? '#f1c7a0');
+      if (sick) colour.lerp(SICKLY, 0.7);
+    }
+    paint(rig.meshes[k]!, place, colour);
+  });
 }
 
-/** Sends this frame's matrices and animation frames to the GPU. */
-function uploadRig(rig: Rig): void {
-  rig.matrices.needsUpdate = true;
-  rig.frames.needsUpdate = true;
+/** Paints a sack by what is in it (an index into SACK_COLOURS). */
+function paintSack(sacks: Copies<number>, place: number, holds: number): void {
+  if (sacks.shown[place] === holds) return;
+  sacks.shown[place] = holds;
+  for (const mesh of sacks.meshes) paint(mesh, place, SACK_COLOURS[holds]!);
 }
 
 /** Matrices that lay a log along the shoulder and a sack on the back, from the models' sizes. */
@@ -261,23 +246,6 @@ function carryMatrices(log: Kit, sack: Kit) {
   };
 }
 
-/** How much nearer someone must be to count as standing in front (m). */
-const IN_FRONT = 0.05;
-
-/**
- * The villager under the pointer: the nearest, and of those standing in one spot always the same one. Rounding
- * and their swaying would decide it otherwise, and a click could take another than the one whose name is shown.
- */
-function pointedAt(event: ThreeEvent<PointerEvent | MouseEvent>): number | null {
-  let id: number | null = null;
-  for (const hit of event.intersections) {
-    if (hit.object !== event.object || hit.instanceId === undefined || hit.distance > event.distance + IN_FRONT)
-      continue;
-    if (id === null || hit.instanceId < id) id = hit.instanceId;
-  }
-  return id;
-}
-
 /**
  * Villagers as animated low-poly people (two CC0 character models). Each
  * model is a few instanced meshes; poses come from the activity in each
@@ -292,130 +260,102 @@ export function Villagers() {
   const woman = useCharacter('villager-woman');
   const logKit = useKit('log');
   const sackKit = useKit('sack');
-  const hits = useRef<InstancedMesh>(null);
-  const logs = useRef<InstancedMesh[]>([]);
-  const sacks = useRef<InstancedMesh[]>([]);
-  const stools = useRef<InstancedMesh[]>([]);
   // Per-frame scratch state lives in refs: the frame loop mutates it.
-  const motion = useRef<Motion | null>(null);
+  const motions = useRef(new WeakMap<Person, Motion>());
   const point = useRef({ x: 0, z: 0 });
-  /** What is painted now, for these meshes: who looks ill, and what each sack holds (SACK_COLOURS; 255: not painted yet). */
-  const painted = useRef<{ rigs: unknown; sick: Uint8Array; sack: Uint8Array } | null>(null);
-
-  const rigs = useMemo(() => {
-    const ids: number[][] = [[], []];
-    const slots = new Int32Array(villagers.length);
-    villagers.forEach((_, id) => {
-      const list = ids[modelOf(id)] ?? [];
-      slots[id] = list.length;
-      list.push(id);
-    });
-    return {
-      models: [createRig(woman, ids[0] ?? [], villagers), createRig(man, ids[1] ?? [], villagers)],
-      slots,
-    };
-  }, [villagers, man, woman]);
+  // Made once, however many people come and go (see copies.ts).
+  const rigs = useMemo(() => [createRig(woman), createRig(man)], [man, woman]);
+  const props = useMemo(
+    () => ({
+      logs: createProps(logKit),
+      stools: createProps(logKit, { receiveShadow: true }),
+      sacks: createProps(sackKit, { painted: true }),
+      boxes: createBoxes(),
+    }),
+    [logKit, sackKit],
+  );
+  const { logs, stools, sacks, boxes } = props;
   useEffect(
     () => () => {
-      for (const rig of rigs.models) for (const mesh of rig.meshes) mesh.geometry.dispose();
+      for (const copies of [...rigs, ...Object.values(props)]) disposeCopies(copies);
+      for (const mesh of [...rigs.flatMap((rig) => rig.meshes), ...props.boxes.meshes]) mesh.geometry.dispose();
     },
-    [rigs],
+    [rigs, props],
   );
   const carry = useMemo(() => carryMatrices(logKit, sackKit), [logKit, sackKit]);
-
-  useLayoutEffect(() => {
-    // Hidden until the first frame places them.
-    for (const mesh of [...logs.current, ...sacks.current, ...stools.current]) {
-      for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-  }, [villagers]);
+  const pointing = useMemo(() => pointingAt((box) => boxes.shown[box]), [boxes]);
 
   useFrame(({ clock }, delta) => {
     const { prev, curr } = frames;
     if (!curr) return;
     const paused = useAppStore.getState().paused;
     const time = clock.elapsedTime;
-    if (motion.current?.heading.length !== villagers.length)
-      motion.current = resizeMotion(motion.current, villagers.length);
-    const m = motion.current;
-    if (painted.current?.rigs !== rigs)
-      painted.current = {
-        rigs,
-        sick: new Uint8Array(villagers.length),
-        sack: new Uint8Array(villagers.length).fill(255),
-      };
-    const look = painted.current;
+    for (const copies of [...rigs, logs, stools, sacks, boxes]) copies.count = 0;
     const animate = !reducedMotion && !paused;
     // Ease factors for this frame; reduced motion snaps straight to the target pose.
     const turn = reducedMotion ? 1 : 1 - Math.exp(-delta * TURN_RATE);
     const blend = reducedMotion ? 1 : 1 - Math.exp(-delta * POSE_RATE);
     const fall = reducedMotion ? 1 : 1 - Math.exp(-delta * FALL_RATE);
 
-    for (let id = 0; id < villagers.length; id++) {
-      const rig = rigs.models[modelOf(id)];
-      const slot = rigs.slots[id] ?? 0;
-      if (!rig) continue;
-      const { clips } = rig.character;
-      const { x, z } = interpolatedPosition(id, point.current, frames);
+    // Someone who has just come is drawn from the first snapshot they are in.
+    const known = Math.min(villagers.length, curr.length / SNAPSHOT_STRIDE);
+    for (let id = 0; id < known; id++) {
+      const person = villagers[id]!;
       const raw = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
       const sick = raw >= SICK_CODE;
       const code = raw % SICK_CODE;
-      if (look.sick[id] !== (sick ? 1 : 0)) {
-        look.sick[id] = sick ? 1 : 0;
-        paintSkin(rig, slot, id, sick);
-      }
       const activity = code % CARRY_CODE_STEP;
       const dead = activity === ACTIVITY_CODES.dead;
       // The dead carry nothing: there it says what has become of the body.
       const carrying = dead ? 0 : Math.floor(code / CARRY_CODE_STEP);
       const body = dead ? Math.floor(code / CARRY_CODE_STEP) : BODY_CODES.lying;
-      let target = m.targetHeading[id] ?? 0;
-      if (prev) {
+      // Of the buried only the grave shows, which also takes the clicks (Graveyard.tsx).
+      if (body === BODY_CODES.buried || body === BODY_CODES.madeRoom) continue;
+
+      const { x, z } = interpolatedPosition(id, point.current, frames);
+      let m = motions.current.get(person);
+      // At first sight it takes its pose at once.
+      const fresh = !m;
+      if (!m) motions.current.set(person, (m = createMotion(x, z)));
+      if (prev && id * SNAPSHOT_STRIDE < prev.length) {
         const dx = (curr[id * SNAPSHOT_STRIDE] ?? 0) - (prev[id * SNAPSHOT_STRIDE] ?? 0);
         const dz = (curr[id * SNAPSHOT_STRIDE + 1] ?? 0) - (prev[id * SNAPSHOT_STRIDE + 1] ?? 0);
-        if (dx * dx + dz * dz > 1e-6) target = m.targetHeading[id] = Math.atan2(dx, dz);
+        if (dx * dx + dz * dz > 1e-6) m.targetHeading = Math.atan2(dx, dz);
       }
       // In its grave it lies with its head to the stone.
-      if (body === BODY_CODES.atGrave) target = m.targetHeading[id] = Math.PI;
+      if (body === BODY_CODES.atGrave) m.targetHeading = Math.PI;
 
       const walking = activity === ACTIVITY_CODES.walking;
       const resting = activity === ACTIVITY_CODES.resting;
       const eating = activity === ACTIVITY_CODES.eating;
       const working = activity === ACTIVITY_CODES.working;
-      // Inside a tent or cottage: not drawn (and not hoverable) until it comes out.
-      const inside = activity === ACTIVITY_CODES.inside;
-      const fresh = m.fresh[id] === 1;
-      m.fresh[id] = 0;
 
       // Turn along the shortest way round instead of snapping at each snapshot.
-      let heading = m.heading[id] ?? 0;
-      let diff = target - heading;
+      let diff = m.targetHeading - m.heading;
       diff -= Math.round(diff / (2 * Math.PI)) * 2 * Math.PI;
-      heading = fresh ? target : heading + diff * turn;
-      m.heading[id] = heading;
+      m.heading = fresh ? m.targetHeading : m.heading + diff * turn;
 
       // Steps follow ground covered, so feet match the pace at every speed and stop when paused.
-      const moved = Math.hypot(x - (m.lastX[id] ?? x), z - (m.lastZ[id] ?? z));
-      m.lastX[id] = x;
-      m.lastZ[id] = z;
-      if (walking && moved < MAX_STEP_DISTANCE) m.phase[id] = (m.phase[id] ?? 0) + moved * STRIDE_PER_UNIT;
-      m.walk[id] = ease(m.walk[id], walking ? 1 : 0, fresh ? 1 : blend);
-      m.rest[id] = ease(m.rest[id], resting ? 1 : 0, fresh ? 1 : blend);
-      m.eat[id] = ease(m.eat[id], eating ? 1 : 0, fresh ? 1 : blend);
-      m.work[id] = ease(m.work[id], working ? 1 : 0, fresh ? 1 : blend);
-      m.dead[id] = ease(m.dead[id], dead ? 1 : 0, fresh ? 1 : fall);
-      m.lift[id] = ease(m.lift[id], body === BODY_CODES.carried ? 1 : 0, fresh ? 1 : blend);
+      const moved = Math.hypot(x - m.lastX, z - m.lastZ);
+      m.lastX = x;
+      m.lastZ = z;
+      if (walking && moved < MAX_STEP_DISTANCE) m.phase += moved * STRIDE_PER_UNIT;
+      m.walk = ease(m.walk, walking ? 1 : 0, fresh ? 1 : blend);
+      m.rest = ease(m.rest, resting ? 1 : 0, fresh ? 1 : blend);
+      m.eat = ease(m.eat, eating ? 1 : 0, fresh ? 1 : blend);
+      m.dead = ease(m.dead, dead ? 1 : 0, fresh ? 1 : fall);
+      m.lift = ease(m.lift, body === BODY_CODES.carried ? 1 : 0, fresh ? 1 : blend);
       // Only the walking and standing poses come with the arms in a hold; put down, the arms ease back from the last one.
       const grip = resting || working ? 0 : gripOf(carrying);
-      if (grip > 0) m.grip[id] = grip;
-      m.hold[id] = resting || working ? 0 : ease(m.hold[id], grip > 0 ? 1 : 0, fresh ? 1 : blend);
-      const walk = reducedMotion ? 0 : (m.walk[id] ?? 0);
-      const rest = m.rest[id] ?? 0;
-      const eat = m.eat[id] ?? 0;
-      const down = m.dead[id] ?? 0;
-      const lift = m.lift[id] ?? 0;
-      const hold = m.hold[id] ?? 0;
+      if (grip > 0) m.grip = grip;
+      m.hold = resting || working ? 0 : ease(m.hold, grip > 0 ? 1 : 0, fresh ? 1 : blend);
+      const walk = reducedMotion ? 0 : m.walk;
+      const { heading, rest, eat, lift, hold } = m;
+      const down = m.dead;
+      // Inside a tent or cottage it isn't drawn, and can't be pointed at, until it comes out.
+      if (activity === ACTIVITY_CODES.inside) continue;
+      const rig = rigs[modelOf(id)]!;
+      const { clips } = rig.character;
       const clockTime = animate ? time + id * 0.37 : 0;
 
       // The pose: falling or fallen; else the activity's pose, mixed with the walk cycle while starting or stopping.
@@ -433,7 +373,7 @@ export function Villagers() {
         else loopPose(clips.idle, clockTime / IDLE_SECONDS);
         if (walk > 0.01) {
           const base = nearest();
-          loopPose(clips.walk, ((m.phase[id] ?? 0) + id) / (2 * Math.PI));
+          loopPose(clips.walk, (m.phase + id) / (2 * Math.PI));
           if (walk < 0.99) {
             pose.a = nearest();
             pose.b = base;
@@ -441,7 +381,7 @@ export function Villagers() {
           }
         }
         // The same frames again with the arms round the load.
-        const held = (m.grip[id] ?? 0) * GRIP_FRAMES;
+        const held = m.grip * GRIP_FRAMES;
         if (hold > 0.99) {
           pose.a += held;
           pose.b += held;
@@ -451,7 +391,6 @@ export function Villagers() {
           pose.t = hold;
         }
       }
-      rig.frames.setXYZ(slot, pose.a, pose.b, pose.t);
 
       // Eating bends over the food, as before; the rest is in the animation.
       const nod = animate ? 0.25 + Math.sin(time * 6 + id) * 0.12 : 0.3;
@@ -464,119 +403,34 @@ export function Villagers() {
         position.z -= Math.cos(heading) * BODY_MIDDLE * BUILD.z;
       }
       figure.compose(position, rotation, BUILD);
-      // Buried, only its grave shows (Graveyard.tsx). A grave that made room belongs to whoever lies there now.
-      if (inside || body === BODY_CODES.buried || body === BODY_CODES.madeRoom) figure.copy(HIDDEN);
-      figure.toArray(rig.matrices.array, slot * 16);
+      const at = addCopy(rig, figure);
+      framesOf(rig).setXYZ(at, pose.a, pose.b, pose.t);
+      paintFigure(rig, at, person, sick);
 
-      if (body === BODY_CODES.buried) part.copy(GRAVE_BOX).premultiply(place.makeTranslation(x, 0, z));
-      else part.multiplyMatrices(figure, lift > 0.5 ? CARRIED_BOX : HIT_BOX);
-      hits.current?.setMatrixAt(id, part);
-      const log =
-        (carrying === CARRY_CODES.wood || carrying === CARRY_CODES.firewood) && down < 0.01
-          ? part.multiplyMatrices(figure, carry.log)
-          : HIDDEN;
-      for (const mesh of logs.current) mesh.setMatrixAt(id, log);
+      addCopy(boxes, part.multiplyMatrices(figure, lift > 0.5 ? CARRIED_BOX : HIT_BOX), id);
+      if (down > 0.01) continue;
+      if (carrying === CARRY_CODES.wood || carrying === CARRY_CODES.firewood)
+        addCopy(logs, part.multiplyMatrices(figure, carry.log));
       // Herbs go in the same sack, smaller and in the colour of their flowers.
       const herbs = carrying >= CARRY_CODES.herbs;
-      const sack =
-        (carrying === CARRY_CODES.grain || herbs) && down < 0.01
-          ? part.multiplyMatrices(figure, herbs ? carry.herbs : carry.sack)
-          : HIDDEN;
-      for (const mesh of sacks.current) mesh.setMatrixAt(id, sack);
-      const holds = herbs ? 1 + carrying - CARRY_CODES.herbs : 0;
-      if (look.sack[id] !== holds) {
-        look.sack[id] = holds;
-        for (const mesh of sacks.current) paint(mesh, id, SACK_COLOURS[holds]!);
+      if (carrying === CARRY_CODES.grain || herbs) {
+        const sack = addCopy(sacks, part.multiplyMatrices(figure, herbs ? carry.herbs : carry.sack));
+        paintSack(sacks, sack, herbs ? 1 + carrying - CARRY_CODES.herbs : 0);
       }
-      const stool = rest > 0.5 && down < 0.01 ? part.multiplyMatrices(figure, carry.stool) : HIDDEN;
-      for (const mesh of stools.current) mesh.setMatrixAt(id, stool);
+      if (rest > 0.5) addCopy(stools, part.multiplyMatrices(figure, carry.stool));
     }
-    for (const rig of rigs.models) uploadRig(rig);
-    for (const mesh of [hits.current, ...logs.current, ...sacks.current, ...stools.current]) {
-      if (mesh) mesh.instanceMatrix.needsUpdate = true;
-    }
-    // three computes an instanced mesh's bounds at its first raycast and keeps them, so
-    // villagers who walked out of them (or weren't placed yet) could never be hovered or
-    // clicked. Dropping them makes the next raycast recompute them from where everyone is.
-    if (hits.current) hits.current.boundingSphere = null;
+    for (const copies of [...rigs, logs, stools, sacks, boxes]) showCopies(copies);
+    for (const rig of rigs) framesOf(rig).needsUpdate = true;
+    dropBounds(boxes);
   });
 
-  const onClick = (event: ThreeEvent<MouseEvent>) => {
-    if (event.delta > DRAG_THRESHOLD_PX || event.instanceId === undefined) return;
-    const { tool, view } = useAppStore.getState();
-    if (tool !== 'select' || view !== 'world') return;
-    event.stopPropagation();
-    useAppStore.getState().select(pointedAt(event));
-  };
-
-  // Hovering shows the villager's name (Selection.tsx); only changes of villager reach the store.
-  const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
-    if (event.instanceId === undefined || useAppStore.getState().view !== 'world') return;
-    event.stopPropagation();
-    useAppStore.getState().setHovered(pointedAt(event));
-    document.body.style.cursor = 'pointer';
-  };
-  const onPointerOut = () => {
-    useAppStore.getState().setHovered(null);
-    document.body.style.cursor = '';
-  };
-
-  if (villagers.length === 0) return null;
-  const count = villagers.length;
   return (
     <group>
-      {rigs.models.flatMap((rig) => rig.meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} />))}
-      <instancedMesh
-        key={`hits-${count}`}
-        ref={hits}
-        args={[undefined, undefined, count]}
-        onClick={onClick}
-        onPointerMove={onPointerMove}
-        onPointerOut={onPointerOut}
-        frustumCulled={false}
-      >
-        <boxGeometry />
-        <meshBasicMaterial visible={false} />
-      </instancedMesh>
-      {logKit.parts.map((p, i) => (
-        <instancedMesh
-          key={`log-${p.material}-${count}`}
-          ref={(mesh) => {
-            if (mesh) logs.current[i] = mesh;
-          }}
-          args={[p.geometry, undefined, count]}
-          castShadow
-          frustumCulled={false}
-        >
-          <meshLambertMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
-        </instancedMesh>
-      ))}
-      {logKit.parts.map((p, i) => (
-        <instancedMesh
-          key={`stool-${p.material}-${count}`}
-          ref={(mesh) => {
-            if (mesh) stools.current[i] = mesh;
-          }}
-          args={[p.geometry, undefined, count]}
-          castShadow
-          receiveShadow
-          frustumCulled={false}
-        >
-          <meshLambertMaterial color={p.material === 'Wood' ? WOOD : `#${p.colour.getHexString()}`} flatShading />
-        </instancedMesh>
-      ))}
-      {sackKit.parts.map((p, i) => (
-        <instancedMesh
-          key={`sack-${p.material}-${count}`}
-          ref={(mesh) => {
-            if (mesh) sacks.current[i] = mesh;
-          }}
-          args={[p.geometry, undefined, count]}
-          castShadow
-          frustumCulled={false}
-        >
-          <meshLambertMaterial flatShading />
-        </instancedMesh>
+      {[...rigs, logs, stools, sacks].flatMap(({ meshes }) =>
+        meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} />),
+      )}
+      {boxes.meshes.map((mesh) => (
+        <primitive key={mesh.uuid} object={mesh} {...pointing} />
       ))}
     </group>
   );

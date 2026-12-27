@@ -1,15 +1,18 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { ExtrudeGeometry, IcosahedronGeometry, Matrix4, Shape, type InstancedMesh } from 'three';
-import { Cell, cellX, cellZ, GRID_SIZE, nextFloat, type Terrain } from '../sim';
+import { Cell, cellX, cellZ, GRID_SIZE, nextFloat, type Terrain, type WorldStats } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
 import { SOIL, STONE, TIMBER } from './palette';
+import { pointingAt } from './pointing';
 import { snowy } from './season';
 import { decorRng, placement } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
+
+const NO_GRAVES: WorldStats['graves'] = [];
 
 /** A headstone with a rounded top, 0.3 wide and 0.46 tall, facing +z (south), toward the camera's starting side. */
 function stoneGeometry(): ExtrudeGeometry {
@@ -24,20 +27,20 @@ function stoneGeometry(): ExtrudeGeometry {
 
 /**
  * The village graveyard: a fenced plot with two paths, and a stone and a mound
- * for everyone buried there. Clicking a grave selects who lies in it: their hit
- * box is in Villagers.tsx. Reads the graves from per-frame data, so a new one
- * appears without React renders.
+ * for everyone buried there. Clicking a grave selects who lies in it. Reads the
+ * graves from per-frame data, so a new one appears without React renders.
  */
 export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string }) {
   const frames = useFrames();
   const fenceKit = useKit('fence');
   const stones = useRef<InstancedMesh>(null);
   const mounds = useRef<InstancedMesh>(null);
-  const shown = useRef<string | null>(null);
+  const boxes = useRef<InstancedMesh>(null);
+  const shown = useRef<WorldStats['graves'] | null>(null);
   const { graves } = terrain.graveyard;
   const [stone, mound] = useMemo(() => [stoneGeometry(), new IcosahedronGeometry(1, 1)], []);
 
-  const { fences, stoneAt, moundAt } = useMemo(() => {
+  const { fences, stoneAt, moundAt, boxAt } = useMemo(() => {
     const { cell, width, depth } = terrain.graveyard;
     const fx = 1 / fenceKit.size.x;
     const fy = 0.5 / fenceKit.size.y;
@@ -54,14 +57,17 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
     const rng = decorRng(seed, 'graves');
     const stoneAt: Matrix4[] = [];
     const moundAt: Matrix4[] = [];
+    const boxAt: Matrix4[] = [];
     for (const { x, z } of graves) {
       const size = 0.9 + nextFloat(rng) * 0.25;
       // Set by hand: none stands quite straight.
       const lean = new Matrix4().makeRotationZ((nextFloat(rng) - 0.5) * 0.14);
       stoneAt.push(placement(x, 0, z - 0.42, (nextFloat(rng) - 0.5) * 0.16, size).multiply(lean));
       moundAt.push(placement(x, 0, z + 0.06, 0, 0.19, 0.06, 0.38));
+      // An unseen box over both takes clicks and hover.
+      boxAt.push(placement(x, 0.25, z, 0, 0.46, 0.5, 0.95));
     }
-    return { fences, stoneAt, moundAt };
+    return { fences, stoneAt, moundAt, boxAt };
   }, [terrain, graves, seed, fenceKit]);
 
   // None until the first frame says which are filled.
@@ -70,14 +76,21 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
   }, [stoneAt]);
 
   useFrame(() => {
-    if (!stones.current || !mounds.current) return;
-    const key = frames.works?.graves.join() ?? '';
-    if (key === shown.current) return;
-    shown.current = key;
-    const filled = new Set(frames.works?.graves);
-    setInstances([stones.current], graves.length, (k) => (filled.has(k) ? stoneAt[k] : HIDDEN) as Matrix4);
-    setInstances([mounds.current], graves.length, (k) => (filled.has(k) ? moundAt[k] : HIDDEN) as Matrix4);
+    if (!stones.current || !mounds.current || !boxes.current) return;
+    const now = frames.works?.graves ?? NO_GRAVES;
+    if (now === shown.current) return;
+    shown.current = now;
+    const filled = new Set(now.map((g) => g.plot));
+    for (const [mesh, matrices] of [
+      [stones.current, stoneAt],
+      [mounds.current, moundAt],
+      [boxes.current, boxAt],
+    ] as const)
+      setInstances([mesh], graves.length, (k) => (filled.has(k) ? matrices[k] : HIDDEN) as Matrix4);
+    // Worked out again at the next pointer move: three keeps the bounds it finds at the first.
+    boxes.current.boundingSphere = null;
   });
+  const pointing = useMemo(() => pointingAt((plot) => frames.works?.graves.find((g) => g.plot === plot)?.id), [frames]);
 
   return (
     <group>
@@ -93,6 +106,10 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
       </instancedMesh>
       <instancedMesh ref={mounds} args={[mound, undefined, graves.length]} receiveShadow frustumCulled={false}>
         <meshLambertMaterial color={SOIL} flatShading onBeforeCompile={snowy} />
+      </instancedMesh>
+      <instancedMesh ref={boxes} args={[undefined, undefined, graves.length]} frustumCulled={false} {...pointing}>
+        <boxGeometry />
+        <meshBasicMaterial visible={false} />
       </instancedMesh>
     </group>
   );
