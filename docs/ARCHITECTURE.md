@@ -37,6 +37,7 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 | `seasons.ts`     | The calendar: `yearDayAt`, `seasonAt`, `seasonOf` from the tick and the world's `firstYearDay`; what a season does is `SEASON_RULES` in `constants.ts`, read by `food.ts` and `weather.ts`                                                                                                                                                     |
 | `ages.ts`        | Ages: `yearsOld`, `stageOf`, `vigour`, `strengthOf`, and `createAge` (stream `ages/<id>`), which draws when someone was born and how long it lives (see Ages below)                                                                                                                                                                            |
 | `company.ts`     | Company, a need: whose company does what (`worthOf`), whom someone turns to, what it learns from it (`keepCompany`) and whom it goes to see (`bestVisit`) (see Company below)                                                                                                                                                                  |
+| `ties.ts`        | What each person has been worth to a villager: `experience` adds to a tie and decides who is forgotten, `worthSoFar` adds it up, `closest` picks the best few (see Ties below)                                                                                                                                                                 |
 | `elders`         | Not a module: `createVillagers` (`world.ts`, stream `elders`) chooses the `ELDER_COUNT` oldest settlers, whose mind starts with a year of `seasonGrowth` facts; `tellOfSeason` (`villager.ts`) warns neighbours; `comingLack` (`activity.ts`) makes grain worth more to who knows a leaner season is coming                                    |
 | `fire.ts`        | The campfire: who may light it (`canLightFire`), how long it burns (`lightCampfire`), what it uses up, who it warms (`byTheFire`, read by `weather.ts`). It never lights itself. `fireSpares` (`activity.ts`) values lighting it, `firewoodWorth` and `firewoodComing` a trip for wood; `terrain.campfire` has its cell and the seats round it |
 | `homes.ts`       | Tents and cottage plots: who lives where, tearing and mending, building, moving in, taking down empty tents                                                                                                                                                                                                                                    |
@@ -186,11 +187,29 @@ Every villager has `traits` (curiosity, stamina, sociability, restfulness, stren
 
 `Villager.company` is a need like warmth, 0–100. Every `COMPANY_INTERVAL_TICKS`, `keepCompany` (`company.ts`) looks who is awake within `COMPANY_RADIUS`, has the villager turn to one of them or to nobody (`turnTo`, kept in `Villager.companion`), and changes `company` by `worthOf(v, other)` plus the other's mood, or by `−ALONE_PER_DAY`. `worthOf` depends on two hidden numbers, `Villager.nature`: places on a circle from 0 to 1 (stream `nature/<id>`), the closer the better, the same both ways. `mood` is drawn afresh each day by `wakeUp`, from a stream for that person and day, so no state is kept for it.
 
-**What it learns** is `Beliefs.company`, running means in points a day like every other fact: `alone`, `anyone`, `usual` (how it changes when it isn't visiting) and one per person in `people`, at most `COMPANIONS_KNOWN`. When that is full, whoever is most like `anyone` is forgotten, as that changes its choices least. At either end of the scale nothing is felt and nothing learned. `expectedCompany` is the only way in for choices: what it has learned of that person, or else `anyone`. It isn't a topic of `talk.ts`, since whose company suits one says nothing about another.
+**What it learns** is `Beliefs.company`, running means in points a day like every other fact: `alone`, `anyone`, `usual` (how it changes when it isn't visiting) and for each person the `company` of their tie (see Ties below). At either end of the scale nothing is felt and nothing learned. `expectedCompany` is the only way in for choices: what it has learned of that person, or else `anyone`. It isn't a topic of `talk.ts`, since whose company suits one says nothing about another.
 
 **The plan** (`planFor`) counts `lonelinessCost`, a square of what is missing, times sociability, now against a day ahead: by `usual`, and for the activity `visit` by what it expects of the host while it is there. `bestVisit` picks the host by what is gained over `usual` for the time it takes, walk included. The task `visit` follows its host (`followHost`, every tick once there) until `VISIT_TICKS` are over or the host turns in.
 
-`nature` and `mood` are hidden like talents: the worker doesn't send them, and only `company.ts` reads them. `lifeOf` keeps the `closest` three for the buried. `world.company`, `world.shuffledTies` and `told: ['company']` exist for `npm run company` only: without the need, going by what was learned of somebody else, and knowing from the start.
+`nature` and `mood` are hidden like talents: the worker doesn't send them, and only `company.ts` reads them. `world.company`, `world.shuffledTies` and `told: ['company']` exist for `npm run company` only: without the need, going by what was learned of somebody else, and knowing from the start.
+
+## Ties
+
+`Beliefs.ties` (`ties.ts`) holds up to `TIES_KEPT` people, each with a fact (mean and count) for every kind of experience it had with them, and nothing for the others. All are in points of its own needs, so they can be added up (`worthSoFar`):
+
+| Experience | A point is         | Counted in | Comes from                                                               |
+| ---------- | ------------------ | ---------- | ------------------------------------------------------------------------ |
+| `company`  | company, per day   | days       | `keepCompany`                                                            |
+| `herbs`    | illness taken away | doses      | `giveHerbs`, from someone else; 0 for a herb that does nothing           |
+| `fed`      | hunger stilled     | portions   | `resolveClaims`, where it went by someone's word                         |
+| `misled`   | hunger, below 0    | walks      | `noteMisled`: the food was gone                                          |
+| `spared`   | hunger             | walks      | `tellNeighbours`: it was on its way to a bush and hears that it is empty |
+
+For that a `Memory` of food says whose word it is (`by`) until its owner has seen the place, and the tasks `forage` and `eat` carry it along. A walk counts as the hunger it brings by the villager's own `hungerPerTick`. What someone told it about the world (`talk.ts`) isn't an experience here.
+
+`experience` is the only way in. When a new person needs a place, whoever matters least goes (`matters`): how far their company is from anyone's, over `LONG_HORIZON_DAYS` and in full only after `TELLING_DAYS` together, plus all that their help and news did. `lifeOf` keeps the `closest` three for the buried.
+
+**Names** such as "friend" are in `src/ui/tieText.ts` (`tieName`), and nowhere else. Lint keeps `src/sim` from importing it, so no choice can read them.
 
 ## Work and talents
 

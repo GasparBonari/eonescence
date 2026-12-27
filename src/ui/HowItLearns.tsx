@@ -6,7 +6,6 @@ import { LEARNING_SUMMARY as S } from '../generated/learningSummary';
 import {
   ADULT_YEARS,
   ALONE_PER_DAY,
-  COMPANIONS_KNOWN,
   COMPANY_BEST_PER_DAY,
   COMPANY_MOOD_PER_DAY,
   COMPANY_WORST_PER_DAY,
@@ -51,6 +50,7 @@ import {
   TALENT_MIN,
   TALK_INTERVAL_TICKS,
   TICKS_PER_DAY,
+  TIES_KEPT,
   TOLD_WEIGHT,
   TOPICS,
   SEASON_RULES,
@@ -62,6 +62,7 @@ import {
   REWARD_PER_URGENT_HUNGER_REDUCED,
   URGENT_HUNGER,
 } from '../sim';
+import { FRIEND_POINTS, RIVAL_POINTS } from './tieText';
 import { useAppStore } from '../state/store';
 import { listText } from './describe';
 
@@ -247,11 +248,28 @@ export function HowItLearns() {
           </p>
           <p>
             Nobody is told who suits them, and neither are you. A villager only feels itself get more or less lonely,
-            and remembers what each person&apos;s company did for it, for up to {COMPANIONS_KNOWN} people. Of anyone
-            else it expects what people&apos;s company has been like so far. Of those beside it, it turns to whoever it
-            expects most of, or keeps to itself if it expects more of that, and {share(RANDOM_TRY_CHANCE)} of the time
-            to anyone. When it plans, it may also go and see someone who isn&apos;t far, and stay with them for half a
-            day. The villager panel shows what it has found out about people, under Learned.
+            and remembers what each person&apos;s company did for it. Of anyone else it expects what people&apos;s
+            company has been like so far. Of those beside it, it turns to whoever it expects most of, or keeps to itself
+            if it expects more of that, and {share(RANDOM_TRY_CHANCE)} of the time to anyone. When it plans, it may also
+            go and see someone who isn&apos;t far, and stay with them for half a day.
+          </p>
+        </section>
+
+        <section data-testid="ties-explained">
+          <h3>Friends and rivals</h3>
+          <p>
+            Nobody is given friends. A villager remembers what came of knowing someone, in points of its own needs: what
+            their company did for it, the illness their herbs took away, and what it got from their news of food. That
+            is what it ate where they said, less the hunger of walking there for nothing, and the walks they spared it
+            by saying that a bush was empty. It keeps up to {TIES_KEPT} people in mind, and when it meets one more, it
+            forgets whoever made least difference to it.
+          </p>
+          <p>
+            Once somebody has done it {FRIEND_POINTS} points of good, as much as takes a need from its worst to its
+            best, this page calls them a friend; once somebody has cost it {RIVAL_POINTS}, a rival. Those are only
+            words: no villager&apos;s choice goes by them. Whom it seeks out follows from what it remembers of their
+            company. Friendship can be one-sided, as what two people did for each other differs. The villager panel
+            shows every tie and what it comes from, under Learned.
           </p>
         </section>
 

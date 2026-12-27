@@ -33,13 +33,15 @@ export {
   type ExperimentScenario,
 } from './branches';
 export { bushChance } from './bushes';
-export { closest, createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
+export { createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
 export { createAge, stageOf, strengthOf, vigour, yearsOld } from './ages';
 export { chronicleFromRecords } from './chronicle';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
 export { illnessToll, known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
 export { abilityFor, canDo, herbCure, JOB_WORK, mainWork, roleFit, roleFor, ROLE_WORK } from './skills';
+export { closest, worthSoFar } from './ties';
+export { pack, unpack } from './pack';
 export { isSerious } from './illness';
 export { factsOn, legacyOf } from './talk';
 export { bodyState, deathOf, everyDeath, gravesNow } from './burial';

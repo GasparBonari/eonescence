@@ -1008,14 +1008,14 @@ button.link.small {
 .world-facts h3 {
   margin: 0;
 }
-.company-learned {
+.ties-learned {
   display: grid;
   gap: 10px;
 }
-.company-learned > * {
+.ties-learned > * {
   margin: 0;
 }
-.company-learned details[open] .prefs {
+.ties-learned details[open] .prefs {
   margin: 10px 0 0;
 }
 .home-line {
@@ -1215,6 +1215,18 @@ button.link.small {
   grid-column: 2 / -1;
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+.tie-name {
+  grid-column: 1;
+  align-self: start;
+}
+.tie-experiences {
+  grid-column: 2 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
 }
 /* An option it can't choose right now (no site of that colour known). */
 .pref.unavailable .pref-name,

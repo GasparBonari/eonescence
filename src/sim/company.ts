@@ -4,13 +4,11 @@
  * close their hidden natures are, and nobody is good company every day.
  *
  * None of that is told to anyone. A villager only feels its need rise or fall,
- * and keeps what each person's company has done for it (Beliefs.company). By that
+ * and keeps what each person's company has done for it (ties.ts). By that
  * it chooses whom of those near it to turn to, and whom to go and see.
  */
 import {
   ALONE_PER_DAY,
-  CLOSEST_KEPT,
-  COMPANIONS_KNOWN,
   COMPANY_BEST_PER_DAY,
   COMPANY_INTERVAL_TICKS,
   COMPANY_MOOD_PER_DAY,
@@ -18,7 +16,6 @@ import {
   COMPANY_WORST_PER_DAY,
   LONELINESS_COST,
   RANDOM_TRY_CHANCE,
-  TELLING_DAYS,
   TICKS_PER_DAY,
   VISIT_MAX_DISTANCE,
   VISIT_TICKS,
@@ -28,7 +25,8 @@ import { noteCompany } from './diary';
 import { cellsApart } from './grid';
 import { villagerById } from './people';
 import { deriveRng, nextFloat, nextInt, nextRange } from './rng';
-import type { Beliefs, Closest, Fact, Villager, World } from './types';
+import { experience } from './ties';
+import type { Beliefs, Fact, Villager, World } from './types';
 import { inEarshot, isAsleep } from './villager';
 
 /** What a villager brings to company, hidden like its talents: where it stands on a circle of natures, 0–1. */
@@ -39,7 +37,7 @@ export function createNature(seed: string, id: number): number {
 const fact = (): Fact => ({ mean: 0, count: 0 });
 
 export function createCompanySense(): Beliefs['company'] {
-  return { alone: fact(), usual: fact(), anyone: fact(), people: [] };
+  return { alone: fact(), usual: fact(), anyone: fact() };
 }
 
 /** What a day of `other`'s company usually does for `v`, in points: the closer their natures, the more. The same both ways. */
@@ -59,11 +57,11 @@ export function wakeUp(world: World): void {
 /** What a villager expects of a day of someone's company: what it has done so far, or else what anyone's has. */
 export function expectedCompany(world: World, v: Villager, other: Villager): number {
   if (world.told.includes('company')) return worthOf(v, other);
-  const { people, anyone } = v.mind.beliefs.company;
-  let at = people.findIndex((p) => p.id === other.id);
+  const { ties, company } = v.mind.beliefs;
+  let at = ties.findIndex((t) => t.id === other.id);
   // Headless comparison only: it goes by what it learned of somebody else it knows.
-  if (at >= 0 && world.shuffledTies && people.length > 1) at = (at + 1 + (v.id % (people.length - 1))) % people.length;
-  return known(people[at] ?? anyone, known(anyone));
+  if (at >= 0 && world.shuffledTies && ties.length > 1) at = (at + 1 + (v.id % (ties.length - 1))) % ties.length;
+  return known(ties[at]?.company ?? company.anyone, known(company.anyone));
 }
 
 /** Of those near it, whom it turns to: whoever it expects most of, or nobody if it would rather be alone; now and then anyone, to see. */
@@ -114,30 +112,7 @@ function learn(world: World, v: Villager, other: Villager | null, perDay: number
     return;
   }
   observe(sense.anyone, perDay, days);
-  let person = sense.people.find((p) => p.id === other.id);
-  if (!person) {
-    // It has room for so many. Whoever is most like anyone else to it is forgotten: that costs it least.
-    if (sense.people.length >= COMPANIONS_KNOWN) {
-      const matters = (p: Fact) => Math.abs(p.mean - sense.anyone.mean);
-      sense.people.splice(
-        sense.people.reduce((least, p, i, all) => (matters(p) < matters(all[least]!) ? i : least), 0),
-        1,
-      );
-    }
-    person = { id: other.id, ...fact() };
-    sense.people.push(person);
-  }
-  observe(person, perDay, days);
-  noteCompany(v, world.tick, person);
-}
-
-/** Whose company did it most good so far, most first. */
-export function closest({ mind }: Villager): Closest[] {
-  return mind.beliefs.company.people
-    .filter((p) => p.count >= TELLING_DAYS && p.mean > 0)
-    .sort((a, b) => b.mean - a.mean)
-    .slice(0, CLOSEST_KEPT)
-    .map((p) => ({ id: p.id, perDay: p.mean, days: p.count }));
+  noteCompany(v, world.tick, other.id, experience(v, other.id, 'company', perDay, days));
 }
 
 // ── Visits ──────────────────────────────────────────────────────────────────

@@ -150,10 +150,13 @@ export type Task =
       secondHelping: boolean;
       /** What it had last seen of that food, and when, as it set out. */
       seen: Pick<Memory, 'portionsSeen' | 'tickSeen'>;
+      /** Whose news it goes by. */
+      by?: number;
     }
   /** A search for food that gives up at `giveUpTick`. */
   | { kind: 'explore'; destination: number; giveUpTick: number }
-  | { kind: 'eat'; patchId: number; untilTick: number }
+  /** `by`: whose news of this food it went by. */
+  | { kind: 'eat'; patchId: number; untilTick: number; by?: number }
   | { kind: 'rest'; destination: number; resting: boolean }
   /** Cutting wood: walking to a spot by a tree, then cutting until `untilTick` (null while walking). */
   | { kind: 'chop'; destination: number; untilTick: number | null }
@@ -188,6 +191,8 @@ export interface Memory {
   tickSeen: number;
   /** It saw this on a scouting trip of its own: news that helps someone is then a result of scouting. */
   scouted?: true;
+  /** Who told it that there is food here, until it has seen for itself. */
+  by?: number;
 }
 
 export type VillagerEvent =
@@ -481,12 +486,16 @@ export interface MainWork {
   share: number;
 }
 
-/** Someone whose company does a villager good: by how many points a day of it, over how many days together. */
-export interface Closest {
-  id: number;
-  perDay: number;
-  days: number;
-}
+/**
+ * What one person can do for another that it feels in its own needs. Company, in points a day of it; a dose of their
+ * herbs, in points of illness; and what came of their news of food, in points of hunger: a portion eaten where they
+ * said, a walk there for nothing (below 0), or a walk spared by hearing that nothing was left.
+ */
+export const EXPERIENCES = ['company', 'herbs', 'fed', 'misled', 'spared'] as const;
+export type Experience = (typeof EXPERIENCES)[number];
+
+/** What a villager has found someone to be worth to it (ties.ts): a fact for each kind of experience it had with them. */
+export type Tie = { id: number } & Partial<Record<Experience, Fact>>;
 
 /** What is kept of someone's life once it is buried (people.ts): what the panel shows of the dead. */
 export interface Life {
@@ -496,8 +505,8 @@ export interface Life {
   /** News of food it passed on, and how much of that helped; and times it told someone something about the world. */
   news: { told: number; helped: number };
   factsTold: number;
-  /** Whose company did it most good: the first CLOSEST_KEPT, most first. */
-  closest: Closest[];
+  /** Who did it most good: the first CLOSEST_KEPT, most first. */
+  closest: Tie[];
   mind: { beliefs: Pick<Beliefs, 'brings' | 'others' | 'firewood' | 'herbRelief'>; left: Mind['left'] };
   /** What it had learned about food, with what its network expected of each option when this was written. */
   learning: Pick<Learning, 'tries' | 'seen' | 'seenFailed' | 'heard' | 'lastSeen' | 'eaten'> & {
@@ -870,9 +879,9 @@ export interface Beliefs {
     alone: Fact;
     usual: Fact;
     anyone: Fact;
-    /** With each of the COMPANIONS_KNOWN people it keeps in mind. */
-    people: (Fact & { id: number })[];
   };
+  /** What each of the TIES_KEPT people it keeps in mind has been worth to it. Own. */
+  ties: Tie[];
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
   sky: {
     since: number;

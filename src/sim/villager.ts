@@ -98,6 +98,7 @@ import { comingSeason, seasonOf } from './seasons';
 import { isSpent } from './ages';
 import { chooseHost, hostOf } from './company';
 import { abilityFor, canDo, noteWork, practise } from './skills';
+import { experience, hungerOfWalk } from './ties';
 import {
   Region,
   type ActivityKind,
@@ -228,6 +229,7 @@ export function remember(
   patch: FoodPatch,
   seen: Pick<Memory, 'portionsSeen' | 'tickSeen'> = { portionsSeen: patch.portions, tickSeen: world.tick },
   scouted = false,
+  by?: number,
 ): boolean {
   const existing = v.memory.find((m) => m.patchId === patch.id);
   if (existing) {
@@ -235,6 +237,7 @@ export function remember(
     existing.tickSeen = seen.tickSeen;
     if (scouted) existing.scouted = true;
     else if (existing.scouted) delete existing.scouted;
+    saidBy(existing, by);
     return false;
   }
   if (v.memory.length >= MEMORY_SIZE) {
@@ -247,6 +250,7 @@ export function remember(
   }
   const memory: Memory = { patchId: patch.id, portionsSeen: seen.portionsSeen, tickSeen: seen.tickSeen };
   if (scouted) memory.scouted = true;
+  saidBy(memory, by);
   v.memory.push(memory);
   return true;
 }
@@ -303,15 +307,17 @@ export function tellNeighbours(world: World, v: Villager): void {
         const full = theirs.portionsSeen <= 0 && m.portionsSeen > 0;
         refresh(theirs, m);
         if (!empty && !full) continue;
+        saidBy(theirs, full ? v.id : undefined);
         if (full && m.scouted) places += 1;
         // It was on its way there for nothing.
         if (empty && n.task.kind === 'forage' && n.task.patchId === patch.id) {
           helped = true;
+          experience(n, v.id, 'spared', hungerOfWalk(n, n.path.length - n.pathIndex));
           scouted ||= m.scouted === true;
         }
         told ??= { patch, empty };
       } else if (m.portionsSeen > 0 && (lost || patch.kind === 'granary')) {
-        remember(world, n, patch, m);
+        remember(world, n, patch, m, false, v.id);
         // It may have forgotten another site to make room.
         compare(news, n);
         if (lost) scouted ||= m.scouted === true;
@@ -386,6 +392,12 @@ export function inEarshot(v: Villager, n: Villager, reach: number): boolean {
   // Most are far away: a quick look first.
   if (Math.abs(n.x - v.x) > reach + 1 || Math.abs(n.z - v.z) > reach + 1) return false;
   return n.alive && !isAsleep(n) && cellsApart(v, n) <= reach;
+}
+
+/** Whose word it has that there is food at a site: nobody's once it has seen for itself, or heard that it is empty. */
+function saidBy(memory: Memory, by: number | undefined): void {
+  if (by !== undefined) memory.by = by;
+  else if (memory.by !== undefined) delete memory.by;
 }
 
 /** It remembers a site as someone else last saw it. */
@@ -499,6 +511,7 @@ export function decide(world: World, v: Villager): void {
       if (valid) endChoice(world, v);
       else {
         learnFromTrip(world, v, false);
+        noteMisled(v);
         resolveChoice(world, v, 'failed', stillLooking(world, v));
       }
     } else if (v.task.kind === 'explore') {
@@ -721,6 +734,7 @@ function goToFirst(world: World, v: Villager, sites: readonly Memory[]): boolean
         destination: patch.cell,
         secondHelping: false,
         seen: { portionsSeen: m.portionsSeen, tickSeen: m.tickSeen },
+        ...(m.by === undefined ? {} : { by: m.by }),
       };
       setRoute(v, path);
       return true;
@@ -1370,6 +1384,12 @@ function shuffle<T>(items: T[], world: World): T[] {
   return items;
 }
 
+/** It went by someone's word that there was food, and there is none: the walk so far was for nothing. */
+function noteMisled(v: Villager): void {
+  if (v.task.kind === 'forage' && v.task.by !== undefined)
+    experience(v, v.task.by, 'misled', -hungerOfWalk(v, v.pathIndex));
+}
+
 /**
  * Villagers who reached their food this tick claim a portion in a seeded order.
  * A portion can be eaten only once; anyone left over has made a failed trip.
@@ -1390,6 +1410,8 @@ export function resolveClaims(world: World): void {
       const effect = eat(world, v, food);
       noteMeal(v, food, effect.illness);
       noteMealEaten(world, v, food, effect.hungerRelief, effect.illness);
+      const { by } = v.task;
+      if (by !== undefined) experience(v, by, 'fed', effect.hungerRelief);
       if (food === 'amber' || food === 'violet') learnFromPortion(world, v, food, effect.hungerRelief, effect.illness);
       record(v, {
         tick: world.tick,
@@ -1400,7 +1422,12 @@ export function resolveClaims(world: World): void {
         ...(patch.kind === 'granary' ? { stored: true } : {}),
       });
       remember(world, v, patch);
-      v.task = { kind: 'eat', patchId: patch.id, untilTick: world.tick + EAT_TICKS };
+      v.task = {
+        kind: 'eat',
+        patchId: patch.id,
+        untilTick: world.tick + EAT_TICKS,
+        ...(by === undefined ? {} : { by }),
+      };
     } else {
       // It sees that there is nothing left before it judges the trip by what it can do next.
       remember(world, v, patch);
@@ -1409,6 +1436,7 @@ export function resolveClaims(world: World): void {
         resolveChoice(world, v, 'ate');
       } else {
         learnFromTrip(world, v, false);
+        noteMisled(v);
         record(v, { tick: world.tick, kind: 'emptyPatch', food: patch.kind, region });
         resolveChoice(world, v, 'failed', stillLooking(world, v));
       }
@@ -1523,6 +1551,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
         destination: patch.cell,
         secondHelping: true,
         seen: { portionsSeen: patch.portions, tickSeen: world.tick },
+        ...(v.task.by === undefined ? {} : { by: v.task.by }),
       };
       setRoute(v, []);
       return;

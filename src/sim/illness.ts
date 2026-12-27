@@ -25,6 +25,7 @@ import {
 import { note, record } from './diary';
 import { wordOfWork } from './others';
 import { herbCure, practise } from './skills';
+import { experience } from './ties';
 import type { HerbKind, IllnessCause, Villager, World } from './types';
 
 /** Makes a villager ill, or more ill, by `points`. Returns the points added (the level stops at 100). */
@@ -104,7 +105,10 @@ export function giveHerbs(world: World, healer: Villager, patient: Villager): vo
     }
   }
   const dose = { tick: world.tick, herb, points };
-  if (patient.id !== healer.id) record(healer, { ...dose, kind: 'gaveHerbs', patientId: patient.id });
+  if (patient.id !== healer.id) {
+    record(healer, { ...dose, kind: 'gaveHerbs', patientId: patient.id });
+    experience(patient, healer.id, 'herbs', points);
+  }
   record(patient, { ...dose, kind: 'tookHerbs', healerId: healer.id });
   const cured = points >= patient.sick.level;
   learnFromHerbs(world, healer, patient, herb, points, cured);

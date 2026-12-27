@@ -103,9 +103,11 @@ function run(seed: string, variant: Variant): Run {
 /** What people expect of each other against what it is really worth, for everyone they know who is still there. */
 function judged(world: World, alive: readonly Villager[]): Pick<Run, 'off' | 'guess'> {
   const pairs = alive.flatMap((v) =>
-    v.mind.beliefs.company.people.flatMap((p) => {
-      const other = world.villagers.find((o) => o.id === p.id);
-      return other && p.count >= TELLING_DAYS ? [{ expected: p.mean, worth: worthOf(v, other) }] : [];
+    v.mind.beliefs.ties.flatMap(({ id, company }) => {
+      const other = world.villagers.find((o) => o.id === id);
+      return other && company && company.count >= TELLING_DAYS
+        ? [{ expected: company.mean, worth: worthOf(v, other) }]
+        : [];
     }),
   );
   const average = mean(pairs.map((p) => p.worth));

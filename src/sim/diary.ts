@@ -148,9 +148,9 @@ export function noteDanger(v: Villager, tick: number): void {
 }
 
 /** It has been with someone: written down the first time it finds that somebody's company does it good. */
-export function noteCompany(v: Villager, tick: number, person: Fact & { id: number }): void {
-  if (person.count < TELLING_DAYS || person.mean < DIARY_GOOD_COMPANY || all(v, 'goodCompany').length > 0) return;
-  note(v, { tick, kind: 'goodCompany', neighbourId: person.id, perDay: person.mean });
+export function noteCompany(v: Villager, tick: number, id: number, company: Fact): void {
+  if (company.count < TELLING_DAYS || company.mean < DIARY_GOOD_COMPANY || all(v, 'goodCompany').length > 0) return;
+  note(v, { tick, kind: 'goodCompany', neighbourId: id, perDay: company.mean });
 }
 
 /** Looked at once a day: it has grown up, or grown old. */

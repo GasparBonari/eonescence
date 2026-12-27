@@ -2,6 +2,44 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 61: ties ✅
+
+Task 2.3 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 46, engine version 38).
+
+**Done**
+
+- `src/sim/ties.ts`: what each person has been worth to a villager, in points of its own needs. It adds up what their company did for it, the illness their herbs took away, and what came of their news of food: portions eaten, walks for nothing, walks spared. 16 people at most; whoever made least difference is forgotten.
+- A villager remembers whose word it has that there is food somewhere, until it has seen for itself.
+- `src/ui/tieText.ts` calls someone a friend from 100 points of good, and a rival from 20 points of cost. The engine can't import it, so no choice reads those words.
+- The panel names friends and rivals in the Overview, with what made them that. Under Learned every tie lists the experiences it comes from, and says who is dead. The buried keep their three best ties. How it learns explains it.
+- `STEPS[37]`: older villages open, and what people knew of each other's company is the beginning of their ties, the buried included. New kept save `38-ties`.
+
+**Measured**
+
+- Against engine 37, over 96 worlds that weren't used for tuning and a year: −0.05 ± 0.29 of 50 alive, −0.14 ± 0.14 points of wellbeing. No difference, as intended: the 16 places are now shared with help and news.
+- The first rule for who is forgotten was bad: it cost 1.5 points of wellbeing (40 worlds), because one meal found by someone's news pushed out people whose company had been learned. The third one was kept (DECISIONS).
+- Ten other worlds: 4% of villagers have a friend after 30 days, 78% after 120, all but one of 276 after 240. Nine in ten friendships are mostly for company; three in four friends also helped, fed or spared it a walk.
+- The Long Dry: doing nothing wins 1 of 20 worlds, random play 14, the sensible plan 17, all as before. The Long Winter: 0 (1 before), 4 (6) and 14 (11).
+- Elders: 34.0 alive after two winters against 30.4 without their memory (better in 13 of 20 worlds, worse in 6). Burials: 40.4 against 38.7 when nobody is buried (better in 10, worse in 8), not clear.
+- Speed: no slower than before, but `npm run bench` still has to be rerun with the laptop plugged in. It ran on battery and gave half the engine speed of the last report at every size (324 ticks per second with 200 people, 633 before) and 44 to 52 frames a second on average (median 60). Timed in turn on battery, the engine of version 37 did 1,264 to 1,312 ticks per second and this one 1,306 to 1,316; the page 51.6 and 53.8 frames a second before, 50.5 and 52.0 now. `docs/reports/performance.md` is still the one of version 37.
+
+**Verified**
+
+- `ties.test.ts` (8 tests): every kind of experience and who gets the credit or the blame, none for its own herbs or for food it saw itself, who is forgotten, and that every tie in a village has something behind it. `tieText.test.ts` (6): the names, their reasons and a line for every kind. A village of version 37 keeps what it knew.
+- In Chrome: the panel of a village of 240 days on a desktop and at phone size, and a village saved by the version before.
+- `npm run check`: 394 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 28 of 28, in 5.1 minutes.
+
+**Known issues / notes**
+
+- What someone's help and news were worth is shown, but nothing a villager does goes by it until 2.4.
+- After 240 days a villager remembers 43% of everyone whose herbs ever helped it. If caring is to follow ties, that may matter in 2.4.
+- The performance report doesn't say whether the laptop was plugged in, which halves the figures.
+- Every village still ends in its ninth or tenth year unless the player adds people (births are 2.5).
+- The overview and phases 2 and 3 of the plan still mention newcomers and skipping years, which were taken out of phase 1.
+
+**Next:** task 2.4, caring for those who matter.
+
 ## 2026-12-27 · Session 60: company ✅
 
 Task 2.2 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 45, engine version 37).

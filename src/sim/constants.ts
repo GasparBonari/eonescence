@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 37;
+export const ENGINE_VERSION = 38;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -292,8 +292,8 @@ export const COMPANY_MOOD_PER_DAY = 15;
 export const COMPANY_RADIUS = 2;
 /** How often a villager looks whom it is with. */
 export const COMPANY_INTERVAL_TICKS = 5;
-/** So many people it keeps in mind, with what their company does for it. */
-export const COMPANIONS_KNOWN = 16;
+/** So many people it keeps in mind, with what they have been worth to it. */
+export const TIES_KEPT = 16;
 /** A villager can say whose company does it good once they have been together this many days; of the dead, so many are kept. */
 export const TELLING_DAYS = 1;
 export const CLOSEST_KEPT = 3;

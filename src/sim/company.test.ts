@@ -3,7 +3,6 @@ import { known, planFor, validActivities } from './activity';
 import {
   bestVisit,
   chooseHost,
-  closest,
   createCompanySense,
   createNature,
   expectedCompany,
@@ -14,8 +13,6 @@ import {
 } from './company';
 import {
   ALONE_PER_DAY,
-  CLOSEST_KEPT,
-  COMPANIONS_KNOWN,
   COMPANY_BEST_PER_DAY,
   COMPANY_ENOUGH,
   COMPANY_INTERVAL_TICKS,
@@ -29,7 +26,7 @@ import {
   VISIT_TICKS,
 } from './constants';
 import { step } from './step';
-import type { Villager, World } from './types';
+import type { Fact, Villager, World } from './types';
 import { decide } from './villager';
 import { createWorld, type WorldOptions } from './world';
 
@@ -47,6 +44,9 @@ const setNature = (v: Villager, nature: number) => ((v as { nature: number }).na
 function days(world: World, v: Villager, n: number): void {
   for (let i = 0; i < n * TICKS_PER_DAY; i++, world.tick++) keepCompany(world, v);
 }
+/** What it has found people's company to be like, and nothing else about them. */
+const knows = (v: Villager, people: (Fact & { id: number })[]) =>
+  (v.mind.beliefs.ties = people.map(({ id, ...company }) => ({ id, company })));
 /** It never tries anyone at random. */
 const settled = (v: Villager) => (v.companyRng = { ...createWorld('settled').villagers[0]!.companyRng });
 const live = (world: World, n: number) => {
@@ -119,12 +119,15 @@ describe('finding out whose company does one good', () => {
     setNature(b, a.nature);
     a.company = 10;
     days(world, a, 2);
-    const known = a.mind.beliefs.company.people;
-    expect(known).toHaveLength(1);
-    expect(known[0]).toMatchObject({ id: b.id, count: expect.closeTo(2) as number });
+    expect(a.mind.beliefs.ties).toEqual([
+      {
+        id: b.id,
+        company: { mean: expect.closeTo(COMPANY_BEST_PER_DAY) as number, count: expect.closeTo(2) as number },
+      },
+    ]);
     expect(expectedCompany(world, a, b)).toBeCloseTo(COMPANY_BEST_PER_DAY);
     // B has felt nothing: what is good for one isn't told to the other.
-    expect(b.mind.beliefs.company.people).toEqual([]);
+    expect(b.mind.beliefs.ties).toEqual([]);
   });
 
   it('learns nothing at the ends of the scale, where it feels nothing', () => {
@@ -132,7 +135,7 @@ describe('finding out whose company does one good', () => {
     setNature(b, a.nature);
     a.company = 100;
     days(world, a, 1);
-    expect(a.mind.beliefs.company.people).toEqual([]);
+    expect(a.mind.beliefs.ties).toEqual([]);
   });
 
   it('expects of a stranger what people’s company has been like so far', () => {
@@ -146,17 +149,16 @@ describe('finding out whose company does one good', () => {
     const c = createWorld('riverbend').villagers[2]!;
     Object.assign(c, { x: a.x - 1, z: a.z });
     world.villagers.push(c);
-    const sense = a.mind.beliefs.company;
-    sense.people = [
+    const ties = knows(a, [
       { id: b.id, mean: -18, count: 3 },
       { id: c.id, mean: 20, count: 3 },
-    ];
-    sense.alone = { mean: -ALONE_PER_DAY, count: 3 };
+    ]);
+    a.mind.beliefs.company.alone = { mean: -ALONE_PER_DAY, count: 3 };
     let withC = 0;
     for (let i = 0; i < 200; i++, world.tick += COMPANY_INTERVAL_TICKS) {
       a.company = 50;
-      sense.people[0]!.mean = -18;
-      sense.people[1]!.mean = 20;
+      ties[0]!.company.mean = -18;
+      ties[1]!.company.mean = 20;
       world.tick -= (world.tick + a.id) % COMPANY_INTERVAL_TICKS;
       keepCompany(world, a);
       if (a.companion === c.id) withC++;
@@ -165,28 +167,9 @@ describe('finding out whose company does one good', () => {
     expect(withC).toBeLessThan(200);
     world.villagers = [a, b];
     settled(a);
-    sense.people = [{ id: b.id, mean: -18, count: 3 }];
+    knows(a, [{ id: b.id, mean: -18, count: 3 }]);
     keepCompany(world, a);
     expect(a.companion).toBeNull();
-  });
-
-  it('keeps so many people in mind, and lets go of whoever is most like anyone else', () => {
-    const { world, a, b } = pair();
-    const sense = a.mind.beliefs.company;
-    sense.anyone = { mean: 10, count: 20 };
-    sense.people = Array.from({ length: COMPANIONS_KNOWN }, (_, i) => ({
-      id: 100 + i,
-      mean: i === 4 ? 10.5 : i % 2 ? 30 : -10,
-      count: 1,
-    }));
-    keepCompany(world, a);
-    while (a.companion !== b.id) {
-      world.tick++;
-      keepCompany(world, a);
-    }
-    expect(sense.people).toHaveLength(COMPANIONS_KNOWN);
-    expect(sense.people.some((p) => p.id === 104)).toBe(false);
-    expect(sense.people.at(-1)!.id).toBe(b.id);
   });
 
   it('writes the first good company down, once', () => {
@@ -200,21 +183,6 @@ describe('finding out whose company does one good', () => {
     expect((written[0] as { perDay: number }).perDay).toBeGreaterThanOrEqual(DIARY_GOOD_COMPANY);
   });
 
-  it('says whose company did it most good: a few, known for a while, and good', () => {
-    const { a } = pair();
-    a.mind.beliefs.company.people = [
-      { id: 7, mean: 12, count: 4 },
-      { id: 8, mean: 35, count: 0.4 },
-      { id: 9, mean: 30, count: 2 },
-      { id: 10, mean: -5, count: 9 },
-      { id: 11, mean: 20, count: 2 },
-      { id: 12, mean: 25, count: 2 },
-    ];
-    const found = closest(a);
-    expect(found.map((c) => c.id)).toEqual([9, 12, 11]);
-    expect(found).toHaveLength(CLOSEST_KEPT);
-  });
-
   it('goes by what it learned of somebody else when ties are shuffled, and by the truth when told, in comparisons only', () => {
     const people = [
       { id: 1, mean: 30, count: 3 },
@@ -222,7 +190,7 @@ describe('finding out whose company does one good', () => {
       { id: 3, mean: 5, count: 3 },
     ];
     const shuffled = pair(1, { shuffledTies: true });
-    shuffled.a.mind.beliefs.company.people = people;
+    knows(shuffled.a, people);
     const others = people.map((p) => expectedCompany(shuffled.world, shuffled.a, { id: p.id } as Villager));
     expect([...others].sort()).toEqual(people.map((p) => p.mean).sort());
     people.forEach((p, i) => expect(others[i]).not.toBe(p.mean));
@@ -239,7 +207,7 @@ describe('going to see someone', () => {
     expect(lonelinessCost(0)).toBeCloseTo(100 * LONELINESS_COST);
     expect(lonelinessCost(50)).toBeCloseTo(lonelinessCost(0) / 4);
     const { world, a, b } = pair(4);
-    a.mind.beliefs.company.people = [{ id: b.id, mean: 30, count: 3 }];
+    knows(a, [{ id: b.id, mean: 30, count: 3 }]);
     a.mind.beliefs.company.usual = { mean: -10, count: 3 };
     const gain = (company: number, sociability: number) => {
       a.company = company;
@@ -265,16 +233,15 @@ describe('going to see someone', () => {
     const c = createWorld('riverbend').villagers[2]!;
     Object.assign(c, { x: a.x, z: a.z + 9 });
     world.villagers.push(c);
-    const sense = a.mind.beliefs.company;
-    sense.people = [
+    const ties = knows(a, [
       { id: b.id, mean: 10, count: 3 },
       { id: c.id, mean: 35, count: 3 },
-    ];
+    ]);
     expect(bestVisit(world, a)!.host.id).toBe(c.id);
-    sense.people[1]!.mean = 12;
+    ties[1]!.company.mean = 12;
     expect(bestVisit(world, a)!.host.id).toBe(b.id);
     // Now and then it goes to see anyone.
-    sense.people[1]!.mean = 35;
+    ties[1]!.company.mean = 35;
     const hosts = Array.from({ length: 300 }, () => chooseHost(world, a)!.id);
     const others = hosts.filter((id) => id === b.id).length;
     expect(others).toBeGreaterThan(2);
@@ -318,10 +285,10 @@ describe('in a village', () => {
     const guess: number[] = [];
     const truths: number[] = [];
     for (const v of world.villagers.filter((v) => v.alive))
-      for (const p of v.mind.beliefs.company.people) {
-        const other = world.villagers.find((o) => o.id === p.id);
-        if (!other || p.count < 1) continue;
-        errors.push(Math.abs(p.mean - worthOf(v, other)));
+      for (const { id, company } of v.mind.beliefs.ties) {
+        const other = world.villagers.find((o) => o.id === id);
+        if (!other || !company || company.count < 1) continue;
+        errors.push(Math.abs(company.mean - worthOf(v, other)));
         truths.push(worthOf(v, other));
       }
     const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;

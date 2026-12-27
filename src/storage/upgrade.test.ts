@@ -151,7 +151,7 @@ describe('company in a village from before anybody needed it', () => {
     bringUpToDate(world);
     for (const v of world.villagers) {
       expect(v).toMatchObject({ company: 100, companion: null, nature: createNature(world.seed, v.id) });
-      expect(v.mind.beliefs.company.people).toEqual([]);
+      expect(v.mind.beliefs.ties).toEqual([]);
     }
     for (const a of world.ancestors) {
       const life = lifeOfAncestor(world, a);
@@ -161,7 +161,29 @@ describe('company in a village from before anybody needed it', () => {
     const living = world.villagers.filter((v) => v.alive);
     expect(living.filter((v) => v.company < 100).length).toBeGreaterThan(living.length / 2);
     expect(living.some((v) => v.timeSpent.visit > 0)).toBe(true);
-    expect(living.some((v) => v.mind.beliefs.company.people.length > 1)).toBe(true);
+    expect(living.some((v) => v.mind.beliefs.ties.length > 1)).toBe(true);
+  });
+});
+
+describe('ties in a village from before there were any', () => {
+  it('begin with what people knew of each other’s company, the buried too', async () => {
+    const world = await kept('37-company');
+    type Known = { id: number; mean: number; count: number };
+    type Close = { id: number; perDay: number; days: number };
+    const knew = world.villagers.map((v) => (v.mind.beliefs.company as unknown as { people: Known[] }).people);
+    const were = world.ancestors.map((a) => lifeOfAncestor(world, a).closest as unknown as Close[]);
+    expect(knew.flat().length).toBeGreaterThan(100);
+    expect(were.flat().length).toBeGreaterThan(0);
+    bringUpToDate(world);
+    world.villagers.forEach((v, i) => {
+      expect(v.mind.beliefs.ties).toEqual(knew[i]!.map(({ id, mean, count }) => ({ id, company: { mean, count } })));
+      expect(v.mind.beliefs.company).not.toHaveProperty('people');
+    });
+    world.ancestors.forEach((a, i) =>
+      expect(lifeOfAncestor(world, a).closest).toEqual(
+        were[i]!.map(({ id, perDay, days }) => ({ id, company: { mean: perDay, count: days } })),
+      ),
+    );
   });
 });
 

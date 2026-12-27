@@ -1,0 +1,103 @@
+/**
+ * What people are to each other, in words. A tie is what came of knowing
+ * someone (src/sim/ties.ts). "Friend" and "rival" are only names for a tie that
+ * has come to so much, and are given here, where the engine can't read them: no
+ * choice goes by them.
+ */
+import { EXPERIENCES, TELLING_DAYS, worthSoFar, type Beliefs, type Experience, type Fact, type Tie } from '../sim';
+import type { VillagerDetail } from '../worker/protocol';
+import { listText, plural, signed } from './describe';
+
+type NameOf = (id: number) => string;
+
+/** As much as takes a need from its worst to its best makes a friend. */
+export const FRIEND_POINTS = 100;
+/** People soon keep away from whoever does them no good, so it never gets far: this much is a lot. */
+export const RIVAL_POINTS = 20;
+
+export function tieName(tie: Tie): 'friend' | 'rival' | null {
+  const worth = worthSoFar(tie);
+  return worth >= FRIEND_POINTS ? 'friend' : worth <= -RIVAL_POINTS ? 'rival' : null;
+}
+
+const total = (f: Fact) => f.mean * f.count;
+
+const FOR: Record<Experience, string> = {
+  company: 'for their company',
+  herbs: 'for the herbs they gave it',
+  fed: 'for news of food',
+  misled: 'for walks to food that was gone',
+  spared: 'for the walks they spared it',
+};
+
+/** The experience that did most to make the tie what it is. */
+function mostlyFor(tie: Tie): string {
+  const way = Math.sign(worthSoFar(tie));
+  const weight = (kind: Experience) => (tie[kind] ? way * total(tie[kind]) : -Infinity);
+  return FOR[EXPERIENCES.reduce((most, kind) => (weight(kind) > weight(most) ? kind : most))];
+}
+
+/** Its friends and rivals, by what made them that; or else who comes nearest to a friend. */
+export function tiesText(name: string, ties: readonly Tie[], inLife: boolean, nameOf: NameOf): string {
+  const all = [...ties].sort((a, b) => worthSoFar(b) - worthSoFar(a));
+  const best = all.find((t) => worthSoFar(t) > 0);
+  const named = (as: 'friend' | 'rival', one: string, many: string) => {
+    const some = all.filter((t) => tieName(t) === as);
+    const reasons = [...new Set(some.map(mostlyFor))];
+    const groups = reasons.map(
+      (why) => `${listText(some.filter((t) => mostlyFor(t) === why).map((t) => nameOf(t.id)))}, ${why}`,
+    );
+    return some.length > 0 ? [`${some.length === 1 ? one : many}: ${groups.join('; ')}.`] : [];
+  };
+  const friends = named('friend', 'Friend', 'Friends');
+  if (friends.length === 0 && best) {
+    const so = inLife ? ['has no friend yet', ' so far'] : ['had no friend', ''];
+    friends.push(`${name} ${so[0]}. ${nameOf(best.id)} did it most good${so[1]}, ${mostlyFor(best)}.`);
+  } else if (friends.length === 0) {
+    friends.push(`${name} ${inLife ? 'can’t say yet' : 'never found out'} who does it good.`);
+  }
+  return [...friends, ...named('rival', 'Rival', 'Rivals')].join(' ');
+}
+
+/** How much of a need, however little: "about 31 points less ill". */
+function points(f: Fact, what: string): string {
+  const n = Math.round(Math.abs(total(f)));
+  return n === 0 ? `less than a point ${what}` : `about ${plural(n, 'point', 'points')} ${what}`;
+}
+
+const SAY: Record<Experience, (f: Fact) => string> = {
+  company: (f) =>
+    `${f.count < 0.95 ? 'Less than a day' : `${f.count.toFixed(1)} days`} together: ${signed(f.mean, 0)} points of company a day`,
+  herbs: (f) =>
+    `Gave it ${plural(f.count, 'dose', 'doses')} of herbs: ${total(f) > 0 ? points(f, 'less ill') : 'did nothing'}`,
+  fed: (f) => `Told it where to eat, ${plural(f.count, 'portion', 'portions')}: ${points(f, 'less hungry')}`,
+  misled: (f) => `Sent it on ${plural(f.count, 'walk', 'walks')} to food that was gone: ${points(f, 'hungrier')}`,
+  spared: (f) => `Spared it ${plural(f.count, 'walk', 'walks')} to food that was gone: ${points(f, 'less hungry')}`,
+};
+
+/** Everything a tie comes from, a line for each kind of experience. */
+export function experiencesOf(tie: Tie): string[] {
+  return EXPERIENCES.flatMap((kind) => (tie[kind] ? [SAY[kind](tie[kind])] : []));
+}
+
+/** Whom it is with now, and what a day of that company has done for it. Null while it is alone or asleep. */
+export function companionText({ companion, mind }: Pick<VillagerDetail, 'companion' | 'mind'>, nameOf: NameOf) {
+  if (companion === null) return null;
+  const felt = mind.beliefs.ties.find((t) => t.id === companion)?.company;
+  const who = `With ${nameOf(companion)}`;
+  if (!felt || felt.count < TELLING_DAYS) return `${who}, whose company it doesn’t know well yet.`;
+  const perDay = Math.round(felt.mean);
+  if (perDay > 0) return `${who}, whose company does it good: about ${perDay} points a day.`;
+  return `${who}, whose company does it no good${perDay < 0 ? `: it costs about ${-perDay} points a day` : ''}.`;
+}
+
+/** What it has found that being alone does to it, and being with people. */
+export function dayCompanyText({ alone, anyone }: Beliefs['company']): string {
+  const does = (f: Fact) =>
+    `${f.mean < 0 ? 'costs' : 'gives'} it about ${plural(Math.abs(Math.round(f.mean)), 'point', 'points')}`;
+  const found = [
+    alone.count > 0 && `A day alone ${does(alone)}.`,
+    anyone.count > 0 && `A day with someone ${does(anyone)} on average.`,
+  ].filter((x) => x !== false);
+  return found.join(' ') || 'It hasn’t felt yet what being alone or with someone does to it.';
+}

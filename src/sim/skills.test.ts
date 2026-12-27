@@ -187,7 +187,8 @@ describe('news of food', () => {
     expect(other.memory).toHaveLength(1);
     other.memory = [];
     tellNeighbours(world, teller);
-    expect(other.memory).toEqual([saw(2, 6, 90)]);
+    // It remembers whose word it has for it.
+    expect(other.memory).toEqual([{ ...saw(2, 6, 90), by: teller.id }]);
     expect(teller.mind.helped).toBe(1);
   });
 
@@ -198,7 +199,7 @@ describe('news of food', () => {
     teller.memory = [saw(9, 6, 98), saw(5, 6, 98)];
     tellNeighbours(world, teller);
     expect(other.memory).toHaveLength(MEMORY_SIZE);
-    expect(other.memory.slice(-2)).toEqual([saw(9, 6, 98), saw(5, 6, 98)]);
+    expect(other.memory.slice(-2)).toEqual([saw(9, 6, 98), saw(5, 6, 98)].map((m) => ({ ...m, by: teller.id })));
     expect(teller.mind).toMatchObject({ newsTold: 1, helped: 1 });
   });
 
@@ -220,7 +221,7 @@ describe('news of food', () => {
     tellNeighbours(world, teller);
     expect(teller.mind).toMatchObject({ helped: 2, helpedSinceScout: 1 });
     // It wasn't the neighbour who scouted.
-    expect(other.memory).toEqual([saw(2, 6, 90)]);
+    expect(other.memory).toEqual([{ ...saw(2, 6, 90), by: teller.id }]);
   });
 
   it('names a main work by the time spent on it lately, and only when that is clear', () => {

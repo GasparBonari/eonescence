@@ -543,7 +543,7 @@ test('a tab left open does not undo what another tab played since', async ({ pag
 /** The first to be buried in seed "riverbend". Update it if a rule change gives the village another life. */
 const FIRST_BURIED = 'Linus';
 /** Someone alive then who has weighed a portion of berries, and has found out whose company does it good. */
-const WEIGHED = 'Perrin';
+const WEIGHED = 'Dorrit';
 /** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others. */
 const FOUND_HERB = 'Zeke';
 
@@ -592,9 +592,13 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
     /set out for (amber|violet) berries .+ It expected a \d+% chance of eating there\./,
   );
   await expect(page.getByTestId('bush')).toContainText(/Learned from \d+ trips? of its own and \d+ it saw\./);
-  // It has found out whose company does it good.
+  // It has found out who does it good, and every tie says what it comes from.
   await openTab(page, 'Learned');
-  await expect(page.getByTestId('company')).toContainText(/\w+’s company does \w+ most good, about \d+ points a day/);
+  await expect(page.getByTestId('ties')).toContainText(/Friends?: \w+, for |\w+ did it most good so far, for /);
+  const ties = page.getByTestId('ties').locator('.tie');
+  await expect(ties).toHaveCount(16);
+  for (const tie of await ties.all())
+    expect(await tie.locator('.tie-experiences').textContent()).toMatch(/points|did nothing/);
   // Someone has found out which herb heals, and the others hear of it.
   await expect(page.getByTestId('herbs')).toHaveText(
     /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,

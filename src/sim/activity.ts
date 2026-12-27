@@ -184,6 +184,7 @@ export function createBeliefs(tick: number): Beliefs {
     skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
     collapseTicks: fact(),
     company: createCompanySense(),
+    ties: [],
     sky: { since: tick, changed: null, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
 }

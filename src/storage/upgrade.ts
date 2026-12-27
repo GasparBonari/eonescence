@@ -14,10 +14,13 @@ import {
   ENGINE_VERSION,
   layToRest,
   OLD_YEARS,
+  pack,
   SETTLER_YEARS,
   TICKS_PER_DAY,
+  unpack,
   YEAR_DAYS,
   type Ancestor,
+  type Fact,
   type Villager,
   type World,
 } from '../sim';
@@ -37,6 +40,10 @@ export interface Step {
 export const STEPS: Readonly<Record<number, Step>> = {
   35: { what: 'Everyone has an age now: people weaken when they are old, and die at about ten years.', run: giveAges },
   36: { what: 'People need company now, and find out whose does them good.', run: needCompany },
+  37: {
+    what: 'People remember who gave them herbs and whose news fed them, besides whose company does them good.',
+    run: keepTies,
+  },
 };
 
 /**
@@ -66,6 +73,20 @@ function needCompany(world: World): void {
   }
 }
 
+/** What anybody knew of people's company is the beginning of a tie. Of help and news they had before now, nothing was kept. */
+function keepTies(world: World): void {
+  for (const v of world.villagers) {
+    const sense = v.mind.beliefs.company as { people?: (Fact & { id: number })[] };
+    v.mind.beliefs.ties = (sense.people ?? []).map(({ id, ...company }) => ({ id, company }));
+    delete sense.people;
+  }
+  for (const a of world.ancestors) {
+    const life = unpack(a.life, world.shapes) as { closest?: { id: number; perDay: number; days: number }[] };
+    const closest = (life.closest ?? []).map((c) => ({ id: c.id, company: { mean: c.perDay, count: c.days } }));
+    (a as { life: string }).life = pack({ ...life, closest }, world.shapes);
+  }
+}
+
 /**
  * What version 35 came to keep without a new version, as no rule changed: a
  * record of recent work, the buried apart from the others, and the chronicle.
@@ -73,8 +94,8 @@ function needCompany(world: World): void {
 function complete35(world: World): void {
   for (const v of world.villagers) {
     (v as Partial<Villager>).recentWork ??= [];
-    // The lives of the buried are written down below as they are today, company included: they found nothing out about it.
-    v.mind.beliefs.company = createCompanySense();
+    // The lives of the buried are written down below as they are today, ties included: they had none.
+    v.mind.beliefs.ties = [];
   }
   (world as Partial<World>).ancestors ??= [];
   (world as Partial<World>).shapes ??= [];

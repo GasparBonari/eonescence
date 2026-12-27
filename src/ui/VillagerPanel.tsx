@@ -5,7 +5,6 @@ import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
 import {
   ageText,
-  companionText,
   dayOf,
   epitaph,
   eventText,
@@ -36,7 +35,8 @@ import {
   WorkIcon,
 } from './icons';
 import { traitEffects } from './CreateVillager';
-import { CompanySection } from './Company';
+import { TiesSection, tiesOf } from './Ties';
+import { companionText, tiesText } from './tieText';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
 import { VillagerPicker } from './VillagerPicker';
 import { WorkSection } from './WorkSection';
@@ -299,6 +299,15 @@ export function VillagerPanel() {
                 </p>
               )}
               {weaker && <p data-testid="vigour">{weaker}</p>}
+              {/* Of the buried only the best ties are kept: without any, there is nothing to say. */}
+              {(!detail.buried || detail.closest.length > 0) && (
+                <p data-testid="friends">
+                  {tiesText(info.name, tiesOf(detail), !detail.buried && detail.alive, nameOf)}{' '}
+                  <button type="button" className="link small" onClick={() => goTo('learned')}>
+                    See what they did for it
+                  </button>
+                </p>
+              )}
               {inLife?.alive && homeText && (
                 <p className="home-line">
                   <HouseIcon /> {homeText}
@@ -356,7 +365,7 @@ export function VillagerPanel() {
         {detail && tab === 'learned' && (
           <>
             <LearnedPreferences key={selectedId} name={info.name} detail={detail} nameOf={nameOf} />
-            <CompanySection name={info.name} detail={detail} nameOf={nameOf} />
+            <TiesSection name={info.name} detail={detail} nameOf={nameOf} />
             {inLife?.alive && (
               <WorldFacts name={info.name} elder={info.elder} detail={inLife} tick={tick} nameOf={nameOf} />
             )}
