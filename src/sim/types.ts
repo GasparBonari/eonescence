@@ -1009,6 +1009,56 @@ export interface LoggedCommand {
   command: WorldCommand;
 }
 
+/**
+ * What someone was the first in the village to find out, or to do: that a berry makes ill, that grain feeds, to light the
+ * campfire, what starving, a collapse or an illness costs, that an unburied body makes people ill, and the herb that heals.
+ */
+export type Discovery = 'berry' | 'grain' | 'campfire' | 'starving' | 'collapse' | 'illness' | 'bodies' | 'herb';
+
+/** One line of the village's chronicle (chronicle.ts). `by` and `id` are people; `over` is null while it lasts. */
+export type ChronicleEntry =
+  | { tick: number; kind: 'founded'; people: number; elders: number }
+  | { tick: number; kind: 'discovery'; what: Exclude<Discovery, 'berry' | 'herb'>; by: number }
+  | { tick: number; kind: 'discovery'; what: 'berry'; by: number; food: BerryColour }
+  | { tick: number; kind: 'discovery'; what: 'herb'; by: number; herb: HerbKind }
+  /** Finished, by whoever brought the last logs. */
+  | { tick: number; kind: 'built'; what: 'granary'; by: number }
+  | { tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number }
+  | { tick: number; kind: 'died'; id: number; cause: DeathCause }
+  | { tick: number; kind: 'weather'; what: 'cold' | 'storm' | 'drought'; over: number | null }
+  /** OUTBREAK_SHARE of the living or more were ill at once. `worst`: how many, of how many, on the worst day. */
+  | { tick: number; kind: 'outbreak'; over: number | null; worst: { ill: number; of: number } }
+  /** The player did something. */
+  | { tick: number; kind: 'you'; command: WorldCommand }
+  /** A season is over: how the village stands at that tick, and how many fell ill during it, by what from (null if the log began later). */
+  | {
+      tick: number;
+      kind: 'season';
+      alive: number;
+      cottages: number;
+      inCottages: number;
+      berries: Record<BerryColour, number>;
+      grain: number;
+      firewood: number;
+      fellIll: Record<IllnessCause, number> | null;
+      /** How many of the living know anything about each topic; of herbs, about the one that heals. */
+      knows: Record<Topic, number>;
+    };
+
+/** What lasts, and is written down as one line with a beginning and an end. */
+export type Lasting = Extract<ChronicleEntry, { kind: 'weather' }>['what'] | 'outbreak';
+
+export interface Chronicle {
+  /** Everything is written down from this tick on. Before it, only what other records still tell. */
+  since: number;
+  /** Oldest first. */
+  entries: ChronicleEntry[];
+  /** What is going on now, and its place in `entries`: null if it began before the log did. */
+  going: Partial<Record<Lasting, number | null>>;
+  /** Who fell ill since the season began, or null if the log began during it. */
+  fellIll: Record<IllnessCause, number> | null;
+}
+
 /** The whole simulation state: plain data, safe to structured-clone and save. */
 export interface World {
   readonly engineVersion: number;
@@ -1039,6 +1089,8 @@ export interface World {
   /** Of the dead who aren't buried yet, in the order they died. Then it goes with the ancestor: everyDeath (burial.ts) has them all. */
   deaths: Death[];
   commandLog: LoggedCommand[];
+  /** The village's history (chronicle.ts). No rule reads it. */
+  chronicle: Chronicle;
   /** The Long Dry's progress, or null in the sandbox. */
   challenge: ChallengeState | null;
   granary: GranaryState;

@@ -173,6 +173,8 @@ describe('a life with a diary', () => {
       villagers: w.villagers.map((v) => ({ ...v, diary: null })),
       ancestors: w.ancestors.map((a) => ({ ...a, life: { ...lifeOfAncestor(w, a), diary: null } })),
       shapes: null,
+      // Told from the diaries, and nothing decides by it either (chronicle.test.ts).
+      chronicle: null,
     });
     expect(kept.ancestors.length).toBeGreaterThan(0);
     expect(without(wiped)).toEqual(without(kept));

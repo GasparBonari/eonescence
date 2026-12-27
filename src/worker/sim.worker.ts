@@ -321,6 +321,7 @@ function sendReady(w: World, changes: string[] = []): void {
     world: {
       seed: w.seed,
       mode: modeOf(w),
+      firstYearDay: w.firstYearDay,
       terrain: w.terrain,
       villagers: everyone(w).map(personOf),
       patches: w.patches.map((p) => patchInfo(w, p.id)),
@@ -469,6 +470,9 @@ function handle(command: Command): void {
     case 'select':
       selectedId = command.id;
       if (world) sendSnapshot(world);
+      break;
+    case 'chronicle':
+      if (world) post({ type: 'chronicle', chronicle: world.chronicle, tick: world.tick });
       break;
     case 'startExperiment':
       // Fork a copy, so the main world stays exactly as it was.

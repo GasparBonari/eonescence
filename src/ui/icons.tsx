@@ -231,6 +231,11 @@ export const SavedIcon = () => (
     <path d="M4 8h16v11H4zM6 4.5h12M9.5 12.5h5" />
   </Icon>
 );
+export const ChronicleIcon = () => (
+  <Icon {...SMALL}>
+    <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13" />
+  </Icon>
+);
 export const CompareIcon = () => (
   <Icon {...SMALL}>
     <path d="M4 5h6.5v14H4zM13.5 5H20v14h-6.5z" />

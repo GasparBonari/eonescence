@@ -6,6 +6,7 @@ import type {
   BranchSample,
   ChallengeKind,
   ChallengeState,
+  Chronicle,
   ExperimentScenario,
   LoggedCommand,
   CommandResult,
@@ -59,6 +60,8 @@ export type Command =
   | { type: 'setPaused'; paused: boolean }
   | { type: 'setSpeed'; speed: Speed }
   | { type: 'select'; id: number | null }
+  /** Asks for the village's chronicle. */
+  | { type: 'chronicle' }
   /** Forks the current world into branches A and B, which differ as the scenario says, and runs both. */
   | { type: 'startExperiment'; scenario: ExperimentScenario }
   /** Runs both branches again from the same fork, for the given scenario. */
@@ -79,6 +82,8 @@ export interface PatchInfo {
 export interface StaticWorld {
   seed: string;
   mode: WorldMode;
+  /** The day of the year (0-based) it began on. */
+  firstYearDay: number;
   terrain: Terrain;
   /** Everyone there has ever been, the buried included: someone's id is its place here. */
   villagers: Person[];
@@ -166,6 +171,8 @@ export type WorkerMessage =
   | { type: 'ready'; world: StaticWorld; village: Village | null; changes: string[] }
   /** The saved villages, the last played first (null if storage isn't available), and which of them is being played here. */
   | { type: 'villages'; villages: Village[] | null; open: string | null }
+  /** The village's chronicle, as it is at this tick. */
+  | { type: 'chronicle'; chronicle: Chronicle; tick: number }
   /** The village was opened in another tab, so what happens to it here is no longer saved. */
   | { type: 'takenOver' }
   /** Something the player should know, e.g. that saving isn't available. */

@@ -21,6 +21,7 @@ import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
 import { createChallenge } from './challenge';
+import { createChronicle } from './chronicle';
 import { record } from './diary';
 import { yearGrowth } from './food';
 import { createLearning } from './learning';
@@ -162,6 +163,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     shapes: [],
     deaths: [],
     commandLog: [],
+    chronicle: createChronicle(villagers),
     challenge: options.challenge ? createChallenge(options.challenge) : null,
     granary: {
       patchId: granaryPatch,

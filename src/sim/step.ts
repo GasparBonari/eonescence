@@ -1,5 +1,6 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
 import { spreadFromBodies } from './burial';
+import { writeChronicle } from './chronicle';
 import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
 import { advanceCampfire } from './fire';
 import { growFields, regrowPatches } from './food';
@@ -15,7 +16,7 @@ import { advanceSky } from './weather';
 /**
  * Advances the world by one fixed tick, in place. Phase order is part of the
  * rules: weather and sky, regrowth, needs, bodies, talk, decisions, movement, interactions. Last,
- * whoever was buried leaves the villagers. A challenge that has ended doesn't advance.
+ * whoever was buried leaves the villagers, and the chronicle is written. A challenge that has ended doesn't advance.
  */
 export function step(world: World): void {
   if (isOver(world)) return;
@@ -37,6 +38,7 @@ export function step(world: World): void {
   for (const v of world.villagers) if (v.alive) finishTimedTasks(world, v);
   layToRest(world);
   world.tick += 1;
+  writeChronicle(world);
   checkChallengeEnd(world);
 }
 

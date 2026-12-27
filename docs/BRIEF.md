@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 42 · 2026-12-27. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 43 · 2026-12-27. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -56,7 +56,7 @@ Match the three reference images in [ART_DIRECTION.md](ART_DIRECTION.md), within
 | Area | Interface |
 |---|---|
 | Top bar | Logo and Eonescence, centred World / Villagers / Compare worlds tabs, day, pause, speed dropdown (1× / 2× / 4×) |
-| Upper left | The village's name (revision 42), season, people, ill and edible portions as numbers, how far the granary, campfire and cottages are, and the active challenge goal. A coloured alert while a storm, cold spell or drought matters; everything else under More (revision 35) |
+| Upper left | The village's name (revision 42), season, people, ill and edible portions as numbers, how far the granary, campfire and cottages are, and the active challenge goal. A coloured alert while a storm, cold spell or drought matters; everything else under More (revision 35). From here the village's chronicle opens: what happened, season by season, as it was written down when it happened (revision 43) |
 | Bottom centre | Select, Add food, Drought, Rain, with remaining uses during challenges |
 | Right panel | Selected villager's live 3D figure, name, what it mostly works at (revision 37), current task and Follow, always in view. The name opens a list of everyone who ever lived there, with a search field (revision 41). Below, five tabs (revision 35): Overview (needs, illness, last choice, latest diary entries, who it is), Diary (recent events with place names, whole diary), Work, Why (options with utility scores, not percentages, and food choices), Learned (learned preferences and what it knows of the world). Once buried, someone has no Why: what it last weighed isn't kept (revision 39) |
 | End screen | Outcome, key changes, retry with same seed, new world |

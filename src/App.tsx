@@ -13,6 +13,7 @@ import { worldFromUrl } from './ui/seeds';
 import { sharedRunFrom } from './ui/runs';
 import { loadBests } from './storage/results';
 import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
+import { Chronicle } from './ui/Chronicle';
 import { CreateVillager } from './ui/CreateVillager';
 import { SavedVillages } from './ui/SavedVillages';
 import { HowItLearns } from './ui/HowItLearns';
@@ -83,6 +84,7 @@ function Village() {
       <HowItLearns />
       <CreateVillager />
       <SavedVillages />
+      <Chronicle />
     </div>
   );
 }

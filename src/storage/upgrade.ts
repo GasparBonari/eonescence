@@ -4,7 +4,7 @@
  * to it here, and keeps a save of it (`npm run keep-save`): upgrade.test.ts
  * fails until both are there.
  */
-import { ENGINE_VERSION, layToRest, type Villager, type World } from '../sim';
+import { chronicleFromRecords, ENGINE_VERSION, layToRest, type Villager, type World } from '../sim';
 
 /** Saves from before this version can't be opened: there are no steps from them. */
 export const OLDEST_VERSION = 35;
@@ -22,7 +22,7 @@ export const STEPS: Readonly<Record<number, Step>> = {};
 
 /**
  * What version 35 came to keep without a new version, as no rule changed: a
- * record of recent work, and the buried apart from the others.
+ * record of recent work, the buried apart from the others, and the chronicle.
  */
 function complete35(world: World): void {
   for (const v of world.villagers) (v as Partial<Villager>).recentWork ??= [];
@@ -31,6 +31,7 @@ function complete35(world: World): void {
   layToRest(world);
   // They come in the order they died, and are kept in the order they were buried.
   world.ancestors.sort((a, b) => (a.death.grave?.tick ?? 0) - (b.death.grave?.tick ?? 0));
+  (world as Partial<World>).chronicle ??= chronicleFromRecords(world);
 }
 
 /** Makes an older world one of today's, in place. Says what changed for the village: nothing if it already was one. */

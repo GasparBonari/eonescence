@@ -123,14 +123,10 @@ So 80 people in two villages of 40 would have about 68 left after a year, agains
   _Result:_ with 20 arrivals in 10 seconds, the slowest frame in five runs took 33 ms, against 50 before, and an arrival can't be told from any other moment. That is with the laptop plugged in. On battery, in power-saver mode, the old version had frames of 67 and 83 ms. The new one still had one of 83 ms, which also comes when nobody arrives.
 - ✅ **1.6 Saves that last.** Any number of named villages, in a list where they can be opened, renamed and deleted, and a step from each engine version to the next. Until now there was one save, and a challenge, a new world or the plain address wrote over it.
   _Result:_ real saves from the three forms version 35 has had all open and live on, and a village from before the buried had records then lives exactly as one from after. In a pretend version 36 a village saved by today's app opened and said that its rules changed. The tests keep those saves, and ask for a step and a save whenever a rule changes.
-- **1.7 The chronicle's log.** Founding, first discoveries, buildings, hard winters, illness, deaths and your own actions, plus a line of figures each season.
-  _Done when_ wiping it every day changes nothing in how a village lives, and each kind of entry is checked against the state it came from.
+- ✅ **1.7 The chronicle's log.** Each village writes down its founding, first discoveries, buildings, bad weather, outbreaks of illness, deaths and what you did, and its figures at the end of each season. **Chronicle** on the world card shows it season by season.
+  _Result:_ with the log wiped every day for 130 days the same people do the same things, and each kind of entry is checked against the village it came from over 190 days. Six years take 20 KB of an 838 KB save and slow the engine by 1 to 2%, about as much as two runs differ anyway. Older villages get what their diaries still tell. The hard seasons turned out to be springs more than winters: up to 22 of 47 people died in one spring, and never more than 6 in a winter (six villages over four years).
 - **1.8 Skip ahead.** A season, a year or ten years, with progress and cancel, then "What happened" from the log.
   _Done when_ skipping gives exactly the world that watching would, ten years with 50 people take under 30 seconds, and the page stays responsive.
-- **1.9 Newcomers.** In the sandbox, a group of 3 to 6 walks in from the edge of the map about once a year while homes stand empty, and you can invite one. Each has its own traits, talents and looks, and starts without any knowledge. How it learns says that old graves make room. The challenges stay without them.
-  _Done when_, over 96 fresh worlds, more people are alive after ten years than without newcomers, the report says what their coming costs those already there, and the panel shows who came when and from whom each learned what it knows.
-- **1.10 The century test.** `npm run century`: 100 years on several seeds.
-  _Done when_ it reports people, save size, speed and any broken rule. Until phase 2 only newcomers keep villages alive in it.
 
 ### Phase 2 · Generations
 

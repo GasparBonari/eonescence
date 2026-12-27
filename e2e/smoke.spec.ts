@@ -682,6 +682,40 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog).toBeHidden();
 });
 
+test('the chronicle tells what happened here, goes on while it is open, and is kept with the village', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('button', { name: 'Drought', exact: true }).click();
+  const open = page.getByRole('button', { name: 'Chronicle' });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Chronicle' });
+  await expect(dialog.getByRole('heading', { name: 'Spring, year 1' })).toBeVisible();
+  await expect(dialog).toContainText('Founded by 50 people, 5 elders among them.');
+  await expect(dialog).toContainText('You brought on a drought on day 1.');
+  await expect(dialog).toContainText('Weather a drought since day 1.');
+  await expect(dialog).not.toContainText('amber berries');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+
+  // In this village someone falls ill from amber berries on the second day.
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
+  await open.click();
+  const illness = dialog.getByText(/^First to fall ill from amber berries: \w+, on day \d+\.$/);
+  await expect(illness).toBeVisible({ timeout: 40_000 });
+  const told = await illness.innerText();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Pause (Space)' }).click(); // Saves.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await open.click();
+  await expect(dialog).toContainText('You brought on a drought on day 1.');
+  await expect(dialog).toContainText(told);
+});
+
 test('world of the day starts The Long Dry on today’s shared world', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });

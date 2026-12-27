@@ -1,0 +1,179 @@
+/**
+ * The village's chronicle: its founding, first discoveries, buildings, bad
+ * weather, outbreaks of illness, deaths, what the player did, and how it stands
+ * at the end of each season.
+ *
+ * It only watches. Once a tick has passed, it looks at what that tick left in
+ * diaries, the command log and the sky, and writes down what a village would
+ * remember. No rule reads it, and it draws no random numbers, so a village lives
+ * the same life with it, without it, or with it wiped every day.
+ */
+import { OUTBREAK_OVER_SHARE, OUTBREAK_PEOPLE, OUTBREAK_SHARE, SEASON_DAYS, TICKS_PER_DAY } from './constants';
+import { edibleCounts } from './food';
+import { homeOf } from './homes';
+import { lifeOfAncestor } from './people';
+import { factsOn } from './talk';
+import {
+  TOPICS,
+  type Chronicle,
+  type ChronicleEntry,
+  type DiaryEntry,
+  type Lasting,
+  type Person,
+  type Topic,
+  type World,
+} from './types';
+
+const nobodyIll = () => ({ food: 0, cold: 0, body: 0 });
+
+function founding(settlers: readonly Person[]): ChronicleEntry {
+  return { tick: 0, kind: 'founded', people: settlers.length, elders: settlers.filter((p) => p.elder).length };
+}
+
+export function createChronicle(settlers: readonly Person[]): Chronicle {
+  return { since: 0, entries: [founding(settlers)], going: {}, fellIll: nobodyIll() };
+}
+
+/** What a line of someone's diary means to the whole village, or null. Of a discovery only the first counts (write). */
+function fromDiary(world: World, id: number, e: DiaryEntry): ChronicleEntry | null {
+  const { tick } = e;
+  switch (e.kind) {
+    case 'died':
+      return { tick, kind: 'died', id, cause: e.cause };
+    case 'builtGranary':
+      return { tick, kind: 'built', what: 'granary', by: id };
+    case 'builtCottage': {
+      const plot = world.plots.findIndex((p) => p.builtTick === tick && p.builders.some((b) => b.id === id));
+      return { tick, kind: 'built', what: 'cottage', by: id, plot };
+    }
+    case 'ate':
+      if (e.food === 'grain') return { tick, kind: 'discovery', what: 'grain', by: id };
+      if (e.food !== 'drop' && e.illness > 0) return { tick, kind: 'discovery', what: 'berry', by: id, food: e.food };
+      return null;
+    case 'litFire':
+      return { tick, kind: 'discovery', what: 'campfire', by: id };
+    case 'foundHerb':
+      return { tick, kind: 'discovery', what: 'herb', by: id, herb: e.herb };
+    case 'foundOut':
+      // Of a herb that is what someone saw a healer do: the healer found it (foundHerb).
+      return e.topic === 'herbs' ? null : { tick, kind: 'discovery', what: e.topic, by: id };
+    default:
+      return null;
+  }
+}
+
+function write(entries: ChronicleEntry[], line: ChronicleEntry | null): void {
+  if (!line) return;
+  if (line.kind === 'discovery' && entries.some((e) => e.kind === 'discovery' && e.what === line.what)) return;
+  entries.push(line);
+}
+
+/** Where in a list what was added at this tick begins. */
+function firstAt(tick: number, list: readonly { tick: number }[]): number {
+  let i = list.length;
+  while (i > 0 && list[i - 1]!.tick === tick) i -= 1;
+  return i;
+}
+
+/** Writes down the tick that has just passed. Runs last in a tick, when the world's tick is already the next. */
+export function writeChronicle(world: World): void {
+  const { commandLog, chronicle } = world;
+  const { entries, fellIll } = chronicle;
+  const tick = world.tick - 1;
+  // The player acts between ticks, so before anything else in this one.
+  for (let i = firstAt(tick, commandLog); i < commandLog.length; i++)
+    write(entries, { tick, kind: 'you', command: commandLog[i]!.command });
+  for (const v of world.villagers) {
+    for (let i = firstAt(tick, v.diary); i < v.diary.length; i++) write(entries, fromDiary(world, v.id, v.diary[i]!));
+    if (fellIll && v.sick?.since === tick) fellIll[v.sick.cause] += 1;
+  }
+  for (const what of ['cold', 'storm'] as const)
+    follow(world, what, world.sky.kind === what, tick, () => ({ tick, kind: 'weather', what, over: null }));
+  follow(world, 'drought', world.weather === 'drought', tick, () => ({
+    tick,
+    kind: 'weather',
+    what: 'drought',
+    over: null,
+  }));
+  if (world.tick % TICKS_PER_DAY === 0) countTheIll(world);
+  if ((world.firstYearDay * TICKS_PER_DAY + world.tick) % (SEASON_DAYS * TICKS_PER_DAY) === 0) closeSeason(world);
+}
+
+/** Begins a line when something begins, and ends it when that is over. */
+function follow(world: World, what: Lasting, on: boolean, tick: number, begin: () => ChronicleEntry): void {
+  const { entries, going } = world.chronicle;
+  const place = going[what];
+  if (on && place === undefined) {
+    going[what] = entries.length;
+    entries.push(begin());
+  } else if (!on && place !== undefined) {
+    if (place !== null) (entries[place] as { over: number | null }).over = tick;
+    delete going[what];
+  }
+}
+
+type IllNow = { ill: number; of: number };
+const shareOf = ({ ill, of }: IllNow) => ill / Math.max(1, of);
+const isOutbreak = (now: IllNow) => shareOf(now) >= OUTBREAK_SHARE && now.ill >= OUTBREAK_PEOPLE;
+
+function illNow(world: World): IllNow {
+  const living = world.villagers.filter((v) => v.alive);
+  return { ill: living.filter((v) => v.sick).length, of: living.length };
+}
+
+/** Once a day: an outbreak begins, gets worse, or is over. */
+function countTheIll(world: World): void {
+  const { entries, going } = world.chronicle;
+  const now = illNow(world);
+  const on = going.outbreak === undefined ? isOutbreak(now) : shareOf(now) > OUTBREAK_OVER_SHARE;
+  const { tick } = world;
+  follow(world, 'outbreak', on, tick, () => ({ tick, kind: 'outbreak', over: null, worst: now }));
+  const line = entries[going.outbreak ?? -1];
+  if (line?.kind === 'outbreak' && shareOf(now) > shareOf(line.worst)) line.worst = now;
+}
+
+function closeSeason(world: World): void {
+  const { chronicle, herbs } = world;
+  const living = world.villagers.filter((v) => v.alive);
+  const { amber, violet } = edibleCounts(world);
+  const knowing = (topic: Topic) =>
+    living.filter(({ mind: { beliefs } }) =>
+      topic === 'herbs' ? beliefs.herbRelief[herbs.heals].count > 0 : factsOn(beliefs, topic).some((f) => f.count > 0),
+    ).length;
+  chronicle.entries.push({
+    tick: world.tick,
+    kind: 'season',
+    alive: living.length,
+    cottages: world.plots.filter((p) => p.built).length,
+    inCottages: living.filter((v) => homeOf(world, v)?.kind === 'cottage').length,
+    berries: { amber, violet },
+    grain: world.patches[world.granary.patchId]?.portions ?? 0,
+    firewood: world.campfire.wood,
+    fellIll: chronicle.fellIll,
+    knows: Object.fromEntries(TOPICS.map((topic) => [topic, knowing(topic)])) as Record<Topic, number>,
+  });
+  chronicle.fellIll = nobodyIll();
+}
+
+/**
+ * The chronicle of a village saved before there was one: what its people's
+ * diaries and the command log still tell. The rest begins now: weather,
+ * outbreaks and seasons were never written down.
+ */
+export function chronicleFromRecords(world: World): Chronicle {
+  const diaries = [
+    ...world.villagers.map((v) => ({ person: v as Person, diary: v.diary })),
+    ...world.ancestors.map((a) => ({ person: a as Person, diary: lifeOfAncestor(world, a).diary })),
+  ].sort((a, b) => a.person.id - b.person.id);
+  const lines = [
+    ...world.commandLog.map(({ tick, command }): ChronicleEntry => ({ tick, kind: 'you', command })),
+    ...diaries.flatMap(({ person, diary }) => diary.map((e) => fromDiary(world, person.id, e))),
+  ].filter((line): line is ChronicleEntry => line !== null && line.tick < world.tick);
+  const entries = [founding(diaries.map((d) => d.person).filter((p) => !p.created))];
+  for (const line of lines.sort((a, b) => a.tick - b.tick)) write(entries, line);
+  const going: Chronicle['going'] = {};
+  if (world.sky.kind === 'cold' || world.sky.kind === 'storm') going[world.sky.kind] = null;
+  if (world.weather === 'drought') going.drought = null;
+  if (isOutbreak(illNow(world))) going.outbreak = null;
+  return { since: world.tick, entries, going, fellIll: null };
+}

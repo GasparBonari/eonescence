@@ -892,11 +892,23 @@ button.link.small {
   margin-right: 3px;
   color: var(--text-muted);
 }
-.diary-topic.learned {
+.diary-topic:is(.learned, .good) {
   color: var(--mint);
 }
 .diary-topic.survived {
   color: var(--warn);
+}
+.diary-topic.bad {
+  color: var(--bad);
+}
+.chronicle .hard-season {
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--warn);
+}
+.chronicle > .link {
+  justify-self: start;
 }
 .heading-actions {
   display: flex;

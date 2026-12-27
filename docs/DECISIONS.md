@@ -2,6 +2,20 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-27 · The chronicle's log (brief revision 43, engine version stays 35)
+
+Task 1.7 of the plan.
+
+| Decision                                                                                                                                          | Reason                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The log only watches.** Once a tick has passed, it reads what that tick left in diaries, the command log, the sky and who is ill.               | No rule has to know of it, so it can't change how a village lives. The same code rebuilds the story of older villages.                                                              |
+| **An outbreak is half the living or more ill at once, and at least 5.** It is over when a quarter or fewer are.                                   | Usually 3 to 7% are ill. Half came about 1 to 8 times a year in six villages, mostly for 2 or 3 days. With one limit for both, the same outbreak would begin and end over and over. |
+| **A hard season is any season in which at least 3 people died and a tenth of those there at its start**, not only a winter.                       | The plan said hard winters, but most hard seasons are springs. It is worked out when shown, so the limits can change later without touching a save.                                 |
+| **Cold spells and storms are written down one by one but shown as a count.**                                                                      | There are about 21 a year.                                                                                                                                                          |
+| **A discovery is told once, of whoever made it first.**                                                                                           | What others find out later is in their own diaries.                                                                                                                                 |
+| **Older villages get a chronicle from their diaries and the list of what the player did**, and it says from which day everything is written down. | Weather and illness were never recorded, and the text doesn't pretend otherwise.                                                                                                    |
+| **It opens from a button on the world card, in challenges too, as a plain list of seasons.**                                                      | The plan had only the log here and its pages in phase 4. But a log nobody can read can't be checked by eye either. Filters, graphs and links stay in phase 4.                       |
+
 ## 2026-12-27 · Saves that last (brief revision 42, engine version stays 35)
 
 Task 1.6 of the plan.

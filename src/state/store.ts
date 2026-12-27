@@ -13,6 +13,7 @@ import {
   type BranchSample,
   type ExperimentScenario,
   type ChallengeState,
+  type Chronicle,
   type CommandProblem,
   type LoggedCommand,
   type Looks,
@@ -65,6 +66,10 @@ interface AppState {
   villagesListedAt: number;
   savedVillagesOpen: boolean;
   setSavedVillagesOpen: (open: boolean) => void;
+  /** The village's chronicle as last asked for, and the tick it was read at. */
+  chronicle: { log: Chronicle; tick: number } | null;
+  chronicleOpen: boolean;
+  setChronicleOpen: (open: boolean) => void;
   patches: PatchInfo[];
   tick: number;
   stats: WorldStats | null;
@@ -154,6 +159,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (savedVillagesOpen) sendCommand({ type: 'listVillages' });
     set({ savedVillagesOpen });
   },
+  chronicle: null,
+  chronicleOpen: false,
+  setChronicleOpen: (chronicleOpen) => set({ chronicleOpen }),
   patches: [],
   tick: 0,
   stats: null,

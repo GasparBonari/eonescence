@@ -95,6 +95,11 @@ export const MEMORY_SIZE = 8;
 export const RECENT_EVENTS = 10;
 /** Of those, the ones that stay in the record of the buried: as many as the panel shows. */
 export const KEPT_EVENTS = 5;
+// The chronicle (chronicle.ts). What is written, never what a villager does.
+/** So many of the living ill at once, and at least OUTBREAK_PEOPLE, is an outbreak: over once it is down to OUTBREAK_OVER_SHARE. */
+export const OUTBREAK_SHARE = 0.5;
+export const OUTBREAK_OVER_SHARE = 0.25;
+export const OUTBREAK_PEOPLE = 5;
 // The diary (diary.ts). What is written, never what a villager does.
 /** Health below this is a close call, over once it is back at SAFE_HEALTH. */
 export const CLOSE_CALL_HEALTH = 25;

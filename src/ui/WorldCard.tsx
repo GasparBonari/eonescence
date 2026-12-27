@@ -19,6 +19,7 @@ import {
   BerriesIcon,
   CalendarIcon,
   ChevronIcon,
+  ChronicleIcon,
   CompareIcon,
   CrateIcon,
   FireIcon,
@@ -157,6 +158,7 @@ export function WorldCard() {
   const rulesChanged = useAppStore((s) => s.rulesChanged);
   const takenOver = useAppStore((s) => s.takenOver);
   const setSavedVillagesOpen = useAppStore((s) => s.setSavedVillagesOpen);
+  const setChronicleOpen = useAppStore((s) => s.setChronicleOpen);
   const bests = useAppStore((s) => s.bests);
   if (!stats || !world) return null;
   const daily = dailyLabel(world.seed);
@@ -441,6 +443,9 @@ export function WorldCard() {
             </button>
           </Fragment>
         )}
+        <button type="button" className="link" onClick={() => setChronicleOpen(true)}>
+          <ChronicleIcon /> Chronicle
+        </button>
         {/* Phones have no tabs, so Compare worlds is here too. */}
         <button type="button" className="link phone-only" onClick={startExperiment}>
           <CompareIcon /> Compare worlds

@@ -142,6 +142,7 @@ function handleMessage(message: WorkerMessage): void {
         tick: 0,
         challenge: null,
         interventions: [],
+        chronicle: null,
       });
       if (!useAppStore.getState().watching) showInAddress(message.world);
       break;
@@ -185,6 +186,9 @@ function handleMessage(message: WorkerMessage): void {
           history: message.history,
         },
       });
+      break;
+    case 'chronicle':
+      useAppStore.setState({ chronicle: { log: message.chronicle, tick: message.tick } });
       break;
     case 'takenOver':
       useAppStore.setState({ takenOver: true, openVillage: null });

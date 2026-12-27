@@ -2,6 +2,41 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 58: the chronicle's log ✅
+
+Task 1.7 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 43, engine version stays 35).
+
+**Done**
+
+- `src/sim/chronicle.ts`: each village writes down its founding, first discoveries, buildings, cold spells, storms, droughts, outbreaks of illness, deaths and what the player did, and its figures at the end of each season. It only watches a tick once it is over; no rule knows of it.
+- **Chronicle** on the world card, in challenges too: season by season, the latest first, a year at a time. It goes on while it is open. Seasons that killed many are marked as hard.
+- Villages saved before get what their diaries and the list of the player's actions still tell, and say from which day everything is written down.
+- A new kept save, `35-chronicle`.
+
+**Measured**
+
+- Six years of a village with five people arriving each spring: 235 lines, 20 KB of an 838 KB save (as JSON).
+- Speed over those six years, old and new engine in turns, five times each: 2,974 and 2,918 ticks per second (medians). The first version cost about 3%; a plain loop instead of a generator for each villager brought that down.
+- Hard seasons are springs more than winters: in six villages over four years, up to 22 of 47 people died in one spring, and never more than 6 in a winter.
+
+**Verified**
+
+- `chronicle.test.ts` watches a village from outside for 190 days and compares each kind of entry with what it saw. With the log wiped every day for 130 days, the same people do the same things. After six years the world is identical to one of the engine before.
+- `35-ancestors`, saved before there was a chronicle, gets the same founding, discoveries, buildings, deaths and actions as the same village that had one all along.
+- In the texts, the people counted from who came and who died match the village's own count at the end of every season.
+- In Chrome, on a desktop and a phone: a village of six years and one from before the chronicle open it in under 0.12 s, nothing scrolls sideways, and the focus goes back to the button.
+- `npm run check`: 343 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 27 of 27, in 4.2 minutes. One is new.
+- No rule of the engine changed, so no report had to be made again.
+
+**Known issues / notes**
+
+- `diary.test.ts` now leaves the chronicle out when it compares a village with its diaries wiped: the chronicle is told from diaries.
+- Whoever joins has to leave a line in the log, or the numbers of people between two season ends are off. Today only the player adds people.
+- Tasks 1.9 (newcomers) and 1.10 (the century test) were taken out of the roadmap by hand during this session. Older notes below still point to them.
+
+**Next:** task 1.8, skip ahead.
+
 ## 2026-12-27 · Session 57: saves that last ✅
 
 Task 1.6 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 42, engine version stays 35).

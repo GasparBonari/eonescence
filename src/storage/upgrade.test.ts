@@ -95,9 +95,24 @@ describe('kept saves', () => {
   });
 });
 
+describe('the chronicle of a village saved before there was one', () => {
+  it('tells what its records still do, and begins now with the rest', async () => {
+    const [before, after] = [await kept('35-ancestors'), await kept('35-chronicle')];
+    bringUpToDate(before);
+    // The same village, which had a chronicle all along.
+    const recorded = ['founded', 'discovery', 'built', 'died', 'you'];
+    expect(before.chronicle.entries).toEqual(after.chronicle.entries.filter((e) => recorded.includes(e.kind)));
+    expect(before.chronicle.since).toBe(before.tick);
+    live(before, 12);
+    live(after, 12);
+    const season = (world: World) => world.chronicle.entries.filter((e) => e.kind === 'season').at(-1);
+    expect(season(before)).toEqual({ ...season(after), fellIll: null });
+  });
+});
+
 describe('bringing a world up to date', () => {
   it('takes every step in turn and says what changed', async () => {
-    const world = await kept('35-ancestors');
+    const world = await kept('35-chronicle');
     const seen: number[] = [];
     const next = (what: string) => ({ what, run: (w: World) => void seen.push(w.engineVersion) });
     const changes = bringUpToDate(world, { 35: next('Villagers grow old.'), 36: next('Children are born.') }, 37);
@@ -107,7 +122,7 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('35-ancestors');
+    const world = await kept('35-chronicle');
     const before = worldToText(world);
     expect(bringUpToDate(world, {}, 35)).toEqual([]);
     expect(worldToText(world)).toBe(before);
