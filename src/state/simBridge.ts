@@ -3,15 +3,15 @@ import {
   reachableFrom,
   type ChallengeState,
   type CommandResult,
-  type LoggedCommand,
   type Sky,
   type WorldCommand,
   type WorldStats,
 } from '../sim';
 import { loadBests, recordResult } from '../storage/results';
+import { CHALLENGE_TEXT } from '../ui/challenges';
 import { dayOf } from '../ui/describe';
 import { encodeRun, type RunResult } from '../ui/runs';
-import type { Command, WorkerMessage, WorldMode } from '../worker/protocol';
+import type { Command, Start, WorkerMessage, WorldMode } from '../worker/protocol';
 import { useAppStore } from './store';
 
 /**
@@ -134,10 +134,25 @@ function handleMessage(message: WorkerMessage): void {
       useAppStore.setState({
         world: message.world,
         patches: message.world.patches,
+        village: message.village,
+        // The list may be shown again before a new one arrives.
+        openVillage: message.village?.id ?? null,
+        rulesChanged: message.changes,
+        takenOver: false,
         tick: 0,
         challenge: null,
         interventions: [],
       });
+      if (!useAppStore.getState().watching) showInAddress(message.world);
+      break;
+    case 'villages':
+      useAppStore.setState((s) => ({
+        villages: message.villages,
+        openVillage: message.open,
+        villagesListedAt: Date.now(),
+        // It may have a new name.
+        village: message.villages?.find((v) => v.id === s.village?.id) ?? s.village,
+      }));
       break;
     case 'snapshot':
       receive(frames, message.positions, message.portions, message.droughtLevel, message.stats);
@@ -171,6 +186,9 @@ function handleMessage(message: WorkerMessage): void {
         },
       });
       break;
+    case 'takenOver':
+      useAppStore.setState({ takenOver: true, openVillage: null });
+      break;
     case 'fatal':
       useAppStore.setState({ fatal: message.message });
       break;
@@ -192,13 +210,19 @@ function handleMessage(message: WorkerMessage): void {
   }
 }
 
-/** Replaces the running world with a fresh one. */
-export function initWorld(seed: string, mode: WorldMode, replay?: LoggedCommand[]): void {
-  sendCommand({ type: 'init', seed, mode, resume: false, ...(replay ? { replay } : {}) });
+/** Puts the world in the address, which opens it again here, and the same one from its first day in another browser. */
+function showInAddress({ seed, mode }: { seed: string; mode: WorldMode }): void {
+  const url = new URL(window.location.href);
+  url.searchParams.set('seed', seed);
+  if (mode === 'sandbox') url.searchParams.delete('mode');
+  else url.searchParams.set('mode', CHALLENGE_TEXT[mode].mode);
+  url.searchParams.delete('run');
+  url.searchParams.delete('v');
+  window.history.replaceState(null, '', url);
 }
 
-/** Starts the simulation worker with a fresh world. Returns a function that stops it. */
-export function startSimulation(seed: string, mode: WorldMode, replay?: LoggedCommand[]): () => void {
+/** Starts the simulation worker with a world. Returns a function that stops it. */
+export function startSimulation(start: Start): () => void {
   const w = new Worker(new URL('../worker/sim.worker.ts', import.meta.url), { type: 'module' });
   worker = w;
   w.onmessage = (event: MessageEvent<WorkerMessage>) => handleMessage(event.data);
@@ -209,8 +233,7 @@ export function startSimulation(seed: string, mode: WorldMode, replay?: LoggedCo
   };
   w.onmessageerror = () => useAppStore.setState({ fatal: 'A message from the simulation could not be read.' });
   const { paused, speed, selectedId } = useAppStore.getState();
-  // Resume the autosave if it holds this seed and mode.
-  w.postMessage({ type: 'init', seed, mode, resume: true, ...(replay ? { replay } : {}) } satisfies Command);
+  w.postMessage({ type: 'start', start } satisfies Command);
   w.postMessage({ type: 'setPaused', paused } satisfies Command);
   w.postMessage({ type: 'setSpeed', speed } satisfies Command);
   w.postMessage({ type: 'select', id: selectedId } satisfies Command);

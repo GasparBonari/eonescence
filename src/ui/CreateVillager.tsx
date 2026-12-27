@@ -114,6 +114,7 @@ export function CreateVillager() {
   const setOpen = useAppStore((s) => s.setCreateVillagerOpen);
   const addVillager = useAppStore((s) => s.addVillager);
   const world = useAppStore((s) => s.world);
+  const villageName = useAppStore((s) => s.village?.name ?? 'the village');
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
   const [traits, setTraits] = useState<Traits>(AVERAGE);
@@ -281,7 +282,7 @@ export function CreateVillager() {
         </p>
         <div className="world-actions">
           <button type="submit" className="primary small" disabled={busy}>
-            Add to Riverbend
+            Add to {villageName}
           </button>
           <span className="muted">
             {MAX_CREATED_VILLAGERS - added} of {MAX_CREATED_VILLAGERS} places left in this world

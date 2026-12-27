@@ -434,14 +434,14 @@ const numeral = (n: number) =>
 /**
  * A name for someone new. Never one that somebody here has or had, whatever its
  * case: stories tell people apart by name. Once all are taken they come round
- * again, as Mira II.
+ * again, as Mira II. Villages get theirs the same way, from other `names`.
  */
-export function freshName(taken: readonly string[], rng: RngState): string {
+export function freshName(taken: readonly string[], rng: RngState, names: readonly string[] = VILLAGER_NAMES): string {
   const used = new Set(taken.map((name) => name.toLowerCase()));
   for (let round = 1; ; round++) {
-    const free = VILLAGER_NAMES.map((name) => (round === 1 ? name : `${name} ${numeral(round)}`)).filter(
-      (name) => !used.has(name.toLowerCase()),
-    );
+    const free = names
+      .map((name) => (round === 1 ? name : `${name} ${numeral(round)}`))
+      .filter((name) => !used.has(name.toLowerCase()));
     if (free.length > 0) return free[nextInt(rng, free.length)]!;
   }
 }

@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { useAppStore } from '../state/store';
-import { deleteSave } from '../storage/saves';
+import { randomSeed } from './seeds';
 
 /** Whether this browser can draw the 3D village at all. */
 export function webglAvailable(): boolean {
@@ -12,9 +12,9 @@ export function webglAvailable(): boolean {
   }
 }
 
-async function discardSaveAndReload(): Promise<void> {
-  await deleteSave();
-  window.location.reload();
+/** Leaves what failed where it is saved, and opens the page with a new village. */
+function startNewVillage(): void {
+  window.location.search = new URLSearchParams({ seed: randomSeed() }).toString();
 }
 
 /** Shown when the simulation or the page failed. Says what happened and offers a way back. */
@@ -22,18 +22,18 @@ export function FatalScreen({ message }: { message: string }) {
   return (
     <div className="status-screen" role="alertdialog" aria-modal="true" aria-labelledby="fatal-title">
       <div className="panel">
-        <h2 id="fatal-title">Riverbend stopped</h2>
+        <h2 id="fatal-title">The village stopped</h2>
         <p>
-          Something went wrong and the simulation can&apos;t continue. Reloading resumes from the last autosave. If the
-          problem comes back, start again without it.
+          Something went wrong and the simulation can&apos;t continue. Reloading resumes from the last save. If the
+          problem comes back, start a new village: this one stays among your saved villages.
         </p>
         <p className="error-detail">Error: {message}</p>
         <div className="end-actions">
           <button type="button" className="primary" onClick={() => window.location.reload()}>
             Reload
           </button>
-          <button type="button" className="link" onClick={() => void discardSaveAndReload()}>
-            Discard the save and start again
+          <button type="button" className="link" onClick={startNewVillage}>
+            Start a new village
           </button>
         </div>
       </div>
@@ -45,7 +45,7 @@ export function NoWebGL() {
   return (
     <div className="status-screen" role="alert">
       <div className="panel">
-        <h2>Riverbend needs WebGL</h2>
+        <h2>Eonescence needs WebGL</h2>
         <p>
           This browser can&apos;t draw 3D graphics, so the village can&apos;t be shown. WebGL may be turned off, blocked
           by an extension, or unsupported by this device.
@@ -66,7 +66,7 @@ export function Loading() {
   return (
     <div className="loading-screen" role="status">
       <span className="spinner" aria-hidden="true" />
-      Preparing Riverbend…
+      Preparing the village…
     </div>
   );
 }

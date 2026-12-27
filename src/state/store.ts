@@ -24,15 +24,16 @@ import {
   SNAPSHOT_STRIDE,
   type PatchInfo,
   type Speed,
+  type Start,
   type StaticWorld,
   type AncestorDetail,
   type VillagerDetail,
-  type WorldMode,
 } from '../worker/protocol';
 import type { Recorded } from '../storage/results';
+import type { Village } from '../storage/villages';
 import { CHALLENGE_TEXT } from '../ui/challenges';
 import { encodeRun, shareUrl, type RunResult, type SharedRun } from '../ui/runs';
-import { frames, initWorld, sendCommand, sendWorldCommand } from './simBridge';
+import { frames, sendCommand, sendWorldCommand } from './simBridge';
 
 export type Tool = 'select' | 'addFood';
 export type View = 'world' | 'experiment';
@@ -51,6 +52,19 @@ export interface ExperimentState {
 /** UI state only. Per-frame positions live in simBridge's `frames`, outside React. */
 interface AppState {
   world: StaticWorld | null;
+  /** What is saved about the world's village. Null for a shared run, which isn't saved. */
+  village: Village | null;
+  /** What is different since the village was saved, if the rules changed, until the player has read it. */
+  rulesChanged: string[];
+  /** Another tab opened the village, so it is no longer saved here. */
+  takenOver: boolean;
+  /** The saved villages as last listed, or null if storage isn't available, and the id of the one being played and saved here. */
+  villages: Village[] | null;
+  openVillage: string | null;
+  /** Wall-clock time they were listed. */
+  villagesListedAt: number;
+  savedVillagesOpen: boolean;
+  setSavedVillagesOpen: (open: boolean) => void;
   patches: PatchInfo[];
   tick: number;
   stats: WorldStats | null;
@@ -99,9 +113,8 @@ interface AppState {
   chooseScenario: (scenario: ExperimentScenario) => void;
   leaveExperiment: () => void;
   setExperimentSide: (side: 'a' | 'b') => void;
-  /** Replaces the world: a seed and a mode. Also used for Retry (same seed). */
-  /** Starts a fresh world; with `replay`, a watched run whose interventions are replayed. */
-  startWorld: (seed: string, mode: WorldMode, replay?: LoggedCommand[]) => void;
+  /** Replaces the world with a fresh one or a saved one. The village that was open stays saved. */
+  startWorld: (start: Start) => void;
   setPaused: (paused: boolean) => void;
   togglePaused: () => void;
   setSpeed: (speed: Speed) => void;
@@ -130,6 +143,17 @@ let toastCounter = 0;
 
 export const useAppStore = create<AppState>()((set, get) => ({
   world: null,
+  village: null,
+  rulesChanged: [],
+  takenOver: false,
+  villages: [],
+  openVillage: null,
+  villagesListedAt: 0,
+  savedVillagesOpen: false,
+  setSavedVillagesOpen: (savedVillagesOpen) => {
+    if (savedVillagesOpen) sendCommand({ type: 'listVillages' });
+    set({ savedVillagesOpen });
+  },
   patches: [],
   tick: 0,
   stats: null,
@@ -192,7 +216,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   },
   setExperimentSide: (experimentSide) => set({ experimentSide }),
 
-  startWorld: (seed, mode, replay) => {
+  startWorld: (start) => {
     // The world itself stays until the new one is ready: unmounting the scene's labels mid-render crashes.
     set({
       selected: null,
@@ -205,23 +229,17 @@ export const useAppStore = create<AppState>()((set, get) => ({
       interventions: [],
       view: 'world',
       experiment: null,
-      promptDismissed: mode !== 'sandbox' || get().promptDismissed,
+      promptDismissed: start.kind !== 'new' || start.mode !== 'sandbox' || get().promptDismissed,
       watching: null,
+      savedVillagesOpen: false,
       lastResult: null,
     });
     sendCommand({ type: 'select', id: null });
-    initWorld(seed, mode, replay);
+    sendCommand({ type: 'start', start });
     if (get().paused) get().setPaused(false);
-    const url = new URL(window.location.href);
-    url.searchParams.set('seed', seed);
-    if (mode === 'sandbox') url.searchParams.delete('mode');
-    else url.searchParams.set('mode', CHALLENGE_TEXT[mode].mode);
-    url.searchParams.delete('run');
-    url.searchParams.delete('v');
-    window.history.replaceState(null, '', url);
   },
   watchRun: (run) => {
-    get().startWorld(run.seed, run.challenge, run.log);
+    get().startWorld({ kind: 'watch', seed: run.seed, mode: run.challenge, replay: run.log });
     set({ watching: { seed: run.seed, version: run.version } });
     window.history.replaceState(
       null,

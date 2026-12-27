@@ -45,7 +45,7 @@ export type CommandProblem =
   | 'stormComing';
 
 export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
-  outOfBounds: 'That is outside Riverbend.',
+  outOfBounds: 'That is outside the valley.',
   water: 'Food would wash away in the river.',
   bridge: 'Keep the bridge clear.',
   building: 'There is a building there.',
@@ -68,7 +68,7 @@ export const COMMAND_MESSAGES: Record<CommandProblem, string> = {
   watchingRun: 'This is a shared run: play the world yourself to make changes.',
   nameMissing: 'Give your villager a name.',
   nameTooLong: `Names can be up to ${VILLAGER_NAME_MAX_LENGTH} characters.`,
-  nameTaken: 'Someone in Riverbend already has that name.',
+  nameTaken: 'Someone here already has that name.',
   traitOutOfRange: `Traits go from ${TRAIT_MIN} to ${TRAIT_MAX}.`,
   looksOutOfRange: 'Pick one of the colours shown.',
   villagerLimit: `Up to ${MAX_CREATED_VILLAGERS} villagers can be added to one world.`,

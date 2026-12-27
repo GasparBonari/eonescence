@@ -1,26 +1,23 @@
 /**
- * Local saves in IndexedDB: one autosave slot holding the whole world (plain
- * data, so it stores as-is: learned values, pending choices, random streams and
- * challenge progress included). Works in the worker and on the main thread.
+ * Saved villages in IndexedDB, any number of them. Each has two records: its
+ * world (plain data, so it stores as-is: learned values, pending choices,
+ * random streams and challenge progress included), and what the list of
+ * villages shows (villages.ts), so that the list opens without every world.
+ * Works in the worker and on the main thread. Everything here rejects when
+ * storage isn't available.
  */
-import { ENGINE_VERSION, layToRest, type Villager, type World } from '../sim';
+import type { World } from '../sim';
+import { bringUpToDate } from './upgrade';
+import { newId, newVillage, openProblem, summaryOf, type Village } from './villages';
 
 const DB_NAME = 'eonescence';
 const STORE = 'saves';
-const SLOT = 'autosave';
+/** The one save there was before villages had names. */
+const OLD_SLOT = 'autosave';
 
-export interface SaveRecord {
-  engineVersion: number;
-  /** Wall-clock time of the save, for display only. */
-  savedAt: number;
-  world: World;
-}
-
-export type LoadResult =
-  | { kind: 'loaded'; world: World }
-  | { kind: 'none' }
-  | { kind: 'incompatible'; engineVersion: number }
-  | { kind: 'unavailable' };
+const aboutKey = (id: string) => `village:${id}`;
+const worldKey = (id: string) => `world:${id}`;
+const ALL_VILLAGES = ['village:', 'village:\uffff'] as const;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -35,64 +32,111 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-export function transaction<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return open().then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        const tx = db.transaction(STORE, mode);
-        const request = run(tx.objectStore(STORE));
-        tx.oncomplete = () => {
-          db.close();
-          resolve(request.result);
-        };
-        tx.onerror = tx.onabort = () => {
-          db.close();
-          reject(tx.error ?? new Error('IndexedDB transaction failed'));
-        };
-      }),
-  );
-}
+/** What a request to the store answers. */
+export const asked = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
+  });
 
-export async function saveWorld(world: World, now: number): Promise<boolean> {
-  const record: SaveRecord = { engineVersion: ENGINE_VERSION, savedAt: now, world };
+/** Runs requests that belong together: all of them happen, or none. `run` may wait only for the store. */
+export async function transaction<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => Promise<T>): Promise<T> {
+  const db = await open();
   try {
-    await transaction('readwrite', (store) => store.put(record, SLOT));
-    return true;
-  } catch {
-    return false;
+    const tx = db.transaction(STORE, mode);
+    const done = new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+    });
+    const result = run(tx.objectStore(STORE)).catch((error: unknown) => {
+      if (!tx.error) tx.abort();
+      throw error;
+    });
+    return (await Promise.all([result, done]))[0];
+  } finally {
+    db.close();
   }
 }
 
-/** Removes the autosave, so the next start is a fresh world. Resolves false if storage failed. */
-export async function deleteSave(): Promise<boolean> {
-  try {
-    await transaction('readwrite', (store) => store.delete(SLOT));
-    return true;
-  } catch {
-    return false;
-  }
+const readVillages = (store: IDBObjectStore): Promise<Village[]> =>
+  asked(store.getAll(IDBKeyRange.bound(...ALL_VILLAGES)) as IDBRequest<Village[]>);
+
+function put(store: IDBObjectStore, village: Village, world: World): void {
+  store.put(world, worldKey(village.id));
+  store.put(village, aboutKey(village.id));
 }
 
-export async function loadWorld(): Promise<LoadResult> {
-  let record: SaveRecord | undefined;
-  try {
-    record = (await transaction('readonly', (store) => store.get(SLOT))) as SaveRecord | undefined;
-  } catch {
-    return { kind: 'unavailable' };
-  }
-  if (!record) return { kind: 'none' };
-  const world = savedWorld(record);
-  return world ? { kind: 'loaded', world } : { kind: 'incompatible', engineVersion: record.engineVersion };
+function remove(store: IDBObjectStore, id: string): void {
+  store.delete(worldKey(id));
+  store.delete(aboutKey(id));
 }
 
-/** The world in a save, or null if another engine version made it: its rules, or what it keeps, were different. */
-export function savedWorld({ engineVersion, world }: SaveRecord): World | null {
-  if (!world || engineVersion !== ENGINE_VERSION || world.engineVersion !== ENGINE_VERSION) return null;
-  // Engine 35 first came without a record of recent work. It changes nothing villagers do, so such a village goes on and starts one.
-  for (const v of world.villagers) (v as Partial<Villager>).recentWork ??= [];
-  // Nor did it first keep the buried apart. Theirs become records now.
-  (world as Partial<World>).ancestors ??= [];
-  (world as Partial<World>).shapes ??= [];
-  layToRest(world);
-  return world;
+/** Every saved village, the last played first. The one from before there were several becomes one of them. */
+export function listVillages(): Promise<Village[]> {
+  return transaction('readwrite', async (store) => {
+    const villages = await readVillages(store);
+    const old = (await asked(store.get(OLD_SLOT))) as { savedAt: number; world: World } | undefined;
+    if (old?.world) {
+      const village = newVillage(old.world, villages, old.savedAt);
+      put(store, village, old.world);
+      store.delete(OLD_SLOT);
+      villages.push(village);
+    }
+    return villages.sort((a, b) => b.playedAt - a.playedAt);
+  });
+}
+
+export interface OpenedVillage {
+  village: Village;
+  world: World;
+  /** What is different since it was saved, if the rules changed. */
+  changes: string[];
+}
+
+/** Opens a village to play it: from now on only this opening may save it. Null if it isn't there or can't be opened. */
+export async function openVillage(id: string, now: number): Promise<OpenedVillage | null> {
+  const saved = await transaction('readwrite', async (store) => {
+    const about = (await asked(store.get(aboutKey(id)))) as Village | undefined;
+    const world = (await asked(store.get(worldKey(id)))) as World | undefined;
+    if (!about || !world || openProblem(about)) return null;
+    const village = { ...about, playedAt: now, holder: newId() };
+    store.put(village, aboutKey(id));
+    return { village, world };
+  });
+  if (!saved) return null;
+  const { village, world } = saved;
+  const changes = bringUpToDate(world);
+  if (world.engineVersion !== village.engineVersion)
+    village.rules = [...village.rules, { version: world.engineVersion, fromTick: world.tick }];
+  return { village, world, changes };
+}
+
+/**
+ * Saves a village and gives its new record, or null if it was opened again
+ * somewhere else, which then has the say. A challenge's game replaces the one
+ * before: they aren't villages to come back to.
+ */
+export function saveVillage(village: Village, world: World, now: number): Promise<Village | null> {
+  return transaction('readwrite', async (store) => {
+    const stored = (await asked(store.get(aboutKey(village.id)))) as Village | undefined;
+    if (stored && stored.holder !== village.holder) return null;
+    if (village.mode !== 'sandbox')
+      for (const other of await readVillages(store))
+        if (other.mode !== 'sandbox' && other.id !== village.id) remove(store, other.id);
+    // The name may have been changed since: the stored one is right.
+    const saved = { ...village, name: stored?.name ?? village.name, ...summaryOf(world), playedAt: now };
+    put(store, saved, world);
+    return saved;
+  });
+}
+
+export function renameVillage(id: string, name: string): Promise<void> {
+  return transaction('readwrite', async (store) => {
+    const village = (await asked(store.get(aboutKey(id)))) as Village | undefined;
+    if (village) store.put({ ...village, name }, aboutKey(id));
+  });
+}
+
+export function deleteVillage(id: string): Promise<void> {
+  return transaction('readwrite', async (store) => remove(store, id));
 }

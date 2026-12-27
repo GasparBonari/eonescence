@@ -32,25 +32,30 @@ import type {
   WorldCommand,
   WorldStats,
 } from '../sim';
+import type { Village } from '../storage/villages';
 
 export const SPEEDS = [1, 2, 4] as const;
 export type WorldMode = 'sandbox' | ChallengeKind;
 export type Speed = (typeof SPEEDS)[number];
 
+/** Which world to start. What was lived in the one before is saved first. */
+export type Start =
+  /** A fresh one. */
+  | { kind: 'new'; seed: string; mode: WorldMode }
+  /** The last village played in this mode, of this seed or of any (null). If there is none, a fresh one from `fresh`. */
+  | { kind: 'latest'; mode: WorldMode; seed: string | null; fresh: string }
+  /** A saved village, by its id. */
+  | { kind: 'saved'; id: string }
+  /** A shared run to watch: these interventions are replayed at their ticks, the player's are refused, nothing is saved. */
+  | { kind: 'watch'; seed: string; mode: WorldMode; replay: LoggedCommand[] };
+
 /** Main thread → worker. */
 export type Command =
-  /**
-   * Starts a world, replacing the current one. With `resume`, the autosave is
-   * restored instead if it holds the same seed and mode.
-   */
-  | {
-      type: 'init';
-      seed: string;
-      mode: WorldMode;
-      resume: boolean;
-      /** A shared run to watch: these interventions are replayed at their ticks, the player's are refused, nothing is saved. */
-      replay?: LoggedCommand[];
-    }
+  | { type: 'start'; start: Start }
+  /** Asks for the saved villages. The one being played is saved first, so that it is among them as it is now. */
+  | { type: 'listVillages' }
+  | { type: 'renameVillage'; id: string; name: string }
+  | { type: 'deleteVillage'; id: string }
   | { type: 'setPaused'; paused: boolean }
   | { type: 'setSpeed'; speed: Speed }
   | { type: 'select'; id: number | null }
@@ -157,7 +162,12 @@ export const SNAPSHOT_STRIDE = 3;
 
 /** Worker → main thread. */
 export type WorkerMessage =
-  | { type: 'ready'; world: StaticWorld; resumed: boolean }
+  /** A world is there: its village (null for a shared run, which isn't saved), and what changed for it if its rules did since it was saved. */
+  | { type: 'ready'; world: StaticWorld; village: Village | null; changes: string[] }
+  /** The saved villages, the last played first (null if storage isn't available), and which of them is being played here. */
+  | { type: 'villages'; villages: Village[] | null; open: string | null }
+  /** The village was opened in another tab, so what happens to it here is no longer saved. */
+  | { type: 'takenOver' }
   /** Something the player should know, e.g. that saving isn't available. */
   | { type: 'notice'; text: string }
   /** The engine threw. The worker has stopped stepping; the page offers a restart. */

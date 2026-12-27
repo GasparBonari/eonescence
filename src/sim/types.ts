@@ -20,7 +20,7 @@ export type RegionId = (typeof Region)[keyof typeof Region];
 
 /** Name and the phrase used in event text, e.g. "by the bridge". */
 export const REGIONS: Record<RegionId, { name: string; phrase: string }> = {
-  0: { name: 'Riverbend', phrase: 'in Riverbend' },
+  0: { name: 'Valley', phrase: 'in the valley' },
   1: { name: 'Village', phrase: 'in the village' },
   2: { name: 'Wheat fields', phrase: 'by the fields' },
   3: { name: 'Mill', phrase: 'near the mill' },

@@ -226,6 +226,11 @@ export const GlobeIcon = () => (
     <path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" />
   </Icon>
 );
+export const SavedIcon = () => (
+  <Icon {...SMALL}>
+    <path d="M4 8h16v11H4zM6 4.5h12M9.5 12.5h5" />
+  </Icon>
+);
 export const CompareIcon = () => (
   <Icon {...SMALL}>
     <path d="M4 5h6.5v14H4zM13.5 5H20v14h-6.5z" />

@@ -36,6 +36,7 @@ import {
   PeopleIcon,
   RainIcon,
   RestartIcon,
+  SavedIcon,
   SnowIcon,
   SproutIcon,
   StormIcon,
@@ -45,6 +46,7 @@ import {
 } from './icons';
 import { dailyLabel, dailySeed, resultText } from './runs';
 import { randomSeed } from './seeds';
+import { rulesText } from './villageText';
 
 const SEASON_ICONS: Record<Season, ReactNode> = {
   spring: <SproutIcon />,
@@ -151,6 +153,10 @@ export function WorldCard() {
   const setCreateVillagerOpen = useAppStore((s) => s.setCreateVillagerOpen);
   const follow = useAppStore((s) => s.follow);
   const watching = useAppStore((s) => s.watching);
+  const village = useAppStore((s) => s.village);
+  const rulesChanged = useAppStore((s) => s.rulesChanged);
+  const takenOver = useAppStore((s) => s.takenOver);
+  const setSavedVillagesOpen = useAppStore((s) => s.setSavedVillagesOpen);
   const bests = useAppStore((s) => s.bests);
   if (!stats || !world) return null;
   const daily = dailyLabel(world.seed);
@@ -167,17 +173,39 @@ export function WorldCard() {
   // The Long Dry is played entirely in summer.
   const seasons = challenge?.kind !== 'longDry';
   const { granary, campfire, housed, plots, herbs } = stats;
+  const name = challenge ? CHALLENGE_TEXT[challenge.kind].name : (village?.name ?? 'The village');
+  const rulesLived = village && rulesText(village.rules);
 
   return (
-    <section className="world-card panel" aria-label="Riverbend status">
+    <section className="world-card panel" aria-label={`${name} status`}>
       <div className="village-name">
         <VillageIcon />
-        <h2>{challenge ? CHALLENGE_TEXT[challenge.kind].name : 'Riverbend'}</h2>
+        <h2>{name}</h2>
       </div>
       {challenge && (daily || watching) && (
         <p className="run-kind" data-testid="run-kind">
           {[watching && 'Watching a shared run', daily && `World of the day · ${daily}`].filter(Boolean).join(' · ')}
         </p>
+      )}
+      {takenOver && village && (
+        <div className="save-note" role="alert" data-testid="taken-over">
+          <p>
+            <strong>No longer saved here.</strong> {name} was opened in another tab.
+          </p>
+          <button type="button" className="link small" onClick={() => startWorld({ kind: 'saved', id: village.id })}>
+            Go on from there
+          </button>
+        </div>
+      )}
+      {rulesChanged.length > 0 && (
+        <div className="save-note" role="status" data-testid="rules-changed">
+          <p>
+            <strong>The rules changed since you last played here.</strong> {rulesChanged.join(' ')}
+          </p>
+          <button type="button" className="link small" onClick={() => useAppStore.setState({ rulesChanged: [] })}>
+            Got it
+          </button>
+        </div>
       )}
       {watching && watching.version !== ENGINE_VERSION && (
         <p className="notice">It was played with an older version of the rules, so this replay may not match it.</p>
@@ -341,6 +369,14 @@ export function WorldCard() {
               </dd>
             </>
           )}
+          {rulesLived && (
+            <>
+              <dt>
+                <CalendarIcon /> Rules
+              </dt>
+              <dd data-testid="rules">{rulesLived}</dd>
+            </>
+          )}
         </dl>
         <p className="muted">
           Villagers learn what to do from what happens to them and to neighbours they see, and tell each other.
@@ -353,11 +389,15 @@ export function WorldCard() {
             <button
               type="button"
               className={watching ? 'primary small' : 'link'}
-              onClick={() => startWorld(world.seed, challenge.kind)}
+              onClick={() => startWorld({ kind: 'new', seed: world.seed, mode: challenge.kind })}
             >
               {!watching && <RestartIcon />} {watching ? 'Play this world yourself' : 'Restart'}
             </button>
-            <button type="button" className="link" onClick={() => startWorld(world.seed, 'sandbox')}>
+            <button
+              type="button"
+              className="link"
+              onClick={() => startWorld({ kind: 'latest', mode: 'sandbox', seed: null, fresh: world.seed })}
+            >
               <BackIcon /> Back to the sandbox
             </button>
           </Fragment>
@@ -370,7 +410,7 @@ export function WorldCard() {
                   key={kind}
                   type="button"
                   aria-label={`Play ${CHALLENGE_TEXT[kind].name}`}
-                  onClick={() => startWorld(world.seed, kind)}
+                  onClick={() => startWorld({ kind: 'new', seed: world.seed, mode: kind })}
                 >
                   {kind === 'winter' ? <SnowIcon /> : <SunIcon />} {CHALLENGE_TEXT[kind].name}
                 </button>
@@ -380,7 +420,7 @@ export function WorldCard() {
               type="button"
               className="link"
               title="The Long Dry on a world everyone shares today"
-              onClick={() => startWorld(dailySeed(new Date()), 'longDry')}
+              onClick={() => startWorld({ kind: 'new', seed: dailySeed(new Date()), mode: 'longDry' })}
             >
               <CalendarIcon /> World of the day
             </button>
@@ -389,8 +429,15 @@ export function WorldCard() {
                 <NewPersonIcon /> Create a villager
               </button>
             )}
-            <button type="button" className="link" onClick={() => startWorld(randomSeed(), 'sandbox')}>
+            <button
+              type="button"
+              className="link"
+              onClick={() => startWorld({ kind: 'new', seed: randomSeed(), mode: 'sandbox' })}
+            >
               <GlobeIcon /> New world
+            </button>
+            <button type="button" className="link" onClick={() => setSavedVillagesOpen(true)}>
+              <SavedIcon /> Saved villages
             </button>
           </Fragment>
         )}

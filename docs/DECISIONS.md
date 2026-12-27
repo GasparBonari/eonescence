@@ -2,6 +2,26 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-27 · Saves that last (brief revision 42, engine version stays 35)
+
+Task 1.6 of the plan.
+
+| Decision                                                                                                                                                                       | Reason                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Every village has a save of its own.**                                                                                                                                       | There was one, and whatever was played last wrote over it: a challenge, a new world, even the plain address. With lives of ten years that can't be. |
+| **Going back to the sandbox opens the village you left**, and the plain address the one you played last.                                                                       | Both used to start the same village again from its first day.                                                                                       |
+| **An older village lives on under the new rules**, and the card says what changed.                                                                                             | Keeping every old engine to go on under the old ones would mean shipping them all.                                                                  |
+| **A challenge isn't carried over to new rules.**                                                                                                                               | Its result and its share link would be of a game nobody can play. It lasts a few minutes. Only the latest game is kept, as before.                  |
+| **Saves from before version 35 stay closed**, but stay in the list and say why.                                                                                                | There are no steps from them, and 34 versions is a lot to write steps for now. They used to be written over.                                        |
+| **A new village gets a name made from its seed**, such as Willowbrook, and can be renamed. "Riverbend" is the village of that seed only, so other texts say "the village" now. | Everyone who opens the same address sees the same name. The name belongs to the save, not to the world: no rule or villager reads it.               |
+| **A village only just begun isn't kept** until its first day is over or the player does something.                                                                             | Looking through new worlds would fill the list.                                                                                                     |
+| **The last tab to open a village is the one that saves it.**                                                                                                                   | Two tabs would write over each other: one left open for a day could undo the years played in the other.                                             |
+| **When the page fails, it offers a new village instead of discarding the save.**                                                                                               | A save that fails today may open after a fix.                                                                                                       |
+| **Real saves are kept for the tests**, made by the engines themselves, also by the two earlier forms of version 35.                                                            | Imitating an old save in a test only checks what we remember about it.                                                                              |
+| **The newest kept save must be exactly what the engine makes.**                                                                                                                | Then no rule changes without someone noticing that a version, a step and a save are due.                                                            |
+
+**What this doesn't protect from:** the villages are in this browser only. Clearing its data deletes them, and Safari may do so by itself after seven days of use without a visit. Saving a village to a file would help; it is not in the plan yet.
+
 ## 2026-12-27 · Newcomers without a hitch (brief revision 41, engine version stays 35)
 
 Task 1.5 of the plan.

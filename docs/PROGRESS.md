@@ -2,6 +2,37 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-27 · Session 57: saves that last ✅
+
+Task 1.6 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 42, engine version stays 35).
+
+**Done**
+
+- Every village has a save and a name of its own. **Saved villages** on the world card lists them, with day, people and when each was last played, to open, rename or delete. Before, there was one save, and a challenge, a new world or the plain address wrote over it.
+- Back to the sandbox opens the village you left. The plain address opens the one played last.
+- `src/storage/upgrade.ts`: a step from each engine version to the next. A village takes them when it opens, the card says once what changed, and More says which rules it lived by. There is no step yet, as there is no version 36.
+- `npm run keep-save` keeps a save of today's engine. `upgrade.test.ts` opens every kept save, and fails when a rule changes without a new version, a step and a save.
+- A village that is opened in another tab is no longer saved in the first, and its card says so.
+- When the page fails it offers a new village, and no longer deletes the save.
+- Texts say "the village" where they said "Riverbend", which is now the name of one village.
+
+**Verified**
+
+- The kept saves are real: made by the engines of commits `df4f942` (version 35 when it was new) and `bb8271a` (with recent work), and by today's. 192 to 217 KB each. All three open with nobody lost, every life can be read, and they live on. The one from before the buried had records then lives exactly as today's.
+- The first two were also put in the browser as the one old save, and came up as a village called Riverbend on the same day. One labelled version 34 stays in the list and says that it is too old.
+- A pretend version 36, built outside the project and served at the same address: a village saved by today's app opened, said that the rules changed, and said so only once. An unfinished challenge didn't open and said why. Back in today's app, the village of 36 was kept, and the app said that it needs an update.
+- Without storage the app runs and says that nothing can be kept.
+- `npm run check`: 321 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 26 of 26, in 4.1 minutes. Three are new. They found a real mistake: right after a new village started, the list still marked the one before as open, and renaming hit the wrong one.
+- No rule of the engine changed, so no report had to be made again.
+
+**Known issues / notes**
+
+- The villages are in this browser only. Clearing its data deletes them, and Safari may do so by itself after seven days of use without a visit. Saving a village to a file would help; it isn't in the plan.
+- A new village is saved for the first time up to ten seconds after the page opens, so a second tab opened before that starts one of its own.
+
+**Next:** task 1.7, the chronicle's log.
+
 ## 2026-12-27 · Session 56: newcomers without a hitch ✅
 
 Task 1.5 of [the plan](ROADMAP.md#phase-1--room-to-grow) (details in DECISIONS.md; brief revision 41, engine version stays 35).

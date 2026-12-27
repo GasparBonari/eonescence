@@ -10,7 +10,8 @@ src/
   scene/      React Three Fiber scene: terrain, villagers, lights, camera.
   ui/         HTML overlay: panels, controls, keyboard shortcuts, loading and error screens.
   generated/  Written by scripts (do not edit): the How it learns numbers from `compare`, `elders` and `burials`.
-  storage/    IndexedDB autosave (one slot), Your villagers and personal bests.
+  storage/    IndexedDB: saved villages and how old ones come up to date, Your villagers and personal bests.
+              kept/ has a real save from each engine version, for the tests.
 scripts/      Node tools: `compare`, `elders`, `burials` and `balance` (headless, through Vite's module runner) and
               `bench` (times the engine alone, then drives the production build in
               Chrome with Playwright; `crowds.ts` makes villages bigger than the
@@ -72,8 +73,11 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 - **React state** holds only slow-changing UI data (static world, patches, stats, selected villager's detail, pause, speed, tool). Per-frame positions, portions and drought level never go through React.
 - **The selected villager** gets a full detail record in every snapshot (`VillagerDetail`: needs, warmth, home and place, task, remaining route, memory, events, diary, learned values, last decision and recent updates, and its mind: current activity, last choice with its plan, learned facts, instinct counts). Of someone buried it is an `AncestorDetail`, only the life that is kept (see The dead below), so the panel has no Why tab for them. Everyone else is just `x, z, activity`; the activity code also carries what a villager holds (`activity + CARRY_CODE_STEP × carry code`: wood 1, grain 2), so the scene can show logs and sacks.
 - **`frames.works`** holds the granary's wood, whether it is built, the ripe grain per field, each tent's condition and whether it stands, each plot's wood and whether it is built, the graves filled, the sky and the day of the year, from each snapshot's stats. Villagers inside a home have activity `inside` and are hidden. The granary's grain is its food site's portions (`frames.portions[granary.patchId]`).
-- **Saves**: the worker writes the whole world to IndexedDB (`src/storage/saves.ts`) every 10 s, on pause and when a challenge ends. On start it resumes the save if the seed and mode match the URL. Only a save from this engine version loads (`savedWorld`), which also brings saves from before the buried were kept apart up to date. Problems come back as a `notice` message, shown on the world card.
-- **Shared runs**: `src/ui/runs.ts` encodes a challenge's intervention log into a share link (`?seed=…&mode=challenge&run=…&v=<engine version>`, or `mode=winter`; a drop is `f<tick>.<cell>`, a rain burst `r<tick>`, a thaw `t<tick>`, base 36). Opening one sends `init` with `replay`: the worker starts the challenge fresh, applies the logged commands at their ticks with `applyScheduled` (the same rule as `replayTo`), refuses the player's commands (`watchingRun`) and never autosaves. The engine is deterministic, so the replay ends exactly as the original did, if the engine version matches.
+- **Saves**: any number of villages, in one IndexedDB store (`src/storage/saves.ts`). Each has two records: `world:<id>` (the whole world) and `village:<id>` (name, seed, mode, day, people, when it was last played: what the list shows, see `villages.ts`). Only the worker touches them. It saves every 10 s, on pause, when a challenge ends and before another world opens. A village only just begun isn't kept until its first day is over, the player does something in it, pauses, or opens the list. Of the challenges only the latest game is kept. The one save from before there were several (`autosave`) becomes a village when the list is first read.
+- **Which world opens**: `start` carries a `Start`: a new world, a saved one by id, a shared run, or the `latest` village of a mode and, if the address names one, a seed. The page opens with the last. When a world is `ready`, the page puts its seed and mode in the address.
+- **One tab at a time**: opening a village gives its record a new `holder`, and only that opening may save it. A tab that lost it gets `takenOver`, stops saving, and the card says so and offers to go on from the other's.
+- **New rules, old villages** (`src/storage/upgrade.ts`): `STEPS[35]` makes a world of engine version 35 into one of 36, and says in a sentence what is new. A village goes through every step from its version to today's when it opens; the card shows those sentences once, and More says which rules it lived by until when. A challenge isn't carried over. See "Raising the engine version" below.
+- **Shared runs**: `src/ui/runs.ts` encodes a challenge's intervention log into a share link (`?seed=…&mode=challenge&run=…&v=<engine version>`, or `mode=winter`; a drop is `f<tick>.<cell>`, a rain burst `r<tick>`, a thaw `t<tick>`, base 36). Opening one sends `start` with kind `watch`: the worker starts the challenge fresh, applies the logged commands at their ticks with `applyScheduled` (the same rule as `replayTo`), refuses the player's commands (`watchingRun`) and never autosaves. The engine is deterministic, so the replay ends exactly as the original did, if the engine version matches.
 - **World of the day and personal bests**: the daily seed is `day-YYYY-MM-DD` from the browser's local date. When a challenge played here ends (not watched, not a save that was already over), `simBridge` records the result; `src/storage/results.ts` keeps the best per world (a win beats a loss, then survivors, then the day it lasted to) under a third key in the same IndexedDB store.
 - **Your villagers**: the main thread keeps the name, traits and looks of every created villager (up to 10) under a second key in the same IndexedDB store (`src/storage/characters.ts`), so Create a villager can bring them into another world. Never their learning: berry roles differ between worlds. `addVillager` takes optional `looks`; without them, colours follow the id, so older saves replay unchanged.
 - **Experiments**: the worker clones the world into branches A and B for the chosen scenario (`forkScenario`: no rain, random choices or no social learning in B) and steps both instead of the main world, which waits unchanged. It sends `experimentSnapshot` messages with both branches' positions and one sample per simulated day for the chart strip. Experiments aren't saved.
@@ -122,6 +126,16 @@ docs/         Brief, architecture, decisions, progress, deployment. `docs/report
 The renderer may use any maths it likes. Decorative motion (bobbing, the river, the mill) belongs there, never in the engine.
 
 **Speed.** What costs time is what runs for every pair of neighbours: `tellNeighbours` (12 times a day each) and `talk` (twice). Both work out what the speaker knows once, and go through each listener once. Two things are kept outside the world because they can always be made again: the lists of facts in `talk.ts` (`factsOf`, one per `Beliefs` object), and the working space of `findPath`. The first relies on two rules: facts are changed in place, never replaced, and a fact someone has lived through or seen (`count > 0`, no `told`) can't be told to them any more. If a villager could ever forget, `factsOf` has to know. A change that is only meant to be faster must leave every world identical: compare the whole state with the engine before it, over all kinds of worlds, not just who is alive.
+
+## Raising the engine version
+
+A village that was once saved must open in every later version. So whoever changes a rule:
+
+1. raises `ENGINE_VERSION`;
+2. adds the step from the version before to `STEPS` in `src/storage/upgrade.ts`: what is new, in a sentence for the player, and what an older world lacks for it;
+3. runs `npm run keep-save -- <what is new>`, which plays the village of `kept/recipe.ts` and keeps its save.
+
+If a world only comes to hold something new and no rule changes, the version stays: fill it in for older saves in `upgrade.ts` and keep a save as well. `upgrade.test.ts` fails until that is done: it opens every kept save, lets it live on for five days and reads everyone's life, and the newest must be exactly what today's engine makes. A kept save is never made again or thrown away, as the engine that made it is gone. Changing `recipe.ts` would mean a new save too.
 
 ## Randomness
 
@@ -202,7 +216,7 @@ Names, texts and the `mode` in the address are in `src/ui/challenges.ts`. `npm r
 
 ## Failures
 
-- The worker wraps its message handler, tick loop and start-up; an exception stops the engine and posts `fatal` with the message. The bridge also listens for the worker's `error` events. Either sets `fatal` in the store, and the app shows a restart screen (Reload, or discard the autosave and reload).
+- The worker wraps its message handler, tick loop and start-up; an exception stops the engine and posts `fatal` with the message. The bridge also listens for the worker's `error` events. Either sets `fatal` in the store, and the app shows a restart screen (Reload, or start a new village, which leaves this one saved).
 - An error boundary around the app catches render errors the same way. Without WebGL the app explains that instead of mounting the canvas.
 
 ## Timing

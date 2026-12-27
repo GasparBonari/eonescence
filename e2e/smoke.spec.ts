@@ -284,7 +284,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await expect(dialog.getByRole('alert')).toHaveText('Give your villager a name.');
   await dialog.getByRole('textbox', { name: 'Name' }).fill('mira');
   await add.click();
-  await expect(dialog.getByRole('alert')).toHaveText('Someone in Riverbend already has that name.');
+  await expect(dialog.getByRole('alert')).toHaveText('Someone here already has that name.');
 
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Ottilie');
   await dialog.getByRole('slider', { name: 'Stamina' }).fill('1.5');
@@ -297,8 +297,8 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await expect(dialog).toBeHidden();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
   await openTab(page, 'Diary');
-  await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined Riverbend');
-  await expect(panel.getByRole('region', { name: 'Diary' })).toContainText('Joined Riverbend');
+  await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined the village');
+  await expect(panel.getByRole('region', { name: 'Diary' })).toContainText('Joined the village');
   await openTab(page, 'Work');
   await expect(panel.getByRole('region', { name: 'Work' })).toContainText('doesn’t know what it is good at');
   await openTab(page, 'Overview');
@@ -396,6 +396,128 @@ test('reloading resumes the saved world instead of starting over', async ({ page
   await expect.poll(async () => Number(await day.getAttribute('data-tick'))).toBeGreaterThanOrEqual(savedTick);
 });
 
+const savedVillages = (page: Page) => page.getByRole('dialog', { name: 'Saved villages' });
+const villageRow = (page: Page, name: string) => savedVillages(page).getByRole('listitem').filter({ hasText: name });
+
+test('villages are kept side by side, named, opened again where they were, and deleted', async ({ page }) => {
+  // Four worlds, one after the other, in software 3D.
+  test.setTimeout(90_000);
+  await page.goto('/?seed=riverbend');
+  await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
+  await expect.poll(() => currentTick(page), { timeout: 20_000 }).toBeGreaterThan(70);
+  const left = await currentTick(page);
+
+  // A challenge doesn't cost the village, and there is a way back to it.
+  await page.getByRole('button', { name: 'Play The Long Dry' }).click();
+  await expect(page.getByTestId('goal')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the sandbox' }).click();
+  await expect(page.getByRole('heading', { name: 'Riverbend' })).toBeVisible();
+  expect(await currentTick(page)).toBeGreaterThanOrEqual(left);
+
+  // Nor does another village.
+  await page.getByRole('button', { name: 'Saved villages' }).click();
+  await savedVillages(page).getByRole('button', { name: 'Start a new village' }).click();
+  await expect(page.getByRole('heading', { name: 'Riverbend' })).toHaveCount(0);
+  await expect.poll(() => currentTick(page)).toBeLessThan(left);
+  await page.getByRole('button', { name: 'Saved villages' }).click();
+  await savedVillages(page).getByRole('listitem').filter({ hasText: 'open now' }).getByText('Rename').click();
+  await page.keyboard.type('Second Try');
+  await page.keyboard.press('Enter');
+  await expect(villageRow(page, 'Second Try')).toContainText('open now');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Second Try' })).toBeVisible();
+  await page.getByRole('button', { name: 'Saved villages' }).click();
+  await expect(villageRow(page, 'Riverbend')).toContainText(/Day \d+ · 50 people · played/);
+  await villageRow(page, 'Riverbend').getByRole('button', { name: 'Open Riverbend' }).click();
+  await expect(page.getByRole('heading', { name: 'Riverbend' })).toBeVisible();
+  await expect(page).toHaveURL(/seed=riverbend/);
+  expect(await currentTick(page)).toBeGreaterThanOrEqual(left);
+
+  // Deleting asks first.
+  await page.getByRole('button', { name: 'Saved villages' }).click();
+  await villageRow(page, 'Second Try').getByRole('button', { name: 'Delete Second Try' }).click();
+  await savedVillages(page).getByRole('button', { name: 'Keep it' }).click();
+  await villageRow(page, 'Second Try').getByRole('button', { name: 'Delete Second Try' }).click();
+  await savedVillages(page).getByRole('button', { name: 'Delete for good' }).click();
+  await expect(villageRow(page, 'Second Try')).toHaveCount(0);
+  await expect(villageRow(page, 'Riverbend')).toBeVisible();
+});
+
+test('the village saved before there were several is still there, and a too old one is not lost silently', async ({
+  page,
+}) => {
+  // The village opens three times, in software 3D.
+  test.setTimeout(90_000);
+  await page.goto('/?seed=riverbend');
+  await expect.poll(() => currentTick(page), { timeout: 20_000 }).toBeGreaterThan(20);
+  await page.keyboard.press('Space'); // pausing saves
+  await page.waitForTimeout(500);
+  const saved = await currentTick(page);
+  /** Puts the one village back as it was saved then. The page is one without the app, which would save meanwhile. */
+  const asBefore = async (engineVersion: string) => {
+    await page.goto('/favicon.svg');
+    // Browser code, so passed as text.
+    await page.evaluate(`new Promise((resolve) => {
+      const request = indexedDB.open('eonescence', 1);
+      request.onsuccess = () => {
+        const tx = request.result.transaction('saves', 'readwrite');
+        const store = tx.objectStore('saves');
+        const worlds = store.getAll(IDBKeyRange.bound('world:', 'world:z'));
+        worlds.onsuccess = () => {
+          const [world] = worlds.result;
+          world.engineVersion = ${engineVersion};
+          store.clear();
+          store.put({ engineVersion: world.engineVersion, savedAt: 0, world }, 'autosave');
+        };
+        tx.oncomplete = () => {
+          request.result.close();
+          resolve();
+        };
+      };
+    })`);
+    await page.goto('/');
+  };
+
+  await asBefore('world.engineVersion');
+  await expect(page.getByRole('heading', { name: 'Riverbend' })).toBeVisible();
+  expect(await currentTick(page)).toBeGreaterThanOrEqual(saved);
+
+  await asBefore('34');
+  await expect(page.getByRole('alert')).toContainText('came from an older version');
+  await page.getByRole('button', { name: 'Saved villages' }).click();
+  await expect(villageRow(page, 'too old to open')).toContainText('Riverbend');
+  await expect(villageRow(page, 'too old to open').getByRole('button', { name: /^Open/ })).toHaveCount(0);
+});
+
+test('a tab left open does not undo what another tab played since', async ({ page, context }) => {
+  // The second page stands still for up to 11 s while two villages are drawn in software 3D.
+  test.setTimeout(120_000);
+  await page.goto('/?seed=riverbend');
+  await expect.poll(() => currentTick(page), { timeout: 20_000 }).toBeGreaterThan(20);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(500);
+  const left = await currentTick(page);
+
+  const other = await context.newPage();
+  await other.goto('/?seed=riverbend');
+  await expect.poll(() => currentTick(other), { timeout: 60_000 }).toBeGreaterThan(left + 60);
+  await other.keyboard.press('Space');
+  await other.waitForTimeout(500);
+  const played = await currentTick(other);
+  await other.close();
+
+  await page.keyboard.press('Space');
+  await expect.poll(() => currentTick(page)).toBeGreaterThan(left);
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('taken-over')).toContainText(
+    'No longer saved here. Riverbend was opened in another tab',
+  );
+  expect(await currentTick(page)).toBeLessThan(played);
+  await page.getByRole('button', { name: 'Go on from there' }).click();
+  await expect.poll(() => currentTick(page)).toBeGreaterThanOrEqual(played);
+  await expect(page.getByTestId('taken-over')).toHaveCount(0);
+});
+
 /** The first to be buried in seed "riverbend". Update it if a rule change gives the village another life. */
 const FIRST_BURIED = 'Tobin';
 /** Someone alive then who has weighed a portion of berries. */
@@ -418,12 +540,12 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   // Its diary holds its whole life, from the first day to the grave.
   const diary = page.getByRole('region', { name: 'Diary' });
   await expect(diary).toContainText(/Was buried by \w+\./);
-  await expect(diary).not.toContainText('Arrived at Riverbend');
+  await expect(diary).not.toContainText('Arrived with');
   await diary.getByRole('button', { name: /^Read all \d+ entries$/ }).click();
   await expect(page.getByRole('tab', { name: 'Diary' })).toBeFocused();
   await expect(page.locator('.events')).toContainText('Was buried by');
   await expect(diary).toContainText('Day 1 · spring');
-  await expect(diary).toContainText('Arrived at Riverbend with the settlers.');
+  await expect(diary).toContainText('Arrived with the first settlers.');
   await expect(diary).toContainText(/Learned /);
   // What it learned is kept too, and told as past; what it last weighed isn't.
   await expect(page.getByRole('tab', { name: 'Why' })).toHaveCount(0);
@@ -512,16 +634,16 @@ test('a simulation failure shows a restart screen with the error', async ({ page
     }`,
   });
   await page.goto('/');
-  const dialog = page.getByRole('alertdialog', { name: 'Riverbend stopped' });
+  const dialog = page.getByRole('alertdialog', { name: 'The village stopped' });
   await expect(dialog).toContainText('Error: test failure');
   await expect(dialog.getByRole('button', { name: 'Reload' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Discard the save and start again' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Start a new village' })).toBeVisible();
 });
 
 test('without WebGL the page explains why nothing is drawn', async ({ page }) => {
   await page.addInitScript({ content: 'HTMLCanvasElement.prototype.getContext = () => null;' });
   await page.goto('/');
-  await expect(page.getByRole('alert')).toContainText('Riverbend needs WebGL');
+  await expect(page.getByRole('alert')).toContainText('Eonescence needs WebGL');
 });
 
 test('How it learns shows the measured comparison and closes with Escape', async ({ page }) => {

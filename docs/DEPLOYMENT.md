@@ -71,5 +71,5 @@ jobs:
 ## After publishing
 
 - Open the site in a private window: it should start straight into Riverbend, `?mode=challenge` should open The Long Dry and `?mode=winter` The Long Winter.
-- Reload after a minute: the world resumes from the autosave.
-- Raising `ENGINE_VERSION` (src/sim/constants.ts) makes existing saves incompatible. Visitors then get a fresh world and a notice saying why.
+- Reload after a minute: the village goes on from its last save.
+- Raising `ENGINE_VERSION` (src/sim/constants.ts) keeps visitors' villages: they come up to date when they open ("Raising the engine version" in ARCHITECTURE.md). Going back to an older build doesn't: villages saved since wait in the list until it is updated again.

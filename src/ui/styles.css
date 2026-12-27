@@ -1763,6 +1763,61 @@ button.link.small {
   min-width: 0;
   font-size: 0.85rem;
 }
+.saved-name > span {
+  display: block;
+}
+.how-content .saved-name {
+  margin: 0;
+}
+/* On a phone the buttons go below. */
+.saved-villages .saved-name {
+  flex: 1 1 200px;
+}
+.how-content .saved-villages {
+  list-style: none;
+  padding: 0;
+  gap: 0;
+}
+.saved-villages li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.saved-villages .rename {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.saved-villages input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+button.danger.small {
+  padding: 6px 12px;
+  color: var(--bad);
+  border-color: var(--bad);
+}
+.save-note {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.world-card .save-note .link {
+  white-space: nowrap;
+  color: var(--mint);
+}
 .run-kind {
   margin: 2px 0 4px;
   font-size: 0.8rem;

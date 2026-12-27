@@ -21,6 +21,7 @@
     "burials": "node scripts/run-ts.mjs scripts/compare-burials.ts",
     "balance": "node scripts/run-ts.mjs scripts/balance.ts",
     "balance:winter": "node scripts/run-ts.mjs scripts/balance.ts winter",
+    "keep-save": "node scripts/run-ts.mjs scripts/keep-save.ts",
     "bench": "npm run build && node scripts/benchmark.mjs",
     "check": "npm run typecheck && npm run lint && npm test"
   },

@@ -25,6 +25,7 @@ npm run dev          # http://localhost:5173 (?seed=anything for another world, 
 | `npm run compare`        | Learning vs random choice, network vs the old table, and what the granary adds, over 20 seeds; writes `docs/reports/learning-comparison.md` |
 | `npm run balance`        | The Long Dry with three scripted strategies over 20 seeds; writes `docs/reports/long-dry-balance.md`                                        |
 | `npm run balance:winter` | The same for The Long Winter; writes `docs/reports/long-winter-balance.md`                                                                  |
+| `npm run keep-save`      | Keeps a save of today's engine for the tests to open in every later version (`-- <what is new>`)                                            |
 | `npm run bench`          | Builds, then measures frame rate and simulation speed in Chrome; writes `docs/reports/performance.md`                                       |
 | `npm run check`          | Typecheck, lint and unit tests together                                                                                                     |
 | `npm run build`          | Typecheck, then static production build into `dist/`                                                                                        |

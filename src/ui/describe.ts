@@ -243,7 +243,7 @@ export function eventText(
     case 'starving':
       return 'Started starving';
     case 'joined':
-      return `Joined Riverbend ${where}`;
+      return 'Joined the village';
     case 'died':
       return `Died of ${e.cause}`;
     case 'sawIll':

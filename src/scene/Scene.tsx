@@ -112,8 +112,8 @@ export function Scene() {
       camera={{ position: [0, 34, 34], fov: 34, near: 0.5, far: 400 }}
       aria-label={
         experiment
-          ? 'Two copies of Riverbend side by side: normal rainfall on the left, drought on the right'
-          : 'Riverbend village, a 3D view of villagers going about their day'
+          ? 'Two copies of the village side by side: normal rainfall on the left, drought on the right'
+          : 'The village, a 3D view of villagers going about their day'
       }
       style={{ cursor: tool === 'addFood' ? 'crosshair' : 'auto' }}
     >

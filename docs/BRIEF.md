@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 41 · 2026-12-27. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 42 · 2026-12-27. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -56,7 +56,7 @@ Match the three reference images in [ART_DIRECTION.md](ART_DIRECTION.md), within
 | Area | Interface |
 |---|---|
 | Top bar | Logo and Eonescence, centred World / Villagers / Compare worlds tabs, day, pause, speed dropdown (1× / 2× / 4×) |
-| Upper left | Riverbend, season, people, ill and edible portions as numbers, how far the granary, campfire and cottages are, and the active challenge goal. A coloured alert while a storm, cold spell or drought matters; everything else under More (revision 35) |
+| Upper left | The village's name (revision 42), season, people, ill and edible portions as numbers, how far the granary, campfire and cottages are, and the active challenge goal. A coloured alert while a storm, cold spell or drought matters; everything else under More (revision 35) |
 | Bottom centre | Select, Add food, Drought, Rain, with remaining uses during challenges |
 | Right panel | Selected villager's live 3D figure, name, what it mostly works at (revision 37), current task and Follow, always in view. The name opens a list of everyone who ever lived there, with a search field (revision 41). Below, five tabs (revision 35): Overview (needs, illness, last choice, latest diary entries, who it is), Diary (recent events with place names, whole diary), Work, Why (options with utility scores, not percentages, and food choices), Learned (learned preferences and what it knows of the world). Once buried, someone has no Why: what it last weighed isn't kept (revision 39) |
 | End screen | Outcome, key changes, retry with same seed, new world |
@@ -172,7 +172,7 @@ Proved headless in section 8 of the learning comparison report: learning village
 | App | Vite, React, strict TypeScript. Zustand for selection, tools and UI preferences. |
 | Rendering | Three.js, React Three Fiber and Drei. Interpolate motion between snapshots. Keep per-frame positions outside React state. |
 | Simulation | Pure TypeScript in a dedicated Web Worker. No React, DOM or rendering dependencies inside the engine. |
-| Storage | IndexedDB for local saves. A seed URL recreates initial conditions. A saved snapshot restores progress. |
+| Storage | IndexedDB for local saves, any number of named villages. A seed URL recreates initial conditions, or opens the last village of that seed in this browser. A saved snapshot restores progress (revision 42). |
 | Verification | Vitest for logic and repeatable simulation runs. Playwright for browser flows where available. |
 | Delivery | Static production build for Netlify. Include a README and asset credits. |
 
@@ -182,7 +182,7 @@ Boundaries are `src/sim` for state, rules, learning and navigation, `src/worker`
 - Send typed commands such as pause, set speed, select, place food and set weather. Stamp world changes with the tick at which they execute. Send compact position and activity snapshots around 10 times per wall-clock second, plus detailed records only for the selected villager.
 - Use separate seeded random streams for world generation, agents and decorative effects. Rendering must never change the simulation. Compare runs by seed, engine version and tick-stamped commands. Avoid wall-clock time and unseeded randomness inside the simulation.
 - **Determinism across engines.** Inside the simulation use only `+ − × ÷`, `Math.sqrt`, `Math.imul`, rounding, min/max and comparisons, which IEEE 754 makes identical everywhere. Avoid `Math.sin`, `cos`, `exp`, `pow`, `log` and similar, whose results may differ between browser engines. Decorative motion such as the river and the mill lives in the renderer. Test identical runs for a seed within one engine, and aim for identity across engines.
-- Save the version, seed, tick, world, timers, resources, agent states, pending choices, paths, random streams, learning tables and challenge progress. Autosave periodically and on pause. Pause hidden tabs. Resume from the last save, without claiming offline progress. Offer a recovery path if storage is unavailable or a save is incompatible.
+- Save the version, seed, tick, world, timers, resources, agent states, pending choices, paths, random streams, learning tables and challenge progress. Autosave periodically and on pause. Pause hidden tabs. Resume from the last save, without claiming offline progress. Offer a recovery path if storage is unavailable or a save is incompatible. A village saved with engine version 35 or later opens in every later one and says that its rules changed; a challenge doesn't, as its result would be of another game (revision 42).
 
 ## 5 · Build order and acceptance criteria
 

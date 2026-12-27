@@ -5,7 +5,7 @@
  * changes from world to world.
  */
 import { CLOTHING_COLOURS, HAIR_COLOURS, TRAIT_KEYS, TRAIT_MAX, TRAIT_MIN, type Looks, type Traits } from '../sim';
-import { transaction } from './saves';
+import { asked, transaction } from './saves';
 
 const KEY = 'characters';
 /** The most villagers kept; the oldest is dropped first. */
@@ -52,7 +52,7 @@ export function isCharacter(x: unknown): x is SavedCharacter {
 /** Newest first. Empty if nothing is saved or storage is unavailable. */
 export async function loadCharacters(): Promise<SavedCharacter[]> {
   try {
-    const stored: unknown = await transaction('readonly', (store) => store.get(KEY));
+    const stored: unknown = await transaction('readonly', (store) => asked(store.get(KEY)));
     return Array.isArray(stored)
       ? stored
           .map(withNewTraits)
@@ -67,7 +67,7 @@ export async function loadCharacters(): Promise<SavedCharacter[]> {
 async function store(list: SavedCharacter[]): Promise<SavedCharacter[]> {
   const kept = list.slice(0, MAX_SAVED_CHARACTERS);
   try {
-    await transaction('readwrite', (s) => s.put(kept, KEY));
+    await transaction('readwrite', (s) => asked(s.put(kept, KEY)));
   } catch {
     // Storage unavailable: the list still works for this visit.
   }

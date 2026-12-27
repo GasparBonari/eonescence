@@ -69,7 +69,7 @@ export function EndScreen() {
           </p>
         )}
         <h2 id="end-title">
-          {won ? `Riverbend made it through ${text.name}` : `Riverbend fell below ${rules.survivorsNeeded}`}
+          {won ? `The village made it through ${text.name}` : `The village fell below ${rules.survivorsNeeded}`}
         </h2>
         <p className="outcome" data-testid="outcome">
           {won
@@ -108,7 +108,12 @@ export function EndScreen() {
         {!watching && run !== null && <ShareRun url={shareUrl(pageAddress(), kind, world.seed, run, ENGINE_VERSION)} />}
         <div className="end-actions">
           {/* The dialog takes focus, so keyboard users land on its first action. */}
-          <button type="button" className="primary" autoFocus onClick={() => startWorld(world.seed, kind)}>
+          <button
+            type="button"
+            className="primary"
+            autoFocus
+            onClick={() => startWorld({ kind: 'new', seed: world.seed, mode: kind })}
+          >
             {watching ? 'Play this world yourself' : 'Retry this world'}
           </button>
           {recorded && !bestIsThis && bestLog && recorded.best.version === ENGINE_VERSION && (
@@ -121,10 +126,14 @@ export function EndScreen() {
               Watch your best
             </button>
           )}
-          <button type="button" onClick={() => startWorld(randomSeed(), kind)}>
+          <button type="button" onClick={() => startWorld({ kind: 'new', seed: randomSeed(), mode: kind })}>
             New world
           </button>
-          <button type="button" className="link" onClick={() => startWorld(world.seed, 'sandbox')}>
+          <button
+            type="button"
+            className="link"
+            onClick={() => startWorld({ kind: 'latest', mode: 'sandbox', seed: null, fresh: world.seed })}
+          >
             Back to the sandbox
           </button>
         </div>

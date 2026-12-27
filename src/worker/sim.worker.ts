@@ -54,18 +54,23 @@ import {
   type Command,
   type PatchInfo,
   type Speed,
+  type Start,
   type AncestorDetail,
   type LifeDetail,
   type VillagerDetail,
   type WorkerMessage,
-  type WorldMode,
 } from './protocol';
-import { loadWorld, saveWorld } from '../storage/saves';
+import { deleteVillage, listVillages, openVillage, renameVillage, saveVillage } from '../storage/saves';
+import { latest, modeOf, newVillage, openProblem, type Village } from '../storage/villages';
 
 /** Never run more than this much simulated catch-up after a stall. */
 const MAX_CATCH_UP_MS = 250;
 
 let world: World | null = null;
+/** What is saved about the world's village. Null while it isn't saved: a shared run, or a village that another tab has taken over. */
+let village: Village | null = null;
+/** Whether the village has been saved at least once. */
+let kept = false;
 let paused = false;
 let speed: Speed = 1;
 let selectedId: number | null = null;
@@ -74,7 +79,7 @@ let lastTime = performance.now();
 let lastSentTick = -1;
 let lastSavedTick = -1;
 let lastSaveTime = performance.now();
-let initToken = 0;
+let startToken = 0;
 /** A shared run being watched: its interventions, and the index of the next one due. */
 let replay: { log: LoggedCommand[]; next: number } | null = null;
 let saveFailedNoticeSent = false;
@@ -251,43 +256,71 @@ function sendSnapshot(w: World): void {
 }
 
 const NOTICES = {
-  incompatible: 'Your saved village came from an older version of Eonescence, so a new one has started.',
+  older: 'Your saved village came from an older version of Eonescence, so a new one has started.',
+  newer: 'Your saved village came from a newer version of Eonescence, so a new one has started. It is still kept.',
+  notOpened: "That village couldn't be opened.",
+  startedNew: "Your saved village couldn't be opened, so a new one has started. It is still kept.",
   unavailable: "Saving isn't available in this browser, so progress won't survive a reload.",
   saveFailed: "Couldn't save progress in this browser, so it won't survive a reload.",
 };
 
-/** Starts a world, restoring the autosave when asked and it matches. */
-async function init(seed: string, mode: WorldMode, resume: boolean, log?: LoggedCommand[]): Promise<void> {
-  const token = ++initToken;
+const notice = (text: keyof typeof NOTICES) => post({ type: 'notice', text: NOTICES[text] });
+
+/** Starts a world: a saved village, or a fresh one. */
+async function start(from: Start): Promise<void> {
+  const token = ++startToken;
+  const leaving = world;
   world = null;
-  replay = log ? { log, next: 0 } : null;
-  // A shared run never resumes or overwrites the player's own save.
-  if (replay) resume = false;
-  let next: World | null = null;
-  if (resume) {
-    const saved = await loadWorld();
-    if (token !== initToken) return; // a newer init arrived meanwhile
-    if (saved.kind === 'loaded' && saved.world.seed === seed && (saved.world.challenge?.kind ?? 'sandbox') === mode) {
-      next = saved.world;
-    } else if (saved.kind === 'incompatible') {
-      post({ type: 'notice', text: NOTICES.incompatible });
-    } else if (saved.kind === 'unavailable') {
-      post({ type: 'notice', text: NOTICES.unavailable });
+  if (leaving) await autosave(leaving);
+
+  let villages: Village[] = [];
+  if (from.kind !== 'watch') {
+    try {
+      villages = await listVillages();
+    } catch {
+      if (!saveFailedNoticeSent) notice('unavailable');
       saveFailedNoticeSent = true;
     }
   }
-  const resumed = next !== null;
-  const w = next ?? createWorld(seed, mode === 'sandbox' ? {} : { challenge: mode });
+  let id = from.kind === 'saved' ? from.id : null;
+  if (from.kind === 'latest') {
+    const last = latest(villages, from.mode, from.seed);
+    const problem = last && openProblem(last);
+    if (problem) notice(problem);
+    else id = last?.id ?? null;
+  }
+  const opened = id === null ? null : await openVillage(id, Date.now()).catch(() => null);
+  if (token !== startToken) return; // another start arrived meanwhile
+  if (id !== null && !opened) notice(from.kind === 'saved' ? 'notOpened' : 'startedNew');
+  let w = opened?.world;
+  if (!w) {
+    if (from.kind === 'saved') {
+      if (!leaving) throw new Error(NOTICES.notOpened);
+      world = leaving;
+      sendReady(leaving);
+      return;
+    }
+    const seed = from.kind === 'latest' ? from.fresh : from.seed;
+    w = createWorld(seed, from.mode === 'sandbox' ? {} : { challenge: from.mode });
+  }
   world = w;
+  village = opened?.village ?? (from.kind === 'watch' ? null : newVillage(w, villages, Date.now()));
+  kept = opened !== null;
+  replay = from.kind === 'watch' ? { log: from.replay, next: 0 } : null;
   pendingTicks = 0;
+  lastSavedTick = opened ? w.tick : -1;
+  sendReady(w, opened?.changes);
+}
+
+function sendReady(w: World, changes: string[] = []): void {
   lastSentTick = -1;
-  lastSavedTick = resumed ? w.tick : -1;
   post({
     type: 'ready',
-    resumed,
+    village,
+    changes,
     world: {
       seed: w.seed,
-      mode: w.challenge?.kind ?? 'sandbox',
+      mode: modeOf(w),
       terrain: w.terrain,
       villagers: everyone(w).map(personOf),
       patches: w.patches.map((p) => patchInfo(w, p.id)),
@@ -306,15 +339,38 @@ function announcingAdditions<T>(w: World, change: () => T): T {
   return result;
 }
 
-/** Saves the world if it changed since the last save. */
-async function autosave(w: World): Promise<void> {
-  if (replay || w.tick === lastSavedTick) return;
+/**
+ * Saves the village if it changed since the last save. One that was only just
+ * begun isn't kept until its first day is over or the player did something in
+ * it, or `asked` to: looking at new worlds would fill the list with them.
+ */
+async function autosave(w: World, asked = false): Promise<void> {
+  const saving = village;
+  if (!saving || w.tick === lastSavedTick) return;
+  if (!asked && !kept && w.tick < TICKS_PER_DAY && w.commandLog.length === 0) return;
   lastSavedTick = w.tick;
   lastSaveTime = performance.now();
-  const ok = await saveWorld(w, Date.now());
-  if (!ok && !saveFailedNoticeSent) {
+  try {
+    const saved = await saveVillage(saving, w, Date.now());
+    // Another village may have been opened meanwhile.
+    if (village?.id !== saving.id) return;
+    village = saved;
+    kept = true;
+    if (!saved) post({ type: 'takenOver' });
+  } catch {
+    if (!saveFailedNoticeSent) notice('saveFailed');
     saveFailedNoticeSent = true;
-    post({ type: 'notice', text: NOTICES.saveFailed });
+  }
+}
+
+/** Sends the list of saved villages, after a change to them if there is one to make. */
+async function sendVillages(change?: () => Promise<void>): Promise<void> {
+  try {
+    if (world) await autosave(world, true);
+    await change?.();
+    post({ type: 'villages', villages: await listVillages(), open: village?.id ?? null });
+  } catch {
+    post({ type: 'villages', villages: null, open: null });
   }
 }
 
@@ -389,14 +445,23 @@ self.onmessage = (event: MessageEvent<Command>) => {
 
 function handle(command: Command): void {
   switch (command.type) {
-    case 'init':
+    case 'start':
       experiment = null;
-      init(command.seed, command.mode, command.resume, command.replay).catch(fail);
+      start(command.start).catch(fail);
+      break;
+    case 'listVillages':
+      void sendVillages();
+      break;
+    case 'renameVillage':
+      void sendVillages(() => renameVillage(command.id, command.name));
+      break;
+    case 'deleteVillage':
+      void sendVillages(() => deleteVillage(command.id));
       break;
     case 'setPaused':
       paused = command.paused;
       pendingTicks = 0;
-      if (paused && world) void autosave(world);
+      if (paused && world) void autosave(world, true);
       break;
     case 'setSpeed':
       speed = command.speed;

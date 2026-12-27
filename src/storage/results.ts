@@ -4,7 +4,7 @@
  * share link that replays it.
  */
 import { isBetter, type RunResult } from '../ui/runs';
-import { transaction } from './saves';
+import { asked, transaction } from './saves';
 
 const KEY = 'bests';
 /** The most worlds kept; the least recently played is dropped first. */
@@ -35,7 +35,7 @@ function isResult(x: unknown): x is RunResult {
 /** Best result per world, most recently played first. Empty if nothing is saved or storage is unavailable. */
 export async function loadBests(): Promise<RunResult[]> {
   try {
-    const stored: unknown = await transaction('readonly', (store) => store.get(KEY));
+    const stored: unknown = await transaction('readonly', (store) => asked(store.get(KEY)));
     if (!Array.isArray(stored)) return [];
     // Results from before there were two challenges are The Long Dry's.
     return stored
@@ -55,7 +55,7 @@ export async function recordResult(result: RunResult): Promise<Recorded> {
   const best = previous && !isBetter(result, previous) ? { ...previous, at: result.at } : result;
   const kept = [best, ...bests.filter((b) => !sameWorld(b))].slice(0, MAX_WORLDS);
   try {
-    await transaction('readwrite', (store) => store.put(kept, KEY));
+    await transaction('readwrite', (store) => asked(store.put(kept, KEY)));
   } catch {
     // Storage unavailable: the comparison still shows for this game.
   }

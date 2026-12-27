@@ -70,7 +70,7 @@ const has = <K extends DiaryEntry['kind']>(earlier: readonly DiaryEntry[], kind:
 export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf: Names, ownId: number): string {
   switch (e.kind) {
     case 'arrived':
-      return 'Arrived at Riverbend with the settlers';
+      return 'Arrived with the first settlers';
     case 'ate': {
       const ill = e.illness > 0;
       if (has(earlier, 'ate').some((x) => x.food === e.food))
