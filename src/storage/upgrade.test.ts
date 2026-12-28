@@ -9,15 +9,21 @@ import {
   yearsOld,
   everyDeath,
   everyone,
+  inherit,
+  JOBS,
   lifeOf,
   lifeOfAncestor,
+  middle,
   step,
   TICKS_PER_DAY,
+  TRAIT_KEYS,
   worldStats,
   worthSoFar,
+  type Villager,
   type World,
 } from '../sim';
 import { careFor } from '../sim/ties';
+import { addNewborn } from '../sim/world';
 import { worldFromText, worldToText } from './kept/format';
 import { keptVillage } from './kept/recipe';
 import { bringUpToDate, OLDEST_VERSION, STEPS } from './upgrade';
@@ -221,6 +227,22 @@ describe('families in a village from before there were any', () => {
     const couples = world.villagers.filter((v) => v.partner !== null);
     expect(couples.length).toBeGreaterThan(0);
     for (const v of couples) expect(world.villagers.find((p) => p.id === v.partner)?.partner).toBe(v.id);
+  });
+});
+
+describe('genes in a village from before there were any', () => {
+  it('fit what people are like, and are passed on from then on', async () => {
+    const world = await kept('40-families');
+    const before = world.villagers.map(({ traits, talents, hair }) => ({ traits: { ...traits }, talents, hair }));
+    bringUpToDate(world);
+    expect(world.villagers.map(({ traits, talents, hair }) => ({ traits, talents, hair }))).toEqual(before);
+    for (const v of world.villagers) {
+      for (const key of TRAIT_KEYS) expect(middle(v.genes[key])).toBeCloseTo(v.traits[key]);
+      for (const job of JOBS) expect(middle(v.genes[job])).toBeCloseTo(v.talents[job]);
+    }
+    const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
+    const child = addNewborn(world, [a, b]);
+    expect(child.genes).toEqual(inherit(world.seed, child.id, a.genes, b.genes));
   });
 });
 

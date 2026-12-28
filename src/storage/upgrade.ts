@@ -12,6 +12,7 @@ import {
   deriveRng,
   ELDER_YEARS,
   ENGINE_VERSION,
+  genesBehind,
   layToRest,
   OLD_YEARS,
   pack,
@@ -49,6 +50,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
     run: (world) => void Object.assign(world, { careByTie: true }),
   },
   39: { what: 'Friends become couples, move in together and have children.', run: startFamilies },
+  40: { what: 'Children take after their parents.', run: giveGenes },
 };
 
 /**
@@ -96,6 +98,11 @@ function keepTies(world: World): void {
 function startFamilies(world: World): void {
   for (const v of world.villagers) Object.assign(v, { parents: null, partner: null });
   for (const a of world.ancestors) Object.assign(a, { parents: null });
+}
+
+/** Everyone gets genes that fit what they are like. Children born until now took after nobody, and keep their traits. */
+function giveGenes(world: World): void {
+  for (const v of world.villagers) Object.assign(v, { genes: genesBehind(world.seed, v.id, v) });
 }
 
 /**

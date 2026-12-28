@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BIRTHS_SUMMARY as F } from '../generated/birthsSummary';
+import { GENES_SUMMARY as G } from '../generated/genesSummary';
 import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
 import { CARE_SUMMARY as K } from '../generated/careSummary';
 import { COMPANY_SUMMARY as C } from '../generated/companySummary';
@@ -37,6 +38,7 @@ import {
   LIFE_YEARS_MAX,
   LIFE_YEARS_MIN,
   LISTEN_TO_EXPERIENCE,
+  MUTATION_CHANCE,
   OLD_YEARS,
   HIDDEN_UNITS,
   HIGH_HUNGER,
@@ -50,6 +52,7 @@ import {
   SKILL_RATE,
   SENSES,
   SEASON_DAYS,
+  SILENT_GENES,
   TALENT_MAX,
   TALENT_MIN,
   TALK_INTERVAL_TICKS,
@@ -303,8 +306,15 @@ export function HowItLearns() {
             well, neither is old, there is a bed free at home and they have no baby yet. So hunger and full homes mean
             fewer children. Nobody decides this or plans for it: like growing old, it is a rule of the body. A baby
             stays at home for half a year, and for now nobody needs to feed it. Then it leaves home for the first time,
-            knowing nothing, and looks after itself like everyone else. Its traits are its own: it takes after nobody
-            yet.
+            knowing nothing, and looks after itself like everyone else.
+          </p>
+          <p data-testid="genes-explained">
+            Children take after their parents. Behind every trait and every hidden talent there are two genes, and what
+            shows is the middle of the two. A child gets one of each two from either parent, by chance. So brothers and
+            sisters differ, and what didn&apos;t show in a parent can show in its child. One gene in{' '}
+            {Math.round(1 / MUTATION_CHANCE)} comes out new. Hair has two genes as well, and the darker colour shows.
+            Nothing anyone has learned is passed on this way. Everyone also carries {SILENT_GENES.length} genes that do
+            nothing. They show how much a small village changes by chance alone.
           </p>
         </section>
 
@@ -391,11 +401,12 @@ export function HowItLearns() {
           <p>
             Every villager is better at some jobs than at others: it may bring as little as {TALENT_MIN} times the usual
             result from handling wood, harvesting, healing or scouting, or as much as {TALENT_MAX} times. Whoever is
-            good with wood is so with logs for a building and with firewood alike. The world&apos;s seed decides, apart
-            from the traits you can see. Neither the villager nor you are told. Of a first trip it expects what it has
-            seen neighbours bring, or else what its strength lets it carry; from then on, what its own trips brought. A
-            scouting trip counts by the places with food it turned up and the neighbours that helped. The villager panel
-            shows what it has found out, under Work, and nothing else.
+            good with wood is so with logs for a building and with firewood alike. The settlers have it from the
+            world&apos;s seed, apart from the traits you can see, and children from their parents. Neither the villager
+            nor you are told. Of a first trip it expects what it has seen neighbours bring, or else what its strength
+            lets it carry; from then on, what its own trips brought. A scouting trip counts by the places with food it
+            turned up and the neighbours that helped. The villager panel shows what it has found out, under Work, and
+            nothing else.
           </p>
           <p>
             It also learns what others do. It sees what neighbours bring, and what becomes of work it leaves: whether
@@ -512,7 +523,8 @@ export function HowItLearns() {
           <h3>What was measured</h3>
           <p className="muted">
             {S.seeds} seeded worlds, {S.days} days each, learning villagers against villagers who choose at random under
-            identical rules.
+            identical rules. Not everything is measured again whenever the rules change, so some of these numbers come
+            from an earlier version.
           </p>
           <ul>
             <li>
@@ -634,6 +646,13 @@ export function HowItLearns() {
               had people at the end, and {F.within} had {F.fewest} to {F.most}, {one(F.alive)} on average. Without
               children nobody would have been left after ten years. A couple had {F.fed.toFixed(2)} children a year on
               the quarter of days when their village was best fed, and {F.hungry.toFixed(2)} on the hungriest.
+            </li>
+            <li data-testid="genes-result">
+              <strong>Taking after their parents</strong>, over {G.villages} villages followed for about {G.years}{' '}
+              years: if the parents have 1 more of a trait or talent in their genes, so do their children by{' '}
+              {G.slope.toFixed(2)}. {G.generations} generations after the settlers, {share(G.working)} of the variety in
+              the genes of traits and talents was left. Ten genes passed on by chance alone would have kept{' '}
+              {share(G.low)} to {share(G.high)} in 95 of 100 cases, and the ten that do nothing kept {share(G.silent)}.
             </li>
             <li data-testid="facts-result">
               <strong>Finding out for itself</strong>: {one(S.facts.alive[0])} were alive after {SEASON_DAYS} days and{' '}

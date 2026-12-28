@@ -12,6 +12,7 @@ import {
   legacyText,
   mainWorkText,
   personalityText,
+  resemblanceText,
   taskText,
   vigourText,
 } from './describe';
@@ -192,6 +193,8 @@ export function VillagerPanel() {
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
   const children = world.villagers.filter((p) => p.parents?.includes(info.id)).map((p) => p.name);
+  const parents = (info.parents ?? []).flatMap((id) => world.villagers[id] ?? []);
+  const resemblance = resemblanceText(info.traits, parents);
   const family =
     detail && familyText(info, { alive: detail.alive, partner: inLife?.partner ?? null }, children, nameOf);
   const companion = inLife?.alive ? companionText(inLife, nameOf) : null;
@@ -317,6 +320,7 @@ export function VillagerPanel() {
               )}
               {weaker && !baby && <p data-testid="vigour">{weaker}</p>}
               {family && <p data-testid="family">{family}</p>}
+              {resemblance && <p data-testid="resemblance">{resemblance}</p>}
               {/* Of the buried only the best ties are kept: without any, there is nothing to say. */}
               {!baby && (!detail.buried || detail.closest.length > 0) && (
                 <p data-testid="friends">
@@ -335,13 +339,38 @@ export function VillagerPanel() {
                 <summary>{info.name}&apos;s traits</summary>
                 <section aria-label="Traits" className="traits">
                   <h3>Traits{info.created ? ', chosen by you' : ''}</h3>
-                  <p className="trait-row">
-                    {TRAIT_LABELS.map(([key, label]) => (
-                      <span key={key}>
-                        {label} <strong>{info.traits[key].toFixed(1)}×</strong>
-                      </span>
-                    ))}
-                  </p>
+                  {parents.length > 0 ? (
+                    <table className="family-traits">
+                      <thead>
+                        <tr>
+                          <td />
+                          {[info, ...parents].map((p) => (
+                            <th key={p.id} scope="col">
+                              {p.name}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {TRAIT_LABELS.map(([key, label]) => (
+                          <tr key={key}>
+                            <th scope="row">{label}</th>
+                            {[info, ...parents].map((p) => (
+                              <td key={p.id}>{p.traits[key].toFixed(1)}×</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <p className="trait-row">
+                      {TRAIT_LABELS.map(([key, label]) => (
+                        <span key={key}>
+                          {label} <strong>{info.traits[key].toFixed(1)}×</strong>
+                        </span>
+                      ))}
+                    </p>
+                  )}
                   <ul className="fine-print trait-effects">
                     {TRAIT_LABELS.map(([key, label]) => (
                       <li key={key}>

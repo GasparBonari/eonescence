@@ -2,6 +2,51 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-28 · What children take after (brief revision 49, engine version 41)
+
+Task 2.6 of the plan.
+
+| Decision                                                                                                                                   | Reason                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Two genes for each of the 6 traits and 4 hidden talents. What shows is the middle of the two.**                                          | The plan. Averaging parents' traits instead would halve the differences between people with every generation.                                                                                                 |
+| **A child gets one of each two from either parent, whole, each kind for itself.**                                                          | Brothers and sisters differ, and what didn't show in a parent can show in its child.                                                                                                                          |
+| **Settlers keep the traits, talents and hair they always had**, and get genes that fit: a pair around each value, from a new stream.       | A seed gives the same people as before. In six worlds, every day was the same as with engine 40 until the first child left home.                                                                              |
+| **A settler's two genes are as far apart as two settlers are.**                                                                            | Only then do children differ from each other as much as the settlers do. With two equal genes, the first generation born here would differ half as much.                                                      |
+| **One gene in a hundred comes out new**: any settler's, not a small change of the parent's.                                                | Rare, as the plan says, but enough that a small village never runs out of differences. A new gene can't lead beyond what settlers have, so nothing drifts out of range. Chosen before any run, and not tuned. |
+| **Traits show between 0.5 and 1.5, talents between 0.2 and 1.8.**                                                                          | The limits there already were: what the player may choose, and what talents were drawn from. Genes themselves have none, or everyone at the limit would become alike.                                         |
+| **Hair is inherited, and the darker colour shows.** Not in the plan.                                                                       | It is the only gene you can see from afar, so families can be told in the scene. It changes nothing else.                                                                                                     |
+| **Clothes aren't.**                                                                                                                        | They are clothes.                                                                                                                                                                                             |
+| **Nor is the nature that decides whose company does someone good.**                                                                        | The plan asks for traits and talents. Couples form between people of similar natures, so if children had them too, a village would soon be all of one kind and everyone good company for everyone.            |
+| **Nothing learned is inherited**, nor practice.                                                                                            | Children are born knowing nothing (your choice, revision 38). A test teaches two parents a lot, and their child is the same to the last digit.                                                                |
+| **Ten genes that do nothing**, as many as do something.                                                                                    | The measure of what chance does, for phase 7.                                                                                                                                                                 |
+| **The buried keep their traits, but not their genes.**                                                                                     | Nothing asks for them yet, and they can be worked out again: a settler's follow from the seed and its traits, a child's from its parents' and the seed.                                                       |
+| **What chance leaves of a village's variety is worked out from its family tree** (`kinship.ts`).                                           | It doesn't look at the genes, so the genes can be held against it.                                                                                                                                            |
+| **The panel shows a child's traits beside its parents'**, and says what stands out in both. Talents and genes stay hidden.                 | It says what is the same, not where it comes from: nobody can see that.                                                                                                                                       |
+| **"Others" is now "Settlers"** where the page gives the range of a trait.                                                                  | Children can be a little beyond it.                                                                                                                                                                           |
+| **In older villages** everyone gets genes that fit what they are like. Children born there before took after nobody, and stay as they are. | Nothing to make up.                                                                                                                                                                                           |
+
+**Do children take after their parents, and does a village keep its variety?** Measured in 24 villages that weren't used before, until people were 30 generations from the settlers on average, 147 years ([genes report](reports/genes.md)). The goals were written down before the first run.
+
+|                                                                                   | Goal                                   | Result                         |
+| --------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------ |
+| A child's genes against the middle of its parents'                                | 0.99 ± 0.03                            | 0.99 (16,150 children)         |
+| Variety left in the genes of traits and talents, against what chance leaves (52%) | no more than two standard errors below | 46%: 1.7 standard errors below |
+| The same for the genes that do nothing                                            | within two                             | 56%: 1.2 above                 |
+| Villages that still have people after 20 years (96 worlds)                        | 77                                     | 94                             |
+| Villages with 30 to 70 people then                                                | more than 48                           | 72                             |
+
+**The second goal was met only just.** Standard errors turned out to be a poor measure of it, as most genes lose much variety and a few keep nearly all. So, after the first run, I added a better test: 10,000 more genes passed down the same family trees by chance alone. Ten of those together keep 45% to 61% in 95 of 100 cases, and traits and talents are inside that, near the lower end.
+
+**Gene by gene** no average moved further than chance explains. But restfulness kept less variety than all but 0.4 of 100 genes passed down by chance, and intelligence than all but 1.8. With ten genes looked at, one so low comes up by chance in about 4 of 100 cases. It could mean that very restful and very restless people both have fewer children. Phase 7 is there to find out; nothing on the page claims it.
+
+**Seven of the 24 villages ended**, after 35 to 158 years: they were down to one person or none.
+
+**What it does to a village.** Against engine 40, over the same 96 worlds: +1.1 ± 0.5 people after 5 years, +0.5 ± 0.9 after 10 and +1.1 ± 1.2 after 20. So no clear difference in the end, though 72 villages instead of 63 have 30 people or more.
+
+**The engine** is about as fast as before, 2 to 3% slower on average with 50 and with 200 people, which is less than two runs of the same version differ.
+
+**Reports are run less often from now on** (your choice). Running all nine after every rule change took over an hour. Each task runs only those its change can affect; `compare`, `balance`, `balance:winter`, `elders`, `burials`, `company` and `care` wait until the end of phase 10. So their figures, here, in the roadmap and in How it learns, are those of engine 40, and How it learns says that some of its numbers come from an earlier version. In the first 60 days nothing can differ, as every child stays at home that long: in six worlds every day was the same until the first one left home, on day 107 at the earliest.
+
 ## 2026-12-27 · Couples and births (brief revision 48, engine version 40)
 
 Task 2.5 of the plan.

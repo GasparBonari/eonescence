@@ -1949,6 +1949,31 @@ button.danger.small {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+/* A child's traits beside its parents'. */
+.family-traits {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.family-traits th,
+.family-traits td {
+  padding: 3px 4px;
+  text-align: right;
+  font-weight: 400;
+}
+.family-traits tbody th {
+  text-align: left;
+}
+.family-traits tbody tr {
+  border-top: 1px solid var(--line);
+}
+.family-traits thead th:nth-child(2),
+.family-traits tbody td:nth-child(2) {
+  color: var(--text);
+  font-weight: 600;
+}
 .traits details summary {
   cursor: pointer;
   font-size: 0.8rem;

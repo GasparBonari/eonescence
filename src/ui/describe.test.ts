@@ -17,6 +17,7 @@ import {
   mainWorkReason,
   mainWorkText,
   preferenceSummary,
+  resemblanceText,
   taskText,
   vigourText,
 } from './describe';
@@ -115,6 +116,29 @@ describe('a family, in words', () => {
     expect(familyText(person([1, 2]), { alive: false, partner: 0 }, ['Ada'], nameOf)).toBe(
       'Was the child of Nico and Halle. Had 1 child: Ada.',
     );
+  });
+});
+
+describe('what a child has in common with its parents, in words', () => {
+  const even = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
+  const parent = (name: string, traits: Partial<typeof even>) => ({ name, traits: { ...even, ...traits } });
+
+  it('names what stands out in both, by parent', () => {
+    const child = { ...even, stamina: 1.3, strength: 0.7, intelligence: 1.2, curiosity: 1.4 };
+    const [niamh, walter] = [
+      parent('Niamh', { stamina: 1.2, strength: 0.8, intelligence: 0.7 }),
+      parent('Walter', { strength: 0.6, intelligence: 1.3 }),
+    ];
+    expect(resemblanceText(child, [niamh, walter])).toBe(
+      'Like both its parents, it carries light loads. Like Niamh, it tires slowly. Like Walter, it learns quickly.',
+    );
+  });
+
+  it('says nothing if nothing does, or without known parents', () => {
+    expect(
+      resemblanceText({ ...even, stamina: 1.3 }, [parent('Niamh', { stamina: 0.7 }), parent('Walter', {})]),
+    ).toBeNull();
+    expect(resemblanceText({ ...even, stamina: 1.3 }, [])).toBeNull();
   });
 });
 

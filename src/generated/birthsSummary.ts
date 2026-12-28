@@ -6,10 +6,10 @@ export const BIRTHS_SUMMARY = {
   "there": 94,
   "fewest": 30,
   "most": 70,
-  "within": 63,
-  "alive": 33.8,
+  "within": 72,
+  "alive": 34.9,
   "median": 38,
-  "bornAYear": 4.9,
-  "fed": 0.94,
+  "bornAYear": 5,
+  "fed": 0.89,
   "hungry": 0.5
 } as const;

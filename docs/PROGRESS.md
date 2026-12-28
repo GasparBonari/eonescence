@@ -2,6 +2,45 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-28 · Session 64: what children take after ✅
+
+Task 2.6 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 49, engine version 41).
+
+**Done**
+
+- `src/sim/genes.ts`: two genes for every trait, every hidden talent and hair, and ten that do nothing. What shows is the middle of the two, and the darker hair. A child gets one of each two from either parent; one in a hundred comes out new.
+- Settlers are who they were, with genes that fit. Clothes, natures and anything learned aren't inherited.
+- `src/sim/kinship.ts`: how much variety chance leaves in a village, worked out from its family tree.
+- The panel shows a child's traits beside its parents', and says what stands out in both ("Like Katla, it tires slowly."). How it learns explains it, with the result.
+- `STEPS[40]`: everyone in an older village gets genes that fit. New kept save `41-genes`.
+- `npm run genes`: a new report over 24 villages and 30 generations (26 minutes).
+- A lighter routine for reports (the user's choice, in CLAUDE.md): only those a change can affect. Seven wait until the end of phase 10, and still have the figures of engine 40.
+
+**Measured**
+
+- 24 villages that weren't used before, 147 years: a child's genes follow its parents' by 0.99, as expected.
+- Traits and talents kept 46% of the settlers' variety; chance alone would leave 45 to 61%. Met, but only just. The genes that do nothing kept 56%. No average moved by more than chance explains.
+- Restfulness lost more variety than chance usually takes (0.4 of 100 genes lose as much). For phase 7.
+- 7 of the 24 villages were down to one person or none after 35 to 158 years.
+- Births report, 96 worlds: 94 villages still have people after 20 years (94 before) and 72 have 30 to 70 (63 before). 34.9 people on average, +1.1 ± 1.2 against engine 40.
+- Speed: 2 to 3% slower than engine 40, less than two runs of one version differ. The frame rate wasn't measured again, as nothing new is drawn.
+
+**Verified**
+
+- `genes.test.ts` (8 tests): resemblance to parents, brothers and sisters and strangers; one gene from each parent; new genes; limits and hair; nothing learned is passed on; variety over 30 generations against chance. More tests for the words and for older villages.
+- Six worlds are the same as with engine 40, day by day, until their first child leaves home.
+- In Chrome: a child and its parents in a village of eleven years, at phone size too; How it learns; and a village saved by the version before.
+- `npm run check`: 435 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=3`: 29 of 29, in 3.8 minutes.
+
+**Known issues / notes**
+
+- The first form of the genes report said that no village had ended, as it counted only empty ones, and judged chance by standard errors alone. Both were put right, and it was run again.
+- Children born in older villages before this version took after nobody, and stay as they are.
+- The overview and later phases of the plan still mention newcomers and skipping years, which were taken out of phase 1.
+
+**Next:** task 2.7, newborns.
+
 ## 2026-12-28 · Session 63: couples and births ✅
 
 Task 2.5 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 48, engine version 40).

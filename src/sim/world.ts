@@ -9,6 +9,7 @@ import {
   ENGINE_VERSION,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
+  HAIR_DARKEST_FIRST,
   HOME_KNOWLEDGE_RADIUS,
   SCOUTED_SITES,
   MEMORY_SIZE,
@@ -29,6 +30,7 @@ import { createChronicle } from './chronicle';
 import { createNature } from './company';
 import { record } from './diary';
 import { yearGrowth } from './food';
+import { genesBehind, inherit, shownBy } from './genes';
 import { createLearning } from './learning';
 import { createMind } from './activity';
 import { createCampfire } from './fire';
@@ -47,6 +49,7 @@ import {
   type FactOfLife,
   type Learner,
   type FoodPatch,
+  type Genes,
   type Memory,
   type RegionId,
   type Season,
@@ -58,7 +61,7 @@ import {
 } from './types';
 
 export const CLOTHING_COLOURS = 8;
-export const HAIR_COLOURS = 5;
+export const HAIR_COLOURS = HAIR_DARKEST_FIRST.length;
 
 export interface WorldOptions {
   /** 'random' makes every villager choose uniformly at random: the comparison baseline. */
@@ -368,7 +371,10 @@ type Arrival = Pick<
   | 'memory'
   | 'diary'
   | 'mind'
->;
+> & {
+  /** From its parents. Whoever comes from elsewhere has some that fit what shows. */
+  genes?: Genes;
+};
 
 /**
  * Someone new, well and with nothing behind them. Everyone is made here, field
@@ -376,14 +382,16 @@ type Arrival = Pick<
  * in the same order (a fifth faster with 200 people).
  */
 function newVillager(seed: string, sameTalents: boolean, who: Arrival): Villager {
-  const { id } = who;
+  const { id, traits, hair } = who;
+  const talents = who.genes && !sameTalents ? shownBy(who.genes).talents : createTalents(seed, id, sameTalents);
   return {
     id,
     name: who.name,
     clothing: who.clothing,
-    hair: who.hair,
-    traits: who.traits,
-    talents: createTalents(seed, id, sameTalents),
+    hair,
+    traits,
+    talents,
+    genes: who.genes ?? genesBehind(seed, id, { traits, talents, hair }),
     nature: createNature(seed, id),
     mood: 0,
     created: who.created,
@@ -504,29 +512,24 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
 
 /**
  * A child is born, and stays in its parents' home (families.ts). It knows
- * nothing, food included. Its name is new to the village. Its traits and looks
- * are anyone's, like a settler's: it takes after nobody yet.
+ * nothing, food included. Its name is new to the village. Its traits, talents
+ * and hair come from its parents (genes.ts), its clothes and its nature don't.
  */
 export function addNewborn(world: World, parents: readonly [Villager, Villager]): Villager {
   const id = headcount(world);
   const gen = deriveRng(world.seed, `born/${id}`);
   const door = homeDoor(world, parents[0]);
   const names = [...world.villagers, ...world.ancestors].map((p) => p.name);
-  const trait = () => nextRange(gen, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX);
+  const genes = inherit(world.seed, id, parents[0].genes, parents[1].genes);
+  const { traits, hair } = shownBy(genes);
   return addVillager(
     world,
     {
       name: freshName(names, gen),
       clothing: nextInt(gen, CLOTHING_COLOURS),
-      hair: nextInt(gen, HAIR_COLOURS),
-      traits: {
-        curiosity: trait(),
-        stamina: trait(),
-        sociability: trait(),
-        restfulness: trait(),
-        strength: trait(),
-        intelligence: trait(),
-      },
+      hair,
+      traits,
+      genes,
       created: false,
       parents: [parents[0].id, parents[1].id],
       home: parents[0].home,

@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 40;
+export const ENGINE_VERSION = 41;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -89,6 +89,10 @@ export const NEWCOMER_YEARS = [2, 5] as const;
 export const BABY_DAYS = YEAR_DAYS / 2;
 /** Chance a day that a couple gets a child, on days when both eat well and there is a bed free at home, and their youngest is no baby any more. */
 export const BIRTH_CHANCE_PER_DAY = 0.05;
+/** Chance that a gene comes out new as it is passed on: any settler's, instead of the parent's (genes.ts). */
+export const MUTATION_CHANCE = 0.01;
+/** Hair colours (indices into the renderer's palette) from the darkest to the lightest. Of two genes the darker one shows. */
+export const HAIR_DARKEST_FIRST: readonly number[] = [4, 1, 3, 0, 2];
 
 // ── Elders ──────────────────────────────────────────────────────────────────
 /** The oldest settlers, who have known years like the ones here and remember how much food grows in each season. */

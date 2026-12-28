@@ -411,17 +411,37 @@ const TRAIT_WORDS: Record<keyof Traits, [high: string, low: string]> = {
   intelligence: ['learns quickly', 'learns slowly'],
 };
 
-/** The traits that stand out, as one sentence, e.g. "Searches far for food and rests often." */
-export function personalityText(traits: Traits): string {
-  const parts = (Object.keys(TRAIT_WORDS) as (keyof Traits)[]).flatMap((key) => {
+/** What stands out in someone, by trait. */
+function standsOut(traits: Traits): string[] {
+  return (Object.keys(TRAIT_WORDS) as (keyof Traits)[]).flatMap((key) => {
     const [high, low] = TRAIT_WORDS[key];
     if (traits[key] >= 1 + NOTABLE_TRAIT - 1e-9) return [high];
     if (traits[key] <= 1 - NOTABLE_TRAIT + 1e-9) return [low];
     return [];
   });
+}
+
+/** The traits that stand out, as one sentence, e.g. "Searches far for food and rests often." */
+export function personalityText(traits: Traits): string {
+  const parts = standsOut(traits);
   if (parts.length === 0) return 'Close to the village norm in every trait.';
-  const list = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`;
+  const list = listText(parts);
   return `${list.charAt(0).toUpperCase()}${list.slice(1)}.`;
+}
+
+/** What stands out in someone and in its parents too, e.g. "Like Niamh, it tires slowly." Null if nothing does. */
+export function resemblanceText(traits: Traits, parents: readonly Pick<Person, 'name' | 'traits'>[]): string | null {
+  const own = standsOut(traits);
+  const [first = [], second = []] = parents.map((p) => standsOut(p.traits).filter((part) => own.includes(part)));
+  const both = first.filter((part) => second.includes(part));
+  const lines = [
+    both.length > 0 && `Like both its parents, it ${listText(both)}.`,
+    ...[first, second].map((shared, i) => {
+      const alone = shared.filter((part) => !both.includes(part));
+      return alone.length > 0 && `Like ${parents[i]!.name}, it ${listText(alone)}.`;
+    }),
+  ].filter(Boolean);
+  return lines.length > 0 ? lines.join(' ') : null;
 }
 
 export const ACTION_LABELS: Record<ForageAction, string> = {

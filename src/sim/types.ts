@@ -410,6 +410,23 @@ export type Skills = Record<Skill, { level: number; loads: number }>;
 /** The jobs a villager has a talent for. foraging: how far off it spots food on a scouting trip. */
 export const JOBS = [...SKILLS, 'foraging'] as const;
 export type Job = (typeof JOBS)[number];
+/** Genes that do nothing: the measure of what chance alone does to a village (genes.ts). */
+export const SILENT_GENES = [
+  'silent1',
+  'silent2',
+  'silent3',
+  'silent4',
+  'silent5',
+  'silent6',
+  'silent7',
+  'silent8',
+  'silent9',
+  'silent10',
+] as const;
+export type GeneKey = keyof Traits | Job | (typeof SILENT_GENES)[number];
+/** The two genes someone has of a kind. A child has the first from its first parent and the second from the other. */
+export type GenePair = readonly [number, number];
+export type Genes = Readonly<Record<GeneKey | 'hair', GenePair>>;
 /** Kinds of work. Villagers may do any (skills.ts, canDo); these group it for headless comparison with fixed roles. */
 export const ROLES = ['builder', 'farmer', 'forager', 'healer'] as const;
 export type VillagerRole = (typeof ROLES)[number];
@@ -444,6 +461,8 @@ export interface Villager extends Person {
    * it. What a villager knows of it is what its own work brought (Beliefs.brings).
    */
   readonly talents: Readonly<Record<Job, number>>;
+  /** What it passes on to its children (genes.ts). Hidden: neither villagers nor the interface may read them. */
+  readonly genes: Genes;
   /**
    * What it is like to be with, on a circle from 0 to 1, and today's mood, −1 to 1 (company.ts). Hidden like talents:
    * what others know of it is what its company did for them.

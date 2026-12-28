@@ -36,6 +36,8 @@ export { bushChance } from './bushes';
 export { createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
 export { createAge, isBaby, stageOf, strengthOf, vigour, yearsOld } from './ages';
 export { areRelated, mayHaveChild } from './families';
+export { GENE_KEYS, genesBehind, inherit, middle, settlerRange, shownBy, type Shown } from './genes';
+export { varietyByChance } from './kinship';
 export { chronicleFromRecords } from './chronicle';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';

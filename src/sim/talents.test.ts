@@ -36,7 +36,7 @@ describe('hidden talents', () => {
   it('change nothing else about a world', () => {
     const plain = createWorld('riverbend', { sameTalents: true });
     const world = createWorld('riverbend');
-    const without = (vs: Villager[]) => vs.map((v) => ({ ...v, talents: null }));
+    const without = (vs: Villager[]) => vs.map((v) => ({ ...v, talents: null, genes: null }));
     expect(without(world.villagers)).toEqual(without(plain.villagers));
     expect(plain.villagers.every((v) => JOBS.every((j) => v.talents[j] === 1))).toBe(true);
   });

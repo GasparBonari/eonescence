@@ -22,6 +22,7 @@
     "company": "node scripts/run-ts.mjs scripts/compare-company.ts",
     "care": "node scripts/run-ts.mjs scripts/compare-care.ts",
     "births": "node scripts/run-ts.mjs scripts/compare-births.ts",
+    "genes": "node scripts/run-ts.mjs scripts/compare-genes.ts",
     "balance": "node scripts/run-ts.mjs scripts/balance.ts",
     "balance:winter": "node scripts/run-ts.mjs scripts/balance.ts winter",
     "keep-save": "node scripts/run-ts.mjs scripts/keep-save.ts",

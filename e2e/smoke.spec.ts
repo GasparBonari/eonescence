@@ -660,6 +660,12 @@ test('a couple has a child, who comes into the village while it is watched', asy
   await expect(page.getByTestId('baby')).toBeVisible();
   // It has done, decided and learned nothing yet.
   await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Diary']);
+  // Its traits stand beside its parents'.
+  await panel.getByText(`${child.name}'s traits`).click();
+  await expect(panel.getByRole('columnheader')).toHaveText([child.name, one!, other!]);
+  await expect(panel.getByRole('rowheader', { name: 'Strength' }).locator('..').getByRole('cell').first()).toHaveText(
+    `${child.traits.strength.toFixed(1)}×`,
+  );
   await show(page, one!);
   await expect(page.getByTestId('family')).toHaveText(`A couple with ${other}. Has 1 child: ${child.name}.`);
   await page.getByRole('button', { name: 'Chronicle' }).click();
@@ -753,6 +759,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
     /\d+\.\d points on average, against \d+\.\d if what each had learned about people was mixed up/,
   );
   await expect(dialog.getByTestId('births-result')).toContainText(/\d+ villages still had people at the end/);
+  await expect(dialog.getByTestId('genes-result')).toContainText(/\d+ generations after the settlers/);
   await expect(dialog.getByTestId('facts-result')).toContainText(/\d+\.\d were alive after 30 days/);
   await expect(dialog.getByTestId('herbs-result')).toContainText(/a village found it on day \d+\.\d/);
   await expect(dialog.getByTestId('weighing-result')).toContainText(/\d+\.\d were alive after a year, against \d+\.\d/);

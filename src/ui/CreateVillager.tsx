@@ -42,20 +42,20 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
   const range = (f: (x: number) => number) =>
     `${oneDecimal(f(GENERATED_TRAIT_MIN))}–${oneDecimal(f(GENERATED_TRAIT_MAX))}`;
   return {
-    curiosity: `Searches for food up to ${cells(SEARCH_MAX_DISTANCE * traits.curiosity)} away. Others: ${Math.round(
+    curiosity: `Searches for food up to ${cells(SEARCH_MAX_DISTANCE * traits.curiosity)} away. Settlers: ${Math.round(
       SEARCH_MAX_DISTANCE * GENERATED_TRAIT_MIN,
     )}–${cells(SEARCH_MAX_DISTANCE * GENERATED_TRAIT_MAX)}.`,
     stamina: `Walking costs ${oneDecimal(ENERGY_WALK_COST_PER_DAY / traits.stamina)} energy a day, standing ${oneDecimal(
       ENERGY_IDLE_COST_PER_DAY / traits.stamina,
-    )}. Others: walking ${oneDecimal(ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MAX)}–${oneDecimal(
+    )}. Settlers: walking ${oneDecimal(ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MAX)}–${oneDecimal(
       ENERGY_WALK_COST_PER_DAY / GENERATED_TRAIT_MIN,
     )}.`,
-    sociability: `Learns from what happens to neighbours up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away and tells whoever is that near what it has learned, and counts what its work does for a stranger ${twoDecimals(VILLAGE_SHARE * traits.sociability)} as much as for itself, and for whoever does it good more. Being quite alone weighs ${oneDecimal(lonelinessCost(0) * traits.sociability)} points when it plans. Others: ${range((s) => SOCIAL_NOTICE_RADIUS * s)} cells, ${twoDecimals(VILLAGE_SHARE * GENERATED_TRAIT_MIN)}–${twoDecimals(VILLAGE_SHARE * GENERATED_TRAIT_MAX)}, ${range((s) => lonelinessCost(0) * s)} points.`,
-    restfulness: `Weighs tiredness ${oneDecimal(FATIGUE_COST * traits.restfulness)} points an energy point when it plans, so it rests sooner. Others: ${range((r) => FATIGUE_COST * r)}.`,
+    sociability: `Learns from what happens to neighbours up to ${oneDecimal(SOCIAL_NOTICE_RADIUS * traits.sociability)} cells away and tells whoever is that near what it has learned, and counts what its work does for a stranger ${twoDecimals(VILLAGE_SHARE * traits.sociability)} as much as for itself, and for whoever does it good more. Being quite alone weighs ${oneDecimal(lonelinessCost(0) * traits.sociability)} points when it plans. Settlers: ${range((s) => SOCIAL_NOTICE_RADIUS * s)} cells, ${twoDecimals(VILLAGE_SHARE * GENERATED_TRAIT_MIN)}–${twoDecimals(VILLAGE_SHARE * GENERATED_TRAIT_MAX)}, ${range((s) => lonelinessCost(0) * s)} points.`,
+    restfulness: `Weighs tiredness ${oneDecimal(FATIGUE_COST * traits.restfulness)} points an energy point when it plans, so it rests sooner. Settlers: ${range((r) => FATIGUE_COST * r)}.`,
     strength: `Cuts a load of wood in ${oneDecimal(CUT_WOOD_TICKS / TICKS_PER_DAY / traits.strength)} days and carries ${
       loadOf(traits.strength, 'wood') === 1 ? '1 log' : `${loadOf(traits.strength, 'wood')} logs`
-    } or ${loadOf(traits.strength, 'grain')} grain a trip, before practice and what it turns out to be good at. Others: ${loadOf(GENERATED_TRAIT_MIN, 'wood')}–${loadOf(GENERATED_TRAIT_MAX, 'wood')} logs, ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
-    intelligence: `Trains its food network in steps of ${twoDecimals(NETWORK_LEARNING_RATE * traits.intelligence)} after its own meals, and counts what it sees happen to neighbours ${percent(SEEN_WEIGHT * traits.intelligence)} as much as what happens to itself. It starts out knowing no more than anyone. Others: ${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MIN)}–${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MAX)}, ${percent(SEEN_WEIGHT * GENERATED_TRAIT_MIN)}–${percent(SEEN_WEIGHT * GENERATED_TRAIT_MAX)}.`,
+    } or ${loadOf(traits.strength, 'grain')} grain a trip, before practice and what it turns out to be good at. Settlers: ${loadOf(GENERATED_TRAIT_MIN, 'wood')}–${loadOf(GENERATED_TRAIT_MAX, 'wood')} logs, ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
+    intelligence: `Trains its food network in steps of ${twoDecimals(NETWORK_LEARNING_RATE * traits.intelligence)} after its own meals, and counts what it sees happen to neighbours ${percent(SEEN_WEIGHT * traits.intelligence)} as much as what happens to itself. It starts out knowing no more than anyone. Settlers: ${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MIN)}–${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MAX)}, ${percent(SEEN_WEIGHT * GENERATED_TRAIT_MIN)}–${percent(SEEN_WEIGHT * GENERATED_TRAIT_MAX)}.`,
   };
 }
 

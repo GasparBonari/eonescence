@@ -16,15 +16,24 @@ Read before working:
 - `npm run check`: typecheck, lint and unit tests. Run before finishing any change.
 - `npm run test:e2e`: browser smoke tests (`PLAYWRIGHT_CHANNEL=chrome` on this machine).
 - `npm run dev`: development server.
-- `npm run compare`: headless learning vs random comparison; regenerates `docs/reports/learning-comparison.md`. Rerun after any rule or tuning change and report the numbers as they come out.
+- `npm run compare`: headless learning vs random comparison; regenerates `docs/reports/learning-comparison.md`. Report the numbers as they come out.
 - `npm run bench`: builds, then measures FPS and ticks per second in Chrome with the GPU; regenerates `docs/reports/performance.md`. Report the numbers as they come out.
-- `npm run elders`: whether elders who remember winter help, over two years; regenerates `docs/reports/elders.md`. Rerun like `compare`.
+- `npm run elders`: whether elders who remember winter help, over two years; regenerates `docs/reports/elders.md`.
 - `npm run keep-save -- <what is new>`: keeps a save of today's engine in `src/storage/kept`, which every later version must open. Run it when `upgrade.test.ts` asks for it; never replace or delete a kept save.
-- `npm run burials`: what the dead cost the village, and whether burying them helps, over a year; regenerates `docs/reports/burials.md`. Rerun like `compare`.
-- `npm run company`: whether it helps villagers to learn whose company they like, over a year of 96 worlds (several minutes); regenerates `docs/reports/company.md`. Rerun like `compare`.
-- `npm run care`: whether villagers help their friends sooner than strangers, and what that does to who lives, over two years of 96 worlds (several minutes); regenerates `docs/reports/care.md`. Rerun like `compare`.
-- `npm run births`: whether villages live on now that couples have children, over 20 years of 96 worlds (about half an hour); regenerates `docs/reports/births.md`. Rerun like `compare`.
-- `npm run balance` and `npm run balance:winter`: The Long Dry and The Long Winter balance over 20 seeds; regenerate `docs/reports/long-dry-balance.md` and `docs/reports/long-winter-balance.md`. Rerun after any rule or tuning change, like `compare`.
+- `npm run burials`: what the dead cost the village, and whether burying them helps, over a year; regenerates `docs/reports/burials.md`.
+- `npm run company`: whether it helps villagers to learn whose company they like, over a year of 96 worlds (several minutes); regenerates `docs/reports/company.md`.
+- `npm run care`: whether villagers help their friends sooner than strangers, and what that does to who lives, over two years of 96 worlds (several minutes); regenerates `docs/reports/care.md`.
+- `npm run births`: whether villages live on now that couples have children, over 20 years of 96 worlds (about half an hour); regenerates `docs/reports/births.md`.
+- `npm run genes`: whether children take after their parents, and whether a village keeps its variety, over 30 generations of 24 worlds; regenerates `docs/reports/genes.md`.
+- `npm run balance` and `npm run balance:winter`: The Long Dry and The Long Winter balance over 20 seeds; regenerate `docs/reports/long-dry-balance.md` and `docs/reports/long-winter-balance.md`.
+
+## When to rerun the reports
+
+The user's choice (2026-12-28), because running all of them after every rule change took over an hour a task.
+
+- **Every task:** `npm run check` and the browser tests, and only the reports that the change can affect and the task needs to judge its goal. Use fewer worlds or years where that is enough for a reliable answer.
+- **Not until the end of phase 10 of the roadmap:** `compare`, `balance`, `balance:winter`, `elders`, `burials`, `company` and `care`. Then run all nine in full (these, `births` and `genes`) and look into what has moved. If a task's own goal names one of them (2.11 names both balance reports), ask before running it.
+- Never copy a number from a report as if it were of today's rules: each report names the engine version it was made with.
 
 ## Rules
 
