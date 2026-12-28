@@ -1,5 +1,5 @@
 /**
- * What a villager does now: eat, rest, shelter, wander, see someone, feed a baby, or work (build, harvest,
+ * What a villager does now: eat, rest, shelter, wander, see someone, feed a child, stay with someone as a child, or work (build, harvest,
  * scout, heal, mend, gather firewood, bury the dead)
  * (docs/BRIEF.md §3, learning to survive). How each is done is a built-in
  * skill (villager.ts); when to do which comes from what the villager has
@@ -84,7 +84,9 @@ import {
   WANDER_UTILITY,
   WORK_UTILITY,
 } from './constants';
-import { babyHeldBy, mealSpares, needsHands, nextBaby, walkTo } from './babies';
+import { isBaby } from './ages';
+import { babyHeldBy, feedingOf, mealSpares, needsHands, nextToFeed, walkTo } from './babies';
+import { expectedCare, isChild, leaderOf, whomToFollow } from './childhood';
 import { bestVisit, createCompanySense, expectedCompany, lonelinessCost } from './company';
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
@@ -92,7 +94,7 @@ import { bushChance, createBushSense, isBush } from './bushes';
 import { canLightFire } from './fire';
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
-import { homeDoor, homeOf, isInside, nextPlot } from './homes';
+import { homeDoor, homeOf, isInside, nextPlot, withWhom } from './homes';
 import { isSerious } from './illness';
 import { hungerCost } from './learning';
 import { added, createLeft, createOthers, noteLeft } from './others';
@@ -102,6 +104,7 @@ import { comingSeason, seasonOf } from './seasons';
 import { strengthOf } from './ages';
 import { abilityFor, canDo, herbCure } from './skills';
 import { careFor, usualCare } from './ties';
+import { isAsleep } from './villager';
 import {
   SEASONS,
   HERBS,
@@ -187,6 +190,8 @@ export function createBeliefs(tick: number): Beliefs {
     collapseTicks: fact(),
     company: createCompanySense(),
     feeding: { relief: fact(), cost: fact() },
+    childMeal: { relief: fact(), cost: fact() },
+    fedAlong: fact(),
     ties: [],
     sky: { since: tick, changed: null, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
@@ -218,6 +223,7 @@ export function createMind(seed: string, id: number, tick = 0, remembered?: Reco
     factsTold: 0,
     left: createLeft(),
     tried: [],
+    along: { ticks: 0, points: 0 },
   };
 }
 
@@ -243,9 +249,9 @@ function homePlace(world: World, v: Villager): Place {
   return home.condition >= TORN_TENT ? 'tent' : 'tornTent';
 }
 
-/** Where the villager is for the weather: outside, or inside its home. */
+/** Where the villager is for the weather: outside, or inside a home. */
 export function placeOf(world: World, v: Villager): Place {
-  return isInside(world, v) ? homePlace(world, v) : 'outside';
+  return isInside(world, v) ? homePlace(world, withWhom(world, v)) : 'outside';
 }
 
 /** One tick of experience of its body: how fast hunger rises, rest restores and being up tires. */
@@ -380,8 +386,7 @@ export function learnFromDay(world: World): void {
 export function forWatchers(world: World, v: Villager, fn: (n: Villager) => void): void {
   const here = cellAt(v.x, v.z);
   for (const n of world.villagers) {
-    if (n.id === v.id || !n.alive || isInside(world, n)) continue;
-    if ((n.task.kind === 'rest' && n.task.resting) || n.task.kind === 'held') continue;
+    if (n.id === v.id || !n.alive || isAsleep(n) || isInside(world, n)) continue;
     if (cellDistance(cellAt(n.x, n.z), here) > SOCIAL_NOTICE_RADIUS * n.traits.sociability) continue;
     fn(n);
   }
@@ -731,8 +736,10 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
       return FIRST_GUESS_TICKS / 2;
     case 'visit':
       return (bestVisit(world, v)?.walk ?? 0) + VISIT_TICKS;
+    case 'follow':
+      return PLAN_HORIZON_TICKS;
     case 'feed': {
-      const baby = nextBaby(world, v);
+      const baby = nextToFeed(world, v);
       return (baby ? walkTo(v, baby) : 0) + FEED_TICKS;
     }
     default:
@@ -772,26 +779,40 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   // For anything that takes its hands it brings the baby in its arms home first.
   const held = babyHeldBy(world, v);
   const bringsHome = held !== undefined && needsHands(kind);
-  const baby = kind === 'feed' ? nextBaby(world, v) : null;
+  const baby = kind === 'feed' ? nextToFeed(world, v) : null;
+  const leader = kind === 'follow' ? (leaderOf(world, v) ?? whomToFollow(world, v)) : null;
+  // Whom it stays with is in somewhere, or asleep: there it is in too, and rests until it is rested.
+  const goesIn = leader !== null && isInside(world, leader);
+  const liesDown = leader !== null && isAsleep(leader);
   const d = Math.min(H, durationOf(world, v, kind, walkHome) + (bringsHome ? walkHome : 0));
   const home = homeOf(world, v);
   const atHome = homePlace(world, v);
 
   // When it rests, and how long it is outside before it can be home.
   const restsAtHome = kind === 'shelter' || (kind === 'rest' && walkHome <= REST_AT_HOME_TICKS);
-  const outsideUntil = restsAtHome ? walkHome : d + walkHome;
+  const outsideUntil = goesIn ? walkTo(v, leader) : restsAtHome ? walkHome : d + walkHome;
   const restTicks =
     kind === 'shelter'
       ? Math.max(0, H - walkHome)
       : kind === 'rest'
         ? Math.max(0, d - (restsAtHome ? walkHome : 0))
-        : 0;
+        : liesDown
+          ? Math.min(
+              Math.max(0, H - walkTo(v, leader)),
+              Math.max(0, RESTED_ENERGY - v.energy) / known(b.restPerTick, 1),
+            )
+          : 0;
 
   // Hunger and energy a day from now.
   const hungerRate = known(b.hungerPerTick);
   // Before it has finished a meal or seen one, it hopes a meal takes away all its hunger.
-  const relief = kind === 'eat' ? Math.min(known(b.mealRelief, v.hunger), v.hunger) : 0;
-  const given = baby ? known(b.feeding.cost) : 0;
+  const relief =
+    kind === 'eat'
+      ? Math.min(known(b.mealRelief, v.hunger), v.hunger)
+      : leader
+        ? Math.min(expectedCare(v), v.hunger)
+        : 0;
+  const given = baby ? known(feedingOf(world, v, baby).cost) : 0;
   const hunger = v.hunger + hungerRate * H - relief + given;
   const energy = clamp100(v.energy + known(b.restPerTick) * restTicks - known(b.activePerTick) * (H - restTicks));
 
@@ -844,8 +865,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   // Company: as it usually changes, but not asleep, and with whom it means to see, or the baby in its arms.
   if (world.company) {
     // A neighbour's baby stays where it lives.
-    const inHand = bringsHome ? undefined : baby?.home === v.home ? baby : held;
-    const usual = Math.max(known(b.company.usual), inHand ? expectedCompany(world, v, inHand) : -Infinity);
+    const inHand = bringsHome ? undefined : baby && isBaby(baby, world.tick) && baby.home === v.home ? baby : held;
+    const beside = leader ?? inHand;
+    const usual = Math.max(known(b.company.usual), beside ? expectedCompany(world, v, beside) : -Infinity);
     const visit = kind === 'visit' ? bestVisit(world, v) : null;
     const together = visit ? Math.min(VISIT_TICKS, Math.max(0, H - visit.walk)) : 0;
     const change = usual * (H - restTicks - together) + (visit?.expected ?? 0) * together;
@@ -1023,8 +1045,10 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (v.energy < RESTED_ENERGY || v.sick) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
   if (world.company && v.company < COMPANY_ENOUGH && bestVisit(world, v)) valid.push('visit');
-  // Whoever is starving itself has nothing to give.
-  if (v.hunger < INSTINCT_HUNGER && nextBaby(world, v)) valid.push('feed');
+  // Whoever is starving itself has nothing to give, and a child is too small to look after another.
+  if (isChild(world, v)) {
+    if (whomToFollow(world, v)) valid.push('follow');
+  } else if (v.hunger < INSTINCT_HUNGER && nextToFeed(world, v)) valid.push('feed');
   const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
   if (firewoodFits(world) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
   if (world.sky.kind !== 'clear' && canLightFire(world, v)) valid.push('lightFire');
@@ -1062,6 +1086,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   wander: 'wander',
   visit: 'wander',
   feed: 'work',
+  follow: 'wander',
   buildCottage: 'work',
   buildGranary: 'work',
   harvest: 'work',
@@ -1079,7 +1104,7 @@ function ruleJob(world: World, v: Villager, valid: readonly ActivityKind[]): Act
     return valid.includes('buildGranary') ? 'buildGranary' : valid.includes('buildCottage') ? 'buildCottage' : null;
   if (v.carrying === 'body') return 'bury';
   if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
-  if (valid.includes('feed') && nextBaby(world, v)!.hunger >= RECOVERY_MAX_HUNGER) return 'feed';
+  if (valid.includes('feed') && nextToFeed(world, v)!.hunger >= RECOVERY_MAX_HUNGER) return 'feed';
   if (valid.includes('gatherWood') && world.campfire.wood < RULE_FIREWOOD) return 'gatherWood';
   for (const kind of ['heal', 'bury', 'mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
     if (valid.includes(kind)) return kind;

@@ -9,6 +9,9 @@
  */
 import {
   ALONE_PER_DAY,
+  BABY_SIZE,
+  CHILD_ALONE_PER_DAY,
+  GROWN_UP_FOR_CHILD_PER_DAY,
   COMPANY_BEST_PER_DAY,
   COMPANY_INTERVAL_TICKS,
   COMPANY_MOOD_PER_DAY,
@@ -22,6 +25,7 @@ import {
 } from './constants';
 import { known, observe, WALK_PER_TICK } from './activity';
 import { isBaby } from './ages';
+import { isChild, sizeOf } from './childhood';
 import { noteCompany } from './diary';
 import { cellsApart } from './grid';
 import { villagerById } from './people';
@@ -48,9 +52,17 @@ export function worthOf(v: Villager, other: Villager): number {
   return COMPANY_WORST_PER_DAY + (COMPANY_BEST_PER_DAY - COMPANY_WORST_PER_DAY) * closeness;
 }
 
-/** The same of a baby: whoever holds it or sits by it, a baby does anyone good. */
+/** The same of a baby and of a child: a baby does anyone good who holds it or sits by it, children do each other as much good, and any grown-up does a child some. */
 function companyOf(world: World, v: Villager, other: Villager): number {
-  return isBaby(other, world.tick) ? COMPANY_BEST_PER_DAY : worthOf(v, other);
+  if (isBaby(other, world.tick)) return COMPANY_BEST_PER_DAY;
+  if (!isChild(world, v)) return worthOf(v, other);
+  return isChild(world, other) ? COMPANY_BEST_PER_DAY : Math.max(GROWN_UP_FOR_CHILD_PER_DAY, worthOf(v, other));
+}
+
+/** How far a day alone lets it fall: the smaller a child, the further. */
+export function alonePerDay(world: World, v: Villager): number {
+  const small = (1 - sizeOf(world, v)) / (1 - BABY_SIZE);
+  return ALONE_PER_DAY + (CHILD_ALONE_PER_DAY - ALONE_PER_DAY) * small;
 }
 
 /** Once a day everyone gets up in some mood: a stream for each day, so nothing has to be kept. */
@@ -107,11 +119,13 @@ export function keepCompany(world: World, v: Villager): void {
     ),
   );
   v.companion = other?.id ?? null;
-  const perDay = other ? companyOf(world, v, other) + other.mood * COMPANY_MOOD_PER_DAY : -ALONE_PER_DAY;
+  const perDay = other ? companyOf(world, v, other) + other.mood * COMPANY_MOOD_PER_DAY : -alonePerDay(world, v);
   const before = v.company;
   const days = COMPANY_INTERVAL_TICKS / TICKS_PER_DAY;
   v.company = Math.min(100, Math.max(0, before + perDay * days));
-  if (v.task.kind !== 'visit') observe(v.mind.beliefs.company.usual, (v.company - before) / days, days);
+  // What it is like when it isn't out for company: seeing someone, or a child staying with them, is weighed against this.
+  if (v.task.kind !== 'visit' && v.task.kind !== 'follow')
+    observe(v.mind.beliefs.company.usual, (v.company - before) / days, days);
   // At either end of the scale it feels nothing, and learns nothing. But a baby does good to those who aren't lonely too.
   if ((v.company <= 0 || v.company >= 100) && !(other && isBaby(other, world.tick))) return;
   learn(world, v, other, perDay, days);

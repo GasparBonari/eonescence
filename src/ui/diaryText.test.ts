@@ -95,8 +95,8 @@ describe('the diary in words', () => {
       'Had a child with Mira: Halle',
       'Moved to a cottage',
       'Parted from Mira',
-      'Fed a baby for the first time: Halle',
-      'Took in Halle, a baby whose parents had died',
+      'Fed a child for the first time: Halle',
+      'Took in Halle, whose parents had died',
     ]);
   });
 

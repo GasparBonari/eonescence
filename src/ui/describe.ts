@@ -142,6 +142,8 @@ export function taskText(
       return 'Standing about';
     case 'feed':
       return `${task.untilTick === null ? 'Going to feed' : 'Feeding'} ${nameOf(task.babyId)}`;
+    case 'follow':
+      return `${task.resting ? 'Asleep beside' : 'Staying with'} ${nameOf(task.leaderId)}`;
     case 'bringHome':
       return 'Going home to lay the baby down';
     case 'held':
@@ -242,7 +244,7 @@ export function familyText(
   const count = children.length;
   const lines = [
     parents && `${alive ? 'Child' : 'Was the child'} of ${listText(parents.map(nameOf))}.`,
-    raisedBy !== null && `Taken in as a baby by ${nameOf(raisedBy)}.`,
+    raisedBy !== null && `Taken in by ${nameOf(raisedBy)}.`,
     alive && partner !== null && `A couple with ${nameOf(partner)}.`,
     count > 0 && `${alive ? 'Has' : 'Had'} ${plural(count, 'child', 'children')}: ${listText(children)}.`,
   ].filter(Boolean);
@@ -364,7 +366,7 @@ export function eventText(
     case 'wasFed':
       return `Was fed by ${nameOf(e.neighbourId)} (hunger −${Math.round(e.points)})`;
     case 'tookIn':
-      return `Took in ${nameOf(e.babyId)}, a baby whose parents had died`;
+      return `Took in ${nameOf(e.babyId)}, whose parents had died`;
     case 'takenIn':
       return `Was taken in by ${nameOf(e.neighbourId)}`;
     case 'cold': {

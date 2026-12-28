@@ -26,6 +26,7 @@ import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
 import { createAge } from './ages';
 import { letGo } from './babies';
+import { rememberBabyhood } from './childhood';
 import { createChallenge } from './challenge';
 import { createChronicle } from './chronicle';
 import { createNature } from './company';
@@ -550,6 +551,7 @@ export function setOut(world: World, v: Villager): void {
   letGo(world, v);
   v.mind = createMind(world.seed, v.id, world.tick);
   v.mind.beliefs.ties = ties;
+  rememberBabyhood(v);
   v.task = { kind: 'idle', untilTick: world.tick };
   v.nextDecisionTick = world.tick;
 }

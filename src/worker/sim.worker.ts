@@ -25,6 +25,7 @@ import {
   createWorld,
   isOver,
   homeOf,
+  feederOf,
   isInside,
   knownColours,
   legacyOf,
@@ -185,6 +186,7 @@ function villagerDetail(w: World, v: Villager): VillagerDetail {
     partner: v.partner,
     holds: babyHeldBy(w, v)?.id ?? null,
     raisedBy: v.raisedBy,
+    fedBy: feederOf(w, v)?.id ?? null,
     place: placeOf(w, v),
     mind: {
       current: v.mind.current,

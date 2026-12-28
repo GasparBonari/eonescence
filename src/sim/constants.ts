@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 42;
+export const ENGINE_VERSION = 43;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -87,11 +87,13 @@ export const NEWCOMER_YEARS = [2, 5] as const;
 // ── Families ────────────────────────────────────────────────────────────────
 /** For so many days someone is a baby: held by somebody or asleep at home, and fed by whoever will. */
 export const BABY_DAYS = YEAR_DAYS / 2;
-/** Feeding a baby takes this long, and takes away at most so many points of its hunger. */
+/** Feeding a baby or a child takes this long, and takes away at most so many points of its hunger. */
 export const FEED_TICKS = 10;
 export const BABY_MEAL = 30;
-/** A baby is this much of a grown-up's size, so whoever feeds it gets only this many points hungrier for each it gets fuller. */
+/** A baby is this much of a grown-up's size, so whoever feeds it gets only this many points hungrier for each it gets fuller. From half a year on a child grows evenly to all of it. */
 export const BABY_SIZE = 0.5;
+/** From URGENT_HUNGER on, a baby cries each time it is this many points hungrier: about once a day. */
+export const CRY_EVERY_HUNGER = 10;
 /** Chance a day that a couple gets a child, on days when both eat well and there is a bed free at home, and their youngest is no baby any more. */
 export const BIRTH_CHANCE_PER_DAY = 0.05;
 /** Chance that a gene comes out new as it is passed on: any settler's, instead of the parent's (genes.ts). */
@@ -299,10 +301,16 @@ export const RULE_FIREWOOD = 8;
 // ── Company (0–100) ─────────────────────────────────────────────────────────
 /** How far a day alone, awake, lets it fall. */
 export const ALONE_PER_DAY = 15;
+/** The same for a child that has just learned to walk. The bigger it grows, the closer it comes to a grown-up's. */
+export const CHILD_ALONE_PER_DAY = 60;
 /** What a day of someone's company does: from two people of opposite natures to two alike, and how much their mood of the day adds or takes. */
 export const COMPANY_WORST_PER_DAY = -20;
 export const COMPANY_BEST_PER_DAY = 40;
 export const COMPANY_MOOD_PER_DAY = 15;
+/** For a child other children are the best company there is, and a grown-up is good company however little they suit each other: at least this. */
+export const GROWN_UP_FOR_CHILD_PER_DAY = COMPANY_BEST_PER_DAY / 2;
+/** A child takes the word only of people who have been worth this much to it: a day of the best company, or two meals. */
+export const CHILD_TRUST = COMPANY_BEST_PER_DAY;
 /** Someone awake within this distance (cells) is company, for whoever turns to them. */
 export const COMPANY_RADIUS = 2;
 /** How often a villager looks whom it is with. */

@@ -104,7 +104,7 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
     case 'litFire':
       return 'Lit the campfire for the first time';
     case 'fedBaby':
-      return `Fed a baby for the first time: ${nameOf(e.babyId)}`;
+      return `Fed a child for the first time: ${nameOf(e.babyId)}`;
     case 'foundHerb':
       return `Gave ${e.herb} to ${e.patientId === ownId ? 'itself' : nameOf(e.patientId)}, and was the first in the village to find that it heals`;
     case 'foundOut': {

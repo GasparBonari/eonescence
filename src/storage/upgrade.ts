@@ -13,9 +13,13 @@ import {
   ELDER_YEARS,
   ENGINE_VERSION,
   genesBehind,
+  isBaby,
+  isChild,
+  layBabyDown,
   layToRest,
   OLD_YEARS,
   pack,
+  rememberBabyhood,
   SETTLER_YEARS,
   TICKS_PER_DAY,
   unpack,
@@ -55,6 +59,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'Babies are carried and have to be fed, and one that loses its parents may be taken in.',
     run: feedBabies,
   },
+  42: { what: 'Children stay with whoever looks after them, and are fed by them.', run: bringUpChildren },
 };
 
 /**
@@ -115,6 +120,20 @@ function feedBabies(world: World): void {
     Object.assign(v, { raisedBy: null });
     v.timeSpent.feed = 0;
     v.mind.beliefs.feeding = { relief: { mean: 0, count: 0 }, cost: { mean: 0, count: 0 } };
+  }
+}
+
+/** Nobody has stayed with anyone yet. What a child was fed as a baby it still knows, and no child looks after a baby any more. */
+function bringUpChildren(world: World): void {
+  for (const v of world.villagers) {
+    v.timeSpent.follow = 0;
+    v.mind.along = { ticks: 0, points: 0 };
+    v.mind.beliefs.fedAlong = { mean: 0, count: 0 };
+    v.mind.beliefs.childMeal = { relief: { mean: 0, count: 0 }, cost: { mean: 0, count: 0 } };
+    if (!v.alive || !isChild(world, v)) continue;
+    if (!isBaby(v, world.tick)) rememberBabyhood(v);
+    if (v.carrying === 'baby') layBabyDown(world, v);
+    if (v.task.kind === 'feed') v.task = { kind: 'idle', untilTick: world.tick };
   }
 }
 

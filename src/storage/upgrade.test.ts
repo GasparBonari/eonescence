@@ -267,6 +267,31 @@ describe('babies in a village from before they had to be fed', () => {
   });
 });
 
+describe('children in a village from before they stayed with anyone', () => {
+  it('remember who fed them, and lay down any baby they had taken up', async () => {
+    const world = await kept('42-laid-down');
+    const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
+    const add = (years: number) => {
+      const child = addNewborn(world, [a, b]);
+      Object.assign(child, { born: world.tick - years * YEAR_DAYS * TICKS_PER_DAY });
+      return child;
+    };
+    const [child, baby] = [add(1), add(0.1)];
+    child.mind.beliefs.ties = [{ id: a.id, nursed: { mean: 30, count: 10 } }];
+    Object.assign(child, { task: { kind: 'idle', untilTick: 0 }, carrying: 'baby', carryCount: 1 });
+    baby.task = { kind: 'held', by: child.id };
+    bringUpToDate(world);
+    for (const v of world.villagers) {
+      expect([v.timeSpent.follow, v.mind.beliefs.childMeal.relief.count]).toEqual([0, 0]);
+      expect(v.mind.along).toEqual({ ticks: 0, points: 0 });
+    }
+    expect([child.carrying, baby.task.kind]).toEqual([null, 'rest']);
+    expect([child, a, baby].map((v) => v.mind.beliefs.fedAlong.mean)).toEqual([5, 0, 0]);
+    live(world, 5);
+    expect(world.villagers.some((v) => v.timeSpent.follow > 0)).toBe(true);
+  });
+});
+
 describe('bringing a world up to date', () => {
   it('takes every step in turn and says what changed', async () => {
     const world = await kept('35-chronicle');

@@ -84,6 +84,11 @@ describe('babies, in words', () => {
     const feed = { kind: 'feed', babyId: 2, destination: 0 } as const;
     expect(doing({ ...feed, untilTick: null })).toBe('Going to feed Halle');
     expect(doing({ ...feed, untilTick: 9 })).toBe('Feeding Halle');
+    const stay = { kind: 'follow', leaderId: 2, destination: 0 } as const;
+    expect([false, true].map((resting) => doing({ ...stay, resting }))).toEqual([
+      'Staying with Halle',
+      'Asleep beside Halle',
+    ]);
     expect(doing({ kind: 'bringHome', destination: 0 })).toBe('Going home to lay the baby down');
     const events: VillagerEvent[] = [
       { tick: 1, kind: 'fedBaby', babyId: 2, points: 29.6 },
@@ -94,7 +99,7 @@ describe('babies, in words', () => {
     expect(events.map((e) => eventText(e, nameOf))).toEqual([
       'Fed Halle (its hunger −30)',
       'Was fed by Nico (hunger −30)',
-      'Took in Halle, a baby whose parents had died',
+      'Took in Halle, whose parents had died',
       'Was taken in by Nico',
     ]);
   });
@@ -148,7 +153,7 @@ describe('a family, in words', () => {
     expect(familyText(person(null), { alive: true, partner: null }, ['Ada'], nameOf)).toBe('Has 1 child: Ada.');
     expect(familyText(person(null), { alive: true, partner: null }, [], nameOf)).toBeNull();
     expect(familyText(person([1, 2]), { alive: true, partner: null, raisedBy: 0 }, [], nameOf)).toBe(
-      'Child of Nico and Halle. Taken in as a baby by Mira.',
+      'Child of Nico and Halle. Taken in by Mira.',
     );
   });
 

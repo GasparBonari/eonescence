@@ -97,7 +97,19 @@ import { villagerById } from './people';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
 import { isBaby, isSpent } from './ages';
-import { babyHeldBy, canFeed, carryAlong, feedBaby, layBabyDown, letGo, needsHands, nextBaby, takeUp } from './babies';
+import {
+  babyHeldBy,
+  canFeed,
+  carryAlong,
+  cry,
+  feedBaby,
+  layBabyDown,
+  letGo,
+  needsHands,
+  nextToFeed,
+  takeUp,
+} from './babies';
+import { leaderOf, noteAlong, whomToFollow } from './childhood';
 import { chooseHost, hostOf } from './company';
 import { abilityFor, canDo, noteWork, practise } from './skills';
 import { experience, hungerOfWalk } from './ties';
@@ -141,12 +153,15 @@ export function isWalking(v: Villager): boolean {
 // ── Needs ───────────────────────────────────────────────────────────────────
 
 export function updateNeeds(world: World, v: Villager): void {
+  if (v.task.kind === 'follow') v.task.resting = liesBeside(world, v);
   // Inside or by the fire, sheltering villagers rest too.
   const resting =
     (v.task.kind === 'rest' && v.task.resting) ||
     (v.task.kind === 'shelter' && v.task.inside) ||
-    v.task.kind === 'held';
+    v.task.kind === 'held' ||
+    (v.task.kind === 'follow' && v.task.resting);
   if (v.mind.current) v.timeSpent[v.mind.current] += 1;
+  if (v.mind.current === 'follow') noteAlong(v);
   if (!isBaby(v, world.tick)) noteWork(world, v);
   const wasStarving = v.hunger >= STARVING_HUNGER;
   const hungerBefore = v.hunger;
@@ -158,6 +173,7 @@ export function updateNeeds(world: World, v: Villager): void {
     : -(isWalking(v) ? ENERGY_WALK_COST_PER_DAY : ENERGY_IDLE_COST_PER_DAY) / v.traits.stamina;
   v.energy = clamp100(v.energy + energyChange / TICKS_PER_DAY);
   learnFromTick(v, v.hunger - hungerBefore, v.energy - energyBefore, resting);
+  if (v.task.kind === 'held') cry(world, v, hungerBefore);
 
   // Before the rest, so that starving or freezing while ill is named as the cause of death.
   updateIllness(world, v, resting);
@@ -444,6 +460,7 @@ export function tellOfSeason(world: World, v: Villager): void {
 export function isAsleep(v: Villager): boolean {
   // So is a baby, as far as anyone can talk to it.
   if (v.task.kind === 'held') return true;
+  if (v.task.kind === 'follow') return v.task.resting;
   return (v.task.kind === 'rest' && v.task.resting) || (v.task.kind === 'shelter' && v.task.inside && !v.task.fire);
 }
 
@@ -485,6 +502,8 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
       return kind === 'visit';
     case 'feed':
       return kind === 'feed';
+    case 'follow':
+      return kind === 'follow';
     case 'bringHome':
       return needsHands(kind);
     case 'pickHerbs':
@@ -556,6 +575,10 @@ export function decide(world: World, v: Villager): void {
     followBaby(world, v);
     return;
   }
+  if (v.task.kind === 'follow' && kind === 'follow') {
+    keepUp(world, v);
+    return;
+  }
   if (taskBelongsTo(v, kind)) return;
   if (kind === 'wander' && v.task.kind === 'idle' && world.tick < v.task.untilTick) return;
 
@@ -581,6 +604,9 @@ function startActivity(world: World, v: Villager, kind: ActivityKind): void {
       return;
     case 'feed':
       startFeed(world, v);
+      return;
+    case 'follow':
+      startFollow(world, v);
       return;
     case 'scout':
       startScout(world, v);
@@ -980,9 +1006,55 @@ function followHost(world: World, v: Villager): void {
   setRoute(v, path);
 }
 
-/** Goes to the baby it means to feed, with its hands free for it. */
+/** Whoever this child stays with is asleep, and it is right beside them. */
+function liesBeside(world: World, v: Villager): boolean {
+  const leader = leaderOf(world, v);
+  return !!leader && isAsleep(leader) && currentCell(leader) === currentCell(v);
+}
+
+/** A child goes to whoever it wants to stay with. */
+function startFollow(world: World, v: Villager): void {
+  const leader = whomToFollow(world, v);
+  if (!leader) {
+    v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
+    setRoute(v, []);
+    return;
+  }
+  dropCarried(v);
+  v.task = { kind: 'follow', leaderId: leader.id, destination: currentCell(v), resting: false };
+  setRoute(v, []);
+  keepUp(world, v);
+}
+
+/** Stays beside whoever it goes along with, wherever they are, until it chooses something else or they are gone. */
+function keepUp(world: World, v: Villager): void {
+  if (v.task.kind !== 'follow') return;
+  const leader = leaderOf(world, v);
+  if (!leader) {
+    takeBreak(world, v);
+    return;
+  }
+  const there = currentCell(leader);
+  const apart = cellDistance(there, currentCell(v));
+  // It lies down right beside them, or goes in with them.
+  if (apart <= (isAsleep(leader) ? 0 : VISIT_REACH)) {
+    setRoute(v, []);
+    return;
+  }
+  // From afar it needn't look for a new way at every step they take.
+  if (isWalking(v) && cellDistance(there, v.task.destination) <= apart / 4) return;
+  const path = findPath(world.terrain.cells, currentCell(v), there);
+  if (!path) {
+    takeBreak(world, v);
+    return;
+  }
+  v.task.destination = there;
+  setRoute(v, path);
+}
+
+/** Goes to the child it means to feed, with its hands free for a baby. */
 function startFeed(world: World, v: Villager): void {
-  const baby = nextBaby(world, v);
+  const baby = nextToFeed(world, v);
   if (!baby) {
     v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
     setRoute(v, []);
@@ -994,7 +1066,7 @@ function startFeed(world: World, v: Villager): void {
   followBaby(world, v);
 }
 
-/** On the way to a baby: takes it up once there and begins to feed it, and stops if there is no more need. */
+/** On the way to a child: once there it takes up a baby, or has a child stand still, and begins to feed it. It stops if there is no more need. */
 function followBaby(world: World, v: Villager): void {
   if (v.task.kind !== 'feed' || v.task.untilTick !== null) return;
   const baby = villagerById(world, v.task.babyId);
@@ -1005,7 +1077,8 @@ function followBaby(world: World, v: Villager): void {
   const there = currentCell(baby);
   if (cellDistance(there, currentCell(v)) <= VISIT_REACH) {
     setRoute(v, []);
-    takeUp(world, v, baby);
+    if (isBaby(baby, world.tick)) takeUp(world, v, baby);
+    else waitToBeFed(world, v, baby);
     v.task.untilTick = world.tick + FEED_TICKS;
     return;
   }
@@ -1017,6 +1090,16 @@ function followBaby(world: World, v: Villager): void {
   }
   v.task.destination = there;
   setRoute(v, path);
+}
+
+/** A child stops for whoever has come to feed it, unless it is asleep or staying with them anyway. */
+function waitToBeFed(world: World, v: Villager, child: Villager): void {
+  if (isAsleep(child) || leaderOf(world, child) === v) return;
+  const untilTick = world.tick + FEED_TICKS;
+  child.task = { kind: 'idle', untilTick };
+  setRoute(child, []);
+  child.nextDecisionTick = untilTick;
+  child.mind.interrupted = true;
 }
 
 /** Brings the baby in its arms home and lays it down there, to have its hands free for what it means to do. */
@@ -1429,6 +1512,9 @@ function arrive(world: World, v: Villager): void {
     case 'feed':
       followBaby(world, v);
       break;
+    case 'follow':
+      keepUp(world, v);
+      break;
     case 'bringHome':
       // Its home may have become another on the way.
       if (v.mind.current) startBringHome(world, v, v.mind.current);
@@ -1584,11 +1670,15 @@ export function finishTimedTasks(world: World, v: Villager): void {
     if (!isWalking(v)) followHost(world, v);
     return;
   }
+  if (v.task.kind === 'follow') {
+    if (!isWalking(v)) keepUp(world, v);
+    return;
+  }
   if (v.task.kind === 'feed') {
     if (v.task.untilTick === null) {
       if (!isWalking(v)) followBaby(world, v);
     } else if (world.tick >= v.task.untilTick) {
-      feedBaby(world, v);
+      feedBaby(world, v, v.task.babyId);
       takeBreak(world, v);
     }
     return;

@@ -14,6 +14,7 @@
  * (tellOfSeason), and where food is has its own (tellNeighbours).
  */
 import { LISTEN_TO_EXPERIENCE, SOCIAL_NOTICE_RADIUS, TALK_INTERVAL_TICKS, TOLD_WEIGHT } from './constants';
+import { trusts } from './childhood';
 import { record } from './diary';
 import { hearOfBerry, knowsBerryBetter } from './learning';
 import { HERBS, TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
@@ -141,11 +142,11 @@ export function legacyOf(world: World, id: number): { people: number; topics: To
   return { people, topics: TOPICS.filter((t) => topics.has(t)) };
 }
 
-/** Twice a day, tells everyone awake in earshot who would listen about the topic that is news to the most of them. */
+/** Twice a day, tells everyone awake in earshot who would listen, and takes its word, about the topic that is news to the most of them. */
 export function talk(world: World, v: Villager): void {
   if (!world.talk || (world.tick + v.id) % TALK_INTERVAL_TICKS !== 0 || isAsleep(v)) return;
   const reach = SOCIAL_NOTICE_RADIUS * v.traits.sociability;
-  const near = world.villagers.filter((n) => n.id !== v.id && inEarshot(v, n, reach));
+  const near = world.villagers.filter((n) => n.id !== v.id && inEarshot(v, n, reach) && trusts(world, n, v));
   const mine = factsOf(v.mind.beliefs);
   const berries = world.socialLearning && world.policy === 'learning';
   const topics = TOPICS.map((topic) => {

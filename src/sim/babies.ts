@@ -16,14 +16,24 @@
  */
 import { known, observe, forWatchers, seenWeight, starvingToll, WALK_PER_TICK } from './activity';
 import { isBaby } from './ages';
-import { BABY_MEAL, BABY_SIZE, PLAN_HORIZON_TICKS, SATED_HUNGER } from './constants';
+import {
+  BABY_MEAL,
+  CRY_EVERY_HUNGER,
+  PLAN_HORIZON_TICKS,
+  SATED_HUNGER,
+  URGENT_HUNGER,
+  VISIT_MAX_DISTANCE,
+  VISIT_REACH,
+} from './constants';
 import { record } from './diary';
 import { cellAt, cellX, cellZ, cellsApart } from './grid';
-import { homeDoor, moveTo, raises } from './homes';
+import { isChild, sizeOf } from './childhood';
+import { bedsFree, homeDoor, moveTo, raises } from './homes';
 import { hungerCost } from './learning';
 import { villagerById } from './people';
 import { careFor, experience } from './ties';
-import { WORK_KINDS, type ActivityKind, type Villager, type World } from './types';
+import { WORK_KINDS, type ActivityKind, type Fact, type Villager, type World } from './types';
+import { leaveOldHome } from './villager';
 
 /** Who holds this baby, if somebody does. */
 export function bearerOf(world: World, v: Villager): Villager | undefined {
@@ -79,11 +89,24 @@ export function layBabyDown(world: World, v: Villager): void {
   baby.task = { kind: 'rest', destination: cell, resting: true };
 }
 
+/** Hungry, a baby cries, and whoever holds it thinks again about what they are doing. What they do about it is up to them. */
+export function cry(world: World, baby: Villager, hungerBefore: number): void {
+  const times = (hunger: number) => Math.floor(hunger / CRY_EVERY_HUNGER);
+  if (baby.hunger < URGENT_HUNGER || times(baby.hunger) === times(hungerBefore)) return;
+  const bearer = bearerOf(world, baby);
+  if (bearer) bearer.mind.interrupted = true;
+}
+
 // ── Whom to feed ────────────────────────────────────────────────────────────
 
+/** What it has learned of feeding someone like this: a baby, or a child that walks. */
+export function feedingOf(world: World, v: Villager, baby: Villager): { relief: Fact; cost: Fact } {
+  return isBaby(baby, world.tick) ? v.mind.beliefs.feeding : v.mind.beliefs.childMeal;
+}
+
 /** Points of hunger it expects to take away from a baby. Before it has fed one or seen it done, it hopes for all. */
-function expectedMeal(v: Villager, baby: Villager): number {
-  return Math.min(baby.hunger, known(v.mind.beliefs.feeding.relief, baby.hunger));
+function expectedMeal(world: World, v: Villager, baby: Villager): number {
+  return Math.min(baby.hunger, known(feedingOf(world, v, baby).relief, baby.hunger));
 }
 
 /**
@@ -91,7 +114,7 @@ function expectedMeal(v: Villager, baby: Villager): number {
  * what starving costs. A villager expects of a baby's body what it knows of its own.
  */
 export function mealSpares(world: World, v: Villager, baby: Villager): number {
-  const given = expectedMeal(v, baby);
+  const given = expectedMeal(world, v, baby);
   const tomorrow = Math.min(100, baby.hunger + known(v.mind.beliefs.hungerPerTick) * PLAN_HORIZON_TICKS);
   const starving = (hunger: number) => starvingToll(world, v, hunger, PLAN_HORIZON_TICKS);
   return (
@@ -104,7 +127,14 @@ export function mealSpares(world: World, v: Villager, baby: Villager): number {
 
 export const walkTo = (v: Villager, other: Villager) => cellsApart(v, other) / WALK_PER_TICK;
 
-const isHungry = (world: World, b: Villager) => b.alive && isBaby(b, world.tick) && b.hunger >= SATED_HUNGER;
+/** Whoever is feeding this child right now. */
+export function feederOf(world: World, child: Villager): Villager | undefined {
+  return world.villagers.find((v) => v.task.kind === 'feed' && v.task.untilTick !== null && v.task.babyId === child.id);
+}
+
+/** Whether someone may be fed by others now: a hungry baby, or a hungry child that isn't eating already. */
+const isHungry = (world: World, b: Villager) =>
+  b.alive && b.hunger >= SATED_HUNGER && b.task.kind !== 'eat' && isChild(world, b);
 
 /** Somebody else is feeding it, or on the way to and nearer. Someone about to set out leaves it to anyone as near, too. */
 function isSeenTo(world: World, v: Villager, baby: Villager): boolean {
@@ -117,20 +147,26 @@ function isSeenTo(world: World, v: Villager, baby: Villager): boolean {
   });
 }
 
-/** Whether a villager may still feed this baby. In somebody's arms, it can only be handed to those it lives with. */
+/**
+ * Whether a villager may still feed this child. A baby in somebody's arms can only be handed to those it lives with.
+ * Word of a hungry baby goes round the village; that a child is hungry only those near it see, as it can come to them.
+ */
 export function canFeed(world: World, v: Villager, baby: Villager): boolean {
+  if (baby.id === v.id || !isHungry(world, baby)) return false;
+  if (!isBaby(baby, world.tick)) return cellsApart(v, baby) <= VISIT_MAX_DISTANCE && !isSeenTo(world, v, baby);
   const bearer = bearerOf(world, baby);
-  return isHungry(world, baby) && (!bearer || bearer.id === v.id || baby.home === v.home) && !isSeenTo(world, v, baby);
+  return (!bearer || bearer.id === v.id || baby.home === v.home) && !isSeenTo(world, v, baby);
 }
 
-/** The baby it would feed: the one in its arms, or else where it does most good for the time, by how much it cares. */
-export function nextBaby(world: World, v: Villager): Villager | null {
+/** The baby or child it would feed: the one in its arms, or else where it does most good for the time, by how much it cares. */
+export function nextToFeed(world: World, v: Villager): Villager | null {
   const held = babyHeldBy(world, v);
-  if (held) return canFeed(world, v, held) ? held : null;
+  if (held && canFeed(world, v, held)) return held;
   let best: Villager | null = null;
   let most = 0;
   for (const b of world.villagers) {
-    if (!isHungry(world, b) || !canFeed(world, v, b)) continue;
+    // With a baby in its arms it can still give a child something, but not take up another baby.
+    if ((held && isBaby(b, world.tick)) || !canFeed(world, v, b)) continue;
     const matters = (careFor(world, v, b.id) * mealSpares(world, v, b)) / (PLAN_HORIZON_TICKS + walkTo(v, b));
     if (matters <= most) continue;
     best = b;
@@ -141,31 +177,40 @@ export function nextBaby(world: World, v: Villager): Villager | null {
 
 // ── Feeding ─────────────────────────────────────────────────────────────────
 
-/** It has fed the baby in its arms: the baby is less hungry, and it is hungrier itself. */
-export function feedBaby(world: World, v: Villager): void {
-  const baby = babyHeldBy(world, v);
-  if (!baby) return;
+/** It has fed the baby in its arms, or the child beside it: they are less hungry, and it is hungrier itself, by their size. */
+export function feedBaby(world: World, v: Villager, id: number): void {
+  const baby = villagerById(world, id);
+  if (!baby?.alive) return;
+  const small = isBaby(baby, world.tick);
+  // Gone meanwhile, or in somebody else's arms.
+  if (small ? babyHeldBy(world, v) !== baby : cellsApart(v, baby) > 2 * VISIT_REACH) return;
   const { tick } = world;
-  const points = Math.min(baby.hunger, BABY_MEAL, (100 - v.hunger) / BABY_SIZE);
+  const size = sizeOf(world, baby);
+  const points = Math.min(baby.hunger, BABY_MEAL, (100 - v.hunger) / size);
   baby.hunger -= points;
-  v.hunger += points * BABY_SIZE;
-  const { relief, cost } = v.mind.beliefs.feeding;
+  v.hunger += points * size;
+  if (baby.mind.current === 'follow') baby.mind.along.points += points;
+  const { relief, cost } = feedingOf(world, v, baby);
   observe(relief, points);
-  observe(cost, points * BABY_SIZE);
-  forWatchers(world, v, (n) => observe(n.mind.beliefs.feeding.relief, points, seenWeight(n)));
+  observe(cost, points * size);
+  forWatchers(world, v, (n) => observe(feedingOf(world, n, baby).relief, points, seenWeight(n)));
   experience(baby, v.id, 'nursed', points);
   record(v, { tick, kind: 'fedBaby', babyId: baby.id, points });
   record(baby, { tick, kind: 'wasFed', neighbourId: v.id, points });
-  if (!world.villagers.some((p) => p.alive && raises(p, baby))) takeIn(world, v, baby);
-  // A neighbour's child stays where it lives.
-  if (baby.home !== v.home && cellAt(v.x, v.z) === homeDoor(world, baby)) layBabyDown(world, v);
+  // Of the settlers' children nobody knows whose they are.
+  if (baby.parents && !world.villagers.some((p) => p.alive && raises(p, baby))) takeIn(world, v, baby);
+  // A neighbour's baby stays where it lives.
+  if (small && baby.home !== v.home && cellAt(v.x, v.z) === homeDoor(world, baby)) layBabyDown(world, v);
 }
 
-/** Nobody is left who looks after this baby: it belongs with whoever feeds it now. */
+/** Nobody is left who brings this child up: it belongs with whoever feeds it now, and lives with them if there is a bed. */
 function takeIn(world: World, v: Villager, baby: Villager): void {
   const { tick } = world;
   baby.raisedBy = v.id;
-  if (baby.home !== v.home) moveTo(world, [baby], v.home);
+  if (baby.home !== v.home && bedsFree(world, v.home) > 0) {
+    moveTo(world, [baby], v.home);
+    leaveOldHome(world, baby);
+  }
   record(v, { tick, kind: 'tookIn', babyId: baby.id });
   record(baby, { tick, kind: 'takenIn', neighbourId: v.id });
 }

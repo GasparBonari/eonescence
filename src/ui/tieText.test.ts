@@ -91,7 +91,7 @@ describe('ties, in words', () => {
     ]);
     expect(experiencesOf({ id: 0, baby: fact(35.2, 3), nursed: fact(30, 1) })).toEqual([
       '3.0 days together while they were a baby: +35 points a day',
-      'Fed it as a baby, 1 time: about 30 points less hungry',
+      'Fed it as a child, 1 time: about 30 points less hungry',
     ]);
     for (const kind of EXPERIENCES) expect(experiencesOf({ id: 0, [kind]: fact(3) })).toHaveLength(1);
   });

@@ -191,10 +191,12 @@ export type Task =
   | { kind: 'lightFire'; destination: number; untilTick: number | null }
   /** Mending its tent: walking home, then mending until `untilTick` (null while walking). */
   | { kind: 'mend'; destination: number; untilTick: number | null }
-  /** Going to a hungry baby, then feeding it in its arms until `untilTick` (null while walking). */
+  /** Going to a hungry baby or child, then feeding it until `untilTick` (null while walking): a baby in its arms. */
   | { kind: 'feed'; babyId: number; destination: number; untilTick: number | null }
   /** Bringing the baby in its arms home, to have its hands free for what it means to do. */
   | { kind: 'bringHome'; destination: number }
+  /** A child staying with someone, wherever they go. `resting`: they are asleep, and it lies down beside them. */
+  | { kind: 'follow'; leaderId: number; destination: number; resting: boolean }
   /** A baby in the arms of `by`. */
   | { kind: 'held'; by: number }
   | { kind: 'dead' };
@@ -560,7 +562,8 @@ export interface MainWork {
  * What one person can do for another that it feels in its own needs. Company, in points a day of it; a dose of their
  * herbs, in points of illness; and what came of their news of food, in points of hunger: a portion eaten where they
  * said, a walk there for nothing (below 0), or a walk spared by hearing that nothing was left. Of a baby, its company
- * while it is one ('baby'); and of whoever fed it when it was one itself, the hunger that took away ('nursed').
+ * while it is one ('baby'); and of whoever fed it when it was one itself, or a child, the hunger
+ * that took away ('nursed').
  */
 export const EXPERIENCES = ['company', 'herbs', 'fed', 'misled', 'spared', 'baby', 'nursed'] as const;
 export type Experience = (typeof EXPERIENCES)[number];
@@ -745,6 +748,7 @@ export const ACTIVITIES = [
   'wander',
   'visit',
   'feed',
+  'follow',
   'buildCottage',
   'buildGranary',
   'harvest',
@@ -954,6 +958,10 @@ export interface Beliefs {
   };
   /** Hunger that feeding a baby takes away from it, own and seen, and how much hungrier it makes whoever feeds it, own. */
   feeding: { relief: Fact; cost: Fact };
+  /** The same of a child that walks: the bigger it is, the more it takes. */
+  childMeal: { relief: Fact; cost: Fact };
+  /** Hunger others took away from it on a day it stayed with someone as a child. Own. */
+  fedAlong: Fact;
   /** What each of the TIES_KEPT people it keeps in mind has been worth to it. Own. */
   ties: Tie[];
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
@@ -1041,6 +1049,8 @@ export interface Mind {
   >;
   /** Activities it has done at least once. */
   tried: ActivityKind[];
+  /** The day of staying with someone it is on, as a child: how much of it is over, and the hunger others took away. */
+  along: { ticks: number; points: number };
 }
 
 // ── World ───────────────────────────────────────────────────────────────────

@@ -247,7 +247,12 @@ export function VillagerPanel() {
           <p data-testid="age">{detail && ageText(info, detail, tick)}</p>
         </div>
         <p className="task" data-testid="task">
-          {detail && (baby && inLife ? babyText(inLife, nameOf) : taskText(detail, patches, world.terrain, nameOf))}
+          {detail &&
+            (baby && inLife
+              ? babyText(inLife, nameOf)
+              : inLife && inLife.fedBy !== null
+                ? `Being fed by ${nameOf(inLife.fedBy)}`
+                : taskText(detail, patches, world.terrain, nameOf))}
           {inLife &&
             inLife.holds !== null &&
             inLife.task.kind !== 'feed' &&
@@ -275,7 +280,7 @@ export function VillagerPanel() {
             {baby && (
               <p className="fine-print" data-testid="baby">
                 Until it is half a year old it can do nothing for itself. Someone has to feed it, and nobody is told to.
-                Then it leaves home for the first time, and has everything to find out.
+                Then it leaves home for the first time, and has everything to find out. All it knows is who fed it.
               </p>
             )}
             {inLife?.alive && (

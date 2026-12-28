@@ -131,6 +131,8 @@ export interface VillagerDetail extends LifeDetail {
   /** The baby in its arms, and who took it in as a baby itself, by id. */
   holds: number | null;
   raisedBy: number | null;
+  /** Whoever is giving it something to eat right now, by id. */
+  fedBy: number | null;
   place: Place;
   /** What it is doing and why: its last choice (with the plan for each option) and what it has learned. */
   mind: {

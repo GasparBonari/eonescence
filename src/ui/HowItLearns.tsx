@@ -314,8 +314,16 @@ export function HowItLearns() {
             is hungry, and weighs feeding it against the hunger and the time it costs, by how much they care for it. At
             first that is no more than for a stranger. But having a baby about does anyone good, which they find out,
             and so they come to care. A baby nobody cares for may starve. One whose parents have both died belongs to
-            whoever feeds it next. At half a year old a child leaves home for the first time, knowing nothing but who
-            fed it, and looks after itself like everyone else.
+            whoever feeds it next.
+          </p>
+          <p data-testid="children-explained">
+            At half a year old a child leaves home for the first time, knowing nothing but who fed it. Until it is{' '}
+            {ADULT_YEARS} years old there is one more thing it can do: stay with a grown-up and go wherever they go. It
+            isn&apos;t told who its parents are: it goes along with whoever has done it most good, and weighs that by
+            how much it was given to eat on other days it did so. Being alone is harder on it than on grown-ups. Any
+            grown-up is good company for it, and other children are better still. Those near it see when it is hungry,
+            and may give it some of their food. It learns from what it sees, as everyone does, but takes only the word
+            of people who have done it as much good as two meals.
           </p>
           <p data-testid="genes-explained">
             Children take after their parents. Behind every trait and every hidden talent there are two genes, and what

@@ -34,7 +34,8 @@ export {
 } from './branches';
 export { bushChance } from './bushes';
 export { createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
-export { babyHeldBy, bearerOf, mealSpares, nextBaby } from './babies';
+export { babyHeldBy, bearerOf, feederOf, layBabyDown, mealSpares, nextToFeed } from './babies';
+export { isChild, leaderOf, rememberBabyhood, sizeOf, whomToFollow } from './childhood';
 export { createAge, isBaby, stageOf, strengthOf, vigour, yearsOld } from './ages';
 export { areRelated, mayHaveChild } from './families';
 export { GENE_KEYS, genesBehind, inherit, middle, settlerRange, shownBy, type Shown } from './genes';
@@ -63,6 +64,14 @@ export {
 export { bedsFree, homeDoor, homeOf, isInside, nextPlot, housedShare, exposure, raises } from './homes';
 export { warmthLossPerDay } from './weather';
 export { firstDayOf, isThawing, seasonAt, seasonOf, yearDayAt } from './seasons';
-export { choiceReward, hungerBand, hungerCost, networkValues, valueParts } from './learning';
+export {
+  berryValues,
+  choiceReward,
+  createLearning,
+  hungerBand,
+  hungerCost,
+  networkValues,
+  valueParts,
+} from './learning';
 export type { Network } from './network';
 export { challengeEndTick, DROUGHT_END_TICK, DROUGHT_START_TICK, isOver, scheduledWeather } from './challenge';

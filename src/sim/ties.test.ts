@@ -7,7 +7,7 @@ import { step } from './step';
 import { careFor, closest, experience, usualCare, worthSoFar } from './ties';
 import { EXPERIENCES, HERBS, type FoodPatch, type Tie, type Villager, type World } from './types';
 import { decide, perceive, resolveClaims, startForaging, tellNeighbours } from './villager';
-import { createWorld } from './world';
+import { addNewborn, createWorld } from './world';
 
 /** Two people beside each other who know of no food, and everyone else gone. */
 function pair(): { world: World; a: Villager; b: Villager } {
@@ -153,8 +153,9 @@ describe('the people it keeps in mind', () => {
 
   it('come in a village from something that happened, every one of them', () => {
     const world = createWorld('riverbend');
-    // Until somebody has had a baby to feed.
-    for (let i = 0; i < 60 * TICKS_PER_DAY; i++) step(world);
+    // One of them has a baby.
+    addNewborn(world, world.villagers.slice(0, 2) as [Villager, Villager]);
+    for (let i = 0; i < 30 * TICKS_PER_DAY; i++) step(world);
     const ties = world.villagers.flatMap((v) => v.mind.beliefs.ties.map((tie) => ({ v, tie })));
     const seen = new Set(ties.flatMap(({ tie }) => EXPERIENCES.filter((kind) => tie[kind])));
     expect([...seen].sort()).toEqual([...EXPERIENCES].sort());

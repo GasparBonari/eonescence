@@ -23,10 +23,9 @@ import {
 } from './constants';
 import { learnFromSky, learnFromWeather, sicknessCost } from './activity';
 import { record } from './diary';
-import { bearerOf } from './babies';
 import { byTheFire } from './fire';
 import { catchIllness } from './illness';
-import { exposure, homeOf, isInside } from './homes';
+import { exposure, homeOf, withWhom, isInside } from './homes';
 import { nextFloat, nextInt, type RngState } from './rng';
 import { seasonRules } from './seasons';
 import type { SkyState, Villager, World } from './types';
@@ -130,7 +129,7 @@ export function warmthLossPerDay(world: World): number {
 
 /** Warmth gained per day where nothing takes it: in a home, faster in a cottage and slower the more a tent is torn, or in the open. */
 function warmthGainPerDay(world: World, v: Villager): number {
-  const home = isInside(world, v) ? homeOf(world, bearerOf(world, v) ?? v) : undefined;
+  const home = isInside(world, v) ? homeOf(world, withWhom(world, v)) : undefined;
   if (home?.kind === 'cottage') return WARMTH_GAIN_PER_DAY * COTTAGE_WARMTH_FACTOR;
   return WARMTH_GAIN_PER_DAY * (home?.condition ?? 1);
 }
@@ -156,7 +155,7 @@ export function updateWarmth(world: World, v: Villager): void {
     return;
   }
   if (before >= COLD_HARM_WARMTH) {
-    const home = homeOf(world, v);
+    const home = homeOf(world, withWhom(world, v));
     const where = !isInside(world, v) ? 'outside' : home?.kind === 'cottage' ? 'cottage' : 'tent';
     record(v, { tick: world.tick, kind: 'cold', storm: world.sky.kind === 'storm', where });
   }

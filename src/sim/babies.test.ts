@@ -5,11 +5,12 @@ import {
   bearerOf,
   canFeed,
   carryAlong,
+  cry,
   feedBaby,
   layBabyDown,
   mealSpares,
   needsHands,
-  nextBaby,
+  nextToFeed,
   takeUp,
 } from './babies';
 import {
@@ -17,9 +18,11 @@ import {
   BABY_MEAL,
   BABY_SIZE,
   CARE_POINTS,
+  CRY_EVERY_HUNGER,
   PLAN_HORIZON_TICKS,
   SATED_HUNGER,
   TICKS_PER_DAY,
+  URGENT_HUNGER,
   YEAR_DAYS,
 } from './constants';
 import { record } from './diary';
@@ -90,6 +93,27 @@ describe('a baby in someone’s arms', () => {
   });
 });
 
+describe('a hungry baby', () => {
+  it('cries about once a day, and whoever holds it thinks again', () => {
+    const { world, people, baby } = family(URGENT_HUNGER - 1);
+    const [a] = people;
+    takeUp(world, a, baby);
+    const cries = (hunger: number) => {
+      a.mind.interrupted = false;
+      const before = baby.hunger;
+      baby.hunger = hunger;
+      cry(world, baby, before);
+      return a.mind.interrupted;
+    };
+    expect(
+      [URGENT_HUNGER - 0.5, URGENT_HUNGER, URGENT_HUNGER + 5, URGENT_HUNGER + CRY_EVERY_HUNGER].map(cries),
+    ).toEqual([false, true, false, true]);
+    // With nobody holding it, nobody is called away.
+    layBabyDown(world, a);
+    expect(cries(URGENT_HUNGER + 3 * CRY_EVERY_HUNGER)).toBe(false);
+  });
+});
+
 describe('someone with a baby in their arms who means to work', () => {
   /** The first of the family, far from home with the baby, thinks of gathering wood a day after its last choice. */
   function away() {
@@ -134,7 +158,7 @@ describe('feeding a baby', () => {
     c.task = { kind: 'rest', destination: cellAt(c.x, c.z), resting: true };
     d.x += 25;
     takeUp(world, a, baby);
-    feedBaby(world, a);
+    feedBaby(world, a, baby.id);
     expect([baby.hunger, a.hunger]).toEqual([50 - BABY_MEAL, 20 + BABY_MEAL * BABY_SIZE]);
     expect(a.mind.beliefs.feeding).toEqual({
       relief: { mean: BABY_MEAL, count: 1 },
@@ -155,7 +179,7 @@ describe('feeding a baby', () => {
     const [a] = people;
     a.hunger = 95;
     takeUp(world, a, baby);
-    feedBaby(world, a);
+    feedBaby(world, a, baby.id);
     expect([a.hunger, baby.hunger]).toEqual([100, 50 - 5 / BABY_SIZE]);
   });
 
@@ -175,9 +199,9 @@ describe('feeding a baby', () => {
   it('spares a hungrier baby more, and is only thought of once it is hungry', () => {
     const { world, people, baby } = family(SATED_HUNGER - 1);
     const [a] = people;
-    expect(nextBaby(world, a)).toBeNull();
+    expect(nextToFeed(world, a)).toBeNull();
     baby.hunger = SATED_HUNGER;
-    expect(nextBaby(world, a)).toBe(baby);
+    expect(nextToFeed(world, a)).toBe(baby);
     const little = mealSpares(world, a, baby);
     baby.hunger = 80;
     expect(mealSpares(world, a, baby)).toBeGreaterThan(little);
@@ -206,7 +230,7 @@ describe('feeding a baby', () => {
     expect([canFeed(world, b, baby), canFeed(world, c, baby)]).toEqual([true, false]);
     layBabyDown(world, a);
     takeUp(world, c, baby);
-    feedBaby(world, c);
+    feedBaby(world, c, baby.id);
     expect([c.carrying, isInside(world, baby), baby.home]).toEqual([null, true, a.home]);
   });
 
@@ -225,13 +249,13 @@ describe('a baby whose parents are both dead', () => {
     const [a, b, c, d] = people;
     die(world, a, 'cold');
     takeUp(world, c, baby);
-    feedBaby(world, c);
+    feedBaby(world, c, baby.id);
     // One of its parents is still there.
     expect(baby.raisedBy).toBeNull();
     die(world, b, 'cold');
     baby.hunger = 50;
     takeUp(world, c, baby);
-    feedBaby(world, c);
+    feedBaby(world, c, baby.id);
     expect([baby.raisedBy, baby.home, c.carrying]).toEqual([c.id, c.home, 'baby']);
     expect(kinds(c)).toContain('tookIn');
     expect(baby.diary.at(-1)).toMatchObject({ kind: 'takenIn', neighbourId: c.id });
@@ -250,7 +274,7 @@ describe('a baby whose parents are both dead', () => {
     const { world, people, baby } = family();
     const [, , c, d] = people;
     takeUp(world, c, baby);
-    feedBaby(world, c);
+    feedBaby(world, c, baby.id);
     Object.assign(baby, { born: world.tick - BABY_DAYS * TICKS_PER_DAY });
     liveTogether(world);
     expect([baby.task.kind, c.carrying]).toEqual(['idle', null]);

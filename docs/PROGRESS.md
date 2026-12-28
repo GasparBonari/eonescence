@@ -2,6 +2,65 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-28 · Session 66: childhood, built and still to be judged 🟡
+
+Task 2.8 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 51, engine version 43).
+
+**Done**
+
+- `src/sim/childhood.ts`: from half a year to two, a child can choose to stay with a grown-up and go wherever they go, also into their home. It goes to whoever did it most good, and learns how much it is given there. Nobody is told who their parents are.
+- Grown-ups near a hungry child may feed it, at a cost that grows with its size. What that takes is learned apart from feeding a baby. Only grown-ups feed others now.
+- Alone, children grow lonely faster. Any grown-up is good company for them, and other children are better still.
+- A child takes the word only of people who have done it as much good as two meals. What it sees counts whoever it sees.
+- A hungry baby cries, and whoever holds it thinks again.
+- The panel says whom a child stays with, beside whom it sleeps and who is feeding it. Plans, ties, diary and How it learns have words for all of it.
+- `STEPS[42]`; kept saves `43-childhood` and `43-playmates`. The rule that children are glad of each other came between the two.
+- `npm run childhood`: how children live, and the same child in three versions of its village. The report isn't written yet: it runs with the others at the end of the phase.
+
+**Measured**, only on tuning worlds: children with parents who know find out which berry is better after 4 days, with parents who are kept from knowing after 9, and as orphans after 10. Others give them over a third of their food, mostly those who bring them up, and 79 to 87% live to grow up. Small children are near those people 42 to 47% of the time, under the goal of half.
+
+**Two things that went wrong on the way**
+
+- Feeding children made babies starve (80% lived instead of 95%), as both were learned as one kind of meal. With the two apart it was 97%, and with all rules 89 to 91%.
+- Villages shrank to 23 people after 12 years, against 32 before, as children made no friends of their own age and became couples late. Now it is 28.
+
+**Verified**
+
+- `childhood.test.ts` (18 tests), and new or changed ones for babies, ties, words and saves. The tests of every file touched, types and lint passed.
+- In Chrome, before the last rule: children walking and sleeping beside whoever they stay with, and being fed; at phone size; How it learns; a village saved by the version before.
+
+**Not run** (end of phase 2): the whole test suite, the browser tests, `npm run bench` and the ten reports.
+
+**Next:** task 2.9, loss.
+
+## 2026-12-28 · Session 65: newborns, built and still to be judged 🟡
+
+Task 2.7 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 50, engine version 42).
+
+**Done**
+
+- `src/sim/babies.ts`: a baby is held by someone or sleeps at home, gets hungry, cold and ill, and is fed by whoever chooses to, out of their own food. Nobody is told to, or whose child it is.
+- A child is born into a parent's arms. Work takes both hands, so the baby is brought home first and laid down. One without parents belongs to whoever feeds it next.
+- The scene draws a baby in its bearer's arms, or lap, and it can be clicked (`bundle.ts`, a new hold in `carrying.ts`).
+- The panel shows where a baby is and what it needs, and who has one in their arms. Diary, chronicle, ties, plans and How it learns have words for all of it.
+- `STEPS[41]`; kept saves `42-newborns` and `42-laid-down`. A rule was put right between the two: people gave up half-way when bringing a baby home.
+- `npm run births` will report on newborns too (`scripts/newborns.ts`).
+- Tests and reports run once a phase from now on (the user's choice, in CLAUDE.md).
+
+**Measured**, only on tuning worlds (16, over 4 years): 95% of babies lived, parents gave 52% of the meals, and people with a baby ate 8% more. The goals are in DECISIONS.md, to be judged at the end of phase 2.
+
+**Verified**
+
+- `babies.test.ts` (14 tests), and new ones for families, ties, words, saves and the hold. All 458 unit tests, types and lint passed.
+- In Chrome: babies carried, walked with and laid down at home, at phone size too; clicking a baby and its bearer; a village saved by the version before.
+
+**Not run**
+
+- The births report was started twice and stopped both times: once by me because of the rule above, once from outside. `births.md` and the births figures in How it learns are still those of engine 41.
+- The browser tests (the one about a birth was changed) and `npm run bench`.
+
+**Next:** task 2.8, childhood.
+
 ## 2026-12-28 · Session 64: what children take after ✅
 
 Task 2.6 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 49, engine version 41).

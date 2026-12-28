@@ -9,8 +9,9 @@
  * all who go (families.ts).
  */
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, TENT_CAPACITY, TENT_STORM_PROTECTION } from './constants';
-import { isUp, stageOf, yearsOld } from './ages';
+import { isUp } from './ages';
 import { bearerOf } from './babies';
+import { isChild, leaderOf } from './childhood';
 import { cellAt, cellX, cellZ } from './grid';
 import { villagerById } from './people';
 import { Region, type Home, type PlotState, type RegionId, type Terrain, type Villager, type World } from './types';
@@ -43,12 +44,21 @@ export function homeDoor(world: World, v: Villager): number {
   return doorOf(world, homeOf(world, v));
 }
 
-/** Inside its home: sheltering there, or resting at its door. */
+/** Whose home it is in when it is inside: that of whoever holds it, or whom it stays with as a child, or its own. */
+export function withWhom(world: World, v: Villager): Villager {
+  return bearerOf(world, v) ?? leaderOf(world, v) ?? v;
+}
+
+/** Inside a home: sheltering there, or resting at its door. A baby is inside with whoever holds it, and a child with whom it stays. */
 export function isInside(world: World, v: Villager): boolean {
   if (!v.alive) return false;
   const bearer = bearerOf(world, v);
   if (bearer) return isInside(world, bearer);
   if (v.task.kind === 'shelter') return v.task.inside && !v.task.fire;
+  if (v.task.kind === 'follow') {
+    const leader = leaderOf(world, v);
+    return !!leader && cellAt(v.x, v.z) === cellAt(leader.x, leader.z) && isInside(world, leader);
+  }
   if (v.task.kind === 'rest') return v.task.resting && cellAt(v.x, v.z) === homeDoor(world, v);
   return false;
 }
@@ -59,10 +69,8 @@ export function isInside(world: World, v: Villager): boolean {
  * cottage.
  */
 export function exposure(world: World, v: Villager): number {
-  const bearer = bearerOf(world, v);
-  if (bearer) return exposure(world, bearer);
   if (!isInside(world, v)) return 1;
-  const home = homeOf(world, v);
+  const home = homeOf(world, withWhom(world, v));
   if (!home || home.kind === 'cottage') return 0;
   // The plain cold of winter stays outside any tent; how torn it is sets how fast it warms.
   if (world.sky.kind !== 'storm' && world.sky.kind !== 'cold') return 0;
@@ -78,7 +86,6 @@ export function bedsFree(world: World, index: number): number {
   return capacity - world.villagers.filter((v) => v.alive && v.home === index).length;
 }
 
-const isChild = (v: Villager, tick: number) => v.born !== null && stageOf(yearsOld(v, tick)!) === 'child';
 /** Whether `p` is a parent of `v`, or took it in as a baby. */
 export const raises = (p: Villager, v: Villager) => v.raisedBy === p.id || v.parents?.includes(p.id) === true;
 const parentsAtHome = (world: World, v: Villager) =>
@@ -86,7 +93,7 @@ const parentsAtHome = (world: World, v: Villager) =>
 
 /** A child lives where its parents do, as long as one of them is there. */
 export function livesWithParents(world: World, v: Villager): boolean {
-  return isChild(v, world.tick) && parentsAtHome(world, v).length > 0;
+  return isChild(world, v) && parentsAtHome(world, v).length > 0;
 }
 
 /** Who moves when a villager does: itself, its partner, and the children who live with them, unless another parent of theirs stays. */

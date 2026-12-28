@@ -156,15 +156,18 @@ const PREFERENCE_PROBE: Readonly<Record<Sense, number>> = {
   granaryHadFood: 0,
 };
 
+/** What it expects of either berry at that moment. */
+export function berryValues(world: World, v: Villager): Record<ForageAction, number> {
+  if (world.learner !== 'network') return v.learning.values.high;
+  return networkValues(
+    v.learning,
+    SENSES.map((s) => PREFERENCE_PROBE[s]),
+  );
+}
+
 /** For the diary, once a day: which berry it has come to expect more of, when that is new. */
 export function notePreference(world: World, v: Villager): void {
-  const { amber, violet } =
-    world.learner === 'network'
-      ? networkValues(
-          v.learning,
-          SENSES.map((s) => PREFERENCE_PROBE[s]),
-        )
-      : v.learning.values.high;
+  const { amber, violet } = berryValues(world, v);
   if (Math.abs(amber - violet) < DIARY_PREFERENCE_LEAD) return;
   const food = amber > violet ? 'amber' : 'violet';
   const last = v.diary.filter((e) => e.kind === 'prefers').at(-1);
