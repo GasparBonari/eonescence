@@ -2,6 +2,46 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-28 · Session 63: couples and births ✅
+
+Task 2.5 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 48, engine version 40).
+
+**Done**
+
+- `src/sim/families.ts`: once a day, two grown-ups who have each done the other 100 points of good become a couple, the closest pair first, unless they are close relatives (cousins may). It is over when one dies or comes to be worth nothing to the other.
+- Couples move in together, and take their children along. Anyone leaves a home with no free bed for one with a bed to spare, and a tent for a free bed in a cottage once it knows that tents keep out less.
+- A couple that eats well, is well and has a bed free at home has a child with a chance of 5% a day. The baby stays at home for half a year, needs nothing yet, and then goes out knowing nothing.
+- The panel tells who somebody's parents, partner and children are, the diary and the chronicle tell of couples, moves and births, and a tie can say "Partner". How it learns explains it all, with the result.
+- The challenges and reports count only those who were there at the start. The goal and the end screen say so.
+- `STEPS[39]`: older villages open, and friends in them become couples the next morning. New kept save `40-families`.
+- `npm run births`: a new report over 96 worlds and 20 years. The scripts are bundled now and take about 40% less time.
+
+**Measured**
+
+- 96 worlds that weren't used for tuning, 20 years: 94 villages still have people (goal: 77) and 63 have 30 to 70 (goal: more than 48). 33.8 people on average, as many born as die, up to 8 generations.
+- Couples have 0.50 children a year on the hungriest quarter of days and 0.94 on the best-fed. None of 9,434 children has close relatives for parents.
+- Not good: 33 of 96 villages end below 30 people, and small ones seldom recover.
+- Cousins were barred at first. With that rule villages shrank to 32.0 people instead of 39.1 (16 tuning worlds), so the condition was changed before the 96 worlds were run.
+- The challenges are as hard as before, over 96 other worlds: The Long Dry 24, 79 and 84 wins (nothing done, random play, sensible plan; 23, 81 and 82 before), The Long Winter 0 and 73 (nothing done, plan; 0 and 76).
+- Found on the way, and not new: in a drought, learning from each other costs about one life in 50.
+- Speed: the engine is about 3% slower than version 39 with 200 people, timed in turn. It was a fifth slower at first, because people added later had their fields in another order than the first 50; everyone is now made in one place (`newVillager` in `world.ts`).
+- 60 FPS (median) in every scene, with 400 people and with two worlds side by side too. The engine alone does 5,436 ticks per second with 50 people and 585 with 200 (4,896 and 576 in the last report). Another program used 16% of the graphics card meanwhile, so the report says its numbers are too low ([performance report](reports/performance.md)).
+
+**Verified**
+
+- `families.test.ts` (12 tests): who may become a couple, who moves where, who may have a child, what a baby is and how it sets out. More tests for the chronicle, the diary, the panel's words and the challenges. A village of version 39 opens and its friends become couples.
+- In Chrome: a village of eleven years, with a baby, a parent of eight and a child in the panel, at phone size too; the chronicle; How it learns; and a village saved by the version before.
+- `npm run check`: 423 unit tests.
+- `npm run test:e2e -- --fully-parallel --workers=2`: 29 of 29, in 6 minutes. With three at a time, on battery, it was 28 of 29: comparing two worlds didn't get to its third day in time. Alone that test passes in 17 seconds, and the comparison takes as long as with engine 39 (4.8 against 4.9 seconds for three days, four runs each).
+
+**Known issues / notes**
+
+- For now babies need nothing (2.7), children look after themselves from half a year on (2.8), and nobody takes after their parents (2.6).
+- No village can grow past about 50 people, as there are beds for no more.
+- The overview and later phases of the plan still mention newcomers and skipping years, which were taken out of phase 1.
+
+**Next:** task 2.6, inheritance.
+
 ## 2026-12-27 · Session 62: caring for those who matter ✅
 
 Task 2.4 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 47, engine version 39).

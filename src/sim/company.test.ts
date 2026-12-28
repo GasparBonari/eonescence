@@ -250,10 +250,12 @@ describe('going to see someone', () => {
 
   it('walks over and keeps them company for as long as a visit lasts', () => {
     const world = createWorld('riverbend');
-    let [there, withHost] = [0, 0];
+    let [there, withHost, visits] = [0, 0, 0];
     for (let i = 0; i < 25 * TICKS_PER_DAY; i++) {
       step(world);
       for (const v of world.villagers) {
+        // Counted as they end: a villager keeps only its latest events.
+        if (v.events.some((e) => e.kind === 'visited' && e.tick === world.tick - 1)) visits++;
         if (!v.alive || v.task.kind !== 'visit' || v.task.untilTick === null) continue;
         expect(v.task.untilTick - world.tick).toBeLessThanOrEqual(VISIT_TICKS);
         there++;
@@ -262,8 +264,7 @@ describe('going to see someone', () => {
     }
     expect(there).toBeGreaterThan(300);
     expect(withHost / there).toBeGreaterThan(0.8);
-    const visits = world.villagers.flatMap((v) => v.events.filter((e) => e.kind === 'visited'));
-    expect(visits.length).toBeGreaterThan(5);
+    expect(visits).toBeGreaterThan(5);
     expect(world.villagers.some((v) => v.timeSpent.visit > VISIT_TICKS)).toBe(true);
   });
 

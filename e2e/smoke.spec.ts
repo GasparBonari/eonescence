@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createWorld, step, TICKS_PER_DAY } from '../src/sim';
+import { worldToText } from '../src/storage/kept/format';
 
 async function currentTick(page: Page): Promise<number> {
   return Number(await page.getByTestId('day').getAttribute('data-tick'));
@@ -613,6 +615,59 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('left-to-others')).toContainText(/\d+ of \d+ ill neighbours were treated/);
 });
 
+/** Opens a village that the engine has lived up to here, as a saved one. `text` is from `worldToText`. */
+async function openVillage(page: Page, text: string): Promise<void> {
+  // A page without the app, so that the save is in place before it starts.
+  await page.goto('/favicon.svg');
+  // Browser code, so passed as text.
+  await page.evaluate(`new Promise((resolve, reject) => {
+    const bytes = (_, value) => (value && value.bytes ? Uint8Array.from(value.bytes) : value);
+    const world = JSON.parse(${JSON.stringify(text)}, bytes);
+    const request = indexedDB.open('eonescence', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('saves');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const tx = request.result.transaction('saves', 'readwrite');
+      tx.objectStore('saves').put({ engineVersion: world.engineVersion, savedAt: 0, world }, 'autosave');
+      tx.oncomplete = () => {
+        request.result.close();
+        resolve();
+      };
+    };
+  })`);
+  await page.goto('/');
+}
+
+test('a couple has a child, who comes into the village while it is watched', async ({ page }) => {
+  test.setTimeout(90_000);
+  // The engine lives alone up to the evening before the first birth.
+  const world = createWorld('riverbend');
+  let evening = '';
+  while (!world.villagers.some((v) => v.parents)) {
+    if ((world.tick + 12) % TICKS_PER_DAY === 0) evening = worldToText(world);
+    step(world);
+  }
+  const child = world.villagers.at(-1)!;
+  const [one, other] = child.parents!.map((id) => world.villagers.find((v) => v.id === id)!.name);
+
+  await openVillage(page, evening);
+  await page.getByRole('button', { name: 'Meet a villager' }).click();
+  // In the list as soon as it is born, without loading the village anew.
+  await show(page, child.name);
+  const panel = page.getByRole('complementary');
+  await expect(page.getByTestId('age')).toHaveText(/^Baby, \d+ days?$/);
+  await expect(page.getByTestId('family')).toHaveText(`Child of ${one} and ${other}.`);
+  await expect(page.getByTestId('baby')).toBeVisible();
+  // It has done, decided and learned nothing yet.
+  await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Diary']);
+  await show(page, one!);
+  await expect(page.getByTestId('family')).toHaveText(`A couple with ${other}. Has 1 child: ${child.name}.`);
+  await page.getByRole('button', { name: 'Chronicle' }).click();
+  await expect(page.getByRole('dialog', { name: 'Chronicle' })).toContainText(
+    new RegExp(`${child.name} \\(day \\d+\\) to ${one} and ${other}`),
+  );
+});
+
 test('comparing worlds runs both branches while the village waits', async ({ page }) => {
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
@@ -697,6 +752,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
   await expect(dialog.getByTestId('company-result')).toContainText(
     /\d+\.\d points on average, against \d+\.\d if what each had learned about people was mixed up/,
   );
+  await expect(dialog.getByTestId('births-result')).toContainText(/\d+ villages still had people at the end/);
   await expect(dialog.getByTestId('facts-result')).toContainText(/\d+\.\d were alive after 30 days/);
   await expect(dialog.getByTestId('herbs-result')).toContainText(/a village found it on day \d+\.\d/);
   await expect(dialog.getByTestId('weighing-result')).toContainText(/\d+\.\d were alive after a year, against \d+\.\d/);

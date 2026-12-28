@@ -39,6 +39,14 @@ function expectSound(value: unknown, path: string): void {
   for (const [key, inside] of Object.entries(value)) expectSound(inside, `${path}.${key}`);
 }
 
+/** A world as text whatever order its fields were written in, which says nothing about the village. */
+const inOrder = (world: World): string =>
+  JSON.stringify(JSON.parse(worldToText(world)), (_, value: unknown) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+
 function live(world: World, days: number): void {
   for (let i = 0; i < days * TICKS_PER_DAY; i++) step(world);
 }
@@ -80,10 +88,10 @@ describe('kept saves', () => {
   it('keeps what a world of today is: one is exactly what today’s engine makes', async () => {
     const today = keptVillage();
     const ofToday = await Promise.all(
-      files.filter((f) => f.name.startsWith(`${ENGINE_VERSION}-`)).map(async (f) => worldToText(await kept(f.name))),
+      files.filter((f) => f.name.startsWith(`${ENGINE_VERSION}-`)).map(async (f) => inOrder(await kept(f.name))),
     );
     expect(
-      ofToday.includes(worldToText(today)),
+      ofToday.includes(inOrder(today)),
       'The engine makes another world than any kept save of this version. If a rule changed, raise ENGINE_VERSION, ' +
         'add its step and keep a save. If a world only holds something new, fill it in for older saves (upgrade.ts) and keep one.',
     ).toBe(true);
@@ -200,6 +208,19 @@ describe('caring in a village from before it followed the tie', () => {
       v.mind.beliefs.ties.forEach((t, i) => expect(Math.sign(cares(v)[i]! - stranger)).toBe(Math.sign(worthSoFar(t))));
     }
     expect(world.villagers.flatMap((v) => v.mind.beliefs.ties).length).toBeGreaterThan(100);
+  });
+});
+
+describe('families in a village from before there were any', () => {
+  it('begin with the friends it has, and nobody’s parents are known', async () => {
+    const world = await kept('39-caring');
+    bringUpToDate(world);
+    expect(everyone(world).every((p) => p.parents === null)).toBe(true);
+    expect(world.villagers.every((v) => v.partner === null)).toBe(true);
+    live(world, 60);
+    const couples = world.villagers.filter((v) => v.partner !== null);
+    expect(couples.length).toBeGreaterThan(0);
+    for (const v of couples) expect(world.villagers.find((p) => p.id === v.partner)?.partner).toBe(v.id);
   });
 });
 

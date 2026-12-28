@@ -13,6 +13,7 @@ import {
   FORAGE_ACTIONS,
   HERBS,
   HUNGER_BANDS,
+  isBaby,
   MAIN_WORK_MIN_DAYS,
   PATCH_CAPACITY,
   RANDOM_TRY_CHANCE,
@@ -197,7 +198,8 @@ function yearsText(years: number): string {
 export function ageText(info: Person, { alive, death }: LifeDetail, tick: number): string | null {
   const years = yearsOld(info, death?.tick ?? tick);
   if (years === null) return null;
-  return alive ? `${STAGE_WORDS[stageOf(years)]}, ${yearsText(years)}` : `Lived ${yearsText(years)}`;
+  const stage = isBaby(info, tick) ? 'Baby' : STAGE_WORDS[stageOf(years)];
+  return alive ? `${stage}, ${yearsText(years)}` : `Lived ${yearsText(years)}`;
 }
 
 /** What age does to the strength of the young and the old. Null in between. */
@@ -216,6 +218,22 @@ export function vigourText(years: number): string | null {
 /** Living villagers by age: "6 children, 39 grown up, 5 old". */
 export function agesText({ child, adult, old }: WorldStats['ages']): string {
   return `${plural(child, 'child', 'children')}, ${adult} grown up, ${old} old`;
+}
+
+/** Whose child someone is, with whom it is a couple, and what children it had. Null if there is nothing to say. */
+export function familyText(
+  { parents }: Person,
+  { alive, partner }: { alive: boolean; partner: number | null },
+  children: readonly string[],
+  nameOf: (id: number) => string,
+): string | null {
+  const count = children.length;
+  const lines = [
+    parents && `${alive ? 'Child' : 'Was the child'} of ${listText(parents.map(nameOf))}.`,
+    alive && partner !== null && `A couple with ${nameOf(partner)}.`,
+    count > 0 && `${alive ? 'Has' : 'Had'} ${plural(count, 'child', 'children')}: ${listText(children)}.`,
+  ].filter(Boolean);
+  return lines.length > 0 ? lines.join(' ') : null;
 }
 
 /** What a villager mostly works at: for the living, for the dead, and as what the time went to. */
@@ -314,6 +332,20 @@ export function eventText(
       return `Brought the last log: a cottage ${where} is finished`;
     case 'movedIn':
       return e.built ? `Moved into the cottage it helped build ${where}` : `Moved from a tent into a cottage ${where}`;
+    case 'movedHome': {
+      const place = `a ${e.to} ${where}`;
+      if (e.why === 'child') return `Moved to ${place} with ${nameOf(e.with!)}`;
+      if (e.why === 'partner') return `Moved in with ${nameOf(e.with!)}, in ${place}`;
+      return e.why === 'cottage' ? `Moved from a tent into ${place}` : `Moved to ${place} with more room`;
+    }
+    case 'becameCouple':
+      return `Became a couple with ${nameOf(e.neighbourId)}`;
+    case 'parted':
+      return `Parted from ${nameOf(e.neighbourId)}`;
+    case 'born':
+      return `Was born to ${listText(e.parents.map(nameOf))}`;
+    case 'hadChild':
+      return `Had a child with ${nameOf(e.neighbourId)}: ${nameOf(e.childId)}`;
     case 'cold': {
       const weather = e.storm ? 'the storm' : 'the cold spell';
       const place =

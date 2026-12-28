@@ -20,6 +20,11 @@ export function villagerById(world: World, id: number): Villager | undefined {
   return world.villagers.find((v) => v.id === id);
 }
 
+/** Anyone there has ever been, by its number. */
+export function personById(world: World, id: number): Person | undefined {
+  return villagerById(world, id) ?? world.ancestors.find((a) => a.id === id);
+}
+
 /** How many people there have ever been. Also the next newcomer's id: they are given out in order. */
 export function headcount(world: World): number {
   return world.villagers.length + world.ancestors.length;
@@ -30,9 +35,19 @@ export function everyone(world: World): Person[] {
   return [...world.ancestors, ...world.villagers].sort((a, b) => a.id - b.id);
 }
 
+/**
+ * How many are alive of those who came here, not born here. The challenges and
+ * the reports count these, so that a birth makes up for nobody's death.
+ */
+export function survivors(world: World): number {
+  let n = 0;
+  for (const v of world.villagers) if (v.alive && !v.parents) n += 1;
+  return n;
+}
+
 /** Only who someone is, without the rest of its life. */
-export function personOf({ id, name, clothing, hair, traits, created, elder, born }: Person): Person {
-  return { id, name, clothing, hair, traits: { ...traits }, created, elder, born };
+export function personOf({ id, name, clothing, hair, traits, created, elder, born, parents }: Person): Person {
+  return { id, name, clothing, hair, traits: { ...traits }, created, elder, born, parents };
 }
 
 /** What a life comes to so far: what is kept of it once it is over. */

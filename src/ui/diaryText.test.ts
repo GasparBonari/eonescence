@@ -69,6 +69,33 @@ describe('the diary in words', () => {
     ]);
   });
 
+  it('tells of a family from birth on', () => {
+    const moved = { kind: 'movedHome', region: 0, to: 'cottage' } as const;
+    expect(
+      lines([
+        { tick: 1, kind: 'born', parents: [1, 2] },
+        { ...moved, tick: 2, why: 'child', with: 1 },
+        { tick: 3, kind: 'setOut' },
+        { ...moved, tick: 4, why: 'cottage', with: null },
+        { tick: 5, kind: 'becameCouple', neighbourId: 0 },
+        { ...moved, tick: 6, why: 'partner', with: 0 },
+        { tick: 7, kind: 'hadChild', childId: 2, neighbourId: 0 },
+        { ...moved, tick: 8, why: 'room', with: null },
+        { tick: 9, kind: 'parted', neighbourId: 0 },
+      ]).map((line) => line.replace(/ (in|by|on|at) the .*$/, '')),
+    ).toEqual([
+      'Was born to Nico and Halle',
+      'Moved to a cottage',
+      'Left home for the first time, half a year old',
+      'Moved from a tent into a cottage',
+      'Became a couple with Mira',
+      'Moved in with Mira, in a cottage',
+      'Had a child with Mira: Halle',
+      'Moved to a cottage',
+      'Parted from Mira',
+    ]);
+  });
+
   it('has words for every entry of a whole village, with no loose decimals', () => {
     const world = createWorld('riverbend');
     for (let i = 0; i < 40 * TICKS_PER_DAY; i++) step(world);

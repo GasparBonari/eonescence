@@ -1,9 +1,11 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
+import { isUp } from './ages';
 import { spreadFromBodies } from './burial';
 import { writeChronicle } from './chronicle';
 import { keepCompany, wakeUp } from './company';
 import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
 import { advanceCampfire } from './fire';
+import { liveTogether } from './families';
 import { growFields, regrowPatches } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
 import { noteAge, noteSafe } from './diary';
@@ -16,8 +18,8 @@ import { advanceSky } from './weather';
 
 /**
  * Advances the world by one fixed tick, in place. Phase order is part of the
- * rules: weather and sky, regrowth, needs, bodies, company, talk, decisions, movement, interactions. Last,
- * whoever was buried leaves the villagers, and the chronicle is written. A challenge that has ended doesn't advance.
+ * rules: weather and sky, homes, couples and births, regrowth, needs, bodies,
+ * company, talk, decisions, movement, interactions. Last, whoever was buried leaves the villagers, and the chronicle is written. A challenge that has ended doesn't advance.
  */
 export function step(world: World): void {
   if (isOver(world)) return;
@@ -27,18 +29,20 @@ export function step(world: World): void {
   advanceCampfire(world);
   learnFromDay(world);
   wakeUp(world);
+  liveTogether(world);
   if (world.tick % TICKS_PER_DAY === 0) writeDiaries(world);
   regrowPatches(world);
   growFields(world);
-  for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
+  // Babies stay at home and need nothing yet.
+  for (const v of world.villagers) if (isUp(v, world.tick)) updateNeeds(world, v);
   spreadFromBodies(world);
   learnFromBodies(world);
   for (const v of world.villagers) if (v.alive) keepCompany(world, v);
   for (const v of world.villagers) if (v.alive) talk(world, v);
-  for (const v of world.villagers) if (v.alive && world.tick >= v.nextDecisionTick) decide(world, v);
+  for (const v of world.villagers) if (isUp(v, world.tick) && world.tick >= v.nextDecisionTick) decide(world, v);
   for (const v of world.villagers) if (v.alive) move(world, v);
   resolveClaims(world);
-  for (const v of world.villagers) if (v.alive) finishTimedTasks(world, v);
+  for (const v of world.villagers) if (isUp(v, world.tick)) finishTimedTasks(world, v);
   layToRest(world);
   world.tick += 1;
   writeChronicle(world);

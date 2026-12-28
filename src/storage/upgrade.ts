@@ -48,6 +48,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'People care more for whoever has done them good, and take their herbs to friends before strangers.',
     run: (world) => void Object.assign(world, { careByTie: true }),
   },
+  39: { what: 'Friends become couples, move in together and have children.', run: startFamilies },
 };
 
 /**
@@ -89,6 +90,12 @@ function keepTies(world: World): void {
     const closest = (life.closest ?? []).map((c) => ({ id: c.id, company: { mean: c.perDay, count: c.days } }));
     (a as { life: string }).life = pack({ ...life, closest }, world.shapes);
   }
+}
+
+/** Nobody is a couple yet, and nobody's parents are known. */
+function startFamilies(world: World): void {
+  for (const v of world.villagers) Object.assign(v, { parents: null, partner: null });
+  for (const a of world.ancestors) Object.assign(a, { parents: null });
 }
 
 /**

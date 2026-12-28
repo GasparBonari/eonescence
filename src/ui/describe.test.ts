@@ -13,6 +13,7 @@ import {
   agesText,
   ageText,
   epitaph,
+  familyText,
   mainWorkReason,
   mainWorkText,
   preferenceSummary,
@@ -73,7 +74,8 @@ describe('ages, in words', () => {
     }) as unknown as AncestorDetail;
 
   it('gives the age of the living now, and of the dead when they died', () => {
-    expect(ageText(person(0), living, 0.25 * YEAR)).toBe('Child, 30 days');
+    expect(ageText(person(0), living, 0.25 * YEAR)).toBe('Baby, 30 days');
+    expect(ageText(person(0), living, 0.75 * YEAR)).toBe('Child, 90 days');
     expect(ageText(person(0), living, 1.9 * YEAR)).toBe('Child, 1 year');
     expect(ageText(person(-3 * YEAR), living, 1.9 * YEAR)).toBe('Grown up, 4 years');
     expect(ageText(person(-7 * YEAR), living, 2.5 * YEAR)).toBe('Old, 9 years');
@@ -94,6 +96,25 @@ describe('ages, in words', () => {
     expect(vigourText(5)).toBeNull();
     expect(vigourText(9.5)).toBe('It is old, and 75% of its strength is left.');
     expect(agesText({ child: 1, adult: 40, old: 9 })).toBe('1 child, 40 grown up, 9 old');
+  });
+});
+
+describe('a family, in words', () => {
+  const nameOf = (id: number) => ['Mira', 'Nico', 'Halle'][id]!;
+  const person = (parents: Person['parents']) => ({ parents }) as Person;
+
+  it('says whose child someone is, with whom it is a couple and what children it has', () => {
+    expect(familyText(person([1, 2]), { alive: true, partner: 0 }, ['Ada', 'Bo'], nameOf)).toBe(
+      'Child of Nico and Halle. A couple with Mira. Has 2 children: Ada and Bo.',
+    );
+    expect(familyText(person(null), { alive: true, partner: null }, ['Ada'], nameOf)).toBe('Has 1 child: Ada.');
+    expect(familyText(person(null), { alive: true, partner: null }, [], nameOf)).toBeNull();
+  });
+
+  it('speaks of the dead as past', () => {
+    expect(familyText(person([1, 2]), { alive: false, partner: 0 }, ['Ada'], nameOf)).toBe(
+      'Was the child of Nico and Halle. Had 1 child: Ada.',
+    );
   });
 });
 

@@ -95,7 +95,7 @@ import { findPath } from './pathfinding';
 import { villagerById } from './people';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
-import { isSpent } from './ages';
+import { isBaby, isSpent } from './ages';
 import { chooseHost, hostOf } from './company';
 import { abilityFor, canDo, noteWork, practise } from './skills';
 import { experience, hungerOfWalk } from './ties';
@@ -187,6 +187,9 @@ export function die(world: World, v: Villager, cause: DeathCause = v.lastHarm ??
   v.task = { kind: 'dead' };
   v.path = [];
   v.pathIndex = 0;
+  const partner = v.partner === null ? undefined : villagerById(world, v.partner);
+  if (partner) partner.partner = null;
+  v.partner = null;
   record(v, { tick: world.tick, kind: 'died', cause });
   const home = homeOf(world, v)?.kind;
   if (home)
@@ -1220,12 +1223,7 @@ function deliver(world: World, v: Villager): void {
       wordOfWork(world, v, 'building', plot);
       for (const { villager, built } of moveIn(world, plot)) {
         record(villager, { tick: world.tick, kind: 'movedIn', region, built });
-        // Anyone inside the old home goes to the new one at its next choice.
-        if (villager.task.kind === 'shelter' || villager.task.kind === 'rest' || villager.task.kind === 'mend') {
-          villager.task = { kind: 'idle', untilTick: world.tick };
-          villager.nextDecisionTick = Math.min(villager.nextDecisionTick, world.tick + 1);
-          setRoute(villager, []);
-        }
+        leaveOldHome(world, villager);
       }
     }
   } else if (item === 'wood' && !g.built) {
@@ -1252,6 +1250,12 @@ function deliver(world: World, v: Villager): void {
     dropCarried(v);
   }
   if (g.built) remember(world, v, site);
+}
+
+/** Its home is another now: if it was inside the old one, or on the way there, it goes to the new one at its next choice. */
+export function leaveOldHome(world: World, v: Villager): void {
+  const { kind } = v.task;
+  if (!isBaby(v, world.tick) && (kind === 'shelter' || kind === 'rest' || kind === 'mend')) takeBreak(world, v);
 }
 
 /** Done with a job: decide again on the next tick. */

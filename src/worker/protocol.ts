@@ -126,6 +126,8 @@ export interface VillagerDetail extends LifeDetail {
   sick: Illness | null;
   /** Its home, and whether the weather reaches it where it is now. */
   home: { kind: 'tent' | 'cottage'; condition: number } | null;
+  /** With whom it is a couple, by id. */
+  partner: number | null;
   place: Place;
   /** What it is doing and why: its last choice (with the plan for each option) and what it has learned. */
   mind: {
@@ -213,7 +215,7 @@ export type WorkerMessage =
       history: { a: BranchSample; b: BranchSample }[];
     }
   | { type: 'patchAdded'; patch: PatchInfo }
-  /** A villager joined the running world (Create a villager); sent before the command's result. */
+  /** Someone new in the running world: born, or added by the player (Create a villager), and then sent before the command's result. */
   | { type: 'villagerAdded'; villager: Person }
   | { type: 'commandResult'; requestId: number; result: CommandResult };
 

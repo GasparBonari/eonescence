@@ -231,6 +231,20 @@ export type VillagerEvent =
   | { tick: number; kind: 'builtGranary' }
   | { tick: number; kind: 'builtCottage'; region: RegionId }
   | { tick: number; kind: 'movedIn'; region: RegionId; built: boolean }
+  /** It moved (families.ts): out of a tent into a cottage, to live with its partner, for more room, or as a child `with` a parent. */
+  | {
+      tick: number;
+      kind: 'movedHome';
+      region: RegionId;
+      to: Home['kind'];
+      why: 'cottage' | 'partner' | 'room' | 'child';
+      with: number | null;
+    }
+  | { tick: number; kind: 'becameCouple'; neighbourId: number }
+  /** One of a couple came to be worth nothing to the other any more. */
+  | { tick: number; kind: 'parted'; neighbourId: number }
+  | { tick: number; kind: 'born'; parents: readonly [number, number] }
+  | { tick: number; kind: 'hadChild'; childId: number; neighbourId: number }
   /** Warmth fell low enough to cost health, in a cold spell or a storm, and where it was. */
   | { tick: number; kind: 'cold'; storm: boolean; where: 'outside' | 'tent' | 'cottage' }
   | { tick: number; kind: 'mended' }
@@ -270,6 +284,11 @@ export type DiaryEntry =
           | 'builtGranary'
           | 'builtCottage'
           | 'movedIn'
+          | 'movedHome'
+          | 'becameCouple'
+          | 'parted'
+          | 'born'
+          | 'hadChild'
           | 'mended'
           | 'litFire'
           | 'gaveHerbs'
@@ -306,9 +325,11 @@ export type DiaryEntry =
   | { tick: number; kind: 'gotWell'; days: number; worst: number; cause: IllnessCause }
   /** Someone who shared its tent or cottage died. */
   | { tick: number; kind: 'lostHousemate'; neighbourId: number; cause: DeathCause; home: 'tent' | 'cottage' }
-  /** Turned ADULT_YEARS, or OLD_YEARS. */
   /** The first person whose company it found does it good, by this many points a day. */
   | { tick: number; kind: 'goodCompany'; neighbourId: number; perDay: number }
+  /** Half a year old, it left home for the first time. */
+  | { tick: number; kind: 'setOut' }
+  /** Turned ADULT_YEARS, or OLD_YEARS. */
   | { tick: number; kind: 'grewUp' }
   | { tick: number; kind: 'grewOld' };
 
@@ -408,6 +429,8 @@ export interface Person {
   readonly elder: boolean;
   /** The tick it was born at, before the first one for whoever came grown up. Null if it died before villagers had ages (engine 36). */
   readonly born: number | null;
+  /** Its parents, by id. Null for whoever came from elsewhere. */
+  readonly parents: readonly [number, number] | null;
 }
 
 /** Child, adult or old, by age (ages.ts). Words for the interface and the scene: no choice reads them. */
@@ -429,6 +452,8 @@ export interface Villager extends Person {
   mood: number;
   /** Index into World.homes: a tent at first, a cottage once it moves into one. */
   home: number;
+  /** With whom it is a couple, by id (families.ts), or null. No choice reads it. */
+  partner: number | null;
   x: number;
   z: number;
   hunger: number;
@@ -1085,6 +1110,7 @@ export type ChronicleEntry =
   /** Finished, by whoever brought the last logs. */
   | { tick: number; kind: 'built'; what: 'granary'; by: number }
   | { tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number }
+  | { tick: number; kind: 'born'; id: number; parents: readonly [number, number] }
   | { tick: number; kind: 'died'; id: number; cause: DeathCause }
   | { tick: number; kind: 'weather'; what: 'cold' | 'storm' | 'drought'; over: number | null }
   /** OUTBREAK_SHARE of the living or more were ill at once. `worst`: how many, of how many, on the worst day. */

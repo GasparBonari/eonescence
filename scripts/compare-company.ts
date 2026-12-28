@@ -76,7 +76,7 @@ function run(seed: string, variant: Variant): Run {
     step(world);
     if (world.tick % LOOK_EVERY !== 0) continue;
     for (const v of world.villagers) {
-      if (!v.alive) continue;
+      if (!v.alive || v.parents) continue;
       const well = wellbeing(v.hunger, v.energy, v.health, v.traits.restfulness);
       n++;
       company += v.company;
@@ -85,7 +85,7 @@ function run(seed: string, variant: Variant): Run {
       felt += well - lonelinessCost(v.company) * v.traits.sociability;
     }
   }
-  const alive = world.villagers.filter((v) => v.alive);
+  const alive = world.villagers.filter((v) => v.alive && !v.parents);
   const time = alive.map((v) => v.timeSpent.visit / Object.values(v.timeSpent).reduce((s, t) => s + t, 0));
   return {
     seed,
@@ -180,7 +180,7 @@ function report(runs: Run[]): void {
     '',
     'Alone, a villager grows lonely. With someone it depends on whom: how well two people suit each other is hidden, and each finds out only what the other’s company does for it. By that it chooses whom to turn to and whom to go and see. In the second village below everyone learns the same way but goes by what it learned of somebody else; in the third everyone knows from the start whom it suits; in the last nobody needs company at all.',
     '',
-    'Company runs from 0 to 100 (content). Wellbeing is what villagers plan by, in points: hunger, energy and health, less what being lonely costs. The averages are over everyone alive, all year. Nobody is born.',
+    'Company runs from 0 to 100 (content). Wellbeing is what villagers plan by, in points: hunger, energy and health, less what being lonely costs. The averages are over everyone alive, all year. Children born since don’t count.',
     '',
     '| Village | Alive after a year | Company | Lonely (below 25) | Hunger, energy and health | Wellbeing | Time spent visiting |',
     '|---|---|---|---|---|---|---|',

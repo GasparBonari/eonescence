@@ -3,11 +3,14 @@
  * (docs/BRIEF.md §3, learning to survive). Being inside a home keeps out the
  * weather: a whole tent all of a cold spell and part of a storm, a cottage all
  * of both. When a cottage is finished, the villagers who brought the most
- * logs move in first, then tent dwellers in id order, up to COTTAGE_CAPACITY;
- * a tent is taken down once everyone has moved out.
+ * logs move in first, then tent dwellers in id order, up to COTTAGE_CAPACITY,
+ * each with its partner and their children; a tent is taken down once everyone
+ * has moved out. Later on people move where they like, if there are beds for
+ * all who go (families.ts).
  */
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, TENT_CAPACITY, TENT_STORM_PROTECTION } from './constants';
-import { cellAt } from './grid';
+import { isBaby, stageOf, yearsOld } from './ages';
+import { cellAt, cellX, cellZ } from './grid';
 import { villagerById } from './people';
 import { Region, type Home, type PlotState, type RegionId, type Terrain, type Villager, type World } from './types';
 
@@ -62,6 +65,53 @@ export function exposure(world: World, v: Villager): number {
   return 1 - kept;
 }
 
+/** Beds in a home that nobody sleeps in; none in a tent that has been taken down. */
+export function bedsFree(world: World, index: number): number {
+  const home = world.homes[index];
+  if (!home?.active) return 0;
+  const capacity = home.kind === 'tent' ? TENT_CAPACITY : COTTAGE_CAPACITY;
+  return capacity - world.villagers.filter((v) => v.alive && v.home === index).length;
+}
+
+const isChild = (v: Villager, tick: number) => v.born !== null && stageOf(yearsOld(v, tick)!) === 'child';
+const parentsAtHome = (world: World, v: Villager) =>
+  world.villagers.filter((p) => p.alive && p.home === v.home && v.parents?.includes(p.id));
+
+/** A child lives where its parents do, as long as one of them is there. */
+export function livesWithParents(world: World, v: Villager): boolean {
+  return isChild(v, world.tick) && parentsAtHome(world, v).length > 0;
+}
+
+/** Who moves when a villager does: itself, its partner, and the children who live with them, unless another parent of theirs stays. */
+export function householdOf(world: World, v: Villager): Villager[] {
+  const grownUps = world.villagers.filter((p) => p === v || (p.id === v.partner && p.alive && p.home === v.home));
+  const children = world.villagers.filter(
+    (c) =>
+      c.alive &&
+      c.home === v.home &&
+      !grownUps.includes(c) &&
+      livesWithParents(world, c) &&
+      parentsAtHome(world, c).every((p) => grownUps.includes(p)),
+  );
+  return [...grownUps, ...children];
+}
+
+/** Gives people another home. A baby is carried there, and a tent left empty is taken down. */
+export function moveTo(world: World, movers: readonly Villager[], index: number): void {
+  const left = new Set(movers.map((v) => v.home));
+  for (const v of movers) {
+    v.home = index;
+    if (!isBaby(v, world.tick)) continue;
+    const door = homeDoor(world, v);
+    v.x = cellX(door);
+    v.z = cellZ(door);
+  }
+  for (const i of left) {
+    const home = world.homes[i];
+    if (home?.kind === 'tent' && !world.villagers.some((v) => v.alive && v.home === i)) home.active = false;
+  }
+}
+
 /** The plot builders should bring wood to: the unfinished one with the most wood, ties to the one nearest the plaza. */
 export function nextPlot(world: World): number | null {
   let best: number | null = null;
@@ -93,7 +143,8 @@ export function addLogs(world: World, v: Villager, plotIndex: number, count: num
 
 /**
  * Moves people into a finished cottage: its builders first (most logs first,
- * then who started first), then tent dwellers in id order. Returns who moved
+ * then who started first), then tent dwellers in id order, each with its
+ * household if that still fits. Returns who moved
  * in and whether each helped build it.
  */
 export function moveIn(world: World, plotIndex: number): { villager: Villager; built: boolean }[] {
@@ -109,16 +160,13 @@ export function moveIn(world: World, plotIndex: number): { villager: Villager; b
     .map((b) => villagerById(world, b.id))
     .filter(inTent);
   const others = world.villagers.filter((v) => inTent(v) && !builders.includes(v));
-  const residents = [...builders, ...others].slice(0, COTTAGE_CAPACITY);
-  const movedOut = new Set<number>();
-  for (const v of residents) {
-    movedOut.add(v.home);
-    v.home = homeIndex;
+  const residents: Villager[] = [];
+  for (const v of [...builders, ...others]) {
+    if (residents.includes(v) || livesWithParents(world, v)) continue;
+    const household = householdOf(world, v);
+    if (residents.length + household.length <= COTTAGE_CAPACITY) residents.push(...household);
   }
-  for (const index of movedOut) {
-    const home = world.homes[index];
-    if (home && !world.villagers.some((v) => v.alive && v.home === index)) home.active = false;
-  }
+  moveTo(world, residents, homeIndex);
   return residents.map((v) => ({ villager: v, built: builders.includes(v) }));
 }
 
@@ -128,8 +176,7 @@ export function homeForNewcomer(world: World): number {
   let bestRoom = -Infinity;
   world.homes.forEach((home, index) => {
     if (!home.active) return;
-    const capacity = home.kind === 'tent' ? TENT_CAPACITY : COTTAGE_CAPACITY;
-    const room = capacity - world.villagers.filter((v) => v.alive && v.home === index).length;
+    const room = bedsFree(world, index);
     if (room > bestRoom) {
       best = index;
       bestRoom = room;

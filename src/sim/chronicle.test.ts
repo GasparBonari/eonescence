@@ -105,7 +105,7 @@ describe('the chronicle against the world it tells of', () => {
   const { world, seen } = watched('riverbend');
 
   it('begins with the founding', () => {
-    const settlers = everyone(world).filter((p) => !p.created);
+    const settlers = everyone(world).filter((p) => !p.created && !p.parents);
     expect(world.chronicle.entries[0]).toEqual({
       tick: 0,
       kind: 'founded',
@@ -120,6 +120,14 @@ describe('the chronicle against the world it tells of', () => {
     expect(deaths.length).toBeGreaterThan(5);
     expect(only(world, 'died')).toHaveLength(deaths.length);
     expect(only(world, 'died')).toEqual(expect.arrayContaining(deaths));
+  });
+
+  it('has everyone who was born here, when and to whom', () => {
+    const births = everyone(world)
+      .filter((p) => p.parents)
+      .map(({ id, born, parents }) => ({ tick: born, kind: 'born', id, parents }));
+    expect(births.length).toBeGreaterThan(0);
+    expect(only(world, 'born')).toEqual(births);
   });
 
   it('has every building, when it was finished and by someone who brought logs', () => {
@@ -204,7 +212,7 @@ describe('the chronicle against the world it tells of', () => {
     const { entries } = world.chronicle;
     expect(entries.map((e) => e.tick)).toEqual(entries.map((e) => e.tick).sort((a, b) => a - b));
     const again = chronicleFromRecords(world);
-    const recorded = ['founded', 'discovery', 'built', 'died', 'you'];
+    const recorded = ['founded', 'discovery', 'built', 'born', 'died', 'you'];
     expect(again.entries).toEqual(entries.filter((e) => recorded.includes(e.kind)));
     expect(again).toMatchObject({ since: world.tick, fellIll: null });
   });

@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 39;
+export const ENGINE_VERSION = 40;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -83,6 +83,12 @@ export const OLD_WEAKENING = 1 / 6;
 export const SETTLER_YEARS = [1, 8] as const;
 export const ELDER_YEARS = [8, 8.5] as const;
 export const NEWCOMER_YEARS = [2, 5] as const;
+
+// ── Families ────────────────────────────────────────────────────────────────
+/** A baby stays at home for so many days, and needs nothing yet. */
+export const BABY_DAYS = YEAR_DAYS / 2;
+/** Chance a day that a couple gets a child, on days when both eat well and there is a bed free at home, and their youngest is no baby any more. */
+export const BIRTH_CHANCE_PER_DAY = 0.05;
 
 // ── Elders ──────────────────────────────────────────────────────────────────
 /** The oldest settlers, who have known years like the ones here and remember how much food grows in each season. */

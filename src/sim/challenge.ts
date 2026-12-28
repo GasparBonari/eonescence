@@ -1,6 +1,7 @@
 /**
  * The challenges: keep enough villagers alive to the last day, with a few food
- * drops and a few bursts of kinder weather. Their numbers are in CHALLENGES.
+ * drops and a few bursts of kinder weather. Only the villagers it started with
+ * count, not those born since. Their numbers are in CHALLENGES.
  *
  * - The Long Dry (longDry): 30 summer days with a drought from day 6 through
  *   day 24. A burst is rain: two days of normal regrowth.
@@ -8,6 +9,7 @@
  *   winter. A burst is a thaw: two days of spring in the middle of winter.
  */
 import { CHALLENGES, CHALLENGE_DROUGHT_FIRST_DAY, CHALLENGE_DROUGHT_LAST_DAY, TICKS_PER_DAY } from './constants';
+import { survivors } from './people';
 import type { ChallengeKind, ChallengeState, Weather, World } from './types';
 import { holdSkyClear } from './weather';
 
@@ -47,17 +49,11 @@ export function startBurst(world: World): void {
   else holdSkyClear(world, c.burstUntilTick);
 }
 
-function alive(world: World): number {
-  let n = 0;
-  for (const v of world.villagers) if (v.alive) n += 1;
-  return n;
-}
-
 /** Ends the challenge as soon as it is lost, or once its last day is over. Runs at the end of each tick. */
 export function checkChallengeEnd(world: World): void {
   const c = world.challenge;
   if (!c || c.status !== 'playing') return;
-  if (alive(world) < CHALLENGES[c.kind].survivorsNeeded) {
+  if (survivors(world) < CHALLENGES[c.kind].survivorsNeeded) {
     c.status = 'lost';
     c.endTick = world.tick;
   } else if (world.tick >= challengeEndTick(c.kind)) {

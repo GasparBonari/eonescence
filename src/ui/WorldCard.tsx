@@ -5,6 +5,7 @@ import {
   MAX_CREATED_VILLAGERS,
   SEASON_DAYS,
   TICKS_PER_DAY,
+  VILLAGER_COUNT,
   type Season,
   type Sky,
 } from '../sim';
@@ -219,9 +220,10 @@ export function WorldCard() {
       )}
       {rules && (
         <p className="goal" data-testid="goal">
-          Keep {rules.survivorsNeeded} of {stats.total} alive through day {rules.days}.{' '}
+          Keep {rules.survivorsNeeded} of {VILLAGER_COUNT} alive through day {rules.days}.{' '}
           <span className="muted">
             Day {Math.min(dayOf(tick), rules.days)} of {rules.days}
+            {stats.survivors < stats.alive && ` · ${stats.survivors} left, and children born since, who don’t count`}
           </span>
         </p>
       )}

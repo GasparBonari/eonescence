@@ -69,6 +69,18 @@ describe('the chronicle in words', () => {
     ]);
   });
 
+  it('names who was born, and to whom, and counts them', () => {
+    const born = (n: number, id: number, parents: [number, number]): ChronicleEntry => ({
+      tick: day(n),
+      kind: 'born',
+      id,
+      parents,
+    });
+    const entries = [{ ...founded, people: 3 }, born(4, 3, [0, 1]), born(9, 4, [1, 2])];
+    expect(texts(entries, 10)[0]![0]).toBe('Born: Di (day 4) to Ada and Bo; Ed (day 9) to Bo and Cy');
+    expect(seasonsOf(entries, 10)[0]!.about).toBe('Since day 1 · 3 people at its start, 5 now');
+  });
+
   it('calls a season hard when it killed at least three and a tenth of the village', () => {
     const deaths = (n: number) =>
       Array.from({ length: n }, (_, id): ChronicleEntry => ({ tick: day(4), kind: 'died', id, cause: 'starvation' }));

@@ -14,6 +14,7 @@ import {
   ILLNESS_PER_BODY,
   TICKS_PER_DAY,
 } from './constants';
+import { isUp } from './ages';
 import { record } from './diary';
 import { cellAt, cellDistance } from './grid';
 import { catchIllness } from './illness';
@@ -57,7 +58,7 @@ export function spreadFromBodies(world: World): void {
     if (!body) continue;
     const here = cellAt(body.x, body.z);
     for (const v of world.villagers) {
-      if (!v.alive || v.sick || cellDistance(cellAt(v.x, v.z), here) > BODY_ILLNESS_RADIUS) continue;
+      if (!isUp(v, world.tick) || v.sick || cellDistance(cellAt(v.x, v.z), here) > BODY_ILLNESS_RADIUS) continue;
       if (nextFloat(world.streams.bodies) >= BODY_ILLNESS_CHANCE_PER_DAY / TICKS_PER_DAY) continue;
       death.spread.points += catchIllness(world, v, ILLNESS_PER_BODY, 'body');
       death.spread.caught.push(v.id);

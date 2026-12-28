@@ -10,7 +10,7 @@ import {
 import { stageOf, yearsOld } from './ages';
 import { everyDeath, gravesNow } from './burial';
 import { housedShare } from './homes';
-import { headcount } from './people';
+import { headcount, survivors } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
 import {
   HERBS,
@@ -25,6 +25,9 @@ import {
 
 export interface WorldStats {
   alive: number;
+  /** Those of the living who weren't born here: what a challenge counts. */
+  survivors: number;
+  /** Everyone there has ever been. */
   total: number;
   food: FoodCounts;
   weather: Weather;
@@ -82,6 +85,7 @@ export function worldStats(world: World): WorldStats {
   const yearDay = yearDayAt(world.tick, world.firstYearDay);
   return {
     alive: living.length,
+    survivors: survivors(world),
     total: headcount(world),
     food: edibleCounts(world),
     weather: world.weather,

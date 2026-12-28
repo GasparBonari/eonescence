@@ -7,9 +7,10 @@ import { regrowthMultiplier } from './food';
 import { seasonOf } from './seasons';
 import { noInterventions, playChallenge, sensiblePlan, winterPlan } from './strategies';
 import { step } from './step';
-import type { World } from './types';
+import { worldStats } from './stats';
+import type { Villager, World } from './types';
 import { die } from './villager';
-import { createWorld } from './world';
+import { addNewborn, createWorld } from './world';
 
 function stepTo(world: World, tick: number): void {
   while (world.tick < tick && !isOver(world)) step(world);
@@ -205,6 +206,19 @@ describe('The Long Winter', () => {
     for (const v of lost.villagers.slice(0, 50 - CHALLENGES.winter.survivorsNeeded + 1)) die(lost, v);
     step(lost);
     expect(lost.challenge?.status).toBe('lost');
+  });
+
+  it('counts only the villagers it began with: a birth makes up for nobody’s death', () => {
+    const world = winterWorldAt(10);
+    const [a, b] = world.villagers.slice(-2) as [Villager, Villager];
+    addNewborn(world, [a, b]);
+    for (const v of world.villagers.slice(0, 50 - CHALLENGES.winter.survivorsNeeded)) die(world, v);
+    step(world);
+    expect(world.challenge?.status).toBe('playing');
+    die(world, a);
+    step(world);
+    expect(world.challenge?.status).toBe('lost');
+    expect(worldStats(world)).toMatchObject({ survivors: 29, alive: 30, total: 51 });
   });
 
   it('replays with its thaws identically', () => {

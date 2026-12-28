@@ -8,6 +8,7 @@ import { applyCommand, placementProblem } from './commands';
 import { CHALLENGES, FOOD_DROP_NOTICE_RADIUS, SEASON_DAYS, TICKS_PER_DAY } from './constants';
 import { cellDistance } from './grid';
 import { reachableFrom } from './pathfinding';
+import { survivors } from './people';
 import { deriveRng, nextInt } from './rng';
 import { step } from './step';
 import type { ChallengeKind, LoggedCommand, World, WorldCommand } from './types';
@@ -170,7 +171,7 @@ export function playChallenge(kind: ChallengeKind, seed: string, strategy: Strat
   return {
     seed,
     status: c.status === 'won' ? 'won' : 'lost',
-    survivors: world.villagers.filter((v) => v.alive).length,
+    survivors: survivors(world),
     endDay: Math.ceil((c.endTick ?? world.tick) / TICKS_PER_DAY),
     interventions: world.commandLog,
   };

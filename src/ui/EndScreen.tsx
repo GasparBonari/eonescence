@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CHALLENGES, ENGINE_VERSION } from '../sim';
+import { CHALLENGES, ENGINE_VERSION, VILLAGER_COUNT } from '../sim';
 import { useAppStore } from '../state/store';
 import { CHALLENGE_TEXT } from './challenges';
 import { dayOf, interventionText, lossesText } from './describe';
@@ -73,8 +73,8 @@ export function EndScreen() {
         </h2>
         <p className="outcome" data-testid="outcome">
           {won
-            ? `${stats.alive} of ${stats.total} villagers were alive at the end of day ${endDay}.`
-            : `On day ${endDay} only ${stats.alive} of ${stats.total} were left.`}
+            ? `${stats.survivors} of ${VILLAGER_COUNT} villagers were alive at the end of day ${endDay}.`
+            : `On day ${endDay} only ${stats.survivors} of ${VILLAGER_COUNT} were left.`}
         </p>
         {recorded && (
           <p className="personal-best" data-testid="personal-best">

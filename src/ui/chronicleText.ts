@@ -123,6 +123,13 @@ function deathLines(deaths: readonly Entry<'died'>[], nameOf: (id: number) => st
   });
 }
 
+function birthLines(births: readonly Entry<'born'>[], nameOf: (id: number) => string): ChronicleLine[] {
+  if (births.length === 0) return [];
+  // Separated by semicolons: every birth names its parents, joined by "and".
+  const who = births.map((e) => `${nameOf(e.id)} (day ${dayOf(e.tick)}) to ${listText(e.parents.map(nameOf))}`);
+  return [{ label: 'Born', tone: 'good', text: who.join('; ') }];
+}
+
 function weatherText(weather: readonly Entry<'weather'>[]): string {
   const count = (what: string) => weather.filter((e) => e.what === what).length;
   const [cold, storms] = [count('cold'), count('storm')];
@@ -187,12 +194,13 @@ export function chronicleSeasons(
     const inIt = bySeason.get(index) ?? [];
     const now = index === seasonThen(tick);
     const deaths = only(inIt, 'died');
+    const births = only(inIt, 'born');
     const early = deaths.filter((e) => e.cause !== 'old age').length;
     const [founded] = only(inIt, 'founded');
     const atStart = people + (founded?.people ?? 0);
     const joined = only(inIt, 'you').filter((e) => e.command.type === 'addVillager').length;
     // As it was counted at the end of the season, if it was.
-    people = only(inIt, 'season')[0]?.alive ?? atStart + joined - deaths.length;
+    people = only(inIt, 'season')[0]?.alive ?? atStart + joined + births.length - deaths.length;
 
     const dated: Dated[] = [
       ...(founded ? [{ tick: 0, label: 'Founded', tone: 'good' as const, text: foundingText(founded) }] : []),
@@ -236,6 +244,7 @@ export function chronicleSeasons(
           : null,
       lines: [
         ...only(inIt, 'season').flatMap(figures),
+        ...birthLines(births, nameOf),
         ...deathLines(deaths, nameOf),
         ...(weather.length > 0 ? [{ label: 'Weather', tone: 'plain' as const, text: weatherText(weather) }] : []),
         ...dated.sort((a, b) => b.tick - a.tick).map(({ label, tone, text }) => ({ label, tone, text })),

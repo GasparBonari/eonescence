@@ -19,7 +19,7 @@ import {
   VILLAGER_COUNT,
 } from './constants';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
-import { VILLAGER_NAMES } from './names';
+import { freshName, VILLAGER_NAMES } from './names';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
@@ -32,7 +32,7 @@ import { yearGrowth } from './food';
 import { createLearning } from './learning';
 import { createMind } from './activity';
 import { createCampfire } from './fire';
-import { createHomes, createPlots, doorOf, homeForNewcomer, startingTent } from './homes';
+import { createHomes, createPlots, doorOf, homeDoor, homeForNewcomer, startingTent } from './homes';
 import { createSkills, createTalents, createTimeSpent } from './skills';
 import { headcount } from './people';
 import { firstDayOf } from './seasons';
@@ -318,51 +318,111 @@ function createVillagers(
       strength: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
       intelligence: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
     };
-    villagers.push({
-      id,
-      name: VILLAGER_NAMES[id] ?? `Villager ${id + 1}`,
-      clothing,
-      hair,
-      traits: own,
-      talents: createTalents(seed, id, sameTalents),
-      nature: createNature(seed, id),
-      mood: 0,
-      created: false,
-      elder: elderIds.has(id),
-      ...createAge(seed, id, 0, oldIds.has(id) ? ELDER_YEARS : SETTLER_YEARS),
-      home,
-      x: cellX(start),
-      z: cellZ(start),
-      hunger: nextRange(gen, 5, 45),
-      energy: nextRange(gen, 60, 100),
-      health: 100,
-      warmth: 100,
-      company: 100,
-      companion: null,
-      sick: null,
-      alive: true,
-      task: { kind: 'idle', untilTick: nextInt(gen, 20) },
-      path: [],
-      pathIndex: 0,
-      nextDecisionTick: id % DECISION_INTERVAL_TICKS,
-      memory,
-      events: [],
-      diary: [{ tick: 0, kind: 'arrived' }],
-      carrying: null,
-      herbs: [],
-      carryCount: 0,
-      lastHarm: null,
-      healthLost: 0,
-      learning: createLearning(seed, id),
-      mind: createMind(seed, id, 0, elderIds.has(id) ? remembered : undefined),
-      skills: createSkills(),
-      timeSpent: createTimeSpent(),
-      recentWork: [],
-      rng: deriveRng(seed, `agent/${id}`),
-      companyRng: deriveRng(seed, `company/${id}`),
-    });
+    villagers.push(
+      newVillager(seed, sameTalents, {
+        id,
+        name: VILLAGER_NAMES[id] ?? `Villager ${id + 1}`,
+        clothing,
+        hair,
+        traits: own,
+        created: false,
+        elder: elderIds.has(id),
+        ...createAge(seed, id, 0, oldIds.has(id) ? ELDER_YEARS : SETTLER_YEARS),
+        parents: null,
+        home,
+        x: cellX(start),
+        z: cellZ(start),
+        hunger: nextRange(gen, 5, 45),
+        energy: nextRange(gen, 60, 100),
+        task: { kind: 'idle', untilTick: nextInt(gen, 20) },
+        nextDecisionTick: id % DECISION_INTERVAL_TICKS,
+        memory,
+        diary: [{ tick: 0, kind: 'arrived' }],
+        mind: createMind(seed, id, 0, elderIds.has(id) ? remembered : undefined),
+      }),
+    );
   }
   return villagers;
+}
+
+/** What sets someone apart from the next as they come into the world. */
+type Arrival = Pick<
+  Villager,
+  | 'id'
+  | 'name'
+  | 'clothing'
+  | 'hair'
+  | 'traits'
+  | 'created'
+  | 'elder'
+  | 'born'
+  | 'lifespan'
+  | 'parents'
+  | 'home'
+  | 'x'
+  | 'z'
+  | 'hunger'
+  | 'energy'
+  | 'task'
+  | 'nextDecisionTick'
+  | 'memory'
+  | 'diary'
+  | 'mind'
+>;
+
+/**
+ * Someone new, well and with nothing behind them. Everyone is made here, field
+ * by field: JavaScript engines read objects faster when all have their fields
+ * in the same order (a fifth faster with 200 people).
+ */
+function newVillager(seed: string, sameTalents: boolean, who: Arrival): Villager {
+  const { id } = who;
+  return {
+    id,
+    name: who.name,
+    clothing: who.clothing,
+    hair: who.hair,
+    traits: who.traits,
+    talents: createTalents(seed, id, sameTalents),
+    nature: createNature(seed, id),
+    mood: 0,
+    created: who.created,
+    elder: who.elder,
+    born: who.born,
+    lifespan: who.lifespan,
+    parents: who.parents,
+    home: who.home,
+    partner: null,
+    x: who.x,
+    z: who.z,
+    hunger: who.hunger,
+    energy: who.energy,
+    health: 100,
+    warmth: 100,
+    company: 100,
+    companion: null,
+    sick: null,
+    alive: true,
+    task: who.task,
+    path: [],
+    pathIndex: 0,
+    nextDecisionTick: who.nextDecisionTick,
+    memory: who.memory,
+    events: [],
+    diary: who.diary,
+    carrying: null,
+    herbs: [],
+    carryCount: 0,
+    lastHarm: null,
+    healthLost: 0,
+    learning: createLearning(seed, id),
+    mind: who.mind,
+    skills: createSkills(),
+    timeSpent: createTimeSpent(),
+    recentWork: [],
+    rng: deriveRng(seed, `agent/${id}`),
+    companyRng: deriveRng(seed, `company/${id}`),
+  };
 }
 
 /** The settlers in a random order: the elders are the first of them. */
@@ -380,68 +440,108 @@ function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatc
   );
 }
 
+/** Adds someone to a running world, this many years old: well, with average needs, and nothing learned. Its streams are new, named by its id. */
+function addVillager(
+  world: World,
+  who: Omit<
+    Arrival,
+    'id' | 'elder' | 'born' | 'lifespan' | 'hunger' | 'energy' | 'nextDecisionTick' | 'diary' | 'mind'
+  >,
+  years: readonly [number, number],
+): Villager {
+  const { seed, tick } = world;
+  const id = headcount(world);
+  const villager = newVillager(seed, world.sameTalents, {
+    ...who,
+    id,
+    elder: false,
+    ...createAge(seed, id, tick, years),
+    hunger: 30,
+    energy: 80,
+    nextDecisionTick: tick,
+    diary: [],
+    mind: createMind(seed, id, tick),
+  });
+  world.villagers.push(villager);
+  return villager;
+}
+
 /**
  * Adds a villager made by the player (Create a villager). It starts at the
- * plaza with average starting needs (hunger 30, energy 80), moves into the home with the most
- * room, and knows the berry sites near that home like everyone else, minus
- * the one random extra site, so no random draws are taken from existing
- * streams. Its own streams are new, named by its id. Validation is in commands.ts.
+ * plaza, moves into the home with the most room, and knows the berry sites near
+ * that home like everyone else, minus the one random extra site, so no random
+ * draws are taken from existing streams. Validation is in commands.ts.
  */
 export function addCreatedVillager(world: World, name: string, traits: Traits, looks?: Looks): Villager {
   const { terrain } = world;
   const id = headcount(world);
   const home = homeForNewcomer(world);
-  const door = doorOf(world, world.homes[home]);
   const start = terrain.plaza;
-  const memory: Memory[] = knownSites(world.patches, door, start)
-    .slice(0, MEMORY_SIZE)
-    .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: world.tick }));
-  const villager: Villager = {
-    id,
-    name,
-    // Without chosen looks (saves from before looks could be chosen), colours follow the id.
-    clothing: looks?.clothing ?? id % CLOTHING_COLOURS,
-    hair: looks?.hair ?? id % HAIR_COLOURS,
-    traits: { ...traits },
-    talents: createTalents(world.seed, id, world.sameTalents),
-    nature: createNature(world.seed, id),
-    mood: 0,
-    created: true,
-    elder: false,
-    ...createAge(world.seed, id, world.tick, NEWCOMER_YEARS),
-    home,
-    x: cellX(start),
-    z: cellZ(start),
-    hunger: 30,
-    energy: 80,
-    health: 100,
-    warmth: 100,
-    company: 100,
-    companion: null,
-    sick: null,
-    alive: true,
-    task: { kind: 'idle', untilTick: world.tick },
-    path: [],
-    pathIndex: 0,
-    nextDecisionTick: world.tick,
-    memory,
-    events: [],
-    diary: [],
-    carrying: null,
-    herbs: [],
-    carryCount: 0,
-    lastHarm: null,
-    healthLost: 0,
-    learning: createLearning(world.seed, id),
-    mind: createMind(world.seed, id, world.tick),
-    skills: createSkills(),
-    timeSpent: createTimeSpent(),
-    recentWork: [],
-    rng: deriveRng(world.seed, `agent/${id}`),
-    companyRng: deriveRng(world.seed, `company/${id}`),
-  };
+  const villager = addVillager(
+    world,
+    {
+      name,
+      // Without chosen looks (saves from before looks could be chosen), colours follow the id.
+      clothing: looks?.clothing ?? id % CLOTHING_COLOURS,
+      hair: looks?.hair ?? id % HAIR_COLOURS,
+      traits: { ...traits },
+      created: true,
+      parents: null,
+      home,
+      x: cellX(start),
+      z: cellZ(start),
+      memory: knownSites(world.patches, doorOf(world, world.homes[home]), start)
+        .slice(0, MEMORY_SIZE)
+        .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: world.tick })),
+      task: { kind: 'idle', untilTick: world.tick },
+    },
+    NEWCOMER_YEARS,
+  );
   const region = (terrain.regions[start] ?? Region.None) as RegionId;
   record(villager, { tick: world.tick, kind: 'joined', region });
-  world.villagers.push(villager);
   return villager;
+}
+
+/**
+ * A child is born, and stays in its parents' home (families.ts). It knows
+ * nothing, food included. Its name is new to the village. Its traits and looks
+ * are anyone's, like a settler's: it takes after nobody yet.
+ */
+export function addNewborn(world: World, parents: readonly [Villager, Villager]): Villager {
+  const id = headcount(world);
+  const gen = deriveRng(world.seed, `born/${id}`);
+  const door = homeDoor(world, parents[0]);
+  const names = [...world.villagers, ...world.ancestors].map((p) => p.name);
+  const trait = () => nextRange(gen, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX);
+  return addVillager(
+    world,
+    {
+      name: freshName(names, gen),
+      clothing: nextInt(gen, CLOTHING_COLOURS),
+      hair: nextInt(gen, HAIR_COLOURS),
+      traits: {
+        curiosity: trait(),
+        stamina: trait(),
+        sociability: trait(),
+        restfulness: trait(),
+        strength: trait(),
+        intelligence: trait(),
+      },
+      created: false,
+      parents: [parents[0].id, parents[1].id],
+      home: parents[0].home,
+      x: cellX(door),
+      z: cellZ(door),
+      memory: [],
+      task: { kind: 'rest', destination: door, resting: true },
+    },
+    [0, 0],
+  );
+}
+
+/** Half a year old, it leaves home for the first time. Its experience of the world begins here. */
+export function setOut(world: World, v: Villager): void {
+  v.mind = createMind(world.seed, v.id, world.tick);
+  v.task = { kind: 'idle', untilTick: world.tick };
+  v.nextDecisionTick = world.tick;
 }

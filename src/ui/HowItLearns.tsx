@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { BIRTHS_SUMMARY as F } from '../generated/birthsSummary';
 import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
 import { CARE_SUMMARY as K } from '../generated/careSummary';
 import { COMPANY_SUMMARY as C } from '../generated/companySummary';
@@ -23,6 +24,7 @@ import {
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
   ACTIVITY_RANDOM_TRY_CHANCE,
+  BIRTH_CHANCE_PER_DAY,
   BUILDING_HORIZON_DAYS,
   BUSH_LEARNING_RATE,
   CARE_POINTS,
@@ -281,6 +283,28 @@ export function HowItLearns() {
             {RIVAL_POINTS}. The words are only for you: no villager&apos;s choice goes by them, but by the points.
             Friendship can be one-sided, as what two people did for each other differs. The villager panel shows every
             tie, what it comes from and how much it makes it care, under Learned.
+          </p>
+        </section>
+
+        <section data-testid="families-explained">
+          <h3>Couples and children</h3>
+          <p>
+            Two grown-ups become a couple once each is a friend of the other, whoever they are, unless they are close
+            relatives: parents, grandparents, brothers and sisters, aunts and uncles. Cousins may. The closest friends
+            come together first. A couple is over when one of them dies, or comes to be worth nothing to the other.
+          </p>
+          <p>
+            A couple moves in together where there is a bed for both. Anyone leaves a tent for a free bed in a cottage,
+            once it has found out that tents keep out less of the weather, and a home with no bed left for one with a
+            bed to spare. Children move with their parents.
+          </p>
+          <p>
+            On any day a couple may have a child, with a chance of {share(BIRTH_CHANCE_PER_DAY)}, if both are fed and
+            well, neither is old, there is a bed free at home and they have no baby yet. So hunger and full homes mean
+            fewer children. Nobody decides this or plans for it: like growing old, it is a rule of the body. A baby
+            stays at home for half a year, and for now nobody needs to feed it. Then it leaves home for the first time,
+            knowing nothing, and looks after itself like everyone else. Its traits are its own: it takes after nobody
+            yet.
           </p>
         </section>
 
@@ -604,6 +628,12 @@ export function HowItLearns() {
               cared for all others alike. {one(K.played.alive[2])} of {K.people} were alive at the end, against{' '}
               {one(K.alike.alive[2])}
               {Math.abs(K.gap[2].gap) < 2 * K.gap[2].error && ', a difference that may be chance'}.
+            </li>
+            <li data-testid="births-result">
+              <strong>Couples and children</strong>, over {F.seeds} worlds and {F.years} years: {F.there} villages still
+              had people at the end, and {F.within} had {F.fewest} to {F.most}, {one(F.alive)} on average. Without
+              children nobody would have been left after ten years. A couple had {F.fed.toFixed(2)} children a year on
+              the quarter of days when their village was best fed, and {F.hungry.toFixed(2)} on the hungriest.
             </li>
             <li data-testid="facts-result">
               <strong>Finding out for itself</strong>: {one(S.facts.alive[0])} were alive after {SEASON_DAYS} days and{' '}

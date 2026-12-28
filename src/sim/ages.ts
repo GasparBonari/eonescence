@@ -8,6 +8,7 @@
  */
 import {
   ADULT_YEARS,
+  BABY_DAYS,
   LIFE_YEARS_MAX,
   LIFE_YEARS_MIN,
   NEWBORN_STRENGTH,
@@ -29,6 +30,16 @@ export function yearsOld({ born }: Pick<Person, 'born'>, tick: number): number |
 export function stageOf(years: number): Stage {
   if (years < ADULT_YEARS) return 'child';
   return years < OLD_YEARS ? 'adult' : 'old';
+}
+
+/** In its first half year someone stays at home (families.ts). */
+export function isBaby({ born }: Pick<Person, 'born'>, tick: number): boolean {
+  return born !== null && tick - born < BABY_DAYS * TICKS_PER_DAY;
+}
+
+/** Whether it lives a life of its own yet: alive, and no baby. */
+export function isUp(v: Villager, tick: number): boolean {
+  return v.alive && !isBaby(v, tick);
 }
 
 /** How much of its full strength someone has at this age, 0–1. */

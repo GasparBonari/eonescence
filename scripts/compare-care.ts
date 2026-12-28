@@ -18,6 +18,7 @@ import {
   ENGINE_VERSION,
   HEAL_FROM,
   step,
+  survivors,
   TICKS_PER_DAY,
   VILLAGER_COUNT,
   worthSoFar,
@@ -80,8 +81,7 @@ function run(seed: string, variant: Variant): Run {
       for (const e of v.events)
         if (e.kind === 'gaveHerbs' && e.tick === now && e.patientId !== v.id) doses[sortOf(v, e.patientId)] += 1;
     }
-    if (COUNTED.some((d) => d * TICKS_PER_DAY === world.tick))
-      alive.push(world.villagers.filter((v) => v.alive).length);
+    if (COUNTED.some((d) => d * TICKS_PER_DAY === world.tick)) alive.push(survivors(world));
   }
   return { alive, illDays, doses };
 }
@@ -133,7 +133,7 @@ const lines = [
   '',
   '## Alive',
   '',
-  'As played against alike, world by world: the average difference ± its standard error, and in how many worlds it was more / less. A difference of less than two standard errors may be chance. Nobody is born.',
+  'As played against alike, world by world: the average difference ± its standard error, and in how many worlds it was more / less. A difference of less than two standard errors may be chance. Children born since don’t count.',
   '',
   `| After | ${KEYS.map((k) => LABELS[k]).join(' | ')} | Difference |`,
   '|---|---|---|---|',

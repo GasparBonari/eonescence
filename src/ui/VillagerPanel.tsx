@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { isSerious, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
+import { isBaby, isSerious, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
@@ -8,6 +8,7 @@ import {
   dayOf,
   epitaph,
   eventText,
+  familyText,
   legacyText,
   mainWorkText,
   personalityText,
@@ -162,7 +163,13 @@ export function VillagerPanel() {
 
   // Of the buried only the life is kept, not what they last weighed.
   const inLife = detail && !detail.buried ? detail : null;
-  const tabs = detail?.buried ? TABS.filter(([t]) => t !== 'why') : TABS;
+  // A baby has done, decided and learned nothing yet.
+  const baby = detail?.alive === true && isBaby(info, tick);
+  const tabs = baby
+    ? TABS.filter(([t]) => t === 'overview' || t === 'diary')
+    : detail?.buried
+      ? TABS.filter(([t]) => t !== 'why')
+      : TABS;
   const tab = tabs.some(([t]) => t === chosenTab) ? chosenTab : 'overview';
 
   const home = inLife?.home;
@@ -184,6 +191,9 @@ export function VillagerPanel() {
   const legacy = detail && legacyText(info.name, detail.telling);
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
+  const children = world.villagers.filter((p) => p.parents?.includes(info.id)).map((p) => p.name);
+  const family =
+    detail && familyText(info, { alive: detail.alive, partner: inLife?.partner ?? null }, children, nameOf);
   const companion = inLife?.alive ? companionText(inLife, nameOf) : null;
   /** Also moves the focus to the tab: by arrow key it must follow, and a button inside the old tab is gone. */
   const goTo = (to: Tab) => {
@@ -225,8 +235,8 @@ export function VillagerPanel() {
           <p data-testid="age">{detail && ageText(info, detail, tick)}</p>
         </div>
         <p className="task" data-testid="task">
-          {detail && taskText(detail, patches, world.terrain, nameOf)}
-          {inLife?.task.kind === 'treat' && asFriend(inLife.mind.beliefs.ties, inLife.task.patientId)}
+          {detail && (baby ? 'At home' : taskText(detail, patches, world.terrain, nameOf))}
+          {inLife?.task.kind === 'treat' && asFriend(inLife, inLife.task.patientId)}
         </p>
         <PanelTabs tabs={tabs} tab={tab} onChange={goTo} />
       </header>
@@ -246,7 +256,13 @@ export function VillagerPanel() {
                 Meet another villager
               </button>
             )}
-            {inLife?.alive && (
+            {baby && (
+              <p className="fine-print" data-testid="baby">
+                It stays at home until it is half a year old, and needs nothing yet. Then it leaves home for the first
+                time, and has everything to find out.
+              </p>
+            )}
+            {inLife?.alive && !baby && (
               <section aria-label="Needs">
                 <Need label="Hunger" icon={<HungerIcon />} value={inLife.hunger} invert />
                 <Need label="Energy" icon={<EnergyIcon />} value={inLife.energy} />
@@ -276,7 +292,7 @@ export function VillagerPanel() {
                 )}
               </section>
             )}
-            {inLife?.alive && (
+            {inLife?.alive && !baby && (
               <section aria-label="Its last choice" className="activity-plan">
                 <div className="section-head">
                   <h3>Why</h3>
@@ -299,9 +315,10 @@ export function VillagerPanel() {
                   each season grows, and warns neighbours when a leaner one is coming.
                 </p>
               )}
-              {weaker && <p data-testid="vigour">{weaker}</p>}
+              {weaker && !baby && <p data-testid="vigour">{weaker}</p>}
+              {family && <p data-testid="family">{family}</p>}
               {/* Of the buried only the best ties are kept: without any, there is nothing to say. */}
-              {(!detail.buried || detail.closest.length > 0) && (
+              {!baby && (!detail.buried || detail.closest.length > 0) && (
                 <p data-testid="friends">
                   {tiesText(info.name, tiesOf(detail), !detail.buried && detail.alive, nameOf)}{' '}
                   <button type="button" className="link small" onClick={() => goTo('learned')}>

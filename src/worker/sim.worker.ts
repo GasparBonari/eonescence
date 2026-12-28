@@ -180,6 +180,7 @@ function villagerDetail(w: World, v: Villager): VillagerDetail {
     companion: v.companion,
     sick: v.sick,
     home: home ? { kind: home.kind, condition: home.condition } : null,
+    partner: v.partner,
     place: placeOf(w, v),
     mind: {
       current: v.mind.current,
@@ -337,10 +338,12 @@ function sendReady(w: World, changes: string[] = []): void {
 /** Runs a change and tells the page about any food patches or villagers it added. */
 function announcingAdditions<T>(w: World, change: () => T): T {
   const patches = w.patches.length;
-  const villagers = w.villagers.length;
+  const people = headcount(w);
   const result = change();
   for (let id = patches; id < w.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(w, id) });
-  for (const v of w.villagers.slice(villagers)) post({ type: 'villagerAdded', villager: personOf(v) });
+  if (headcount(w) > people)
+    for (const v of w.villagers.filter(({ id }) => id >= people))
+      post({ type: 'villagerAdded', villager: personOf(v) });
   return result;
 }
 
@@ -539,7 +542,7 @@ function tickLoop(): void {
       const r = replay;
       announcingAdditions(w, () => (r.next = applyScheduled(w, r.log, r.next)));
     }
-    step(w);
+    announcingAdditions(w, () => step(w));
     pendingTicks -= 1;
   }
   if (world.tick !== lastSentTick) sendSnapshot(world);

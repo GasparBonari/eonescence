@@ -23,6 +23,7 @@ Read before working:
 - `npm run burials`: what the dead cost the village, and whether burying them helps, over a year; regenerates `docs/reports/burials.md`. Rerun like `compare`.
 - `npm run company`: whether it helps villagers to learn whose company they like, over a year of 96 worlds (several minutes); regenerates `docs/reports/company.md`. Rerun like `compare`.
 - `npm run care`: whether villagers help their friends sooner than strangers, and what that does to who lives, over two years of 96 worlds (several minutes); regenerates `docs/reports/care.md`. Rerun like `compare`.
+- `npm run births`: whether villages live on now that couples have children, over 20 years of 96 worlds (about half an hour); regenerates `docs/reports/births.md`. Rerun like `compare`.
 - `npm run balance` and `npm run balance:winter`: The Long Dry and The Long Winter balance over 20 seeds; regenerate `docs/reports/long-dry-balance.md` and `docs/reports/long-winter-balance.md`. Rerun after any rule or tuning change, like `compare`.
 
 ## Rules

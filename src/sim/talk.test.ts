@@ -150,7 +150,7 @@ describe('villagers tell each other what they learned', () => {
 
   it('a newcomer picks up in days what took the village weeks to find out, without hearing it all over again', () => {
     const joined = (talking: boolean) => {
-      const world = createWorld('riverbend', { talk: talking });
+      const world = createWorld('meadow-3', { talk: talking });
       while (world.tick < 40 * TICKS_PER_DAY) step(world);
       const traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
       applyCommand(world, { type: 'addVillager', name: 'Nova', traits });

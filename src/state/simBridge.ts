@@ -28,7 +28,7 @@ function noteChallengeEnd(before: ChallengeState | null, message: Extract<Worker
     challenge: after.kind,
     seed: world.seed,
     won: after.status === 'won',
-    alive: message.stats.alive,
+    alive: message.stats.survivors,
     endDay: dayOf((after.endTick ?? 1) - 1),
     run,
     version: ENGINE_VERSION,

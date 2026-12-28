@@ -54,6 +54,7 @@ import {
   WORK_UTILITY,
   placeOf,
   step,
+  survivors,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
   TRAIT_KEYS,
@@ -110,7 +111,7 @@ import {
 } from '../src/sim/experiments';
 import { perSeed } from './per-seed';
 
-const SEED_COUNT = Number(process.argv[3] ?? process.argv[2] ?? 20) || 20;
+const SEED_COUNT = Number(process.argv[2] ?? 20) || 20;
 /** Simulated runs per seed: sections 1–3 take 7, section 4 adds 5, section 6 adds 3, section 7 adds 6, section 8 adds 3, section 9 adds 8 and 3 a year long (section 10 reuses them), section 11 adds 2, section 13 adds 1, section 14 adds 2, section 15 adds 5, section 17 adds 5, section 18 adds 5. */
 const RUNS_PER_SEED = 65;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `compare-${i + 1}`);
@@ -137,7 +138,9 @@ const num = (x: number, digits = 2) => (x >= 0 ? '+' : '−') + Math.abs(x).toFi
 const meanSd = (xs: number[], f: (x: number) => string) => `${f(mean(xs))} ± ${f(sd(xs)).replace(/^\+/, '')}`;
 
 const day = (tick: number) => Math.floor(tick / TICKS_PER_DAY) + 1;
-const alive = (w: World) => w.villagers.filter((v) => v.alive).length;
+/** Alive, and not born during the run: the reports ask how the people a world began with fare. */
+const counts = (v: Villager) => v.alive && !v.parents;
+const alive = survivors;
 /** Everyone in a new world, to look back on after a run: the buried leave World.villagers. */
 const settlers = (w: World): readonly Villager[] => [...w.villagers];
 
@@ -337,7 +340,7 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
     if (firstCottage === null && world.plots.some((p) => p.built)) firstCottage = world.tick / TICKS_PER_DAY;
     if (world.sky.kind !== 'storm') continue;
     for (const v of world.villagers) {
-      if (!v.alive) continue;
+      if (!counts(v)) continue;
       stormTicks += 1;
       if (placeOf(world, v) === 'outside') stormOutside += 1;
     }
@@ -400,7 +403,7 @@ interface MainWork {
 function mainWork(world: World, before: readonly Villager['timeSpent'][]): MainWork {
   const m: MainWork = { people: 0, main: 0, best: 0, upper: 0 };
   for (const v of world.villagers) {
-    if (!v.alive) continue;
+    if (!counts(v)) continue;
     m.people += 1;
     const time = JOBS.map((job) => JOB_WORK[job].reduce((n, a) => n + v.timeSpent[a] - (before[v.id]?.[a] ?? 0), 0));
     const total = time.reduce((a, b) => a + b, 0);
@@ -438,7 +441,7 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
   while (world.tick < CONTROLLED_DAYS * TICKS_PER_DAY) {
     step(world);
     for (const v of world.villagers) {
-      if (!v.alive) continue;
+      if (!counts(v)) continue;
       t.lived += 1;
       if (!v.sick) {
         wasIll.delete(v.id);
@@ -550,7 +553,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
       step(world);
       if (world.campfire.burning && !burned) run.lit += 1;
       if (KNOWING_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
-        const living = world.villagers.filter((v) => v.alive);
+        const living = world.villagers.filter(counts);
         const share = (t: FactTopic) => living.filter((v) => knowsOf(world, v, t)).length / living.length;
         run.knowing.push(Object.fromEntries(FACT_TOPICS.map((t) => [t, share(t)])) as Record<FactTopic, number>);
       }
@@ -570,7 +573,7 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
   run.waits = everyDeath(world).flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : []));
   const foundOutByTheDead = (v: Villager) =>
     FACT_TOPICS.some((t) => factsOn(v.mind.beliefs, t).some((f) => f.told && !people[f.told.from]?.alive));
-  run.outlived = world.villagers.filter((v) => v.alive && foundOutByTheDead(v)).length;
+  run.outlived = world.villagers.filter((v) => counts(v) && foundOutByTheDead(v)).length;
   run.told = people.reduce((n, v) => n + v.mind.factsTold, 0);
   run.work = talentWork(people);
   run.main = mainWork(world, midYear);
@@ -651,7 +654,7 @@ function herbRun(seed: string, longDry: boolean, options: WorldOptions): HerbRun
     if (run.first === null && dosesOf(world) > 0) run.first = world.tick / TICKS_PER_DAY;
     if (!world.herbs.found) run.before = dosesOf(world);
     if (HERB_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
-      const living = world.villagers.filter((v) => v.alive);
+      const living = world.villagers.filter(counts);
       run.know.push(living.filter((v) => knowsHerb(world, v)).length / Math.max(1, living.length));
     }
   }
@@ -1407,7 +1410,7 @@ out();
 out('## 11. A year of seasons');
 out();
 out(
-  `Seasons last ${SEASON_DAYS} days, starting in spring; villagers are not told which it is or what comes next. Food grows at a share of summer's rate (${SEASONS.map((s) => `${s}: berries ${pct(SEASON_RULES[s].berries)}, grain ${pct(SEASON_RULES[s].grain)}`).join('; ')}); in winter cold spells last ${SEASON_RULES.winter.coldDays.join('–')} days instead of one, and on clear days anyone outside cools to warmth ${SEASON_RULES.winter.clearWarmth} and warms up only at home or by the fire. ${YEAR_DAYS} days as played, against the same worlds kept in the middle of summer. Nobody is born, so a village can only shrink. The other sections run ${CONTROLLED_DAYS} days: in spring, or in summer where the weather is The Long Dry's.`,
+  `Seasons last ${SEASON_DAYS} days, starting in spring; villagers are not told which it is or what comes next. Food grows at a share of summer's rate (${SEASONS.map((s) => `${s}: berries ${pct(SEASON_RULES[s].berries)}, grain ${pct(SEASON_RULES[s].grain)}`).join('; ')}); in winter cold spells last ${SEASON_RULES.winter.coldDays.join('–')} days instead of one, and on clear days anyone outside cools to warmth ${SEASON_RULES.winter.clearWarmth} and warms up only at home or by the fire. ${YEAR_DAYS} days as played, against the same worlds kept in the middle of summer. Children born during the year don't count, here or in the other sections, so the numbers can only fall. The other sections run ${CONTROLLED_DAYS} days: in spring, or in summer where the weather is The Long Dry's.`,
 );
 out();
 out(

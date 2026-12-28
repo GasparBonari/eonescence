@@ -11,7 +11,7 @@ import { ENGINE_VERSION } from '../src/sim';
 import { worldToText } from '../src/storage/kept/format';
 import { keptVillage } from '../src/storage/kept/recipe';
 
-const words = process.argv.slice(3).join('-').toLowerCase();
+const words = process.argv.slice(2).join('-').toLowerCase();
 if (!/^[a-z0-9-]+$/.test(words)) {
   console.error('Usage: npm run keep-save -- <what is new, in a word or two>');
   process.exit(1);

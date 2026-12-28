@@ -34,7 +34,8 @@ export {
 } from './branches';
 export { bushChance } from './bushes';
 export { createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
-export { createAge, stageOf, strengthOf, vigour, yearsOld } from './ages';
+export { createAge, isBaby, stageOf, strengthOf, vigour, yearsOld } from './ages';
+export { areRelated, mayHaveChild } from './families';
 export { chronicleFromRecords } from './chronicle';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
@@ -45,8 +46,18 @@ export { pack, unpack } from './pack';
 export { isSerious } from './illness';
 export { factsOn, legacyOf } from './talk';
 export { bodyState, deathOf, everyDeath, gravesNow } from './burial';
-export { everyone, headcount, layToRest, lifeOf, lifeOfAncestor, personOf, villagerById } from './people';
-export { homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
+export {
+  everyone,
+  headcount,
+  layToRest,
+  lifeOf,
+  lifeOfAncestor,
+  personById,
+  personOf,
+  survivors,
+  villagerById,
+} from './people';
+export { bedsFree, homeDoor, homeOf, isInside, nextPlot, housedShare, exposure } from './homes';
 export { warmthLossPerDay } from './weather';
 export { firstDayOf, isThawing, seasonAt, seasonOf, yearDayAt } from './seasons';
 export { choiceReward, hungerBand, hungerCost, networkValues, valueParts } from './learning';

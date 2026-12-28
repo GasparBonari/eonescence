@@ -100,7 +100,16 @@ export function careText(tie: Tie, sociability: number): string {
 }
 
 /** What someone it is helping is to it, to go after their name. */
-export function asFriend(ties: readonly Tie[], id: number): string {
+export function asFriend(
+  {
+    mind: {
+      beliefs: { ties },
+    },
+    partner,
+  }: Pick<VillagerDetail, 'mind' | 'partner'>,
+  id: number,
+): string {
+  if (id === partner) return ', its partner';
   const tie = ties.find((t) => t.id === id);
   const name = tie && tieName(tie);
   return name ? `, a ${name}` : '';

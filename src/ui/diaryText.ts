@@ -22,6 +22,12 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   arrived: 'life',
   joined: 'life',
   movedIn: 'life',
+  movedHome: 'life',
+  becameCouple: 'life',
+  parted: 'life',
+  born: 'life',
+  hadChild: 'life',
+  setOut: 'life',
   lostHousemate: 'life',
   grewUp: 'life',
   grewOld: 'life',
@@ -141,6 +147,8 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
     }
     case 'gotWell':
       return `Got over a serious illness after ${plural(Math.max(1, Math.round(e.days)), 'day', 'days')}; at its worst it was ${Math.round(e.worst)} of 100`;
+    case 'setOut':
+      return 'Left home for the first time, half a year old';
     case 'grewUp':
       return `Grew up: ${ADULT_YEARS} years old, and at full strength`;
     case 'grewOld':

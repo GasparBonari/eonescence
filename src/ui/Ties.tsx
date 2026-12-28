@@ -33,7 +33,9 @@ export function TiesSection({
     <section aria-label={`What ${name} has learned about people`} data-testid="ties" className="ties-learned">
       <h3>About people</h3>
       <p className="learned-summary">{tiesText(name, ties, !detail.buried && detail.alive, nameOf)}</p>
-      {ties.length > 0 && <People ties={ties} sociability={sociability} nameOf={nameOf} />}
+      {ties.length > 0 && (
+        <People ties={ties} partner={detail.buried ? null : detail.partner} sociability={sociability} nameOf={nameOf} />
+      )}
       <p className="fine-print">
         Points of its needs: + is what someone gave it, − what they cost it.
         {!detail.buried && ` ${dayCompanyText(detail.mind.beliefs.company)}`}
@@ -44,10 +46,12 @@ export function TiesSection({
 
 function People({
   ties,
+  partner,
   sociability,
   nameOf,
 }: {
   ties: readonly Tie[];
+  partner: number | null;
   sociability: number | null;
   nameOf: (id: number) => string;
 }) {
@@ -69,7 +73,12 @@ function People({
             </span>
             <span className="pref-value">{signed(worth, 0)}</span>
             <span className="pref-note tie-name">
-              {[as && (as === 'friend' ? 'Friend' : 'Rival'), !isAlive(tie.id) && 'Dead'].filter(Boolean).join(' · ')}
+              {[
+                tie.id === partner ? 'Partner' : as && (as === 'friend' ? 'Friend' : 'Rival'),
+                !isAlive(tie.id) && 'Dead',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
             <ul className="pref-note tie-experiences">
               {experiencesOf(tie).map((line) => (

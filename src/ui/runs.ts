@@ -118,7 +118,7 @@ export interface RunResult {
   challenge: ChallengeKind;
   seed: string;
   won: boolean;
-  /** Villagers alive when it ended. */
+  /** Villagers alive when it ended, but for those born since it began. */
   alive: number;
   /** The day it ended (the challenge's last if won). */
   endDay: number;

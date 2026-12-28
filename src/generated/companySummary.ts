@@ -4,57 +4,57 @@ export const COMPANY_SUMMARY = {
   "days": 120,
   "people": 50,
   "played": {
-    "alive": 39.3,
-    "company": 66.6,
-    "wellbeing": 70.9,
-    "visiting": 0.05
+    "alive": 39.4,
+    "company": 66.5,
+    "wellbeing": 70.7,
+    "visiting": 0.049
   },
   "shuffled": {
-    "alive": 38.1,
+    "alive": 38.7,
     "company": 42.1,
-    "wellbeing": 66.5,
+    "wellbeing": 66.7,
     "visiting": 0.088
   },
   "told": {
     "alive": 39.6,
-    "company": 69.7,
-    "wellbeing": 70.9,
+    "company": 69.8,
+    "wellbeing": 71.2,
     "visiting": 0.047
   },
   "none": {
     "alive": 39.9,
     "company": 100,
-    "wellbeing": 74,
+    "wellbeing": 73.9,
     "visiting": 0
   },
   "overShuffled": {
     "wellbeing": {
-      "gap": 4.38,
-      "error": 0.21,
-      "more": 93,
-      "less": 3
+      "gap": 4.03,
+      "error": 0.23,
+      "more": 92,
+      "less": 4
     },
     "alive": {
-      "gap": 1.23,
-      "error": 0.42,
-      "more": 52,
-      "less": 32
+      "gap": 0.71,
+      "error": 0.45,
+      "more": 44,
+      "less": 35
     }
   },
   "overTold": {
     "wellbeing": {
-      "gap": 0.01,
+      "gap": -0.49,
       "error": 0.22,
-      "more": 48,
-      "less": 48
+      "more": 37,
+      "less": 59
     }
   },
   "overNone": {
     "alive": {
-      "gap": -0.6,
+      "gap": -0.53,
       "error": 0.42,
       "more": 40,
-      "less": 47
+      "less": 44
     }
   },
   "off": 3.3,

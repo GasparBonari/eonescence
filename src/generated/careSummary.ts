@@ -4,13 +4,13 @@ export const CARE_SUMMARY = {
   "days": 240,
   "people": 50,
   "played": {
-    "sooner": 7.3,
+    "sooner": 7,
     "error": 0.3,
-    "toFriends": 0.1,
+    "toFriends": 0.09,
     "alive": [
-      45.2,
-      39.3,
-      31.6
+      45,
+      39.4,
+      30.9
     ]
   },
   "alike": {
@@ -18,22 +18,22 @@ export const CARE_SUMMARY = {
     "error": 0.1,
     "toFriends": 0.04,
     "alive": [
-      45.1,
-      39.4,
-      31.8
+      45.3,
+      39.5,
+      31.1
     ]
   },
   "gap": [
     {
-      "gap": 0.1,
+      "gap": -0.3,
       "error": 0.2
     },
     {
       "gap": -0.1,
-      "error": 0.3
+      "error": 0.4
     },
     {
-      "gap": -0.2,
+      "gap": -0.3,
       "error": 0.4
     }
   ]

@@ -54,7 +54,9 @@ describe('ties, in words', () => {
   });
 
   it('says whom it is helping, if they are anything to it', () => {
-    expect([0, 1, 2, 3, 7].map((id) => asFriend([friend, healer, passing, rival], id))).toEqual([
+    const knows = (partner: number | null) =>
+      ({ partner, mind: { beliefs: { ties: [friend, healer, passing, rival] } } }) as unknown as VillagerDetail;
+    expect([0, 1, 2, 3, 7].map((id) => asFriend(knows(null), id))).toEqual([
       ', a friend',
       ', a friend',
       '',

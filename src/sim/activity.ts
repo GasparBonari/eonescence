@@ -601,7 +601,7 @@ function skyLeft(world: World, v: Villager, kind: 'clouds' | 'cold' | 'storm'): 
 }
 
 /** Health a resident is spared over LONG_HORIZON_DAYS by living in `to` rather than `from`, by what it has learned. */
-function spared(world: World, v: Villager, from: Place, to: Place, days = LONG_HORIZON_DAYS): number {
+export function spared(world: World, v: Villager, from: Place, to: Place, days = LONG_HORIZON_DAYS): number {
   const harm = v.mind.beliefs.harm;
   const rates = skyRates(world, v);
   const diff = (kind: 'cold' | 'storm') => Math.max(0, known(harm[kind][from]) - known(harm[kind][to]));

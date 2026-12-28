@@ -6,6 +6,7 @@ import {
   TRAIT_MIN,
   VILLAGER_NAME_MAX_LENGTH,
 } from './constants';
+import { isUp } from './ages';
 import { startBurst } from './challenge';
 import { record } from './diary';
 import { seasonOf } from './seasons';
@@ -197,7 +198,7 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
       if (world.challenge) world.challenge.dropsLeft -= 1;
       // Villagers nearby notice it at once and reconsider this tick.
       for (const v of world.villagers) {
-        if (!v.alive || cellDistance(currentCell(v), command.cell) > FOOD_DROP_NOTICE_RADIUS) continue;
+        if (!isUp(v, world.tick) || cellDistance(currentCell(v), command.cell) > FOOD_DROP_NOTICE_RADIUS) continue;
         remember(world, v, patch);
         record(v, { tick: world.tick, kind: 'noticedDrop', region: regionAt(world, command.cell) });
         v.mind.interrupted = true;

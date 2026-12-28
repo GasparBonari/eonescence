@@ -36,11 +36,12 @@ export function record(v: Villager, event: VillagerEvent): void {
 }
 
 /**
- * A diary begins with arriving. One that never began, in a village saved before there were any, stays empty: what
- * comes next may be no first at all.
+ * A diary begins with arriving, or being born. One that never began, in a
+ * village saved before there were any, stays empty: what comes next may be no
+ * first at all.
  */
 export function note(v: Villager, entry: DiaryEntry): void {
-  if (v.diary.length > 0 || entry.kind === 'joined') v.diary.push(entry);
+  if (v.diary.length > 0 || entry.kind === 'joined' || entry.kind === 'born') v.diary.push(entry);
 }
 
 function all<K extends DiaryEntry['kind']>(v: Villager, kind: K): Extract<DiaryEntry, { kind: K }>[] {
@@ -54,6 +55,11 @@ function keep(v: Villager, e: VillagerEvent): void {
     case 'builtGranary':
     case 'builtCottage':
     case 'movedIn':
+    case 'movedHome':
+    case 'becameCouple':
+    case 'parted':
+    case 'born':
+    case 'hadChild':
     case 'buried':
     case 'died':
     case 'wasBuried':

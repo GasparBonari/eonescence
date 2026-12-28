@@ -1,6 +1,6 @@
 /**
  * The village's chronicle: its founding, first discoveries, buildings, bad
- * weather, outbreaks of illness, deaths, what the player did, and how it stands
+ * weather, outbreaks of illness, births, deaths, what the player did, and how it stands
  * at the end of each season.
  *
  * It only watches. Once a tick has passed, it looks at what that tick left in
@@ -38,6 +38,8 @@ export function createChronicle(settlers: readonly Person[]): Chronicle {
 function fromDiary(world: World, id: number, e: DiaryEntry): ChronicleEntry | null {
   const { tick } = e;
   switch (e.kind) {
+    case 'born':
+      return { tick, kind: 'born', id, parents: e.parents };
     case 'died':
       return { tick, kind: 'died', id, cause: e.cause };
     case 'builtGranary':
@@ -169,7 +171,7 @@ export function chronicleFromRecords(world: World): Chronicle {
     ...world.commandLog.map(({ tick, command }): ChronicleEntry => ({ tick, kind: 'you', command })),
     ...diaries.flatMap(({ person, diary }) => diary.map((e) => fromDiary(world, person.id, e))),
   ].filter((line): line is ChronicleEntry => line !== null && line.tick < world.tick);
-  const entries = [founding(diaries.map((d) => d.person).filter((p) => !p.created))];
+  const entries = [founding(diaries.map((d) => d.person).filter((p) => !p.created && !p.parents))];
   for (const line of lines.sort((a, b) => a.tick - b.tick)) write(entries, line);
   const going: Chronicle['going'] = {};
   if (world.sky.kind === 'cold' || world.sky.kind === 'storm') going[world.sky.kind] = null;
