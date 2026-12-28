@@ -153,7 +153,8 @@ describe('the people it keeps in mind', () => {
 
   it('come in a village from something that happened, every one of them', () => {
     const world = createWorld('riverbend');
-    for (let i = 0; i < 20 * TICKS_PER_DAY; i++) step(world);
+    // Until somebody has had a baby to feed.
+    for (let i = 0; i < 60 * TICKS_PER_DAY; i++) step(world);
     const ties = world.villagers.flatMap((v) => v.mind.beliefs.ties.map((tie) => ({ v, tie })));
     const seen = new Set(ties.flatMap(({ tie }) => EXPERIENCES.filter((kind) => tie[kind])));
     expect([...seen].sort()).toEqual([...EXPERIENCES].sort());

@@ -82,6 +82,8 @@ describe('the diary in words', () => {
         { tick: 7, kind: 'hadChild', childId: 2, neighbourId: 0 },
         { ...moved, tick: 8, why: 'room', with: null },
         { tick: 9, kind: 'parted', neighbourId: 0 },
+        { tick: 10, kind: 'fedBaby', babyId: 2, points: 30 },
+        { tick: 11, kind: 'tookIn', babyId: 2 },
       ]).map((line) => line.replace(/ (in|by|on|at) the .*$/, '')),
     ).toEqual([
       'Was born to Nico and Halle',
@@ -93,6 +95,8 @@ describe('the diary in words', () => {
       'Had a child with Mira: Halle',
       'Moved to a cottage',
       'Parted from Mira',
+      'Fed a baby for the first time: Halle',
+      'Took in Halle, a baby whose parents had died',
     ]);
   });
 

@@ -130,6 +130,12 @@ function birthLines(births: readonly Entry<'born'>[], nameOf: (id: number) => st
   return [{ label: 'Born', tone: 'good', text: who.join('; ') }];
 }
 
+function takenInLines(taken: readonly Entry<'takenIn'>[], nameOf: (id: number) => string): ChronicleLine[] {
+  if (taken.length === 0) return [];
+  const who = taken.map((e) => `${nameOf(e.id)}, whose parents had died, by ${nameOf(e.by)} (day ${dayOf(e.tick)})`);
+  return [{ label: 'Taken in', tone: 'good', text: who.join('; ') }];
+}
+
 function weatherText(weather: readonly Entry<'weather'>[]): string {
   const count = (what: string) => weather.filter((e) => e.what === what).length;
   const [cold, storms] = [count('cold'), count('storm')];
@@ -245,6 +251,7 @@ export function chronicleSeasons(
       lines: [
         ...only(inIt, 'season').flatMap(figures),
         ...birthLines(births, nameOf),
+        ...takenInLines(only(inIt, 'takenIn'), nameOf),
         ...deathLines(deaths, nameOf),
         ...(weather.length > 0 ? [{ label: 'Weather', tone: 'plain' as const, text: weatherText(weather) }] : []),
         ...dated.sort((a, b) => b.tick - a.tick).map(({ label, tone, text }) => ({ label, tone, text })),

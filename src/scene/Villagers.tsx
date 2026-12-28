@@ -15,12 +15,15 @@ import {
 import {
   ACTIVITY_CODES,
   ADULT_YEARS,
+  BABY_DAYS,
   BODY_CODES,
   CARRY_CODES,
   CARRY_CODE_STEP,
   HERBS,
+  isBaby,
   OLD_YEARS,
   SICK_CODE,
+  TICKS_PER_DAY,
   yearsOld,
   type Person,
 } from '../sim';
@@ -28,7 +31,8 @@ import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { SNAPSHOT_STRIDE } from '../worker/protocol';
-import { CARRIED_HIPS, GRIPS, LOG } from './carrying';
+import { createBundle } from './bundle';
+import { CARRIED_HIPS, CRADLE, GRIPS, LOG } from './carrying';
 import { GRIP_FRAMES, partMaterials, useCharacter, type Character, type Clip } from './characters';
 import { addCopy, copiesOf, disposeCopies, dropBounds, perCopy, showCopies, START_ROOM, type Copies } from './copies';
 import { useKit, type Kit } from './kit';
@@ -66,6 +70,10 @@ const sizeAt = (years: number) => {
   if (years < ADULT_YEARS) return NEWBORN_SIZE + (1 - NEWBORN_SIZE) * (years / ADULT_YEARS);
   return 1 - OLD_SHRINK * bentAt(years);
 };
+const CRADLE_TURN = new Quaternion().setFromEuler(new Euler(0, 0, CRADLE.tilt));
+const isDead = (curr: Float32Array, id: number) =>
+  curr[id * SNAPSHOT_STRIDE + 2]! % CARRY_CODE_STEP === ACTIVITY_CODES.dead;
+
 /** How bent with age someone is: 0 until OLD_YEARS, 1 a year later, and at most MOST_BENT_YEARS. */
 const bentAt = (years: number) => Math.min(Math.max(years - OLD_YEARS, 0), MOST_BENT_YEARS);
 /** Which shade of grey, 0 (none) to GREY_SHADES (all). */
@@ -77,6 +85,9 @@ const IDLE_SECONDS = 3;
 const SWING_SECONDS = 1.3;
 /** The sitting pose sits on a chair: resting villagers get a log stool this tall (model units, before BUILD). */
 const STOOL_HEIGHT = 0.3;
+/** A baby in cloth at half a year old, next to one just born; and how high its middle is off the ground when it lies there (before BUILD). */
+const BABY_GROWS = 1.25;
+const BABY_HALF_HEIGHT = 0.07;
 /** The box that takes clicks and hover, over someone standing. */
 const HIT_BOX = new Matrix4().compose(new Vector3(0, 0.55, 0), new Quaternion(), new Vector3(0.5, 1.1, 0.5));
 
@@ -86,6 +97,8 @@ const CARRIED_BOX = new Matrix4().compose(
   new Quaternion(),
   new Vector3(0.95, 0.35, 0.36),
 );
+/** The same over a baby, round its middle. */
+const BABY_BOX = new Matrix4().makeScale(0.46, 0.24, 0.24);
 /** The death pose falls forward from where it stood: this far ahead (model units) is the middle of the body. */
 const BODY_MIDDLE = 0.5;
 
@@ -120,7 +133,9 @@ const gripOf = (carrying: number) =>
       ? 'log'
       : carrying === CARRY_CODES.body
         ? 'body'
-        : 'none',
+        : carrying === CARRY_CODES.baby
+          ? 'baby'
+          : 'none',
   );
 
 /** Walking at WALK_SPEED_PER_SECOND (1.8) gives about 9 radians of stride per second, as before. */
@@ -224,6 +239,19 @@ function createProps(kit: Kit, { painted = false, receiveShadow = false } = {}):
   );
 }
 
+/** Babies in cloth: one instanced mesh each for cloth, skin and hair, in that order. */
+function createBabies(): Copies<{ person: Person; sick: boolean }> {
+  const { cloth, skin, hair } = createBundle();
+  return copiesOf(
+    [cloth, skin, hair].map((geometry) => {
+      const mesh = new InstancedMesh(geometry, new MeshLambertMaterial({ flatShading: true }), START_ROOM);
+      mesh.instanceColor = perCopy(3);
+      mesh.castShadow = true;
+      return mesh;
+    }),
+  );
+}
+
 /** An unseen box per villager takes clicks and hover; it shows whose it is (an id). */
 const createBoxes = (): Copies<number> =>
   copiesOf([new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial({ visible: false }), START_ROOM)]);
@@ -240,14 +268,29 @@ function paintFigure(rig: Rig, place: number, person: Person, sick: boolean, gre
   rig.shown[place] = { person, sick, grey };
   rig.character.parts.forEach((p, k) => {
     if (p.name === 'fixed') return;
-    if (p.name === 'shirt') colour.set(CLOTHING[person.clothing] ?? '#888888');
-    else if (p.name === 'hair') colour.set(HAIR[person.hair] ?? '#3b2a1e').lerp(GREY, grey / GREY_SHADES);
-    else {
-      colour.set(SKIN[(person.id * 7) % SKIN.length] ?? '#f1c7a0');
-      if (sick) colour.lerp(SICKLY, 0.7);
-    }
+    if (p.name === 'shirt') clothColour(person);
+    else if (p.name === 'hair') hairColour(person).lerp(GREY, grey / GREY_SHADES);
+    else skinColour(person, sick);
     paint(rig.meshes[k]!, place, colour);
   });
+}
+
+/** Paints a baby in the colours it will have later on. */
+function paintBaby(babies: ReturnType<typeof createBabies>, place: number, person: Person, sick: boolean): void {
+  const now = babies.shown[place];
+  if (now?.person === person && now.sick === sick) return;
+  babies.shown[place] = { person, sick };
+  const [cloth, skin, hair] = babies.meshes as [InstancedMesh, InstancedMesh, InstancedMesh];
+  paint(cloth, place, clothColour(person));
+  paint(skin, place, skinColour(person, sick));
+  paint(hair, place, hairColour(person));
+}
+
+const clothColour = (person: Person) => colour.set(CLOTHING[person.clothing] ?? '#888888');
+const hairColour = (person: Person) => colour.set(HAIR[person.hair] ?? '#3b2a1e');
+function skinColour(person: Person, sick: boolean): Color {
+  colour.set(SKIN[(person.id * 7) % SKIN.length] ?? '#f1c7a0');
+  return sick ? colour.lerp(SICKLY, 0.7) : colour;
 }
 
 /** The size of whoever carries this body: the one with a body in its arms in the same place. */
@@ -316,8 +359,10 @@ export function Villagers() {
   const point = useRef({ x: 0, z: 0 });
   // Made once, however many people come and go (see copies.ts).
   const rigs = useMemo(() => [createRig(woman), createRig(man)], [man, woman]);
+  const cradles = useRef(new Map<number, Matrix4>());
   const props = useMemo(
     () => ({
+      babies: createBabies(),
       logs: createProps(logKit),
       stools: createProps(logKit, { receiveShadow: true }),
       sacks: createProps(sackKit, { painted: true }),
@@ -325,11 +370,12 @@ export function Villagers() {
     }),
     [logKit, sackKit],
   );
-  const { logs, stools, sacks, boxes } = props;
+  const { babies, logs, stools, sacks, boxes } = props;
   useEffect(
     () => () => {
       for (const copies of [...rigs, ...Object.values(props)]) disposeCopies(copies);
-      for (const mesh of [...rigs.flatMap((rig) => rig.meshes), ...props.boxes.meshes]) mesh.geometry.dispose();
+      for (const mesh of [...rigs.flatMap((rig) => rig.meshes), ...props.boxes.meshes, ...props.babies.meshes])
+        mesh.geometry.dispose();
     },
     [rigs, props],
   );
@@ -341,7 +387,9 @@ export function Villagers() {
     if (!curr) return;
     const paused = useAppStore.getState().paused;
     const time = clock.elapsedTime;
-    for (const copies of [...rigs, logs, stools, sacks, boxes]) copies.count = 0;
+    for (const copies of [...rigs, babies, logs, stools, sacks, boxes]) copies.count = 0;
+    // Where a baby lies in the arms of each who carries one, this frame.
+    cradles.current.clear();
     const animate = !reducedMotion && !paused;
     // Ease factors for this frame; reduced motion snaps straight to the target pose.
     const turn = reducedMotion ? 1 : 1 - Math.exp(-delta * TURN_RATE);
@@ -352,6 +400,8 @@ export function Villagers() {
     const known = Math.min(villagers.length, curr.length / SNAPSHOT_STRIDE);
     for (let id = 0; id < known; id++) {
       const person = villagers[id]!;
+      // Babies are laid into the arms of whoever holds them below, once everyone is in place.
+      if (person.born !== null && isBaby(person, frames.tick) && !isDead(curr, id)) continue;
       const raw = curr[id * SNAPSHOT_STRIDE + 2] ?? 0;
       const sick = raw >= SICK_CODE;
       const code = raw % SICK_CODE;
@@ -478,21 +528,46 @@ export function Villagers() {
       if (carrying === CARRY_CODES.wood || carrying === CARRY_CODES.firewood)
         addCopy(logs, part.multiplyMatrices(figure, carry.log));
       // Herbs go in the same sack, smaller and in the colour of their flowers.
-      const herbs = carrying >= CARRY_CODES.herbs;
+      const herbs = carrying >= CARRY_CODES.herbs && carrying < CARRY_CODES.baby;
       if (carrying === CARRY_CODES.grain || herbs) {
         const sack = addCopy(sacks, part.multiplyMatrices(figure, herbs ? carry.herbs : carry.sack));
         paintSack(sacks, sack, herbs ? 1 + carrying - CARRY_CODES.herbs : 0);
       }
       if (rest > 0.5) addCopy(stools, part.multiplyMatrices(figure, carry.stool));
+      if (carrying === CARRY_CODES.baby) {
+        position.lerpVectors(CRADLE.arms, CRADLE.lap, rest);
+        // Everyone's babies are of a size, whoever holds them.
+        const cradle = new Matrix4().compose(position, CRADLE_TURN, build.setScalar(1 / size));
+        cradles.current.set(id, cradle.premultiply(figure));
+      }
     }
-    for (const copies of [...rigs, logs, stools, sacks, boxes]) showCopies(copies);
+    for (let id = 0; id < known; id++) {
+      const person = villagers[id]!;
+      if (person.born === null || !isBaby(person, frames.tick) || isDead(curr, id)) continue;
+      const raw = curr[id * SNAPSHOT_STRIDE + 2]!;
+      if (raw % CARRY_CODE_STEP === ACTIVITY_CODES.inside) continue;
+      const held = raw % CARRY_CODE_STEP === ACTIVITY_CODES.held;
+      const cradle = held ? cradles.current.get(curr[id * SNAPSHOT_STRIDE + 3]!) : undefined;
+      if (cradle) figure.copy(cradle);
+      else if (held) continue;
+      else {
+        // Left lying on the ground.
+        const { x, z } = interpolatedPosition(id, point.current, frames);
+        figure.compose(position.set(x, BABY_HALF_HEIGHT * BUILD.y, z), rotation.identity(), BUILD);
+      }
+      const age = (frames.tick - person.born) / (BABY_DAYS * TICKS_PER_DAY);
+      figure.scale(build.setScalar(1 + (BABY_GROWS - 1) * age));
+      paintBaby(babies, addCopy(babies, figure), person, raw >= SICK_CODE);
+      addCopy(boxes, part.multiplyMatrices(figure, BABY_BOX), id);
+    }
+    for (const copies of [...rigs, babies, logs, stools, sacks, boxes]) showCopies(copies);
     for (const rig of rigs) framesOf(rig).needsUpdate = true;
     dropBounds(boxes);
   });
 
   return (
     <group>
-      {[...rigs, logs, stools, sacks].flatMap(({ meshes }) =>
+      {[...rigs, babies, logs, stools, sacks].flatMap(({ meshes }) =>
         meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} />),
       )}
       {boxes.meshes.map((mesh) => (

@@ -9,7 +9,8 @@
  * all who go (families.ts).
  */
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, TENT_CAPACITY, TENT_STORM_PROTECTION } from './constants';
-import { isBaby, stageOf, yearsOld } from './ages';
+import { isUp, stageOf, yearsOld } from './ages';
+import { bearerOf } from './babies';
 import { cellAt, cellX, cellZ } from './grid';
 import { villagerById } from './people';
 import { Region, type Home, type PlotState, type RegionId, type Terrain, type Villager, type World } from './types';
@@ -45,6 +46,8 @@ export function homeDoor(world: World, v: Villager): number {
 /** Inside its home: sheltering there, or resting at its door. */
 export function isInside(world: World, v: Villager): boolean {
   if (!v.alive) return false;
+  const bearer = bearerOf(world, v);
+  if (bearer) return isInside(world, bearer);
   if (v.task.kind === 'shelter') return v.task.inside && !v.task.fire;
   if (v.task.kind === 'rest') return v.task.resting && cellAt(v.x, v.z) === homeDoor(world, v);
   return false;
@@ -56,6 +59,8 @@ export function isInside(world: World, v: Villager): boolean {
  * cottage.
  */
 export function exposure(world: World, v: Villager): number {
+  const bearer = bearerOf(world, v);
+  if (bearer) return exposure(world, bearer);
   if (!isInside(world, v)) return 1;
   const home = homeOf(world, v);
   if (!home || home.kind === 'cottage') return 0;
@@ -74,8 +79,10 @@ export function bedsFree(world: World, index: number): number {
 }
 
 const isChild = (v: Villager, tick: number) => v.born !== null && stageOf(yearsOld(v, tick)!) === 'child';
+/** Whether `p` is a parent of `v`, or took it in as a baby. */
+export const raises = (p: Villager, v: Villager) => v.raisedBy === p.id || v.parents?.includes(p.id) === true;
 const parentsAtHome = (world: World, v: Villager) =>
-  world.villagers.filter((p) => p.alive && p.home === v.home && v.parents?.includes(p.id));
+  world.villagers.filter((p) => p.alive && p.home === v.home && raises(p, v));
 
 /** A child lives where its parents do, as long as one of them is there. */
 export function livesWithParents(world: World, v: Villager): boolean {
@@ -96,15 +103,17 @@ export function householdOf(world: World, v: Villager): Villager[] {
   return [...grownUps, ...children];
 }
 
-/** Gives people another home. A baby is carried there, and a tent left empty is taken down. */
+/** Gives people another home. A baby asleep in the old one is carried there, and a tent left empty is taken down. */
 export function moveTo(world: World, movers: readonly Villager[], index: number): void {
   const left = new Set(movers.map((v) => v.home));
   for (const v of movers) {
+    const asleep = !isUp(v, world.tick) && isInside(world, v) && !bearerOf(world, v);
     v.home = index;
-    if (!isBaby(v, world.tick)) continue;
+    if (!asleep) continue;
     const door = homeDoor(world, v);
     v.x = cellX(door);
     v.z = cellZ(door);
+    v.task = { kind: 'rest', destination: door, resting: true };
   }
   for (const i of left) {
     const home = world.homes[i];
@@ -152,8 +161,9 @@ export function moveIn(world: World, plotIndex: number): { villager: Villager; b
   if (!plot) return [];
   const homeIndex = world.homes.length;
   world.homes.push({ kind: 'cottage', site: plotIndex, condition: 1, active: true });
+  // Babies come with whoever looks after them.
   const inTent = (v: Villager | undefined): v is Villager =>
-    v !== undefined && v.alive && world.homes[v.home]?.kind === 'tent';
+    v !== undefined && isUp(v, world.tick) && world.homes[v.home]?.kind === 'tent';
   const builders = plot.builders
     .map((b, order) => ({ ...b, order }))
     .sort((a, b) => b.logs - a.logs || a.order - b.order)

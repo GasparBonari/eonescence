@@ -5,6 +5,7 @@ import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
 import {
   ageText,
+  babyText,
   dayOf,
   epitaph,
   eventText,
@@ -164,7 +165,7 @@ export function VillagerPanel() {
 
   // Of the buried only the life is kept, not what they last weighed.
   const inLife = detail && !detail.buried ? detail : null;
-  // A baby has done, decided and learned nothing yet.
+  // A baby has done and decided nothing yet.
   const baby = detail?.alive === true && isBaby(info, tick);
   const tabs = baby
     ? TABS.filter(([t]) => t === 'overview' || t === 'diary')
@@ -196,8 +197,16 @@ export function VillagerPanel() {
   const parents = (info.parents ?? []).flatMap((id) => world.villagers[id] ?? []);
   const resemblance = resemblanceText(info.traits, parents);
   const family =
-    detail && familyText(info, { alive: detail.alive, partner: inLife?.partner ?? null }, children, nameOf);
-  const companion = inLife?.alive ? companionText(inLife, nameOf) : null;
+    detail &&
+    familyText(
+      info,
+      { alive: detail.alive, partner: inLife?.partner ?? null, raisedBy: inLife?.raisedBy ?? null },
+      children,
+      nameOf,
+    );
+  const companion = inLife?.alive
+    ? companionText(inLife, nameOf, (id) => isBaby(world.villagers[id] ?? { born: null }, tick))
+    : null;
   /** Also moves the focus to the tab: by arrow key it must follow, and a button inside the old tab is gone. */
   const goTo = (to: Tab) => {
     setTab(to);
@@ -227,9 +236,9 @@ export function VillagerPanel() {
           </div>
         </div>
         <div className="in-short">
-          {/* What it turned out to do: the Work tab says what it goes by. */}
+          {/* What it turned out to do: the Work tab says what it goes by. A baby does nothing. */}
           <p className={job ? 'main-work' : 'main-work none'} data-testid="main-work">
-            {detail && (
+            {detail && !baby && (
               <>
                 <JobIcon /> {mainWorkText(detail)}
               </>
@@ -238,7 +247,11 @@ export function VillagerPanel() {
           <p data-testid="age">{detail && ageText(info, detail, tick)}</p>
         </div>
         <p className="task" data-testid="task">
-          {detail && (baby ? 'At home' : taskText(detail, patches, world.terrain, nameOf))}
+          {detail && (baby && inLife ? babyText(inLife, nameOf) : taskText(detail, patches, world.terrain, nameOf))}
+          {inLife &&
+            inLife.holds !== null &&
+            inLife.task.kind !== 'feed' &&
+            `, with ${nameOf(inLife.holds)} in its arms`}
           {inLife?.task.kind === 'treat' && asFriend(inLife, inLife.task.patientId)}
         </p>
         <PanelTabs tabs={tabs} tab={tab} onChange={goTo} />
@@ -261,17 +274,17 @@ export function VillagerPanel() {
             )}
             {baby && (
               <p className="fine-print" data-testid="baby">
-                It stays at home until it is half a year old, and needs nothing yet. Then it leaves home for the first
-                time, and has everything to find out.
+                Until it is half a year old it can do nothing for itself. Someone has to feed it, and nobody is told to.
+                Then it leaves home for the first time, and has everything to find out.
               </p>
             )}
-            {inLife?.alive && !baby && (
+            {inLife?.alive && (
               <section aria-label="Needs">
                 <Need label="Hunger" icon={<HungerIcon />} value={inLife.hunger} invert />
-                <Need label="Energy" icon={<EnergyIcon />} value={inLife.energy} />
+                {!baby && <Need label="Energy" icon={<EnergyIcon />} value={inLife.energy} />}
                 <Need label="Health" icon={<HealthIcon />} value={inLife.health} />
                 <Need label="Warmth" icon={<FireIcon />} value={inLife.warmth} />
-                <Need label="Company" icon={<CompanyIcon />} value={inLife.company} />
+                {!baby && <Need label="Company" icon={<CompanyIcon />} value={inLife.company} />}
                 {inLife.sick && (
                   <>
                     <Need label="Sickness" icon={<IllIcon />} value={inLife.sick.level} invert />

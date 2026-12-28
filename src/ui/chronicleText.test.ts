@@ -81,6 +81,11 @@ describe('the chronicle in words', () => {
     expect(seasonsOf(entries, 10)[0]!.about).toBe('Since day 1 · 3 people at its start, 5 now');
   });
 
+  it('names a baby that was taken in, and by whom', () => {
+    const entries: ChronicleEntry[] = [founded, { tick: day(6), kind: 'takenIn', id: 3, by: 2 }];
+    expect(texts(entries, 10)[0]![0]).toBe('Taken in: Di, whose parents had died, by Cy (day 6)');
+  });
+
   it('calls a season hard when it killed at least three and a tenth of the village', () => {
     const deaths = (n: number) =>
       Array.from({ length: n }, (_, id): ChronicleEntry => ({ tick: day(4), kind: 'died', id, cause: 'starvation' }));

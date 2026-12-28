@@ -21,6 +21,7 @@ import {
   VISIT_TICKS,
 } from './constants';
 import { known, observe, WALK_PER_TICK } from './activity';
+import { isBaby } from './ages';
 import { noteCompany } from './diary';
 import { cellsApart } from './grid';
 import { villagerById } from './people';
@@ -47,6 +48,11 @@ export function worthOf(v: Villager, other: Villager): number {
   return COMPANY_WORST_PER_DAY + (COMPANY_BEST_PER_DAY - COMPANY_WORST_PER_DAY) * closeness;
 }
 
+/** The same of a baby: whoever holds it or sits by it, a baby does anyone good. */
+function companyOf(world: World, v: Villager, other: Villager): number {
+  return isBaby(other, world.tick) ? COMPANY_BEST_PER_DAY : worthOf(v, other);
+}
+
 /** Once a day everyone gets up in some mood: a stream for each day, so nothing has to be kept. */
 export function wakeUp(world: World): void {
   if (world.tick % TICKS_PER_DAY !== 0) return;
@@ -56,12 +62,14 @@ export function wakeUp(world: World): void {
 
 /** What a villager expects of a day of someone's company: what it has done so far, or else what anyone's has. */
 export function expectedCompany(world: World, v: Villager, other: Villager): number {
-  if (world.told.includes('company')) return worthOf(v, other);
+  if (world.told.includes('company')) return companyOf(world, v, other);
   const { ties, company } = v.mind.beliefs;
   let at = ties.findIndex((t) => t.id === other.id);
   // Headless comparison only: it goes by what it learned of somebody else it knows.
   if (at >= 0 && world.shuffledTies && ties.length > 1) at = (at + 1 + (v.id % (ties.length - 1))) % ties.length;
-  return known(ties[at]?.company ?? company.anyone, known(company.anyone));
+  // What it was like to have someone about as a baby says nothing of their company later on.
+  const own = isBaby(other, world.tick) ? ties[at]?.baby : ties[at]?.company;
+  return known(own ?? company.anyone, known(company.anyone));
 }
 
 /** Of those near it, whom it turns to: whoever it expects most of, or nobody if it would rather be alone; now and then anyone, to see. */
@@ -92,16 +100,20 @@ export function keepCompany(world: World, v: Villager): void {
   const other = turnTo(
     world,
     v,
-    world.villagers.filter((n) => n.id !== v.id && inEarshot(v, n, COMPANY_RADIUS)),
+    world.villagers.filter(
+      (n) =>
+        n.id !== v.id &&
+        (inEarshot(v, n, COMPANY_RADIUS) || (n.task.kind === 'held' && cellsApart(v, n) <= COMPANY_RADIUS)),
+    ),
   );
   v.companion = other?.id ?? null;
-  const perDay = other ? worthOf(v, other) + other.mood * COMPANY_MOOD_PER_DAY : -ALONE_PER_DAY;
+  const perDay = other ? companyOf(world, v, other) + other.mood * COMPANY_MOOD_PER_DAY : -ALONE_PER_DAY;
   const before = v.company;
   const days = COMPANY_INTERVAL_TICKS / TICKS_PER_DAY;
   v.company = Math.min(100, Math.max(0, before + perDay * days));
   if (v.task.kind !== 'visit') observe(v.mind.beliefs.company.usual, (v.company - before) / days, days);
-  // At either end of the scale it feels nothing, and learns nothing.
-  if (v.company <= 0 || v.company >= 100) return;
+  // At either end of the scale it feels nothing, and learns nothing. But a baby does good to those who aren't lonely too.
+  if ((v.company <= 0 || v.company >= 100) && !(other && isBaby(other, world.tick))) return;
   learn(world, v, other, perDay, days);
 }
 
@@ -111,8 +123,9 @@ function learn(world: World, v: Villager, other: Villager | null, perDay: number
     observe(sense.alone, perDay, days);
     return;
   }
-  observe(sense.anyone, perDay, days);
-  noteCompany(v, world.tick, other.id, experience(v, other.id, 'company', perDay, days));
+  const kind = isBaby(other, world.tick) ? 'baby' : 'company';
+  if (kind === 'company') observe(sense.anyone, perDay, days);
+  noteCompany(v, world.tick, other.id, experience(v, other.id, kind, perDay, days));
 }
 
 // ── Visits ──────────────────────────────────────────────────────────────────

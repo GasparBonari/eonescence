@@ -1,12 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Matrix4 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { GRIPS, LOG } from './carrying';
+import { createBundle } from './bundle';
+import { CRADLE, GRIPS, LOG } from './carrying';
 import { bakeCharacter, CHARACTERS, GRIP_FRAMES, type Character, type PartName } from './characters';
 
 /** The model files as data URLs. */
-const FILES = import.meta.glob<string>('../../public/models/villager-*.glb', { query: '?url&inline', import: 'default' });
+const FILES = import.meta.glob<string>('../../public/models/villager-*.glb', {
+  query: '?url&inline',
+  import: 'default',
+});
 
 type Point = [number, number, number];
+const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** Where a part's corners are in a frame, as the shader reads them. */
 function corners(character: Character, name: PartName, frame: number): Point[] {
@@ -78,6 +84,24 @@ describe.each(CHARACTERS)('%s carrying', (name) => {
     expect(bounds(all, 0).max - bounds(all, 0).min).toBeGreaterThan(0.6);
     expect(bounds(all, 1).min).toBeGreaterThan(0.3);
     expect(bounds(shirt, 2).min).toBeGreaterThan(0.05);
+  });
+
+  it('holds a baby in both arms in every step, in front of the chest', () => {
+    const { cloth, skin } = createBundle();
+    const lie = new Matrix4().makeRotationZ(CRADLE.tilt).setPosition(CRADLE.arms);
+    const baby = [cloth, skin].flatMap((part) => {
+      const at = part.clone().applyMatrix4(lie).getAttribute('position');
+      return Array.from({ length: at.count }, (_, i): Point => [at.getX(i), at.getY(i), at.getZ(i)]);
+    });
+    for (const frame of heldFrames('baby')) {
+      const arms = corners(character, 'skin', frame).filter(([, y, z]) => z > 0.12 && y < 0.8);
+      for (const side of [-1, 1]) {
+        const near = arms.filter(([x]) => x * side > 0.03).flatMap((h) => baby.map((b) => apart(h, b)));
+        expect(Math.min(...near), `frame ${frame}, side ${side}`).toBeLessThan(0.06);
+      }
+      const shirt = corners(character, 'shirt', frame).filter(([x, y]) => Math.abs(x) < 0.08 && y > 0.5 && y < 0.8);
+      expect(bounds(baby, 2).max, `frame ${frame}`).toBeGreaterThan(bounds(shirt, 2).max + 0.08);
+    }
   });
 
   it('leaves the other poses as they were: a hold does not stay in the bones', () => {

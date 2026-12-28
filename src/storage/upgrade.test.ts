@@ -10,6 +10,7 @@ import {
   everyDeath,
   everyone,
   inherit,
+  isInside,
   JOBS,
   lifeOf,
   lifeOfAncestor,
@@ -243,6 +244,26 @@ describe('genes in a village from before there were any', () => {
     const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
     const child = addNewborn(world, [a, b]);
     expect(child.genes).toEqual(inherit(world.seed, child.id, a.genes, b.genes));
+  });
+});
+
+describe('babies in a village from before they had to be fed', () => {
+  it('wake up at home, and are fed from then on', async () => {
+    const world = await kept('41-genes');
+    // Born asleep at home, as they were then: this village has no baby that day.
+    const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
+    const baby = addNewborn(world, [a, b]);
+    const { hunger } = baby;
+    bringUpToDate(world);
+    for (const v of world.villagers) {
+      expect(v.raisedBy).toBeNull();
+      expect(v.timeSpent.feed).toBe(0);
+      expect(v.mind.beliefs.feeding.relief.count).toBe(0);
+    }
+    expect([baby.hunger, isInside(world, baby)]).toEqual([hunger, true]);
+    live(world, 10);
+    expect(baby.alive).toBe(true);
+    expect(baby.mind.beliefs.ties.some((t) => t.nursed)).toBe(true);
   });
 });
 

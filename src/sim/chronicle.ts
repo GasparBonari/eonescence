@@ -40,6 +40,8 @@ function fromDiary(world: World, id: number, e: DiaryEntry): ChronicleEntry | nu
   switch (e.kind) {
     case 'born':
       return { tick, kind: 'born', id, parents: e.parents };
+    case 'takenIn':
+      return { tick, kind: 'takenIn', id, by: e.neighbourId };
     case 'died':
       return { tick, kind: 'died', id, cause: e.cause };
     case 'builtGranary':

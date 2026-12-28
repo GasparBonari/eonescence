@@ -104,7 +104,7 @@ export interface FoodPatch {
 
 // ── Villagers ───────────────────────────────────────────────────────────────
 
-export type Activity = 'standing' | 'walking' | 'eating' | 'resting' | 'dead' | 'working' | 'inside';
+export type Activity = 'standing' | 'walking' | 'eating' | 'resting' | 'dead' | 'working' | 'inside' | 'held';
 export const ACTIVITY_CODES: Record<Activity, number> = {
   standing: 0,
   walking: 1,
@@ -113,14 +113,23 @@ export const ACTIVITY_CODES: Record<Activity, number> = {
   dead: 4,
   working: 5,
   inside: 6,
+  // A baby in someone's arms. In a snapshot, whom it is with is then who holds it.
+  held: 7,
 };
 /** What a villager carries. */
-export type Carried = 'wood' | 'grain' | 'herbs' | 'firewood' | 'body';
+export type Carried = 'wood' | 'grain' | 'herbs' | 'firewood' | 'body' | 'baby';
 /** The herbs that grow by the trees. One of them heals, not the same one in every world (World.herbs). */
 export const HERBS = ['yarrow', 'tansy', 'mallow', 'borage'] as const;
 export type HerbKind = (typeof HERBS)[number];
-/** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. Herbs add their index in HERBS to theirs, the last one. */
-export const CARRY_CODES: Record<Carried, number> = { wood: 1, grain: 2, firewood: 3, body: 4, herbs: 5 };
+/** Snapshot activity code = activity + CARRY_CODE_STEP × carry code. Herbs add their index in HERBS to theirs, so the next code is as many further on. */
+export const CARRY_CODES: Record<Carried, number> = {
+  wood: 1,
+  grain: 2,
+  firewood: 3,
+  body: 4,
+  herbs: 5,
+  baby: 5 + HERBS.length,
+};
 export const CARRY_CODE_STEP = 8;
 /**
  * What has become of a body; 'madeRoom' once somebody else was buried in its grave. The dead carry nothing, so in a
@@ -182,6 +191,12 @@ export type Task =
   | { kind: 'lightFire'; destination: number; untilTick: number | null }
   /** Mending its tent: walking home, then mending until `untilTick` (null while walking). */
   | { kind: 'mend'; destination: number; untilTick: number | null }
+  /** Going to a hungry baby, then feeding it in its arms until `untilTick` (null while walking). */
+  | { kind: 'feed'; babyId: number; destination: number; untilTick: number | null }
+  /** Bringing the baby in its arms home, to have its hands free for what it means to do. */
+  | { kind: 'bringHome'; destination: number }
+  /** A baby in the arms of `by`. */
+  | { kind: 'held'; by: number }
   | { kind: 'dead' };
 
 /** What the villager believes about a food site; may be out of date. */
@@ -245,6 +260,12 @@ export type VillagerEvent =
   | { tick: number; kind: 'parted'; neighbourId: number }
   | { tick: number; kind: 'born'; parents: readonly [number, number] }
   | { tick: number; kind: 'hadChild'; childId: number; neighbourId: number }
+  /** It gave a baby some of its own food: this many points of hunger; and, for the baby, who fed it. */
+  | { tick: number; kind: 'fedBaby'; babyId: number; points: number }
+  | { tick: number; kind: 'wasFed'; neighbourId: number; points: number }
+  /** It took in a baby with nobody left to look after it; and, for the baby, who did. */
+  | { tick: number; kind: 'tookIn'; babyId: number }
+  | { tick: number; kind: 'takenIn'; neighbourId: number }
   /** Warmth fell low enough to cost health, in a cold spell or a storm, and where it was. */
   | { tick: number; kind: 'cold'; storm: boolean; where: 'outside' | 'tent' | 'cottage' }
   | { tick: number; kind: 'mended' }
@@ -289,6 +310,9 @@ export type DiaryEntry =
           | 'parted'
           | 'born'
           | 'hadChild'
+          | 'fedBaby'
+          | 'tookIn'
+          | 'takenIn'
           | 'mended'
           | 'litFire'
           | 'gaveHerbs'
@@ -473,6 +497,8 @@ export interface Villager extends Person {
   home: number;
   /** With whom it is a couple, by id (families.ts), or null. No choice reads it. */
   partner: number | null;
+  /** Who took it in when nobody was left to look after it as a baby, by id (babies.ts), or null. No choice reads it. */
+  raisedBy: number | null;
   x: number;
   z: number;
   hunger: number;
@@ -533,9 +559,10 @@ export interface MainWork {
 /**
  * What one person can do for another that it feels in its own needs. Company, in points a day of it; a dose of their
  * herbs, in points of illness; and what came of their news of food, in points of hunger: a portion eaten where they
- * said, a walk there for nothing (below 0), or a walk spared by hearing that nothing was left.
+ * said, a walk there for nothing (below 0), or a walk spared by hearing that nothing was left. Of a baby, its company
+ * while it is one ('baby'); and of whoever fed it when it was one itself, the hunger that took away ('nursed').
  */
-export const EXPERIENCES = ['company', 'herbs', 'fed', 'misled', 'spared'] as const;
+export const EXPERIENCES = ['company', 'herbs', 'fed', 'misled', 'spared', 'baby', 'nursed'] as const;
 export type Experience = (typeof EXPERIENCES)[number];
 
 /** What a villager has found someone to be worth to it (ties.ts): a fact for each kind of experience it had with them. */
@@ -717,6 +744,7 @@ export const ACTIVITIES = [
   'shelter',
   'wander',
   'visit',
+  'feed',
   'buildCottage',
   'buildGranary',
   'harvest',
@@ -924,6 +952,8 @@ export interface Beliefs {
     usual: Fact;
     anyone: Fact;
   };
+  /** Hunger that feeding a baby takes away from it, own and seen, and how much hungrier it makes whoever feeds it, own. */
+  feeding: { relief: Fact; cost: Fact };
   /** What each of the TIES_KEPT people it keeps in mind has been worth to it. Own. */
   ties: Tie[];
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
@@ -1130,6 +1160,8 @@ export type ChronicleEntry =
   | { tick: number; kind: 'built'; what: 'granary'; by: number }
   | { tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number }
   | { tick: number; kind: 'born'; id: number; parents: readonly [number, number] }
+  /** A baby with nobody left to look after it, and who took it in. */
+  | { tick: number; kind: 'takenIn'; id: number; by: number }
   | { tick: number; kind: 'died'; id: number; cause: DeathCause }
   | { tick: number; kind: 'weather'; what: 'cold' | 'storm' | 'drought'; over: number | null }
   /** OUTBREAK_SHARE of the living or more were ill at once. `worst`: how many, of how many, on the worst day. */

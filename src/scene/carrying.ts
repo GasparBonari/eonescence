@@ -11,8 +11,8 @@ import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
  * load stays put while its bearer walks and the hands stay on it.
  */
 
-/** What the arms hold: nothing, a log on the shoulder, or a body. */
-export const GRIPS = ['none', 'log', 'body'] as const;
+/** What the arms hold: nothing, a log on the shoulder, a body, or a baby. */
+export const GRIPS = ['none', 'log', 'body', 'baby'] as const;
 export type Grip = (typeof GRIPS)[number];
 
 /** A log lies along the right shoulder: the middle of its underside, its length and thickness, and how far its front dips. */
@@ -52,7 +52,25 @@ const HANDS: Record<Grip, Hand[]> = {
       fingers: new Vector3(0, 0.7, 1),
     },
   ],
+  // The left forearm runs under it from its head to its feet, the right hand holds it from the front.
+  baby: [
+    {
+      side: 'L',
+      at: new Vector3(-0.02, 0.57, 0.25),
+      elbow: new Vector3(1, -0.7, 0.1),
+      fingers: new Vector3(-1, 0, 0.1),
+    },
+    {
+      side: 'R',
+      at: new Vector3(-0.13, 0.6, 0.27),
+      elbow: new Vector3(-0.9, -0.8, 0),
+      fingers: new Vector3(1, 0.3, 0.3),
+    },
+  ],
 };
+
+/** Where the middle of a baby is: in the crook of the left arm, or in the lap of someone sitting. */
+export const CRADLE = { arms: new Vector3(0.03, 0.66, 0.21), lap: new Vector3(0.03, 0.47, 0.2), tilt: 0.3 };
 
 /** Where the hips of a carried body are. */
 export const CARRIED_HIPS = new Vector3(-0.08, 0.7, 0.24);

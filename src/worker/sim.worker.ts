@@ -15,6 +15,7 @@ import {
   TICKS_PER_SECOND,
   applyCommand,
   applyScheduled,
+  babyHeldBy,
   bodyState,
   deathOf,
   everyDeath,
@@ -105,6 +106,7 @@ function post(message: WorkerMessage, transfer: Transferable[] = []): void {
 function activityOf(w: World, v: Villager): Activity {
   if (!v.alive) return 'dead';
   if (isInside(w, v)) return 'inside';
+  if (v.task.kind === 'held') return 'held';
   if (v.pathIndex < v.path.length) return 'walking';
   if (v.task.kind === 'eat') return 'eating';
   if (v.task.kind === 'rest' && v.task.resting) return 'resting';
@@ -181,6 +183,8 @@ function villagerDetail(w: World, v: Villager): VillagerDetail {
     sick: v.sick,
     home: home ? { kind: home.kind, condition: home.condition } : null,
     partner: v.partner,
+    holds: babyHeldBy(w, v)?.id ?? null,
+    raisedBy: v.raisedBy,
     place: placeOf(w, v),
     mind: {
       current: v.mind.current,
@@ -218,7 +222,7 @@ function packPositions(w: World): Float32Array {
       ACTIVITY_CODES[activityOf(w, v)] +
       (v.carrying ? CARRY_CODE_STEP * (CARRY_CODES[v.carrying] + (v.herbs[0] ? HERBS.indexOf(v.herbs[0]) : 0)) : 0) +
       (v.alive && v.sick ? SICK_CODE : 0);
-    positions[o + 3] = v.alive ? (v.companion ?? -1) : -1;
+    positions[o + 3] = v.task.kind === 'held' ? v.task.by : v.alive ? (v.companion ?? -1) : -1;
   }
   const graves = gravesNow(w);
   for (const d of everyDeath(w)) {

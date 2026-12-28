@@ -657,8 +657,11 @@ test('a couple has a child, who comes into the village while it is watched', asy
   const panel = page.getByRole('complementary');
   await expect(page.getByTestId('age')).toHaveText(/^Baby, \d+ days?$/);
   await expect(page.getByTestId('family')).toHaveText(`Child of ${one} and ${other}.`);
-  await expect(page.getByTestId('baby')).toBeVisible();
-  // It has done, decided and learned nothing yet.
+  // It can do nothing for itself, but it has needs, and somebody holds it or it sleeps at home.
+  await expect(page.getByTestId('baby')).toContainText('Someone has to feed it');
+  await expect(page.getByTestId('task')).toHaveText(/^(In \w+'s arms|Asleep at home)$/);
+  await expect(panel.getByRole('region', { name: 'Needs' })).toHaveText(/^Hunger\d+Health\d+Warmth\d+$/);
+  // It has done and decided nothing yet.
   await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Diary']);
   // Its traits stand beside its parents'.
   await panel.getByText(`${child.name}'s traits`).click();

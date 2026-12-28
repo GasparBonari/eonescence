@@ -23,6 +23,7 @@ import {
 } from './constants';
 import { learnFromSky, learnFromWeather, sicknessCost } from './activity';
 import { record } from './diary';
+import { bearerOf } from './babies';
 import { byTheFire } from './fire';
 import { catchIllness } from './illness';
 import { exposure, homeOf, isInside } from './homes';
@@ -129,7 +130,7 @@ export function warmthLossPerDay(world: World): number {
 
 /** Warmth gained per day where nothing takes it: in a home, faster in a cottage and slower the more a tent is torn, or in the open. */
 function warmthGainPerDay(world: World, v: Villager): number {
-  const home = isInside(world, v) ? homeOf(world, v) : undefined;
+  const home = isInside(world, v) ? homeOf(world, bearerOf(world, v) ?? v) : undefined;
   if (home?.kind === 'cottage') return WARMTH_GAIN_PER_DAY * COTTAGE_WARMTH_FACTOR;
   return WARMTH_GAIN_PER_DAY * (home?.condition ?? 1);
 }

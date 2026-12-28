@@ -38,6 +38,8 @@ const FOR: Record<Experience, string> = {
   fed: 'for news of food',
   misled: 'for walks to food that was gone',
   spared: 'for the walks they spared it',
+  baby: 'for their company as a baby',
+  nursed: 'for feeding it as a baby',
 };
 
 /** The experience that did most to make the tie what it is. */
@@ -83,6 +85,9 @@ const SAY: Record<Experience, (f: Fact) => string> = {
   fed: (f) => `Told it where to eat, ${plural(f.count, 'portion', 'portions')}: ${points(f, 'less hungry')}`,
   misled: (f) => `Sent it on ${plural(f.count, 'walk', 'walks')} to food that was gone: ${points(f, 'hungrier')}`,
   spared: (f) => `Spared it ${plural(f.count, 'walk', 'walks')} to food that was gone: ${points(f, 'less hungry')}`,
+  baby: (f) =>
+    `${f.count < 0.95 ? 'Less than a day' : `${f.count.toFixed(1)} days`} together while they were a baby: ${signed(f.mean, 0)} points a day`,
+  nursed: (f) => `Fed it as a baby, ${plural(Math.round(f.count), 'time', 'times')}: ${points(f, 'less hungry')}`,
 };
 
 /** Everything a tie comes from, a line for each kind of experience. */
@@ -116,9 +121,13 @@ export function asFriend(
 }
 
 /** Whom it is with now, and what a day of that company has done for it. Null while it is alone or asleep. */
-export function companionText({ companion, mind }: Pick<VillagerDetail, 'companion' | 'mind'>, nameOf: NameOf) {
+export function companionText(
+  { companion, mind }: Pick<VillagerDetail, 'companion' | 'mind'>,
+  nameOf: NameOf,
+  isBaby: (id: number) => boolean = () => false,
+) {
   if (companion === null) return null;
-  const felt = mind.beliefs.ties.find((t) => t.id === companion)?.company;
+  const felt = mind.beliefs.ties.find((t) => t.id === companion)?.[isBaby(companion) ? 'baby' : 'company'];
   const who = `With ${nameOf(companion)}`;
   if (!felt || felt.count < TELLING_DAYS) return `${who}, whose company it doesn’t know well yet.`;
   const perDay = Math.round(felt.mean);

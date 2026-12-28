@@ -140,7 +140,19 @@ export function taskText(
       return task.untilTick === null ? 'Walking home to mend the tent' : 'Mending the tent';
     case 'idle':
       return 'Standing about';
+    case 'feed':
+      return `${task.untilTick === null ? 'Going to feed' : 'Feeding'} ${nameOf(task.babyId)}`;
+    case 'bringHome':
+      return 'Going home to lay the baby down';
+    case 'held':
+      return `In ${nameOf(task.by)}'s arms`;
   }
+}
+
+/** Where a baby is, for its first half year. */
+export function babyText(v: VillagerDetail, nameOf: (id: number) => string): string {
+  if (v.task.kind === 'held') return `In ${nameOf(v.task.by)}'s arms`;
+  return v.place === 'outside' ? 'Lying outside, with nobody to hold it' : 'Asleep at home';
 }
 
 /** Doses of herbs by name: several kinds are taken along to try. */
@@ -220,16 +232,17 @@ export function agesText({ child, adult, old }: WorldStats['ages']): string {
   return `${plural(child, 'child', 'children')}, ${adult} grown up, ${old} old`;
 }
 
-/** Whose child someone is, with whom it is a couple, and what children it had. Null if there is nothing to say. */
+/** Whose child someone is, who took it in, with whom it is a couple, and what children it had. Null if there is nothing to say. */
 export function familyText(
   { parents }: Person,
-  { alive, partner }: { alive: boolean; partner: number | null },
+  { alive, partner, raisedBy = null }: { alive: boolean; partner: number | null; raisedBy?: number | null },
   children: readonly string[],
   nameOf: (id: number) => string,
 ): string | null {
   const count = children.length;
   const lines = [
     parents && `${alive ? 'Child' : 'Was the child'} of ${listText(parents.map(nameOf))}.`,
+    raisedBy !== null && `Taken in as a baby by ${nameOf(raisedBy)}.`,
     alive && partner !== null && `A couple with ${nameOf(partner)}.`,
     count > 0 && `${alive ? 'Has' : 'Had'} ${plural(count, 'child', 'children')}: ${listText(children)}.`,
   ].filter(Boolean);
@@ -346,6 +359,14 @@ export function eventText(
       return `Was born to ${listText(e.parents.map(nameOf))}`;
     case 'hadChild':
       return `Had a child with ${nameOf(e.neighbourId)}: ${nameOf(e.childId)}`;
+    case 'fedBaby':
+      return `Fed ${nameOf(e.babyId)} (its hunger −${Math.round(e.points)})`;
+    case 'wasFed':
+      return `Was fed by ${nameOf(e.neighbourId)} (hunger −${Math.round(e.points)})`;
+    case 'tookIn':
+      return `Took in ${nameOf(e.babyId)}, a baby whose parents had died`;
+    case 'takenIn':
+      return `Was taken in by ${nameOf(e.neighbourId)}`;
     case 'cold': {
       const weather = e.storm ? 'the storm' : 'the cold spell';
       const place =

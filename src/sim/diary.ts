@@ -21,6 +21,7 @@ import {
   TICKS_PER_DAY,
   YEAR_DAYS,
 } from './constants';
+import { isBaby } from './ages';
 import type { DiaryEntry, Fact, HerbKind, Place, Topic, Villager, VillagerEvent } from './types';
 
 /** What it can find out that the diary keeps. Storms and cold spells are written as it comes through them (noteWeather). */
@@ -60,6 +61,8 @@ function keep(v: Villager, e: VillagerEvent): void {
     case 'parted':
     case 'born':
     case 'hadChild':
+    case 'tookIn':
+    case 'takenIn':
     case 'buried':
     case 'died':
     case 'wasBuried':
@@ -91,6 +94,9 @@ function keep(v: Villager, e: VillagerEvent): void {
       return;
     case 'delivered':
       if (!all(v, 'delivered').some((x) => x.item === e.item)) note(v, { ...e });
+      return;
+    case 'fedBaby':
+      if (all(v, 'fedBaby').length === 0) note(v, { ...e });
       return;
     case 'mended':
       if (all(v, 'mended').length === 0) note(v, { ...e });
@@ -131,12 +137,15 @@ export function noteFoundOut(
   of: number | null,
   herb: HerbKind | null = null,
 ): void {
-  if (all(v, 'foundOut').some((x) => x.topic === topic) || (topic === 'herbs' && knowsHerb(v))) return;
+  // A baby keeps nothing of what it lives through (families.ts).
+  if (isBaby(v, tick) || all(v, 'foundOut').some((x) => x.topic === topic) || (topic === 'herbs' && knowsHerb(v)))
+    return;
   note(v, { tick, kind: 'foundOut', topic, value, of, herb });
 }
 
 /** It came through a cold spell or a storm: the first of each, and any that cost it clearly more than those before. */
 export function noteWeather(v: Villager, tick: number, sky: 'cold' | 'storm', place: Place, lost: number): void {
+  if (isBaby(v, tick)) return;
   const before = all(v, 'weathered').filter((x) => x.sky === sky);
   const worst = Math.max(0, ...before.map((x) => x.lost));
   if (before.length === 0 || lost >= worst + DIARY_WEATHER_HARM) note(v, { tick, kind: 'weathered', sky, place, lost });

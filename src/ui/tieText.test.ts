@@ -89,6 +89,10 @@ describe('ties, in words', () => {
       'Sent it on 1 walk to food that was gone: about 1 point hungrier',
       'Spared it 1 walk to food that was gone: less than a point less hungry',
     ]);
+    expect(experiencesOf({ id: 0, baby: fact(35.2, 3), nursed: fact(30, 1) })).toEqual([
+      '3.0 days together while they were a baby: +35 points a day',
+      'Fed it as a baby, 1 time: about 30 points less hungry',
+    ]);
     for (const kind of EXPERIENCES) expect(experiencesOf({ id: 0, [kind]: fact(3) })).toHaveLength(1);
   });
 });
@@ -109,6 +113,12 @@ describe('company, in words', () => {
       'With Halle, whose company does it no good: it costs about 8 points a day.',
     );
     expect(beside(2, [{ id: 2, company: fact(0.2) }])).toBe('With Halle, whose company does it no good.');
+    // Of a baby, what it has been like as a baby.
+    const ties = [{ id: 2, company: fact(-8.2), baby: fact(35) }];
+    const withBaby = { companion: 2, mind: { beliefs: { ties } } } as unknown as VillagerDetail;
+    expect(companionText(withBaby, nameOf, () => true)).toBe(
+      'With Halle, whose company does it good: about 35 points a day.',
+    );
   });
 
   it('says what being alone and being with people does to it', () => {

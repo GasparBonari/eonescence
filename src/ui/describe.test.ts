@@ -7,12 +7,15 @@ import {
   type MainWork,
   type Person,
   type Terrain,
+  type VillagerEvent,
 } from '../sim';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import {
   agesText,
   ageText,
+  babyText,
   epitaph,
+  eventText,
   familyText,
   mainWorkReason,
   mainWorkText,
@@ -63,6 +66,40 @@ describe('what has become of the dead, in words', () => {
   });
 });
 
+describe('babies, in words', () => {
+  const names = ['Mira', 'Nico', 'Halle'];
+  const nameOf = (id: number) => names[id]!;
+  const doing = (task: Partial<VillagerDetail['task']>) =>
+    taskText({ task, alive: true } as VillagerDetail, [], {} as Terrain, nameOf);
+
+  it('says who holds one, or where it lies', () => {
+    const lies = (task: Partial<VillagerDetail['task']>, place: string) =>
+      babyText({ task, place } as VillagerDetail, nameOf);
+    expect(lies({ kind: 'held', by: 1 }, 'outside')).toBe("In Nico's arms");
+    expect(lies({ kind: 'rest' }, 'tent')).toBe('Asleep at home');
+    expect(lies({ kind: 'rest' }, 'outside')).toBe('Lying outside, with nobody to hold it');
+  });
+
+  it('says what others do for one', () => {
+    const feed = { kind: 'feed', babyId: 2, destination: 0 } as const;
+    expect(doing({ ...feed, untilTick: null })).toBe('Going to feed Halle');
+    expect(doing({ ...feed, untilTick: 9 })).toBe('Feeding Halle');
+    expect(doing({ kind: 'bringHome', destination: 0 })).toBe('Going home to lay the baby down');
+    const events: VillagerEvent[] = [
+      { tick: 1, kind: 'fedBaby', babyId: 2, points: 29.6 },
+      { tick: 1, kind: 'wasFed', neighbourId: 1, points: 29.6 },
+      { tick: 1, kind: 'tookIn', babyId: 2 },
+      { tick: 1, kind: 'takenIn', neighbourId: 1 },
+    ];
+    expect(events.map((e) => eventText(e, nameOf))).toEqual([
+      'Fed Halle (its hunger −30)',
+      'Was fed by Nico (hunger −30)',
+      'Took in Halle, a baby whose parents had died',
+      'Was taken in by Nico',
+    ]);
+  });
+});
+
 describe('ages, in words', () => {
   const YEAR = YEAR_DAYS * TICKS_PER_DAY;
   const person = (born: number | null) => ({ name: 'Mira', elder: false, born }) as Person;
@@ -110,6 +147,9 @@ describe('a family, in words', () => {
     );
     expect(familyText(person(null), { alive: true, partner: null }, ['Ada'], nameOf)).toBe('Has 1 child: Ada.');
     expect(familyText(person(null), { alive: true, partner: null }, [], nameOf)).toBeNull();
+    expect(familyText(person([1, 2]), { alive: true, partner: null, raisedBy: 0 }, [], nameOf)).toBe(
+      'Child of Nico and Halle. Taken in as a baby by Mira.',
+    );
   });
 
   it('speaks of the dead as past', () => {

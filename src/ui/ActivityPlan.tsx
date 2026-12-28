@@ -22,6 +22,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   shelter: 'Get out of the weather',
   wander: 'Wander',
   visit: 'Go and see someone',
+  feed: 'Feed a baby',
   buildCottage: 'Build a cottage',
   buildGranary: 'Build the granary',
   harvest: 'Harvest grain',
@@ -109,6 +110,12 @@ function learnedFacts(
     );
   if (has(b.grainRelief))
     add(`A portion of grain takes away about ${Math.round(b.grainRelief.mean)} hunger.`, b.grainRelief);
+  const { relief: fed, cost } = b.feeding;
+  if (has(fed))
+    facts.push(
+      `Feeding a baby takes away about ${Math.round(fed.mean)} of its hunger` +
+        (has(cost) ? `, and makes whoever feeds it about ${Math.round(cost.mean)} points hungrier.` : '.'),
+    );
   if (has(b.collapseTicks))
     add(
       `Running out of energy costs about ${days(b.collapseTicks)} of rest, whatever else is needed.`,

@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 41;
+export const ENGINE_VERSION = 42;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -85,8 +85,13 @@ export const ELDER_YEARS = [8, 8.5] as const;
 export const NEWCOMER_YEARS = [2, 5] as const;
 
 // ── Families ────────────────────────────────────────────────────────────────
-/** A baby stays at home for so many days, and needs nothing yet. */
+/** For so many days someone is a baby: held by somebody or asleep at home, and fed by whoever will. */
 export const BABY_DAYS = YEAR_DAYS / 2;
+/** Feeding a baby takes this long, and takes away at most so many points of its hunger. */
+export const FEED_TICKS = 10;
+export const BABY_MEAL = 30;
+/** A baby is this much of a grown-up's size, so whoever feeds it gets only this many points hungrier for each it gets fuller. */
+export const BABY_SIZE = 0.5;
 /** Chance a day that a couple gets a child, on days when both eat well and there is a bed free at home, and their youngest is no baby any more. */
 export const BIRTH_CHANCE_PER_DAY = 0.05;
 /** Chance that a gene comes out new as it is passed on: any settler's, instead of the parent's (genes.ts). */

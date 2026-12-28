@@ -27,6 +27,8 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   parted: 'life',
   born: 'life',
   hadChild: 'life',
+  tookIn: 'life',
+  takenIn: 'life',
   setOut: 'life',
   lostHousemate: 'life',
   grewUp: 'life',
@@ -49,6 +51,7 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   mended: 'did',
   litFire: 'did',
   gaveHerbs: 'did',
+  fedBaby: 'did',
   buried: 'did',
   tookHerbs: 'survived',
   weathered: 'survived',
@@ -100,6 +103,8 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
       return 'Mended its tent for the first time';
     case 'litFire':
       return 'Lit the campfire for the first time';
+    case 'fedBaby':
+      return `Fed a baby for the first time: ${nameOf(e.babyId)}`;
     case 'foundHerb':
       return `Gave ${e.herb} to ${e.patientId === ownId ? 'itself' : nameOf(e.patientId)}, and was the first in the village to find that it heals`;
     case 'foundOut': {

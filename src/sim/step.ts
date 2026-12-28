@@ -33,8 +33,7 @@ export function step(world: World): void {
   if (world.tick % TICKS_PER_DAY === 0) writeDiaries(world);
   regrowPatches(world);
   growFields(world);
-  // Babies stay at home and need nothing yet.
-  for (const v of world.villagers) if (isUp(v, world.tick)) updateNeeds(world, v);
+  for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   spreadFromBodies(world);
   learnFromBodies(world);
   for (const v of world.villagers) if (v.alive) keepCompany(world, v);

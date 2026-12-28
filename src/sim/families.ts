@@ -9,19 +9,21 @@
  * hopes for it or plans with it. No plan reads who is a couple or whose child
  * someone is.
  *
- * For its first half year a baby stays at home, and needs nothing yet. Then it
- * sets out, knows nothing of the world, and lives as everyone does.
+ * A child is born into the arms of one of its parents, and for its first half
+ * year others look after it (babies.ts). Then it sets out, knows nothing of the
+ * world but who fed it, and lives as everyone does.
  */
 import { spared } from './activity';
 import { isBaby, isUp, stageOf, yearsOld } from './ages';
 import { BABY_DAYS, BIRTH_CHANCE_PER_DAY, CARE_POINTS, RECOVERY_MAX_HUNGER, TICKS_PER_DAY } from './constants';
+import { needsHands, takeUp } from './babies';
 import { note, record } from './diary';
-import { bedsFree, homeDoor, homeOf, householdOf, livesWithParents, moveTo } from './homes';
+import { bedsFree, homeDoor, homeOf, householdOf, livesWithParents, moveTo, raises } from './homes';
 import { personById, villagerById } from './people';
 import { deriveRng, nextFloat } from './rng';
 import { worthSoFar } from './ties';
 import type { Home, Person, Villager, World } from './types';
-import { leaveOldHome, regionAt } from './villager';
+import { emptyHands, leaveOldHome, regionAt } from './villager';
 import { addNewborn, setOut } from './world';
 
 /** Once a day, before anyone gets up: who leaves home for the first time, who is a couple, who moves house, and who gets a child. */
@@ -114,6 +116,13 @@ export function areRelated(world: World, a: Person, b: Person): boolean {
   return near(a, b) || near(b, a);
 }
 
+/** Whether one of them fed the other as a baby, or took it in: such people never become a couple. */
+function broughtUp(a: Villager, b: Villager): boolean {
+  const by = (child: Villager, other: Villager) =>
+    raises(other, child) || child.mind.beliefs.ties.some((t) => t.id === other.id && t.nursed !== undefined);
+  return by(a, b) || by(b, a);
+}
+
 /** A couple is over when one of them is worth nothing to the other any more, or dies (`die` in villager.ts). */
 function partCouples(world: World): void {
   for (const v of world.villagers) {
@@ -126,7 +135,7 @@ function partCouples(world: World): void {
   }
 }
 
-/** Grown-ups who are friends to each other and aren't closely related become couples, the closest first. */
+/** Grown-ups who are friends to each other and aren't closely related, or one brought up by the other, become couples, the closest first. */
 function joinCouples(world: World): void {
   const single = world.villagers.filter(
     (v) => isUp(v, world.tick) && v.partner === null && stageOf(yearsOld(v, world.tick) ?? 0) !== 'child',
@@ -137,7 +146,7 @@ function joinCouples(world: World): void {
       const b = tie.id > a.id ? byId.get(tie.id) : undefined;
       if (!b) return [];
       const worth = Math.min(worthSoFar(tie), worthOfTie(b, a.id));
-      return worth >= CARE_POINTS && !areRelated(world, a, b) ? [{ a, b, worth }] : [];
+      return worth >= CARE_POINTS && !areRelated(world, a, b) && !broughtUp(a, b) ? [{ a, b, worth }] : [];
     }),
   );
   // Whoever came first goes first when two pairs are equally close, so that the order doesn't hang on anybody's memory.
@@ -155,14 +164,14 @@ function joinCouples(world: World): void {
 /** Fed so well that the body mends itself, and not ill. */
 const eatsWell = (v: Villager) => v.hunger < RECOVERY_MAX_HUNGER && !v.sick;
 
-/** Whether this couple could have a child today. */
+/** Whether this couple could have a child today: not while either has a baby, its own or one it took in. */
 export function mayHaveChild(world: World, a: Villager, b: Villager): boolean {
   const { tick } = world;
   return (
     [a, b].every((v) => v.alive && stageOf(yearsOld(v, tick) ?? 0) === 'adult' && eatsWell(v)) &&
     a.home === b.home &&
     bedsFree(world, a.home) > 0 &&
-    !world.villagers.some((c) => c.alive && isBaby(c, tick) && (c.parents?.includes(a.id) || c.parents?.includes(b.id)))
+    !world.villagers.some((c) => c.alive && isBaby(c, tick) && (raises(a, c) || raises(b, c)))
   );
 }
 
@@ -179,4 +188,12 @@ function haveChild(world: World, v: Villager): void {
   record(child, { tick, kind: 'born', parents: [v.id, partner.id] });
   record(v, { tick, kind: 'hadChild', childId: child.id, neighbourId: partner.id });
   record(partner, { tick, kind: 'hadChild', childId: child.id, neighbourId: v.id });
+  // Into the arms of a parent: rather one whose hands are free, or else it leaves its work. With other babies in both their arms it lies at home.
+  const busy = ({ carrying, mind }: Villager) =>
+    carrying !== null || (mind.current !== null && needsHands(mind.current));
+  const parents = [v, partner];
+  const parent = parents.find((p) => !busy(p)) ?? parents.find((p) => p.carrying !== 'baby');
+  if (!parent) return;
+  if (busy(parent)) emptyHands(world, parent);
+  takeUp(world, parent, child);
 }

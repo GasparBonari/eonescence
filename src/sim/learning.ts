@@ -389,7 +389,7 @@ function witnessMeal(
   const region = (world.terrain.regions[here] ?? Region.None) as RegionId;
   for (const w of world.villagers) {
     if (w.id === eater.id || !w.alive) continue;
-    if (w.task.kind === 'rest' && w.task.resting) continue;
+    if ((w.task.kind === 'rest' && w.task.resting) || w.task.kind === 'held') continue;
     if (cellDistance(cellAt(w.x, w.z), here) > SOCIAL_NOTICE_RADIUS * w.traits.sociability) continue;
     const learning = w.learning;
     const { before, after } = learn(

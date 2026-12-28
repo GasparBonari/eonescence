@@ -25,6 +25,7 @@ import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain } from './terrain';
 import { createAge } from './ages';
+import { letGo } from './babies';
 import { createChallenge } from './challenge';
 import { createChronicle } from './chronicle';
 import { createNature } from './company';
@@ -401,6 +402,7 @@ function newVillager(seed: string, sameTalents: boolean, who: Arrival): Villager
     parents: who.parents,
     home: who.home,
     partner: null,
+    raisedBy: null,
     x: who.x,
     z: who.z,
     hunger: who.hunger,
@@ -542,9 +544,12 @@ export function addNewborn(world: World, parents: readonly [Villager, Villager])
   );
 }
 
-/** Half a year old, it leaves home for the first time. Its experience of the world begins here. */
+/** Half a year old, it stands on its own feet. Its experience of the world begins here: all it keeps from before is who fed it. */
 export function setOut(world: World, v: Villager): void {
+  const { ties } = v.mind.beliefs;
+  letGo(world, v);
   v.mind = createMind(world.seed, v.id, world.tick);
+  v.mind.beliefs.ties = ties;
   v.task = { kind: 'idle', untilTick: world.tick };
   v.nextDecisionTick = world.tick;
 }

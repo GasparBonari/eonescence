@@ -51,6 +51,10 @@ export const STEPS: Readonly<Record<number, Step>> = {
   },
   39: { what: 'Friends become couples, move in together and have children.', run: startFamilies },
   40: { what: 'Children take after their parents.', run: giveGenes },
+  41: {
+    what: 'Babies are carried and have to be fed, and one that loses its parents may be taken in.',
+    run: feedBabies,
+  },
 };
 
 /**
@@ -103,6 +107,15 @@ function startFamilies(world: World): void {
 /** Everyone gets genes that fit what they are like. Children born until now took after nobody, and keep their traits. */
 function giveGenes(world: World): void {
   for (const v of world.villagers) Object.assign(v, { genes: genesBehind(world.seed, v.id, v) });
+}
+
+/** Nobody has fed a baby yet, or taken one in. The babies there are wake up at home, no hungrier than they were born. */
+function feedBabies(world: World): void {
+  for (const v of world.villagers) {
+    Object.assign(v, { raisedBy: null });
+    v.timeSpent.feed = 0;
+    v.mind.beliefs.feeding = { relief: { mean: 0, count: 0 }, cost: { mean: 0, count: 0 } };
+  }
 }
 
 /**

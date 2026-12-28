@@ -1,5 +1,5 @@
 /**
- * What a villager does now: eat, rest, shelter, wander, or work (build, harvest,
+ * What a villager does now: eat, rest, shelter, wander, see someone, feed a baby, or work (build, harvest,
  * scout, heal, mend, gather firewood, bury the dead)
  * (docs/BRIEF.md §3, learning to survive). How each is done is a built-in
  * skill (villager.ts); when to do which comes from what the villager has
@@ -41,6 +41,7 @@ import {
   COTTAGE_WOOD,
   FACT_MEMORY,
   FATIGUE_COST,
+  FEED_TICKS,
   FIRE_LASTS_TICKS,
   FIRE_WOOD_CAPACITY,
   FIRE_WOOD_PER_DAY,
@@ -61,6 +62,7 @@ import {
   INSTINCT_HUNGER,
   LONG_HORIZON_DAYS,
   PLAN_HORIZON_TICKS,
+  RECOVERY_MAX_HUNGER,
   REST_AT_HOME_MAX_STEPS,
   REST_UTILITY_PER_FATIGUE,
   RESTED_ENERGY,
@@ -82,7 +84,8 @@ import {
   WANDER_UTILITY,
   WORK_UTILITY,
 } from './constants';
-import { bestVisit, createCompanySense, lonelinessCost } from './company';
+import { babyHeldBy, mealSpares, needsHands, nextBaby, walkTo } from './babies';
+import { bestVisit, createCompanySense, expectedCompany, lonelinessCost } from './company';
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
 import { bushChance, createBushSense, isBush } from './bushes';
@@ -124,7 +127,7 @@ import {
 } from './types';
 
 /** How much a villager with this ability (strength, times skill: abilityFor) carries a trip: logs, portions of grain, or doses of herbs (as many for everyone). */
-export function loadOf(ability: number, item: Exclude<Carried, 'body'>): number {
+export function loadOf(ability: number, item: Exclude<Carried, 'body' | 'baby'>): number {
   if (item === 'herbs') return HERB_DOSES;
   const usual = { wood: WOOD_LOAD, firewood: FIREWOOD_LOAD, grain: HARVEST_BASKET }[item];
   return Math.max(1, Math.round(usual * ability));
@@ -183,6 +186,7 @@ export function createBeliefs(tick: number): Beliefs {
     skyTicks: { clouds: fact(), cold: fact(), storm: fact() },
     collapseTicks: fact(),
     company: createCompanySense(),
+    feeding: { relief: fact(), cost: fact() },
     ties: [],
     sky: { since: tick, changed: null, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
@@ -377,7 +381,7 @@ export function forWatchers(world: World, v: Villager, fn: (n: Villager) => void
   const here = cellAt(v.x, v.z);
   for (const n of world.villagers) {
     if (n.id === v.id || !n.alive || isInside(world, n)) continue;
-    if (n.task.kind === 'rest' && n.task.resting) continue;
+    if ((n.task.kind === 'rest' && n.task.resting) || n.task.kind === 'held') continue;
     if (cellDistance(cellAt(n.x, n.z), here) > SOCIAL_NOTICE_RADIUS * n.traits.sociability) continue;
     fn(n);
   }
@@ -727,6 +731,10 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
       return FIRST_GUESS_TICKS / 2;
     case 'visit':
       return (bestVisit(world, v)?.walk ?? 0) + VISIT_TICKS;
+    case 'feed': {
+      const baby = nextBaby(world, v);
+      return (baby ? walkTo(v, baby) : 0) + FEED_TICKS;
+    }
     default:
       return left(known(b.workTicks[kind], FIRST_GUESS_TICKS));
   }
@@ -761,7 +769,11 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   const b = v.mind.beliefs;
   const H = PLAN_HORIZON_TICKS;
   const walkHome = isInside(world, v) ? 0 : cellDistance(homeDoor(world, v), cellAt(v.x, v.z)) / STEP_PER_TICK;
-  const d = Math.min(H, durationOf(world, v, kind, walkHome));
+  // For anything that takes its hands it brings the baby in its arms home first.
+  const held = babyHeldBy(world, v);
+  const bringsHome = held !== undefined && needsHands(kind);
+  const baby = kind === 'feed' ? nextBaby(world, v) : null;
+  const d = Math.min(H, durationOf(world, v, kind, walkHome) + (bringsHome ? walkHome : 0));
   const home = homeOf(world, v);
   const atHome = homePlace(world, v);
 
@@ -779,7 +791,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
   const hungerRate = known(b.hungerPerTick);
   // Before it has finished a meal or seen one, it hopes a meal takes away all its hunger.
   const relief = kind === 'eat' ? Math.min(known(b.mealRelief, v.hunger), v.hunger) : 0;
-  const hunger = v.hunger + hungerRate * H - relief;
+  const given = baby ? known(b.feeding.cost) : 0;
+  const hunger = v.hunger + hungerRate * H - relief + given;
   const energy = clamp100(v.energy + known(b.restPerTick) * restTicks - known(b.activePerTick) * (H - restTicks));
 
   // Health: illness, the weather now or the storm clouds promise, and starving.
@@ -802,18 +815,23 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     to = from + (world.told.includes('weather') ? TICKS_PER_DAY : known(b.skyTicks.storm, TICKS_PER_DAY));
     chance = b.sky.cloudsThenStorm / b.sky.clouds;
   }
+  let inArms = 0;
   // The bad weather counts to its end, past the day if need be: clouds warn of a storm a day ahead.
   if (weather) {
     const harm = b.harm[weather];
-    const outside = overlap(0, outsideUntil, from, to);
-    const inside = overlap(outsideUntil, to, from, to);
-    health -= (chance * (known(harm.outside) * outside + known(harm[atHome]) * inside)) / TICKS_PER_DAY;
+    const costs = (until: number) =>
+      (chance *
+        (known(harm.outside) * overlap(0, until, from, to) + known(harm[atHome]) * overlap(until, to, from, to))) /
+      TICKS_PER_DAY;
+    health -= costs(outsideUntil);
+    // The baby in its arms is out in it too.
+    if (held) inArms = costs(bringsHome ? walkHome : outsideUntil) * careFor(world, v, held.id);
   }
   // Starving before the next meal can be had: after this activity and a food trip, or after this trip.
-  health -= starvingToll(world, v, v.hunger, (kind === 'eat' ? 0 : Math.min(d, H)) + mealTicks(b));
+  health -= starvingToll(world, v, v.hunger + given, (kind === 'eat' ? 0 : Math.min(d, H)) + mealTicks(b));
 
   const now = wellbeing(v.hunger, v.energy, v.health, v.traits.restfulness);
-  let needs = wellbeing(clamp100(hunger), energy, clamp100(health), v.traits.restfulness) - now;
+  let needs = wellbeing(clamp100(hunger), energy, clamp100(health), v.traits.restfulness) - now - inArms;
   // Exhaustion forces a rest: the hunger it adds counts against this option, once it knows how long that takes.
   if (energy <= INSTINCT_ENERGY && kind !== 'rest' && kind !== 'shelter') {
     const after = clamp100(hunger);
@@ -823,12 +841,14 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
       ) - hungerCost(after);
   }
 
-  // Company: as it usually changes, but not asleep, and with whom it means to see.
+  // Company: as it usually changes, but not asleep, and with whom it means to see, or the baby in its arms.
   if (world.company) {
-    const { usual } = b.company;
+    // A neighbour's baby stays where it lives.
+    const inHand = bringsHome ? undefined : baby?.home === v.home ? baby : held;
+    const usual = Math.max(known(b.company.usual), inHand ? expectedCompany(world, v, inHand) : -Infinity);
     const visit = kind === 'visit' ? bestVisit(world, v) : null;
     const together = visit ? Math.min(VISIT_TICKS, Math.max(0, H - visit.walk)) : 0;
-    const change = known(usual) * (H - restTicks - together) + (visit?.expected ?? 0) * together;
+    const change = usual * (H - restTicks - together) + (visit?.expected ?? 0) * together;
     const company = clamp100(v.company + change / TICKS_PER_DAY);
     needs += (lonelinessCost(v.company) - lonelinessCost(company)) * v.traits.sociability;
   }
@@ -889,6 +909,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     const finds = added(world, v, 'foraging', world.results ? known(b.brings.foraging, 1) : 1, (n) => n);
     later = trip * (finds / (1 + sites) + usualCare(world, v) * known(b.helpedPerScout));
   }
+  // What the meal spares the baby, by how much it cares for it.
+  if (baby) later = careFor(world, v, baby.id) * mealSpares(world, v, baby);
   if (kind === 'heal') {
     // What the illness its herbs would take away has been seen to cost, where they spare the most.
     const { cure } = herbsToGive(world, v);
@@ -1001,6 +1023,8 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (v.energy < RESTED_ENERGY || v.sick) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
   if (world.company && v.company < COMPANY_ENOUGH && bestVisit(world, v)) valid.push('visit');
+  // Whoever is starving itself has nothing to give.
+  if (v.hunger < INSTINCT_HUNGER && nextBaby(world, v)) valid.push('feed');
   const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
   if (firewoodFits(world) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
   if (world.sky.kind !== 'clear' && canLightFire(world, v)) valid.push('lightFire');
@@ -1037,6 +1061,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   shelter: 'shelter',
   wander: 'wander',
   visit: 'wander',
+  feed: 'work',
   buildCottage: 'work',
   buildGranary: 'work',
   harvest: 'work',
@@ -1054,6 +1079,7 @@ function ruleJob(world: World, v: Villager, valid: readonly ActivityKind[]): Act
     return valid.includes('buildGranary') ? 'buildGranary' : valid.includes('buildCottage') ? 'buildCottage' : null;
   if (v.carrying === 'body') return 'bury';
   if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
+  if (valid.includes('feed') && nextBaby(world, v)!.hunger >= RECOVERY_MAX_HUNGER) return 'feed';
   if (valid.includes('gatherWood') && world.campfire.wood < RULE_FIREWOOD) return 'gatherWood';
   for (const kind of ['heal', 'bury', 'mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
     if (valid.includes(kind)) return kind;
@@ -1118,8 +1144,9 @@ function isFree(world: World, v: Villager): boolean {
 export function isDecisionPoint(world: World, v: Villager): boolean {
   const mind = v.mind;
   if (isFree(world, v) || mind.interrupted || world.sky.kind !== mind.skySeen) return true;
-  // With a load in hand it delivers first: dropping trips half-way wasted most working time (docs/DECISIONS.md).
-  const delivering = mind.current !== null && usesLoad(world, v, mind.current);
+  // With a load in hand it delivers first, and lays a baby down that it is bringing home: dropping trips half-way
+  // wasted most working time (docs/DECISIONS.md).
+  const delivering = (mind.current !== null && usesLoad(world, v, mind.current)) || v.task.kind === 'bringHome';
   if (
     !delivering &&
     mind.lastChoice &&

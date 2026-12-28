@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { yearsOld } from './ages';
+import { isBaby, yearsOld } from './ages';
+import { bearerOf } from './babies';
 import {
   ADULT_YEARS,
   BABY_DAYS,
@@ -271,7 +272,7 @@ describe('births', () => {
     expect(mayHaveChild(world, a, b)).toBe(true);
   });
 
-  it('bring somebody new, who stays at home for half a year and then sets out knowing nothing', () => {
+  it('bring somebody new, into the arms of a parent, who sets out after half a year knowing only who fed it', () => {
     const { world, a, b } = couple();
     const before = world.villagers.length;
     for (let day = 0; day < 2 * YEAR_DAYS && world.villagers.length === before; day++) nextDay(world);
@@ -286,18 +287,26 @@ describe('births', () => {
     ] as const)
       expect(parent.diary.at(-1)).toMatchObject({ kind: 'hadChild', childId: baby.id, neighbourId: other.id });
 
-    const needs = () => [baby.hunger, baby.energy, baby.health, baby.warmth, baby.company, baby.x, baby.z];
-    const atBirth = needs();
+    expect([a, b].map((v) => v.carrying).sort()).toEqual(['baby', null]);
+
     const end = baby.born! + BABY_DAYS * TICKS_PER_DAY;
-    while (world.tick < end) step(world);
-    expect(needs()).toEqual(atBirth);
-    expect(baby.sick).toBeNull();
+    let hungriest = 0;
+    while (world.tick < end) {
+      step(world);
+      hungriest = Math.max(hungriest, baby.hunger);
+      // The three of them would have to find all their food themselves, at the end of their first summer.
+      for (const v of world.villagers.slice(0, before)) v.hunger = Math.min(v.hunger, 40);
+    }
+    expect(baby.alive).toBe(true);
+    expect(hungriest).toBeGreaterThan(30);
     expect(baby.memory).toEqual([]);
     expect(baby.mind.choices).toBe(0);
     step(world);
     expect(baby.diary).toContainEqual({ tick: end, kind: 'setOut' });
     expect(baby.mind.beliefs.sky.since).toBe(end);
     expect(baby.mind.beliefs.sky.storms + baby.mind.beliefs.sky.coldSpells).toBe(0);
+    expect(baby.mind.beliefs.ties.length).toBeGreaterThan(0);
+    expect(baby.mind.beliefs.ties.every((t) => t.nursed)).toBe(true);
     for (let t = 0; t < 2 * TICKS_PER_DAY; t++) step(world);
     expect(baby.mind.choices).toBeGreaterThan(0);
   });
@@ -307,17 +316,37 @@ describe('a village over three years', () => {
   const world = createWorld('grow-3');
   let crowded = 0;
   let astray = 0;
+  let held = 0;
+  let dropped = 0;
+  let taught = 0;
   while (world.tick < 3 * YEAR) {
     step(world);
+    // Whoever has a baby in their arms has one there that knows it, and the other way round.
+    const bearers = world.villagers.filter((v) => v.carrying === 'baby');
+    const babies = world.villagers.filter((v) => v.task.kind === 'held');
+    held += babies.length;
+    for (const v of babies) {
+      const by = bearerOf(world, v);
+      if (!by?.alive || !v.alive || by.carrying !== 'baby' || by.x !== v.x || by.z !== v.z) dropped += 1;
+    }
+    if (new Set(babies.map((v) => bearerOf(world, v))).size !== bearers.length) dropped += 1;
     if (world.tick % TICKS_PER_DAY !== 0) continue;
     world.homes.forEach((home, i) => {
       const living = world.villagers.filter((v) => v.alive && v.home === i).length;
       if (living > (home.kind === 'tent' ? TENT_CAPACITY : COTTAGE_CAPACITY) || (living > 0 && !home.active))
         crowded += 1;
     });
-    for (const v of world.villagers) if (v.partner === v.id) astray += 1;
+    for (const v of world.villagers) {
+      if (v.partner === v.id) astray += 1;
+      if (v.alive && isBaby(v, world.tick) && (v.learning.lastSeen || v.memory.length > 0)) taught += 1;
+    }
   }
   const born = everyone(world).filter((p) => p.parents);
+
+  it('has babies in arms, each in one pair of them, who learn nothing yet', () => {
+    expect(held).toBeGreaterThan(TICKS_PER_DAY);
+    expect([dropped, taught]).toEqual([0, 0]);
+  });
 
   it('has children, a bed for everyone, and tells of each birth once', () => {
     expect(born.length).toBeGreaterThan(5);

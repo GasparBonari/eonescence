@@ -128,6 +128,9 @@ export interface VillagerDetail extends LifeDetail {
   home: { kind: 'tent' | 'cottage'; condition: number } | null;
   /** With whom it is a couple, by id. */
   partner: number | null;
+  /** The baby in its arms, and who took it in as a baby itself, by id. */
+  holds: number | null;
+  raisedBy: number | null;
   place: Place;
   /** What it is doing and why: its last choice (with the plan for each option) and what it has learned. */
   mind: {
@@ -170,7 +173,7 @@ export interface BranchFrame {
 
 /**
  * Floats per villager in `positions`: x, z, activity code (plus what it carries, or what has become of its body, and
- * whether it is ill), and whom it is with (an id, or -1). Indexed by villager id.
+ * whether it is ill), and whom it is with, or for a baby who holds it (an id, or -1). Indexed by villager id.
  */
 export const SNAPSHOT_STRIDE = 4;
 

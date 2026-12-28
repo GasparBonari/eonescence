@@ -304,9 +304,18 @@ export function HowItLearns() {
           <p>
             On any day a couple may have a child, with a chance of {share(BIRTH_CHANCE_PER_DAY)}, if both are fed and
             well, neither is old, there is a bed free at home and they have no baby yet. So hunger and full homes mean
-            fewer children. Nobody decides this or plans for it: like growing old, it is a rule of the body. A baby
-            stays at home for half a year, and for now nobody needs to feed it. Then it leaves home for the first time,
-            knowing nothing, and looks after itself like everyone else.
+            fewer children. Nobody decides this or plans for it: like growing old, it is a rule of the body.
+          </p>
+          <p data-testid="babies-explained">
+            A child is born into the arms of a parent. For half a year it can do nothing for itself, but it gets hungry,
+            cold and ill like anyone. Whoever feeds it takes it in their arms and gives it some of their own food, so
+            they get hungrier themselves. If they live with it they carry it along until they need their hands, and then
+            lay it down at home. Nobody is told to do any of this, or that a child is theirs. Everyone hears when a baby
+            is hungry, and weighs feeding it against the hunger and the time it costs, by how much they care for it. At
+            first that is no more than for a stranger. But having a baby about does anyone good, which they find out,
+            and so they come to care. A baby nobody cares for may starve. One whose parents have both died belongs to
+            whoever feeds it next. At half a year old a child leaves home for the first time, knowing nothing but who
+            fed it, and looks after itself like everyone else.
           </p>
           <p data-testid="genes-explained">
             Children take after their parents. Behind every trait and every hidden talent there are two genes, and what
