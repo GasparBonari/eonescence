@@ -2,6 +2,30 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-28 · Session 69: the challenges hold ✅
+
+Task 2.11 of [the plan](ROADMAP.md#phase-2--generations), the last of phase 2 (details in DECISIONS.md; still brief revision 53 and engine version 44).
+
+**Done**
+
+- Both challenges played on 96 fresh worlds with engines 35, 40 and 44, in three ways. No win rate was lost, so rules and goals stay as they are.
+- The Long Winter leaned towards one person fewer. On 96 other worlds that didn't hold up (−0.25 ± 0.41).
+- End screen: the losses count only the 50, and children born since have a line of their own.
+- Village card: the line under the goal wraps. With a child in the village it pushed the numbers off the card.
+- `npm run balance` and `balance:winter` play worlds side by side: 30 and 40 seconds. Both reports are made again.
+
+**Found on the way:** a child is born in 29 of 96 Long Winters now. In The Long Winter more grown-ups die of cold than with engine 40 and fewer children die. Why the former hasn't been tested.
+
+**Verified**
+
+- The unit tests of the challenges, the page's words and shared runs; types and lint. A test holds that losses and survivors add up to 50 when a child has died.
+- In Chrome, at phone size too: the end of a Long Winter in which a child was born.
+- The first three worlds of each report, played one after another as before, end the same.
+
+**Not run** (end of phase 2): the whole test suite, the browser tests, `npm run bench` and the other nine reports.
+
+**Next:** the end of phase 2: all tests, `bench` and the reports, and judging the goals of 2.7 to 2.9.
+
 ## 2026-12-28 · Session 68: the family tab ✅
 
 Task 2.10 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 53, still engine version 44).

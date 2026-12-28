@@ -10,7 +10,7 @@ import {
 import { stageOf, yearsOld } from './ages';
 import { everyDeath, gravesNow } from './burial';
 import { housedShare } from './homes';
-import { headcount, survivors } from './people';
+import { headcount, survivors, villagerById } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
 import {
   HERBS,
@@ -40,7 +40,7 @@ export interface WorldStats {
   thaw: number;
   /** Current regrowth as a fraction of a normal summer's, per berry colour. */
   regrowth: { amber: number; violet: number };
-  /** Deaths so far, by cause. */
+  /** Deaths so far, by cause, of those who weren't born here: with `survivors` they make up all who came. */
   losses: Record<DeathCause, number>;
   /** Living villagers by age. */
   ages: Record<Stage, number>;
@@ -81,7 +81,8 @@ export function worldStats(world: World): WorldStats {
   const cottageHome = (plot: number) => world.homes.findIndex((h) => h.kind === 'cottage' && h.site === plot);
   const inCottages = living.filter((v) => world.homes[v.home]?.kind === 'cottage').length;
   const deaths = everyDeath(world);
-  for (const d of deaths) losses[d.cause] += 1;
+  for (const { parents, death } of world.ancestors) if (!parents) losses[death.cause] += 1;
+  for (const d of world.deaths) if (!villagerById(world, d.id)!.parents) losses[d.cause] += 1;
   const yearDay = yearDayAt(world.tick, world.firstYearDay);
   return {
     alive: living.length,

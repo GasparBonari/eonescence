@@ -27,6 +27,7 @@ import {
   type RegionId,
 } from '../src/sim';
 import { STRATEGIES, playChallenge, type ChallengeRun } from '../src/sim/strategies';
+import { perSeed } from './per-seed';
 
 const KIND: ChallengeKind = process.argv.includes('winter') ? 'winter' : 'longDry';
 const RULES = CHALLENGES[KIND];
@@ -51,10 +52,8 @@ const SEEDS = Array.from({ length: SEED_COUNT }, (_, i) => `${TEXT.seeds}-${i + 
 const OUT = resolve(`docs/reports/${TEXT.out}.md`);
 
 const started = Date.now();
-const results = STRATEGIES[KIND].map((strategy) => ({
-  strategy,
-  runs: SEEDS.map((seed) => playChallenge(KIND, seed, strategy)),
-}));
+const played = await perSeed(SEEDS, (seed) => STRATEGIES[KIND].map((strategy) => playChallenge(KIND, seed, strategy)));
+const results = STRATEGIES[KIND].map((strategy, i) => ({ strategy, runs: played.map((runs) => runs[i]!) }));
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 
 const wins = (runs: ChallengeRun[]) => runs.filter((r) => r.status === 'won').length;

@@ -2,6 +2,51 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-28 · The challenges hold
+
+Task 2.11 of the plan. The balance reports are from engine 40, before inheritance, newborns, childhood and loss.
+
+**The goals, written down before measuring anything.** They are judged on 96 worlds a challenge that nothing was tuned on (`hold-1` … `hold-96`), as 20 can't tell a lost win rate from chance. The two balance reports are made again as well: they are what this task is about, and as long as the engine stays as it is they are also those of the end of the phase.
+
+|                                                                                                    | Goal                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The brief's pattern, in both challenges                                                            | doing nothing loses most worlds, the sensible plan wins most, random play is between the two                                                                                     |
+| Wins with today's engine against engine 40, the same worlds, for each of the three ways of playing | not fewer by more than two standard errors. If any is, it is played on 96 other worlds first; if it is still so, the rule that does it is found, and it is repaired or explained |
+| The same against engine 35, from before phase 2                                                    | the same                                                                                                                                                                         |
+| Births                                                                                             | how often a child is born in either challenge is counted. None counts towards the goal, or changes who wins by being counted                                                     |
+| Playing it                                                                                         | the numbers and texts a player sees in a challenge are right with children, couples and the dead in the village                                                                  |
+
+**No win rate was lost, and neither the rules nor the goals change.** Wins of 96 worlds (`hold-1` … `hold-96`), and people alive on the last day against engine 40 on the same worlds, with games played on after they were lost:
+
+|                               | Engine 35 | Engine 40 | Today (44) | Alive, 40 to 44 |
+| ----------------------------- | --------- | --------- | ---------- | --------------- |
+| The Long Dry: nothing done    | 25        | 23        | 20         | +0.25 ± 0.42    |
+| random play                   | 79        | 79        | 76         | −0.51 ± 0.43    |
+| sensible plan                 | 86        | 84        | 86         | −0.21 ± 0.35    |
+| The Long Winter: nothing done | 1         | 1         | 1          | −0.77 ± 0.61    |
+| random play                   | 59        | 54        | 48         | −1.10 ± 0.66    |
+| sensible plan                 | 68        | 71        | 63         | −1.11 ± 0.63    |
+
+± is the standard error. The brief's pattern holds in both. The differences in wins are all within two standard errors: the largest are 11 ± 6.6 fewer (random play in winter, against engine 35) and 8 ± 4.7 fewer (the plan in winter, against 40).
+
+**The Long Winter leaned one way, so it was played again.** All three ways of playing had about one person fewer, and together that was −1.00 ± 0.47. This test was thought of after seeing the numbers, so it was repeated on 96 other worlds (`hold-97` … `hold-192`). There it was −0.25 ± 0.41, and the plan won 69 against 71. Over all 192 worlds it is −0.63 ± 0.31, half a person or so, and the first half of them is why it was looked at.
+
+**Two guesses that were wrong.**
+
+- That loneliness (2.9) sends people out into the cold. They are outdoors 95.7% of the winter with engines 40, 43 and 44 alike, and on the 96 other worlds engine 44 has 0.91 ± 0.45 more people alive than 43.
+- That children who go along with grown-ups (2.8) freeze. On 48 tuning worlds 1.3 of the settlers' children die in a Long Winter instead of 1.9.
+
+**What did change is who dies.** On those 48 worlds 5.0 grown-ups die of cold instead of 3.7 (+1.33 ± 0.47), while fewer children die (−0.62) and about as many people live in all. Grown-ups have given hungry children some of their own food since 2.8, which may be the reason. That hasn't been tested.
+
+**Births do happen in the challenges, against what the plan said.** With engine 44 a child is born in 29 of 96 Long Winters played by the plan (none with engine 40), as friendships come about sooner, and in 1 of 96 Long Dries. None counts towards the goal.
+
+**What a player sees had two mistakes, both from children, and both are repaired.**
+
+- The end screen listed everyone who died, children born since among them. So "only 29 of 50 were left" could stand above 22 deaths. Now it counts the 50, and says on a line of its own how many were born and how many of those live (`losses` in `stats.ts`, `bornSinceText`).
+- With a child in the village, the line under the goal didn't wrap and pushed the numbers of the village card off its edge.
+
+**The balance reports** (20 worlds, engine 44): doing nothing, random play and the plan win 1, 15 and 15 in The Long Dry, and 1, 7 and 14 in The Long Winter. In The Long Dry random play does as well as the plan on these 20 worlds; over the 96 it wins 76 against 86. The script now plays worlds side by side: 30 and 40 seconds, and the same games.
+
 ## 2026-12-28 · Family tab (brief revision 53, no new engine version)
 
 Task 2.10 of the plan.

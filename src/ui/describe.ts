@@ -7,6 +7,7 @@ import {
   bushChance,
   CHALLENGES,
   challengeEndTick,
+  VILLAGER_COUNT,
   DEATH_CAUSES,
   DROUGHT_END_TICK,
   DROUGHT_START_TICK,
@@ -753,6 +754,28 @@ export function challengeWeatherText(tick: number, challenge: ChallengeState): s
 export function lossesText(losses: Record<DeathCause, number>): string {
   const parts = DEATH_CAUSES.filter((c) => losses[c] > 0).map((c) => `${losses[c]} to ${c}`);
   return parts.length ? parts.join(', ') : 'none';
+}
+
+/** The children born during a challenge, e.g. "2, 1 of them alive. Only those it began with count." Null if there are none. */
+export function bornSinceText({
+  total,
+  alive,
+  survivors,
+}: Pick<WorldStats, 'total' | 'alive' | 'survivors'>): string | null {
+  const born = total - VILLAGER_COUNT;
+  if (born === 0) return null;
+  const living = alive - survivors;
+  const now =
+    living === born
+      ? born === 1
+        ? 'alive'
+        : 'all alive'
+      : living === 0
+        ? born === 1
+          ? 'dead'
+          : 'none of them alive'
+        : `${living} of them alive`;
+  return `${born}, ${now}. Only those it began with count.`;
 }
 
 export const SEASON_NAMES: Record<Season, string> = {

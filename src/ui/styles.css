@@ -1273,8 +1273,9 @@ button.link.small {
 .goal {
   font-size: 0.9rem;
 }
+/* On a line of its own where it doesn't fit, and it may take two. */
 .goal .muted {
-  white-space: nowrap;
+  display: inline-block;
 }
 .world-actions {
   display: grid;

@@ -219,6 +219,11 @@ describe('The Long Winter', () => {
     step(world);
     expect(world.challenge?.status).toBe('lost');
     expect(worldStats(world)).toMatchObject({ survivors: 29, alive: 30, total: 51 });
+    // Nor is a child among the losses, which with the survivors make up the 50.
+    die(world, world.villagers.at(-1)!);
+    const { losses, survivors, alive } = worldStats(world);
+    expect(alive).toBe(29);
+    expect(Object.values(losses).reduce((a, b) => a + b, 0) + survivors).toBe(50);
   });
 
   it('replays with its thaws identically', () => {

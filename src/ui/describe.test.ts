@@ -14,6 +14,7 @@ import {
   agesText,
   ageText,
   babyText,
+  bornSinceText,
   epitaph,
   eventText,
   familyText,
@@ -206,5 +207,17 @@ describe('what a villager expects of food, in words', () => {
       'In the end nothing looked good to Mira: amber berries looked least bad.',
     );
     expect(say(learned({}, none), false)).toBe('Mira never learned anything.');
+  });
+});
+
+describe('children born during a challenge', () => {
+  it('says how many there are and that they don’t count, and nothing without any', () => {
+    const text = (total: number, alive: number, survivors: number) => bornSinceText({ total, alive, survivors });
+    expect(text(50, 40, 40)).toBeNull();
+    expect(text(51, 36, 35)).toBe('1, alive. Only those it began with count.');
+    expect(text(51, 35, 35)).toBe('1, dead. Only those it began with count.');
+    expect(text(53, 36, 35)).toBe('3, 1 of them alive. Only those it began with count.');
+    expect(text(52, 37, 35)).toBe('2, all alive. Only those it began with count.');
+    expect(text(52, 35, 35)).toBe('2, none of them alive. Only those it began with count.');
   });
 });

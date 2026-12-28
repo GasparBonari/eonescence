@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CHALLENGES, ENGINE_VERSION, VILLAGER_COUNT } from '../sim';
 import { useAppStore } from '../state/store';
 import { CHALLENGE_TEXT } from './challenges';
-import { dayOf, interventionText, lossesText } from './describe';
+import { bornSinceText, dayOf, interventionText, lossesText } from './describe';
 import { dailyLabel, decodeRun, encodeRun, resultText, shareUrl } from './runs';
 import { randomSeed } from './seeds';
 
@@ -55,6 +55,7 @@ export function EndScreen() {
   const endDay = dayOf((challenge.endTick ?? 1) - 1);
   const daily = dailyLabel(world.seed);
   const run = encodeRun(interventions);
+  const born = bornSinceText(stats);
   const recorded =
     !watching && lastResult?.result.seed === world.seed && lastResult.result.challenge === kind ? lastResult : null;
   const bestLog = recorded ? decodeRun(recorded.best.run) : null;
@@ -89,6 +90,12 @@ export function EndScreen() {
         <dl className="end-facts">
           <dt>Lost</dt>
           <dd>{lossesText(stats.losses)}</dd>
+          {born && (
+            <>
+              <dt>Born</dt>
+              <dd data-testid="born-since">{born}</dd>
+            </>
+          )}
           <dt>Supplies used</dt>
           <dd>
             Food drops {rules.drops - challenge.dropsLeft} of {rules.drops}, {text.burst.plural}{' '}
