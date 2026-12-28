@@ -60,6 +60,11 @@ export const STEPS: Readonly<Record<number, Step>> = {
     run: feedBabies,
   },
   42: { what: 'Children stay with whoever looks after them, and are fed by them.', run: bringUpChildren },
+  // The days people have spent together are in their ties already, so old friends know each other at once.
+  43: {
+    what: 'The better people know each other, the more their company does, so someone who dies can be missed.',
+    run: () => {},
+  },
 };
 
 /**

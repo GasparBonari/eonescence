@@ -38,8 +38,8 @@ import {
   WorkIcon,
 } from './icons';
 import { traitEffects } from './CreateVillager';
-import { TiesSection, tiesOf } from './Ties';
-import { asFriend, companionText, tiesText } from './tieText';
+import { orDead, TiesSection, tiesOf } from './Ties';
+import { asFriend, companionText, lossText, tiesText } from './tieText';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
 import { VillagerPicker } from './VillagerPicker';
 import { WorkSection } from './WorkSection';
@@ -165,6 +165,7 @@ export function VillagerPanel() {
 
   // Of the buried only the life is kept, not what they last weighed.
   const inLife = detail && !detail.buried ? detail : null;
+  const living = inLife?.alive ?? false;
   // A baby has done and decided nothing yet.
   const baby = detail?.alive === true && isBaby(info, tick);
   const tabs = baby
@@ -342,7 +343,8 @@ export function VillagerPanel() {
               {/* Of the buried only the best ties are kept: without any, there is nothing to say. */}
               {!baby && (!detail.buried || detail.closest.length > 0) && (
                 <p data-testid="friends">
-                  {tiesText(info.name, tiesOf(detail), !detail.buried && detail.alive, nameOf)}{' '}
+                  {tiesText(info.name, tiesOf(detail), living, living ? orDead(nameOf) : nameOf)}{' '}
+                  {lossText(detail.diary, living, nameOf)}{' '}
                   <button type="button" className="link small" onClick={() => goTo('learned')}>
                     See what they did for it
                   </button>

@@ -1,7 +1,8 @@
 /**
  * Company (docs/BRIEF.md §3, company): a need, like warmth. Alone it falls; with
  * someone it changes by whose company it is. Two people suit each other by how
- * close their hidden natures are, and nobody is good company every day.
+ * close their hidden natures are, and the better they know each other the more
+ * it does, good or bad. Nobody is good company every day.
  *
  * None of that is told to anyone. A villager only feels its need rise or fall,
  * and keeps what each person's company has done for it (ties.ts). By that
@@ -12,6 +13,8 @@ import {
   BABY_SIZE,
   CHILD_ALONE_PER_DAY,
   GROWN_UP_FOR_CHILD_PER_DAY,
+  KNOWING_HALF_DAYS,
+  KNOWING_MOST,
   COMPANY_BEST_PER_DAY,
   COMPANY_INTERVAL_TICKS,
   COMPANY_MOOD_PER_DAY,
@@ -45,18 +48,31 @@ export function createCompanySense(): Beliefs['company'] {
   return { alone: fact(), usual: fact(), anyone: fact() };
 }
 
-/** What a day of `other`'s company usually does for `v`, in points: the closer their natures, the more. The same both ways. */
+/** What a day of `other`'s company does for `v` when they have just met, in points: the closer their natures, the more. The same both ways. */
 export function worthOf(v: Villager, other: Villager): number {
   const apart = Math.abs(v.nature - other.nature);
   const closeness = 1 - 2 * Math.min(apart, 1 - apart);
   return COMPANY_WORST_PER_DAY + (COMPANY_BEST_PER_DAY - COMPANY_WORST_PER_DAY) * closeness;
 }
 
-/** The same of a baby and of a child: a baby does anyone good who holds it or sits by it, children do each other as much good, and any grown-up does a child some. */
-function companyOf(world: World, v: Villager, other: Villager): number {
-  if (isBaby(other, world.tick)) return COMPANY_BEST_PER_DAY;
-  if (!isChild(world, v)) return worthOf(v, other);
-  return isChild(world, other) ? COMPANY_BEST_PER_DAY : Math.max(GROWN_UP_FOR_CHILD_PER_DAY, worthOf(v, other));
+/** How well `v` has got to know someone, as how many times as much their company does by now. It goes by the days it remembers with them, `as` a baby or since. */
+function knowing(v: Villager, other: Villager, as: 'baby' | 'company'): number {
+  const days = v.mind.beliefs.ties.find((t) => t.id === other.id)?.[as]?.count ?? 0;
+  return 1 + ((KNOWING_MOST - 1) * days) / (days + KNOWING_HALF_DAYS);
+}
+
+/**
+ * What a day of `other`'s company does for `v` now, but for their mood: more, good or bad, the better `v` knows them.
+ * A baby suits anyone who holds it or sits by it. A child takes people as they come, however well it knows them: other
+ * children and babies do it as much good as anyone can on the day they meet, and any grown-up some.
+ */
+export function companyOf(world: World, v: Villager, other: Villager): number {
+  const baby = isBaby(other, world.tick);
+  if (isChild(world, v))
+    return baby || isChild(world, other)
+      ? COMPANY_BEST_PER_DAY
+      : Math.max(GROWN_UP_FOR_CHILD_PER_DAY, worthOf(v, other));
+  return baby ? COMPANY_BEST_PER_DAY * knowing(v, other, 'baby') : worthOf(v, other) * knowing(v, other, 'company');
 }
 
 /** How far a day alone lets it fall: the smaller a child, the further. */

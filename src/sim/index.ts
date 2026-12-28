@@ -33,7 +33,8 @@ export {
   type ExperimentScenario,
 } from './branches';
 export { bushChance } from './bushes';
-export { createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
+export { unmatched } from './diary';
+export { companyOf, createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
 export { babyHeldBy, bearerOf, feederOf, layBabyDown, mealSpares, nextToFeed } from './babies';
 export { isChild, leaderOf, rememberBabyhood, sizeOf, whomToFollow } from './childhood';
 export { createAge, isBaby, stageOf, strengthOf, vigour, yearsOld } from './ages';

@@ -3,6 +3,7 @@ import { known, planFor, validActivities } from './activity';
 import {
   bestVisit,
   chooseHost,
+  companyOf,
   createCompanySense,
   createNature,
   expectedCompany,
@@ -85,7 +86,9 @@ describe('company, a need', () => {
     a.mood = 1;
     days(world, a, 1);
     expect(a.companion).toBe(b.id);
-    expect(a.company).toBeCloseTo(20 + worthOf(a, b) - COMPANY_MOOD_PER_DAY);
+    // They get to know each other in the course of it, which already counts a little.
+    expect(a.company).toBeGreaterThan(20 + worthOf(a, b) - COMPANY_MOOD_PER_DAY);
+    expect(a.company).toBeLessThan(20 + companyOf(world, a, b) - COMPANY_MOOD_PER_DAY);
   });
 
   it('brings a new mood every day, the same whenever the world is run', () => {
@@ -117,15 +120,17 @@ describe('finding out whose company does one good', () => {
     expect(a.mind.beliefs.company).toEqual(createCompanySense());
     expect(expectedCompany(world, a, b)).toBe(0);
     setNature(b, a.nature);
-    a.company = 10;
-    days(world, a, 2);
+    a.company = 0.1;
+    days(world, a, 1);
     expect(a.mind.beliefs.ties).toEqual([
       {
         id: b.id,
-        company: { mean: expect.closeTo(COMPANY_BEST_PER_DAY) as number, count: expect.closeTo(2) as number },
+        company: { mean: expect.any(Number) as number, count: expect.closeTo(1) as number },
       },
     ]);
-    expect(expectedCompany(world, a, b)).toBeCloseTo(COMPANY_BEST_PER_DAY);
+    // As good as it has been on average: better than on the first day, not yet what it has become since.
+    expect(expectedCompany(world, a, b)).toBeGreaterThan(COMPANY_BEST_PER_DAY);
+    expect(expectedCompany(world, a, b)).toBeLessThan(companyOf(world, a, b));
     // B has felt nothing: what is good for one isn't told to the other.
     expect(b.mind.beliefs.ties).toEqual([]);
   });
@@ -150,14 +155,14 @@ describe('finding out whose company does one good', () => {
     Object.assign(c, { x: a.x - 1, z: a.z });
     world.villagers.push(c);
     const ties = knows(a, [
-      { id: b.id, mean: -18, count: 3 },
+      { id: b.id, mean: -30, count: 3 },
       { id: c.id, mean: 20, count: 3 },
     ]);
     a.mind.beliefs.company.alone = { mean: -ALONE_PER_DAY, count: 3 };
     let withC = 0;
     for (let i = 0; i < 200; i++, world.tick += COMPANY_INTERVAL_TICKS) {
       a.company = 50;
-      ties[0]!.company.mean = -18;
+      ties[0]!.company.mean = -30;
       ties[1]!.company.mean = 20;
       world.tick -= (world.tick + a.id) % COMPANY_INTERVAL_TICKS;
       keepCompany(world, a);
@@ -167,7 +172,7 @@ describe('finding out whose company does one good', () => {
     expect(withC).toBeLessThan(200);
     world.villagers = [a, b];
     settled(a);
-    knows(a, [{ id: b.id, mean: -18, count: 3 }]);
+    knows(a, [{ id: b.id, mean: -30, count: 3 }]);
     keepCompany(world, a);
     expect(a.companion).toBeNull();
   });
@@ -195,7 +200,7 @@ describe('finding out whose company does one good', () => {
     expect([...others].sort()).toEqual(people.map((p) => p.mean).sort());
     people.forEach((p, i) => expect(others[i]).not.toBe(p.mean));
     const told = pair(1, { told: ['company'] });
-    expect(expectedCompany(told.world, told.a, told.b)).toBe(worthOf(told.a, told.b));
+    expect(expectedCompany(told.world, told.a, told.b)).toBe(companyOf(told.world, told.a, told.b));
     const { world } = pair();
     expect([world.shuffledTies, world.told]).toEqual([false, []]);
   });
@@ -289,8 +294,8 @@ describe('in a village', () => {
       for (const { id, company } of v.mind.beliefs.ties) {
         const other = world.villagers.find((o) => o.id === id);
         if (!other || !company || company.count < 1) continue;
-        errors.push(Math.abs(company.mean - worthOf(v, other)));
-        truths.push(worthOf(v, other));
+        errors.push(Math.abs(company.mean - companyOf(world, v, other)));
+        truths.push(companyOf(world, v, other));
       }
     const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
     truths.forEach((t) => guess.push(Math.abs(t - mean(truths))));

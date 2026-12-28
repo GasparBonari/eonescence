@@ -63,7 +63,7 @@ import {
 import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './burial';
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
-import { note, noteDanger, record } from './diary';
+import { noteDanger, noteDeath, record } from './diary';
 import { eat } from './food';
 import { giveHerbs, holdHerbs, updateIllness } from './illness';
 import {
@@ -214,11 +214,7 @@ export function die(world: World, v: Villager, cause: DeathCause = v.lastHarm ??
   if (partner) partner.partner = null;
   v.partner = null;
   record(v, { tick: world.tick, kind: 'died', cause });
-  const home = homeOf(world, v)?.kind;
-  if (home)
-    for (const n of world.villagers)
-      if (n.alive && n.home === v.home)
-        note(n, { tick: world.tick, kind: 'lostHousemate', neighbourId: v.id, cause, home });
+  noteDeath(world, v, cause, partner?.id ?? null);
   world.deaths.push({
     id: v.id,
     tick: world.tick,

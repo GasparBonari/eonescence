@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { EXPERIENCES, type Beliefs, type Tie } from '../sim';
+import { EXPERIENCES, type Beliefs, type DiaryEntry, type Tie } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
-import { asFriend, careText, companionText, dayCompanyText, experiencesOf, tieName, tiesText } from './tieText';
+import {
+  asFriend,
+  careText,
+  companionText,
+  dayCompanyText,
+  experiencesOf,
+  lossText,
+  tieName,
+  tiesText,
+} from './tieText';
 
 const NAMES = ['Mira', 'Nico', 'Halle', 'Zeke'];
 const nameOf = (id: number) => NAMES[id]!;
@@ -42,6 +51,30 @@ describe('ties, in words', () => {
     expect(tiesText('Tobin', [rival], true, nameOf)).toBe(
       'Tobin can’t say yet who does it good. Rival: Zeke, for their company.',
     );
+  });
+
+  it('says whom nobody has made up for, until somebody does', () => {
+    const lost = {
+      tick: 1,
+      kind: 'lostClose',
+      cause: 'old age',
+      partner: false,
+      home: null,
+      company: { days: 6, perDay: 40 },
+      asGood: null,
+    } as const;
+    const diary: DiaryEntry[] = [
+      { ...lost, neighbourId: 0 },
+      { ...lost, neighbourId: 1 },
+      { ...lost, neighbourId: 2, asGood: 3 },
+    ];
+    expect(lossText(diary, true, nameOf)).toBe(
+      'Since Mira and Nico died, nobody’s company has done it as much good yet.',
+    );
+    diary.push({ tick: 2, kind: 'asGoodAs', neighbourId: 3, lost: [0], perDay: 41 });
+    expect(lossText(diary, false, nameOf)).toBe('Since Nico died, nobody’s company did it as much good.');
+    diary.push({ tick: 3, kind: 'asGoodAs', neighbourId: 3, lost: [1], perDay: 42 });
+    expect(lossText(diary, true, nameOf)).toBeNull();
   });
 
   it('says how much it cares for someone, as its plans do', () => {

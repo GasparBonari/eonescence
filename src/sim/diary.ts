@@ -22,7 +22,10 @@ import {
   YEAR_DAYS,
 } from './constants';
 import { isBaby } from './ages';
-import type { DiaryEntry, Fact, HerbKind, Place, Topic, Villager, VillagerEvent } from './types';
+import { homeOf } from './homes';
+import { villagerById } from './people';
+import { closest } from './ties';
+import type { DeathCause, DiaryEntry, Fact, HerbKind, Place, Topic, Villager, VillagerEvent, World } from './types';
 
 /** What it can find out that the diary keeps. Storms and cold spells are written as it comes through them (noteWeather). */
 type FoundOut = Extract<DiaryEntry, { kind: 'foundOut' }>['topic'];
@@ -162,10 +165,59 @@ export function noteDanger(v: Villager, tick: number): void {
   else if (v.health < open.lowest) Object.assign(open, { cause, lowest: v.health });
 }
 
-/** It has been with someone: written down the first time it finds that somebody's company does it good. */
+/**
+ * It has been with someone. Written down the first time it finds that somebody's company does it good, and when
+ * somebody's comes to do it as much good as that of someone it lost.
+ */
 export function noteCompany(v: Villager, tick: number, id: number, company: Fact): void {
-  if (company.count < TELLING_DAYS || company.mean < DIARY_GOOD_COMPANY || all(v, 'goodCompany').length > 0) return;
-  note(v, { tick, kind: 'goodCompany', neighbourId: id, perDay: company.mean });
+  if (company.count < TELLING_DAYS) return;
+  const perDay = company.mean;
+  if (perDay >= DIARY_GOOD_COMPANY && all(v, 'goodCompany').length === 0)
+    note(v, { tick, kind: 'goodCompany', neighbourId: id, perDay });
+  const lost = unmatched(v.diary)
+    .filter((e) => perDay >= e.company!.perDay)
+    .map((e) => e.neighbourId);
+  if (lost.length > 0) note(v, { tick, kind: 'asGoodAs', neighbourId: id, lost, perDay });
+}
+
+/** Those it lost whose company did it good, while nobody's has done it as much good since. */
+export function unmatched(diary: readonly DiaryEntry[]): Extract<DiaryEntry, { kind: 'lostClose' }>[] {
+  const since = new Set(diary.flatMap((e) => (e.kind === 'asGoodAs' ? e.lost : [])));
+  return diary.filter(
+    (e): e is Extract<DiaryEntry, { kind: 'lostClose' }> =>
+      e.kind === 'lostClose' && e.company !== null && e.asGood === null && !since.has(e.neighbourId),
+  );
+}
+
+/** Someone died: written down by their partner, by those they were closest to, and by whoever lived with them. */
+export function noteDeath(world: World, dead: Villager, cause: DeathCause, partnerId: number | null): void {
+  const { tick } = world;
+  const home = homeOf(world, dead)?.kind;
+  const felt = (v: Villager, x: Villager): Fact | null => {
+    const fact = v.mind.beliefs.ties.find((t) => t.id === x.id)?.[isBaby(x, tick) ? 'baby' : 'company'];
+    return fact && fact.count >= TELLING_DAYS && fact.mean > 0 ? fact : null;
+  };
+  for (const v of world.villagers) {
+    if (!v.alive) continue;
+    const shared = home && v.home === dead.home ? home : null;
+    const partner = v.id === partnerId;
+    const alive = (id: number) => id === dead.id || (villagerById(world, id)?.alive ?? false);
+    // A baby keeps nothing of what it lives through (families.ts).
+    if (partner || (!isBaby(v, tick) && closest(v, alive).some((t) => t.id === dead.id))) {
+      const had = felt(v, dead);
+      let asGood: number | null = null;
+      let most = had?.mean ?? Infinity;
+      for (const x of world.villagers) {
+        const perDay = x.alive ? (felt(v, x)?.mean ?? -Infinity) : -Infinity;
+        if (perDay < most) continue;
+        asGood = x.id;
+        most = perDay;
+      }
+      const company = had && { days: had.count, perDay: had.mean };
+      const entry = { neighbourId: dead.id, cause, partner, home: shared, company, asGood };
+      note(v, { tick, kind: 'lostClose', ...entry });
+    } else if (shared) note(v, { tick, kind: 'lostHousemate', neighbourId: dead.id, cause, home: shared });
+  }
 }
 
 /** Looked at once a day: it has grown up, or grown old. */

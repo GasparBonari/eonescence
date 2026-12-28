@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 43;
+export const ENGINE_VERSION = 44;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -141,7 +141,7 @@ export const SAFE_HEALTH = 50;
 export const DIARY_WEATHER_HARM = 10;
 /** Points a berry must be ahead of the other for a villager to have come to prefer it. */
 export const DIARY_PREFERENCE_LEAD = 2;
-/** Someone's company is written down as good once a day of it has done this much for a villager. */
+/** Someone's company is written down as good, the first time, once a day of it has done this much for a villager. */
 export const DIARY_GOOD_COMPANY = 15;
 /** Being told what a berry is worth is written down once it is this many points from nothing. */
 export const DIARY_TOLD_POINTS = 0.5;
@@ -300,13 +300,19 @@ export const RULE_FIREWOOD = 8;
 
 // ── Company (0–100) ─────────────────────────────────────────────────────────
 /** How far a day alone, awake, lets it fall. */
-export const ALONE_PER_DAY = 15;
+export const ALONE_PER_DAY = 25;
 /** The same for a child that has just learned to walk. The bigger it grows, the closer it comes to a grown-up's. */
 export const CHILD_ALONE_PER_DAY = 60;
 /** What a day of someone's company does: from two people of opposite natures to two alike, and how much their mood of the day adds or takes. */
 export const COMPANY_WORST_PER_DAY = -20;
 export const COMPANY_BEST_PER_DAY = 40;
 export const COMPANY_MOOD_PER_DAY = 15;
+/**
+ * That is on the day they meet. The longer two people have been together, the more their company does, good or bad: up to
+ * so many times as much, and half of the way there after so many days together.
+ */
+export const KNOWING_MOST = 4;
+export const KNOWING_HALF_DAYS = 5;
 /** For a child other children are the best company there is, and a grown-up is good company however little they suit each other: at least this. */
 export const GROWN_UP_FOR_CHILD_PER_DAY = COMPANY_BEST_PER_DAY / 2;
 /** A child takes the word only of people who have been worth this much to it: a day of the best company, or two meals. */

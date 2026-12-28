@@ -12,6 +12,8 @@ import {
   COMPANY_BEST_PER_DAY,
   COMPANY_MOOD_PER_DAY,
   COMPANY_WORST_PER_DAY,
+  KNOWING_HALF_DAYS,
+  KNOWING_MOST,
   BODY_ILLNESS_RADIUS,
   BODY_SAFE_TICKS,
   HERB_CURE,
@@ -250,9 +252,11 @@ export function HowItLearns() {
           <p>
             People need company. A day alone makes a villager lonelier by {ALONE_PER_DAY} of 100 points. A day with
             someone depends on whom: everyone has a hidden nature, and two people suit each other the better the closer
-            theirs are, from −{-COMPANY_WORST_PER_DAY} points a day to +{COMPANY_BEST_PER_DAY}. And nobody is good
-            company every day: their mood adds or takes up to {COMPANY_MOOD_PER_DAY}. Being lonely doesn&apos;t harm a
-            villager&apos;s health. It counts when it plans, like hunger, and more for the sociable.
+            theirs are, from −{-COMPANY_WORST_PER_DAY} points a day to +{COMPANY_BEST_PER_DAY} when they meet. The
+            longer they have been together, the more it does, good or bad: up to {KNOWING_MOST} times as much, and half
+            of the way there after {KNOWING_HALF_DAYS} days in all. And nobody is good company every day: their mood
+            adds or takes up to {COMPANY_MOOD_PER_DAY}. Being lonely doesn&apos;t harm a villager&apos;s health. It
+            counts when it plans, like hunger, and more for the sociable.
           </p>
           <p>
             Nobody is told who suits them, and neither are you. A villager only feels itself get more or less lonely,
@@ -286,6 +290,12 @@ export function HowItLearns() {
             {RIVAL_POINTS}. The words are only for you: no villager&apos;s choice goes by them, but by the points.
             Friendship can be one-sided, as what two people did for each other differs. The villager panel shows every
             tie, what it comes from and how much it makes it care, under Learned.
+          </p>
+          <p data-testid="loss-explained">
+            <strong>There is no rule about grief.</strong> Somebody&apos;s death changes nothing in what the others
+            need, feel or believe. But whoever was used to their company has to do without it from then on, and others
+            do them less good until they know each other as well. The diary keeps who was lost, what their company had
+            done for a villager, and when somebody came to do it as much good. No choice reads it.
           </p>
         </section>
 
@@ -321,9 +331,9 @@ export function HowItLearns() {
             {ADULT_YEARS} years old there is one more thing it can do: stay with a grown-up and go wherever they go. It
             isn&apos;t told who its parents are: it goes along with whoever has done it most good, and weighs that by
             how much it was given to eat on other days it did so. Being alone is harder on it than on grown-ups. Any
-            grown-up is good company for it, and other children are better still. Those near it see when it is hungry,
-            and may give it some of their food. It learns from what it sees, as everyone does, but takes only the word
-            of people who have done it as much good as two meals.
+            grown-up is good company for it, and other children are better still, however well it knows them. Those near
+            it see when it is hungry, and may give it some of their food. It learns from what it sees, as everyone does,
+            but takes only the word of people who have done it as much good as two meals.
           </p>
           <p data-testid="genes-explained">
             Children take after their parents. Behind every trait and every hidden talent there are two genes, and what

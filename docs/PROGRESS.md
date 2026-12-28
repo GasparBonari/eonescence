@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-28 · Session 67: loss, built and still to be judged 🟡
+
+Task 2.9 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 52, engine version 44).
+
+**Done**
+
+- The longer two people have been together, the more their company does, good or bad (`knowing` in `src/sim/company.ts`), up to four times as much. It goes for babies too, and not for children, who take people as they come. A day alone costs 25 points instead of 15.
+- There is no rule about grief: a death changes nothing in what others need, feel or believe, and a test holds it to that.
+- Diary: `lostClose` for a partner and for the three who had done a villager most good, with what their company had done, and `asGoodAs` when somebody comes to do as much.
+- The panel says whom nobody has made up for yet, and marks the dead among friends and rivals. How it learns explains both.
+- `STEPS[43]`; kept saves `44-loss` and `44-known-babies`. The rule came to go for babies, and not for children, between the two.
+- `npm run loss`: the same village with somebody and without them. The report isn't written yet: it runs with the others at the end of the phase, eleven now.
+
+**Measured**, only on tuning worlds: with engine 43 nobody was missed. Now people who lost whoever was closest to them have 7.2 ± 2.3 points less company 5 to 30 days after, and spend 2.0 ± 0.6% more of their time going to see others. Loneliness costs them 1.1 ± 0.4 points more, but in wellbeing as a whole that didn't show. Strangers notice nothing. Villages are as large as before.
+
+**Three things that went wrong on the way**
+
+- A first measurement on 47 people seemed to show that loss already worked. A second one with more people didn't confirm it.
+- With good company growing and bad company not, nobody would have chosen to be alone any more.
+- Babies died more often (14% instead of 1%), as old friends had become better company than they were. Now it is 6%, partly because more are born before the first winter.
+
+**Verified**
+
+- `loss.test.ts` (8 tests), and new or changed ones for company, families, people, words and saves. The tests of every file touched, types and lint passed.
+- In Chrome: the diary, friends and ties of two villagers who lost their partners, at phone size too; How it learns; a village saved by the version before.
+
+**Not run** (end of phase 2): the whole test suite, the browser tests, `npm run bench` and the eleven reports.
+
+**Next:** task 2.10, the family tab.
+
 ## 2026-12-28 · Session 66: childhood, built and still to be judged 🟡
 
 Task 2.8 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 51, engine version 43).

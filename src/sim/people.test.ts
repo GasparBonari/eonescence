@@ -62,7 +62,9 @@ describe('the living and the dead', () => {
     expect(world.ancestors.map((a) => a.id).sort()).toEqual(buried.sort());
     expect(everyDeath(world).filter((d) => d.grave)).toEqual(world.ancestors.map((a) => a.death));
     expect(world.deaths.some((d) => d.grave)).toBe(false);
-    expect(everyone(world).map((p) => [p.id, p.name])).toEqual(settlers.map((v) => [v.id, v.name]));
+    // Whoever was born since comes after them.
+    const first = everyone(world).slice(0, settlers.length);
+    expect(first.map((p) => [p.id, p.name])).toEqual(settlers.map((v) => [v.id, v.name]));
     for (const v of settlers) expect(villagerById(world, v.id)).toBe(buried.includes(v.id) ? undefined : v);
   });
 
@@ -98,10 +100,11 @@ describe('the living and the dead', () => {
   it('gives nobody the number or the name of someone who has died', () => {
     const w = structuredClone(world);
     const [gone] = w.ancestors;
+    const before = headcount(w);
     expect(add(w, gone!.name)).toEqual({ ok: false, problem: 'nameTaken' });
     expect(add(w, 'Ottilie')).toEqual({ ok: true });
-    expect(w.villagers.at(-1)).toMatchObject({ id: settlers.length, name: 'Ottilie' });
-    expect(headcount(w)).toBe(settlers.length + 1);
+    expect(w.villagers.at(-1)).toMatchObject({ id: before, name: 'Ottilie' });
+    expect(headcount(w)).toBe(before + 1);
     // Those the player made count for good too.
     (w.ancestors as { created: boolean }[]).forEach((a) => (a.created = true));
     const made = everyone(w).filter((p) => p.created).length;

@@ -15,7 +15,7 @@ What is built and what is left. For the reasons behind each feature see [BRIEF.m
 - One phase at a time, and within it one task at a time. Each task leaves a working app.
 - Success is written down before the run, and judged on worlds that weren't used for tuning. Failures are reported.
 - Whatever is new to villagers starts unknown to them. What can't be learned (being born, ageing) is a rule of the body, with its reason in DECISIONS.md.
-- After a rule change: a new engine version. The whole test suite, the browser tests, the speed check and all ten reports run once, at the end of each phase, and every task of the phase is judged then. Until then a report's figures are of the version it names.
+- After a rule change: a new engine version. The whole test suite, the browser tests, the speed check and all eleven reports run once, at the end of each phase, and every task of the phase is judged then. Until then a report's figures are of the version it names.
 - No server, no accounts, no paid services, no new libraries unless a task proves it needs one.
 
 ### The phases
@@ -146,14 +146,15 @@ So 80 people in two villages of 40 would have about 68 left after a year, agains
 - 🟡 **2.8 Childhood.** From half a year to two, children walk with their parents, are fed by them, and learn by watching and being told. They are born knowing nothing.
   _Done when_ a child of parents who know the harmful berry avoids it sooner than a child whose parents don't, and an orphan learns later than either.
   _So far:_ built, and not judged yet. A child chooses by itself to stay with whoever did it most good, goes in with them, is fed by those near it, and takes the word only of people it has reason to trust. In 8 tuning worlds, children whose parents know find out which berry is better after 4 days, against 9 if their parents are kept from knowing. An orphan takes no longer than the latter, so that half will probably be missed. So will the goal that small children are near their parents half of the time (42 to 47% there).
-- **2.9 Loss.** Whoever restored someone's company is gone, and nobody else does it as well yet.
+- 🟡 **2.9 Loss.** Whoever restored someone's company is gone, and nobody else does it as well yet.
   _Done when_ it shows in wellbeing, choices and diary without any rule about grief.
+  _So far:_ built, and not judged yet. Until now nobody was missed, as a stranger's company did as much good as an old friend's. Now the longer two people have been together, the more their company does, and nothing else was needed: no choice knows that anyone died. In 16 tuning worlds, people who lost whoever was closest to them had 7 points less company than with that person alive and went to see others more often, while strangers noticed nothing. The diary says whom they lost and when somebody came to do them as much good. In wellbeing as a whole it may be too small to show, next to hunger and health.
 - **2.10 Family tab.** Parents, partner, children, a tree across generations, and family names.
   _Done when_ any ancestor opens from the tree, by mouse and keyboard, on desktop and phone.
 - **2.11 The challenges hold.** The Long Dry is too short for births, and in one Long Winter in ten a child is born; it doesn't count towards the goal. But company and ties are in them.
   _Done when_ both balance reports are made again, and any lost win rate is explained or repaired.
 
-**To judge at the end of the phase:** the goals of 2.7 ([decisions](DECISIONS.md)) with `npm run births`, those of 2.8 with `npm run childhood` (its village goals with `births`), and those of the tasks after it. Then How it learns gets a line on what the childhood report found. The browser tests and `npm run bench` haven't been run since 2.6 and 2.5.
+**To judge at the end of the phase:** the goals of 2.7 ([decisions](DECISIONS.md)) with `npm run births`, those of 2.8 with `npm run childhood` (its village goals with `births`), those of 2.9 with `npm run loss` (its village goal with `births` and `company`), and those of the tasks after it. Then How it learns gets a line on what the childhood report found. The browser tests and `npm run bench` haven't been run since 2.6 and 2.5.
 
 ### Phase 3 · New villages
 

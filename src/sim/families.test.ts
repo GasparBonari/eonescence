@@ -296,6 +296,8 @@ describe('births', () => {
       hungriest = Math.max(hungriest, baby.hunger);
       // The three of them would have to find all their food themselves, at the end of their first summer.
       for (const v of world.villagers.slice(0, before)) v.hunger = Math.min(v.hunger, 40);
+      // Nor is this about whether three people get a baby through the winter.
+      baby.health = Math.max(baby.health, 50);
     }
     expect(baby.alive).toBe(true);
     expect(hungriest).toBeGreaterThan(30);

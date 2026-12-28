@@ -23,7 +23,7 @@ import {
   TICKS_PER_DAY,
   VILLAGER_COUNT,
   wellbeing,
-  worthOf,
+  companyOf,
   YEAR_DAYS,
   type Villager,
   type World,
@@ -106,7 +106,7 @@ function judged(world: World, alive: readonly Villager[]): Pick<Run, 'off' | 'gu
     v.mind.beliefs.ties.flatMap(({ id, company }) => {
       const other = world.villagers.find((o) => o.id === id);
       return other && company && company.count >= TELLING_DAYS
-        ? [{ expected: company.mean, worth: worthOf(v, other) }]
+        ? [{ expected: company.mean, worth: companyOf(world, v, other) }]
         : [];
     }),
   );

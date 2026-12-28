@@ -100,6 +100,32 @@ describe('the diary in words', () => {
     ]);
   });
 
+  it('tells whom it lost, what their company had done for it, and who came to do as much', () => {
+    const lost = {
+      kind: 'lostClose',
+      cause: 'old age',
+      partner: false,
+      home: null,
+      company: null,
+      asGood: null,
+    } as const;
+    expect(
+      lines([
+        { ...lost, tick: 1, neighbourId: 0, company: { days: 6.1, perDay: 44.4 } },
+        { ...lost, tick: 2, neighbourId: 1, partner: true, home: 'tent', company: { days: 3, perDay: 30 }, asGood: 2 },
+        { ...lost, tick: 3, neighbourId: 2, cause: 'cold' },
+        { ...lost, tick: 4, neighbourId: 2, partner: true, home: 'cottage' },
+        { tick: 5, kind: 'asGoodAs', neighbourId: 1, lost: [0, 2], perDay: 45.2 },
+      ]),
+    ).toEqual([
+      'Lost Mira, who died of old age: their company did it good, about 44 points a day, and nobody else’s did as much',
+      'Lost its partner Nico, who shared its tent and died of old age: their company did it good, about 30 points a day, and Halle’s did as much',
+      'Lost Halle, who died of cold: few had done it as much good',
+      'Lost its partner Halle, who shared its cottage and died of old age',
+      'Came to find that Nico’s company does it as much good as Mira’s and Halle’s did: about 45 points a day',
+    ]);
+  });
+
   it('has words for every entry of a whole village, with no loose decimals', () => {
     const world = createWorld('riverbend');
     for (let i = 0; i < 40 * TICKS_PER_DAY; i++) step(world);

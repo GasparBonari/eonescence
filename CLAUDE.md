@@ -26,6 +26,7 @@ Read before working:
 - `npm run births`: whether villages live on now that couples have children, and who looks after the babies, over 20 years of 96 worlds (about half an hour); regenerates `docs/reports/births.md`.
 - `npm run genes`: whether children take after their parents, and whether a village keeps its variety, over 30 generations of 24 worlds; regenerates `docs/reports/genes.md`.
 - `npm run childhood`: how children live, and whether it matters who brings them up, with the same child in three versions of its village, over 48 worlds (some minutes); regenerates `docs/reports/childhood.md`. With `-- grow 8` it tries that many tuning worlds and writes nothing.
+- `npm run loss`: what it does to people when whoever was closest to them dies, with the same village living on with them and without, over 96 worlds (about ten minutes); regenerates `docs/reports/loss.md`. With `-- grow 12` it tries that many tuning worlds and writes nothing.
 - `npm run balance` and `npm run balance:winter`: The Long Dry and The Long Winter balance over 20 seeds; regenerate `docs/reports/long-dry-balance.md` and `docs/reports/long-winter-balance.md`.
 
 ## When to run the tests and reports
@@ -33,7 +34,7 @@ Read before working:
 The user's choice (2026-12-28): implement the tasks of a phase first, then run all tests and reports once, at the end of the phase.
 
 - **Every task:** write its goals down in `docs/DECISIONS.md` before any code, and its unit tests with it. Run only `npm run typecheck`, `npm run lint` and the unit tests of the files it touches (`npx vitest run <files>`). Look at it in Chrome if it shows something new. Measure only what a rule can't be chosen without, in about a minute, on worlds the reports don't use. No whole test suite, browser tests, reports or `bench`.
-- **At the end of each phase of the roadmap:** `npm run check`, the browser tests, `npm run bench` and all ten reports in full (`compare`, `balance`, `balance:winter`, `elders`, `burials`, `company`, `care`, `births`, `genes`, `childhood`). Judge the goals of every task in the phase, report misses as misses, and look into what has moved. The roadmap lists under each phase what is still to be judged.
+- **At the end of each phase of the roadmap:** `npm run check`, the browser tests, `npm run bench` and all eleven reports in full (`compare`, `balance`, `balance:winter`, `elders`, `burials`, `company`, `care`, `births`, `genes`, `childhood`, `loss`). Judge the goals of every task in the phase, report misses as misses, and look into what has moved. The roadmap lists under each phase what is still to be judged.
 - Never copy a number from a report as if it were of today's rules: each report names the engine version it was made with.
 
 ## Rules

@@ -93,9 +93,10 @@ export function hungerOfWalk(v: Villager, cells: number): number {
   return (cells / WALK_PER_TICK) * known(v.mind.beliefs.hungerPerTick);
 }
 
-/** Who did it most good so far, most first. */
-export function closest(v: Villager): Tie[] {
+/** Who did it most good so far, most first: of all it keeps in mind, or of those in `among`. */
+export function closest(v: Villager, among: (id: number) => boolean = () => true): Tie[] {
   return v.mind.beliefs.ties
+    .filter((tie) => among(tie.id))
     .map((tie) => ({ tie, worth: worthSoFar(tie) }))
     .filter(({ worth }) => worth > 0)
     .sort((a, b) => b.worth - a.worth)

@@ -13,7 +13,7 @@ import {
   type Place,
   type Season,
 } from '../sim';
-import { dayOf, eventText, foodName, plural, signed } from './describe';
+import { dayOf, eventText, foodName, listText, plural, signed } from './describe';
 
 /** What kind of moment it was: something it learned, did or came through, or something that befell those around it. */
 export type DiaryTopic = 'learned' | 'did' | 'survived' | 'life';
@@ -31,6 +31,7 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   takenIn: 'life',
   setOut: 'life',
   lostHousemate: 'life',
+  lostClose: 'life',
   grewUp: 'life',
   grewOld: 'life',
   died: 'life',
@@ -45,6 +46,7 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   foundHerb: 'learned',
   prefers: 'learned',
   goodCompany: 'learned',
+  asGoodAs: 'learned',
   delivered: 'did',
   builtGranary: 'did',
   builtCottage: 'did',
@@ -160,6 +162,16 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
       return `Turned ${OLD_YEARS}, and began to grow old`;
     case 'lostHousemate':
       return `${nameOf(e.neighbourId)}, who shared its ${e.home}, died of ${e.cause}`;
+    case 'lostClose': {
+      const who = `Lost ${e.partner ? 'its partner ' : ''}${nameOf(e.neighbourId)}, who ${e.home ? `shared its ${e.home} and ` : ''}died of ${e.cause}`;
+      if (!e.company) return e.partner ? who : `${who}: few had done it as much good`;
+      const as = e.asGood === null ? 'nobody else’s did as much' : `${nameOf(e.asGood)}’s did as much`;
+      return `${who}: their company did it good, about ${Math.round(e.company.perDay)} points a day, and ${as}`;
+    }
+    case 'asGoodAs': {
+      const lost = listText(e.lost.map((id) => `${nameOf(id)}’s`));
+      return `Came to find that ${nameOf(e.neighbourId)}’s company does it as much good as ${lost} did: about ${Math.round(e.perDay)} points a day`;
+    }
     default:
       return eventText(e, nameOf, ownId);
   }

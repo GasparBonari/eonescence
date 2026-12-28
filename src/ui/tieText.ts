@@ -9,8 +9,10 @@ import {
   careAt,
   EXPERIENCES,
   TELLING_DAYS,
+  unmatched,
   worthSoFar,
   type Beliefs,
+  type DiaryEntry,
   type Experience,
   type Fact,
   type Tie,
@@ -69,6 +71,14 @@ export function tiesText(name: string, ties: readonly Tie[], inLife: boolean, na
     friends.push(`${name} ${inLife ? 'can’t say yet' : 'never found out'} who does it good.`);
   }
   return [...friends, ...named('rival', 'Rival', 'Rivals')].join(' ');
+}
+
+/** Whom it lost and nobody has made up for since, as far as company goes. From its diary: null if there is no such person. */
+export function lossText(diary: readonly DiaryEntry[], inLife: boolean, nameOf: NameOf): string | null {
+  const lost = unmatched(diary);
+  if (lost.length === 0) return null;
+  const names = listText([...new Set(lost.map((e) => nameOf(e.neighbourId)))]);
+  return `Since ${names} died, nobody’s company ${inLife ? 'has done it as much good yet' : 'did it as much good'}.`;
 }
 
 /** How much of a need, however little: "about 31 points less ill". */

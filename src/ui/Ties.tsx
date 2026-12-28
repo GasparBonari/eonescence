@@ -2,7 +2,7 @@ import { worthSoFar, type Tie } from '../sim';
 import { isAlive } from '../state/store';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import { signed } from './describe';
-import { careText, dayCompanyText, experiencesOf, tieName, tiesText } from './tieText';
+import { careText, dayCompanyText, experiencesOf, lossText, tieName, tiesText } from './tieText';
 
 /** So many people are shown at either end of the list at first. */
 const SHOWN = 3;
@@ -13,6 +13,10 @@ const MIN_SCALE = 50;
 export function tiesOf(detail: VillagerDetail | AncestorDetail): readonly Tie[] {
   return detail.buried ? detail.closest : detail.mind.beliefs.ties;
 }
+
+/** For a list in which the living and the dead stand together. */
+export const orDead = (nameOf: (id: number) => string) => (id: number) =>
+  isAlive(id) ? nameOf(id) : `${nameOf(id)} (dead)`;
 
 /** What people have been worth to a villager, and what each tie comes from: only what it lived through, never the hidden nature behind it. */
 export function TiesSection({
@@ -29,10 +33,13 @@ export function TiesSection({
 }) {
   const ties = [...tiesOf(detail)].sort((a, b) => worthSoFar(b) - worthSoFar(a));
   if (detail.buried && ties.length === 0) return null;
+  const living = !detail.buried && detail.alive;
   return (
     <section aria-label={`What ${name} has learned about people`} data-testid="ties" className="ties-learned">
       <h3>About people</h3>
-      <p className="learned-summary">{tiesText(name, ties, !detail.buried && detail.alive, nameOf)}</p>
+      <p className="learned-summary">
+        {tiesText(name, ties, living, living ? orDead(nameOf) : nameOf)} {lossText(detail.diary, living, nameOf)}
+      </p>
       {ties.length > 0 && (
         <People ties={ties} partner={detail.buried ? null : detail.partner} sociability={sociability} nameOf={nameOf} />
       )}

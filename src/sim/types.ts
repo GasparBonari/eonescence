@@ -349,8 +349,24 @@ export type DiaryEntry =
   | { tick: number; kind: 'closeCall'; cause: Harm; lowest: number; over: number | null }
   /** Got over an illness that had become serious. */
   | { tick: number; kind: 'gotWell'; days: number; worst: number; cause: IllnessCause }
-  /** Someone who shared its tent or cottage died. */
+  /** Someone who shared its tent or cottage died, and was neither its partner nor one of those closest to it. */
   | { tick: number; kind: 'lostHousemate'; neighbourId: number; cause: DeathCause; home: 'tent' | 'cottage' }
+  /**
+   * Its partner died, or one of the CLOSEST_KEPT who had done it most good of all who were alive. `company`: the days they
+   * had been together and what one of them did for it, if that was good. `asGood`: who alive did it as much good a day.
+   */
+  | {
+      tick: number;
+      kind: 'lostClose';
+      neighbourId: number;
+      cause: DeathCause;
+      partner: boolean;
+      home: 'tent' | 'cottage' | null;
+      company: { days: number; perDay: number } | null;
+      asGood: number | null;
+    }
+  /** Somebody's company came to do it as much good a day as that of those it had `lost`, when nobody's did. */
+  | { tick: number; kind: 'asGoodAs'; neighbourId: number; lost: number[]; perDay: number }
   /** The first person whose company it found does it good, by this many points a day. */
   | { tick: number; kind: 'goodCompany'; neighbourId: number; perDay: number }
   /** Half a year old, it left home for the first time. */
