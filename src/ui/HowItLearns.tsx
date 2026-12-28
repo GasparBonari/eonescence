@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BIRTHS_SUMMARY as F } from '../generated/birthsSummary';
+import { CHILDHOOD_SUMMARY as H } from '../generated/childhoodSummary';
 import { GENES_SUMMARY as G } from '../generated/genesSummary';
+import { LOSS_SUMMARY as L } from '../generated/lossSummary';
 import { BURIALS_SUMMARY as B } from '../generated/burialsSummary';
 import { CARE_SUMMARY as K } from '../generated/careSummary';
 import { COMPANY_SUMMARY as C } from '../generated/companySummary';
@@ -80,6 +82,13 @@ const W = S.weighing;
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const share = (x: number) => `${Math.round(x * 100)}%`;
 const one = (x: number) => x.toFixed(1);
+interface Gap {
+  mean: number;
+  error: number;
+}
+/** A difference in words, and how far it may be off by chance. */
+const gap = ({ mean, error }: Gap, unit: string) =>
+  `${Math.abs(mean).toFixed(1)} ± ${error.toFixed(1)}${unit} ${mean < 0 ? 'less' : 'more'}`;
 const weight = (x: number) => (x === 1 ? '' : `${x} × `);
 
 /** Whether an average gap over all worlds is more than chance: at least twice its standard error. */
@@ -679,12 +688,43 @@ export function HowItLearns() {
               children nobody would have been left after ten years. A couple had {F.fed.toFixed(2)} children a year on
               the quarter of days when their village was best fed, and {F.hungry.toFixed(2)} on the hungriest.
             </li>
+            <li data-testid="babies-result">
+              <strong>Babies</strong>, in the same villages: {share(F.babiesLived)} lived to be half a year old. Nobody
+              is told to feed them or whose they are, and {share(F.byParents)} of their meals came from a parent. Of{' '}
+              {F.orphans} who lost both parents, {F.takenIn} were taken in.
+            </li>
+            <li data-testid="childhood-result">
+              <strong>Who brings a child up</strong>: {H.children} children lived on in three versions of their village.
+              With parents who knew the harmful berry they had found out which one is better after {one(H.days.know)}{' '}
+              days on average, with parents who were kept from knowing after {one(H.days.kept)}, and without parents
+              after {one(H.days.orphan)}
+              {H.later.kept.mean > 2 * H.later.kept.error &&
+                H.later.orphan.mean < 2 * H.later.orphan.error &&
+                '. So parents who know are a help, but losing them held no child back longer than having parents who don’t'}
+              . {share(H.grewUp)} of children who set out on their own feet lived to grow up.
+            </li>
+            <li data-testid="loss-result">
+              <strong>Losing whoever is closest</strong>, over {L.seeds} worlds, each lived on with somebody and without
+              them: {L.soon[0]} to {L.soon[1]} days after the death, those who had been closest to them had{' '}
+              {gap(L.company, ' points')} company and spent {gap(L.visiting, '%')} of their time going to see others.
+              People who hardly knew the dead had {gap(L.strangers, ' points')}. No rule makes anyone grieve
+              {Math.abs(L.wellbeing.mean) < 2 * L.wellbeing.error &&
+                `, and whether it changes their wellbeing as a whole isn’t clear (${gap(L.wellbeing, ' points')})`}
+              .
+            </li>
             <li data-testid="genes-result">
-              <strong>Taking after their parents</strong>, over {G.villages} villages followed for about {G.years}{' '}
-              years: if the parents have 1 more of a trait or talent in their genes, so do their children by{' '}
-              {G.slope.toFixed(2)}. {G.generations} generations after the settlers, {share(G.working)} of the variety in
-              the genes of traits and talents was left. Ten genes passed on by chance alone would have kept{' '}
-              {share(G.low)} to {share(G.high)} in 95 of 100 cases, and the ten that do nothing kept {share(G.silent)}.
+              <strong>Taking after their parents</strong>, over {G.of} villages: if the parents have 1 more of a trait
+              or talent in their genes, so do their children by {G.slope.toFixed(2)}.{' '}
+              {G.years === null ? (
+                `No village lived for ${G.generations} generations, so how much variety is left by then isn’t known.`
+              ) : (
+                <>
+                  {G.generations} generations after the settlers, about {G.years} years, {share(G.working!)} of the
+                  variety in the genes of traits and talents was left in the {G.villages} villages that lived that long.
+                  Ten genes passed on by chance alone would have kept {share(G.low!)} to {share(G.high!)} in 95 of 100
+                  cases, and the ten that do nothing kept {share(G.silent!)}.
+                </>
+              )}
             </li>
             <li data-testid="facts-result">
               <strong>Finding out for itself</strong>: {one(S.facts.alive[0])} were alive after {SEASON_DAYS} days and{' '}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createWorld, step, TICKS_PER_DAY } from '../src/sim';
+import { createWorld, everyDeath, personById, step, TICKS_PER_DAY, worthSoFar, type Villager } from '../src/sim';
 import { worldToText } from '../src/storage/kept/format';
 
 async function currentTick(page: Page): Promise<number> {
@@ -23,6 +23,44 @@ async function show(page: Page, name: string): Promise<void> {
     .filter({ has: page.getByText(name, { exact: true }) })
     .click();
   await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${name}`);
+}
+
+/**
+ * Whom a test can count on in the village "riverbend". The engine lives through the same days here as in the browser, so
+ * these are worked out, and a rule that gives the village another life needs no new names.
+ */
+function peopleOfRiverbend() {
+  const world = createWorld('riverbend');
+  const live = (until: number) => {
+    while (world.tick < until) step(world);
+  };
+  const buried = () => everyDeath(world).filter((d) => d.grave);
+  live(10 * TICKS_PER_DAY);
+  const ateEarly = world.villagers.filter((v) => v.alive && v.learning.updates.some((u) => u.source === 'own'));
+  while (buried().length === 0) step(world);
+  const firstBuried = personById(world, buried()[0]!.id)!.name;
+  /** Someone alive then who has weighed a portion of berries, chosen a bush, and found out whose company does it good. */
+  const weighed = (v: Villager) =>
+    v.learning.lastPortion !== null &&
+    v.learning.lastPortion.gain > 0 &&
+    v.learning.lastBush !== null &&
+    v.mind.beliefs.ties.length === 16 &&
+    v.mind.beliefs.ties.some((t) => worthSoFar(t) > 20);
+  /** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others. */
+  const foundHerb = (v: Villager) => {
+    const relief = v.mind.beliefs.herbRelief[world.herbs.heals];
+    return v.skills.healing.loads > 0 && relief.count > 0 && !relief.told && v.mind.left.healing.times > 0;
+  };
+  let [weighers, healers] = [weighed, foundHerb].map((is) => world.villagers.filter((v) => v.alive && is(v)));
+  // The test looks some days after the funeral, so what it looks for has to stay true for a while.
+  for (let day = 1; day <= 12; day++) {
+    live(world.tick + TICKS_PER_DAY);
+    weighers = weighers!.filter((v) => v.alive && weighed(v));
+    healers = healers!.filter((v) => v.alive && foundHerb(v));
+  }
+  live(45 * TICKS_PER_DAY);
+  const name = (some: Villager[] | undefined) => some!.find((v) => v.alive)!.name;
+  return { firstBuried, ateEarly: name(ateEarly), weighed: name(weighers), foundHerb: name(healers) };
 }
 
 /** Width of the view in playwright.config.ts. */
@@ -273,19 +311,20 @@ test("a villager's learned preferences show a real decision and the value it cha
   test.setTimeout(60_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Meet a villager' }).click();
-  await show(page, 'Mira');
+  const { ateEarly: name } = peopleOfRiverbend();
+  await show(page, name);
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   await openTab(page, 'Learned');
-  const learned = page.getByRole('region', { name: 'What Mira has learned about food' });
+  const learned = page.getByRole('region', { name: `What ${name} has learned about food` });
   await expect(learned.getByRole('listitem')).toHaveCount(4);
   await expect(learned).toContainText(/Right now |hasn't learned anything yet/);
-  // Mira decides what to seek once she is hungry, and the value moves once the trip is over.
+  // Someone decides what to seek once they are hungry, and the value moves once the trip is over.
   await openTab(page, 'Why');
   await expect(page.getByTestId('decision')).toContainText(/Chose|random try|Searched for new food/, {
     timeout: 45_000,
   });
   await expect(page.getByTestId('decision')).toContainText(/Result: .* → /, { timeout: 45_000 });
-  // What the best value is made of, sense by sense, from Mira's own network; early on, no sense may stand out yet.
+  // What the best value is made of, sense by sense, from its own network; early on, no sense may stand out yet.
   await openTab(page, 'Learned');
   await expect(learned.getByTestId('value-parts')).toContainText(
     /right now: .*(from its baseline and other senses|with no sense standing out)/,
@@ -544,20 +583,14 @@ test('a tab left open does not undo what another tab played since', async ({ pag
   await expect(page.getByTestId('taken-over')).toHaveCount(0);
 });
 
-/** The first to be buried in seed "riverbend". Update it if a rule change gives the village another life. */
-const FIRST_BURIED = 'Linus';
-/** Someone alive then who has weighed a portion of berries, and has found out whose company does it good. */
-const WEIGHED = 'Dorrit';
-/** Someone who by then has treated the sick, seen which herb heals and left an ill neighbour to others. */
-const FOUND_HERB = 'Zeke';
-
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
   // About eighteen days of the village at 4×, in software rendering.
   test.setTimeout(150_000);
+  const { firstBuried, weighed, foundHerb } = peopleOfRiverbend();
   await page.goto('/?seed=riverbend');
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
-  await show(page, FIRST_BURIED);
+  await show(page, firstBuried);
   await expect(page.getByTestId('epitaph')).toHaveText(
     /^\w+ \w+(, elder)?\. Died of [\w ]+ .+ on day \d+, aged \d+ years?\./,
     {
@@ -566,6 +599,8 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   );
   await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ unburied/);
   await expect(page.getByTestId('task')).toHaveText(/^Buried by \w+ on day \d+$/, { timeout: 60_000 });
+  // The rest is about the living as they are now.
+  await page.getByRole('button', { name: 'Pause (Space)' }).click();
   // Its diary holds its whole life, from the first day to the grave.
   const diary = page.getByRole('region', { name: 'Diary' });
   await expect(diary).toContainText(/Was buried by \w+\./);
@@ -586,7 +621,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await openTab(page, 'Learned');
   await expect(page.getByTestId('telling')).toHaveText(/^Told neighbours something new \d+ times?\./);
   // Anyone who has eaten berries has weighed another portion.
-  await show(page, WEIGHED);
+  await show(page, weighed);
   await openTab(page, 'Why');
   await expect(page.getByTestId('weighing')).toContainText(
     /At hunger \d+, another portion of (amber|violet) berries was worth \+\d+\.\d points/,
@@ -608,7 +643,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('herbs')).toHaveText(
     /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,
   );
-  await show(page, FOUND_HERB);
+  await show(page, foundHerb);
   await openTab(page, 'Work');
   await expect(page.getByTestId('healer-herb')).toHaveText(/^Gives \w+: it has seen that help\.$/);
   // What it is good at it finds out from its own work.
@@ -662,7 +697,9 @@ test('a couple has a child, who comes into the village while it is watched', asy
   // It can do nothing for itself, but it has needs, and somebody holds it or it sleeps at home.
   await expect(page.getByTestId('baby')).toContainText('Someone has to feed it');
   await expect(page.getByTestId('task')).toHaveText(/^(In \w+'s arms|Asleep at home)$/);
-  await expect(panel.getByRole('region', { name: 'Needs' })).toHaveText(/^Hunger\d+Health\d+Warmth\d+$/);
+  await expect(panel.getByRole('region', { name: 'Needs' })).toHaveText(
+    /^\s*Hunger\s*\d+\s*Health\s*\d+\s*Warmth\s*\d+$/,
+  );
   // It has done and decided nothing yet.
   await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Diary', 'Family']);
   // Its traits stand beside its parents'.
@@ -781,7 +818,10 @@ test('How it learns shows the measured comparison and closes with Escape', async
     /\d+\.\d points on average, against \d+\.\d if what each had learned about people was mixed up/,
   );
   await expect(dialog.getByTestId('births-result')).toContainText(/\d+ villages still had people at the end/);
-  await expect(dialog.getByTestId('genes-result')).toContainText(/\d+ generations after the settlers/);
+  await expect(dialog.getByTestId('genes-result')).toContainText(/\d+ generations/);
+  await expect(dialog.getByTestId('babies-result')).toContainText(/\d+% lived to be half a year old/);
+  await expect(dialog.getByTestId('childhood-result')).toContainText(/after \d+\.\d days on average/);
+  await expect(dialog.getByTestId('loss-result')).toContainText(/\d+\.\d points less company/);
   await expect(dialog.getByTestId('facts-result')).toContainText(/\d+\.\d were alive after 30 days/);
   await expect(dialog.getByTestId('herbs-result')).toContainText(/a village found it on day \d+\.\d/);
   await expect(dialog.getByTestId('weighing-result')).toContainText(/\d+\.\d were alive after a year, against \d+\.\d/);
@@ -832,7 +872,8 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   const illness = dialog.getByText(/^First to fall ill from amber berries: \w+, on day \d+\.$/);
   await expect(illness).toBeVisible({ timeout: 40_000 });
   const told = await illness.innerText();
-  expect(await dialog.innerText()).not.toBe(before);
+  // On a slow computer the village may have come so far before it was paused. Then the next entry is waited for.
+  await expect.poll(() => dialog.innerText(), { timeout: 40_000 }).not.toBe(before);
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Pause (Space)' }).click(); // Saves.

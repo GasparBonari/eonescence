@@ -2,6 +2,34 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-28 · Session 70: the end of phase 2 🟡
+
+All tests, the speed check and the reports, and the goals of 2.7 to 2.9 judged ([goal by goal](DECISIONS.md)). Still engine version 44 and brief revision 53.
+
+**Found: villages shrink.** After 20 years 17 of 96 have 30 to 70 people, against 72 before 2.7, and 16.3 people live in one on average instead of 34.9. In the long run all 24 villages of the genes report die out, half of them within 28 years. The cause is that nobody becomes a couple with someone who ever fed them: one meal from a neighbour is enough (2.7), and since 2.8 by mistake also one given to a child of up to two years. Without that part, 24 of the same worlds have 31.6 people instead of 18.6. **It isn't changed yet:** the rule is in the brief, and a change means all reports again. It is 2.12 in the roadmap.
+
+**Judged:** 2.7 meets 6 of its 10 goals, 2.8 four of nine and one by half, 2.9 five of eight and one by half. No goal was changed.
+
+**Done**
+
+- The nine reports other than balance made again; `childhood.md` and `loss.md` for the first time. The balance reports were of engine 44 already.
+- `compare-genes.ts` broke because no village lived for 30 generations. It says so now.
+- How it learns: babies, who brings a child up, and losing whoever is closest, from new summaries in `src/generated`.
+- The browser tests work out from the engine whom they can name in "riverbend" (`peopleOfRiverbend` in `e2e/smoke.spec.ts`).
+- `npm run bench` warns in its report when the computer runs on battery.
+
+**Verified**
+
+- `npm run check`: types, lint and 504 unit tests.
+- Browser tests: 27 of 29 in the last full run, with three at once. The other two passed when run alone afterwards: one click had waited more than 30 seconds, and the chronicle test expected an entry that was there already on a busy computer. That test now waits for the next one.
+- How it learns in Chrome, at phone size too.
+- Making the childhood and loss reports twice gave the same reports.
+- The run that found the cause gives the same people as the births report, world by world.
+
+**Left:** the figures in the roadmap's status table and known issues are of engine 40, and say so. They follow once 2.12 is decided.
+
+**Next:** 2.12, if you agree. Then the reports again, and phase 3.
+
 ## 2026-12-28 · Session 69: the challenges hold ✅
 
 Task 2.11 of [the plan](ROADMAP.md#phase-2--generations), the last of phase 2 (details in DECISIONS.md; still brief revision 53 and engine version 44).

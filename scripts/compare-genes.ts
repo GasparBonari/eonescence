@@ -214,11 +214,13 @@ const nameOf = (key: GeneKey) =>
     ? `Talent for ${names[key] ?? key}`
     : `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
 
+/** Empty if no village got so many generations from the settlers. Then nothing can be said of what is left by then. */
 const last = at(MARKS.length - 1);
+const none = last.length === 0;
 const ended = runs.filter((r) => r.people < 2);
 /** The same villages, but every gene passed down by chance alone: averages over the villages, for so many genes. */
 const lots = runs.filter((r) => r.passedDown.length > 0).map((r) => r.passedDown);
-const byChance = lots[0]!.map((_, i) => ({
+const byChance = (lots[0] ?? []).map((_, i) => ({
   left: mean(lots.map((lot) => lot[i]!.left)),
   moved: mean(lots.map((lot) => lot[i]!.moved)),
 }));
@@ -248,7 +250,7 @@ const lines = [
   '',
   `Everyone carries two genes for each trait and each hidden talent, and what shows is the middle of the two. A child gets one of each two from either parent, and one gene in ${Math.round(1 / MUTATION_CHANCE)} comes out new. ${SILENT_GENES.length} more genes do nothing. Each village was followed until its people were ${generations} generations from the settlers on average, for ${MOST_YEARS} years at most. ± is the standard error over the villages.`,
   '',
-  `**${last.length} of ${SEEDS.length} villages got that far**, after ${Math.round(mean(last.map((l) => l.year)))} years on average. ${ended.length} had come down to one person or none before that, after ${Math.round(Math.min(...ended.map((r) => r.years)))} to ${Math.round(Math.max(...ended.map((r) => r.years)))} years.`,
+  `**${last.length} of ${SEEDS.length} villages got that far**${none ? '' : `, after ${Math.round(mean(last.map((l) => l.year)))} years on average`}. ${ended.length} had come down to one person or none before that${ended.length === 0 ? '' : `, after ${Math.round(Math.min(...ended.map((r) => r.years)))} to ${Math.round(Math.max(...ended.map((r) => r.years)))} years`}.`,
   '',
   '## Children and their parents',
   '',
@@ -275,22 +277,29 @@ const lines = [
     ];
   }),
   '',
-  `After ${generations} generations the genes of traits and talents have ${points(lessThanChance.working)} points of variety against what chance leaves, and those that do nothing ${points(lessThanChance.silent)}. The goal, written down before, was that no more is lost than chance explains, within two standard errors: ${metVariety ? 'met' : 'missed'}.${metMeasure ? '' : ' **The genes that do nothing are further from it than that too, so the measure itself is in doubt.**'}`,
-  '',
-  `Standard errors are a poor measure of this, because most genes lose much and a few keep nearly everything. So ${byChance.length.toLocaleString('en')} more genes were passed down the same family trees by chance alone, with no village around them. Ten of those together keep ${pct(low)} to ${pct(high)} in 95 of 100 cases. Traits and talents kept ${pct(mean(last.map((l) => leftOf(l, WORKING))))}, the ten that do nothing ${pct(mean(last.map((l) => leftOf(l, SILENT_GENES))))}.`,
-  '',
-  '## Gene by gene',
-  '',
-  `What became of each in ${generations} generations, on average over the villages, and how many of 100 genes passed down by chance alone would come to keep as little, or move as far either way. With ten genes, one below 10 is to be expected, but none below 1. An average that moves is given in standard deviations of a settler's trait.`,
-  '',
-  '| | Variety left | Keep as little by chance, of 100 | Average moved by | Move as far by chance, of 100 |',
-  '|---|---|---|---|---|',
-  ...GENE_KEYS.map((key) => {
-    const left = mean(last.map((l) => l.left[key]));
-    const moved = mean(last.map((l) => l.moved[key]));
-    return `| ${WORKING.includes(key) ? nameOf(key) : `Does nothing, ${SILENT_GENES.indexOf(key as (typeof SILENT_GENES)[number]) + 1}`} | ${pct(left)} | ${inHundred(shareOf((lot) => lot.left <= left))} | ${moved < 0 ? '−' : '+'}${Math.abs(moved).toFixed(2)} | ${inHundred(shareOf((lot) => Math.abs(lot.moved) >= Math.abs(moved)))} |`;
-  }),
-  '',
+  ...(none
+    ? [
+        `The goal, written down before, was that after ${generations} generations no more is lost than chance explains. **It can't be judged: no village lived that long.**`,
+        '',
+      ]
+    : [
+        `After ${generations} generations the genes of traits and talents have ${points(lessThanChance.working)} points of variety against what chance leaves, and those that do nothing ${points(lessThanChance.silent)}. The goal, written down before, was that no more is lost than chance explains, within two standard errors: ${metVariety ? 'met' : 'missed'}.${metMeasure ? '' : ' **The genes that do nothing are further from it than that too, so the measure itself is in doubt.**'}`,
+        '',
+        `Standard errors are a poor measure of this, because most genes lose much and a few keep nearly everything. So ${byChance.length.toLocaleString('en')} more genes were passed down the same family trees by chance alone, with no village around them. Ten of those together keep ${pct(low)} to ${pct(high)} in 95 of 100 cases. Traits and talents kept ${pct(mean(last.map((l) => leftOf(l, WORKING))))}, the ten that do nothing ${pct(mean(last.map((l) => leftOf(l, SILENT_GENES))))}.`,
+        '',
+        '## Gene by gene',
+        '',
+        `What became of each in ${generations} generations, on average over the villages, and how many of 100 genes passed down by chance alone would come to keep as little, or move as far either way. With ten genes, one below 10 is to be expected, but none below 1. An average that moves is given in standard deviations of a settler's trait.`,
+        '',
+        '| | Variety left | Keep as little by chance, of 100 | Average moved by | Move as far by chance, of 100 |',
+        '|---|---|---|---|---|',
+        ...GENE_KEYS.map((key) => {
+          const left = mean(last.map((l) => l.left[key]));
+          const moved = mean(last.map((l) => l.moved[key]));
+          return `| ${WORKING.includes(key) ? nameOf(key) : `Does nothing, ${SILENT_GENES.indexOf(key as (typeof SILENT_GENES)[number]) + 1}`} | ${pct(left)} | ${inHundred(shareOf((lot) => lot.left <= left))} | ${moved < 0 ? '−' : '+'}${Math.abs(moved).toFixed(2)} | ${inHundred(shareOf((lot) => Math.abs(lot.moved) >= Math.abs(moved)))} |`;
+        }),
+        '',
+      ]),
   '<details><summary>Every village</summary>',
   '',
   `| Seed | Years followed | People at the end | Children | Traits and talents | Do nothing | Chance |`,
@@ -312,14 +321,14 @@ const summary = {
   villages: last.length,
   of: SEEDS.length,
   generations,
-  years: Math.round(mean(last.map((l) => l.year))),
+  years: none ? null : Math.round(mean(last.map((l) => l.year))),
   slope: round(genesSlope.mean),
-  working: round(mean(last.map((l) => leftOf(l, WORKING)))),
-  silent: round(mean(last.map((l) => leftOf(l, SILENT_GENES)))),
-  chance: round(mean(last.map((l) => l.chance))),
+  working: none ? null : round(mean(last.map((l) => leftOf(l, WORKING)))),
+  silent: none ? null : round(mean(last.map((l) => leftOf(l, SILENT_GENES)))),
+  chance: none ? null : round(mean(last.map((l) => l.chance))),
   /** What ten genes keep by chance alone, in 95 of 100 cases. */
-  low: round(low),
-  high: round(high),
+  low: none ? null : round(low),
+  high: none ? null : round(high),
   ended: ended.length,
 };
 writeFileSync(

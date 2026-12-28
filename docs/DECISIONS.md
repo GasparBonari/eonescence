@@ -2,6 +2,93 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-28 · Phase 2, judged
+
+All tests, the speed check and all eleven reports with engine version 44, and the goals of 2.7, 2.8 and 2.9 against them. The goals were written down before each task; what they said to expect is in the entries below.
+
+**Villages shrink.** That is the most important result of the phase, and I missed it while building. After 20 years 89 of 96 villages still have people, but only 17 have 30 to 70 of them, against 72 before 2.7, and a village has 16.3 people on average instead of 34.9 ([births report](reports/births.md)). Followed for longer, all of them end (below). In the first year hardly anything is different (38.3 alive against 39.4), so it can't be seen in the reports that end there, nor in tuning runs of three to five years. The entry on 2.8 below did see smaller villages after 12 years, and put it down to chance on 8 worlds.
+
+### Newborns (2.7)
+
+| Goal                                                                              | Measured                                                                 |            |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------- |
+| In Chrome a newborn lies in a parent's arms, walks along and is laid down at home | seen                                                                     | met        |
+| People who have a baby eat 25% more than people in a couple who have none         | 13.5%                                                                    | missed     |
+| 3% of their time goes to feeding it and bringing it home                          | 11.6%                                                                    | met        |
+| 80% of babies live to be half a year old                                          | 92.9%                                                                    | met        |
+| More than half of the meals are given by a parent                                 | 76.2%                                                                    | met        |
+| All babies who lose both parents are taken in, or dead by half a year             | 57 of 63; the other 6 were half a year old before anybody fed them again | missed     |
+| Half of them are taken in                                                         | 41 of 63                                                                 | met        |
+| Half of those by a housemate or a friend of a parent                              | 17 of 41                                                                 | missed     |
+| 77 of 96 villages still have people after 20 years                                | 89                                                                       | met        |
+| More than 48 have 30 to 70                                                        | 17                                                                       | **missed** |
+
+### Childhood (2.8)
+
+| Goal                                                                                                                    | Measured                                                                          |                 |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------- |
+| Children from half a year to one spend half of their time within 4 cells of who brings them up                          | 39.6%                                                                             | missed          |
+| A third of what they are fed comes from others                                                                          | 31.4%                                                                             | missed          |
+| More than half of the meals they are given come from who brings them up                                                 | 55.9%                                                                             | met             |
+| The same child finds out sooner which berry is better with parents who know than with parents who are kept from knowing | after 5.6 days instead of 11.2 (5.6 ± 1.0 sooner)                                 | met             |
+| And latest without parents                                                                                              | after 9.0 days, 2.2 ± 1.1 sooner than with parents who know nothing               | missed          |
+| Fewest harmful portions with parents who know, most without parents                                                     | 2.30, 2.48 and 2.51 ± 0.3; in that order, but no further apart than chance can do | met             |
+| 80% of those who set out grow up                                                                                        | 73.0%                                                                             | missed          |
+| Villages: 77 with people, more than 48 with 30 to 70                                                                    | 89 and 17                                                                         | met, **missed** |
+| No plan reads who anyone's parents or children are                                                                      | tested                                                                            | met             |
+
+### Loss (2.9)
+
+| Goal                                                                                                    | Measured                                                                                  |                                                   |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| The bereaved have less company and wellbeing, 5 to 30 days after, both by more than two standard errors | company −3.9 ± 1.2, wellbeing −1.0 ± 0.6                                                  | company met, wellbeing missed                     |
+| The wellbeing of those who hardly knew the dead changes by less than a quarter of that                  | +0.4 ± 0.2                                                                                | missed                                            |
+| The bereaved go and see others more, by more than two standard errors                                   | +1.7 ± 0.3% of their time                                                                 | met                                               |
+| At most a quarter already know somebody whose company does them as much good                            | 43.0%                                                                                     | missed                                            |
+| After 90 to 120 days their wellbeing is lower by less than half as much                                 | +0.4 ± 0.8                                                                                | met, though it wasn't clearly lower to begin with |
+| Diaries hold the right deaths and no others                                                             | 8,826 of 8,826                                                                            | met                                               |
+| No rule about grief                                                                                     | tested                                                                                    | met                                               |
+| Villages have as many people and are as well off as in 2.8                                              | −0.2 ± 1.9 people after 20 years (48 worlds); how well off wasn't measured with engine 43 | met as far as measured                            |
+
+So a loss shows in company, in what people do and in the diary. Whether it shows in wellbeing as a whole is still open.
+
+### Why villages shrink
+
+The same 48 worlds (`compare-1` … `compare-48`) over 20 years with the engines from before 2.7 and after each task:
+
+| Engine         | People after 20 years | With 30 or more | Grown-ups with a partner, years 17 to 20 |
+| -------------- | --------------------- | --------------- | ---------------------------------------- |
+| 41, before 2.7 | 35.6                  | 38              | 56%                                      |
+| 42, newborns   | 26.6 (−9.0 ± 1.6)     | 25              | 47%                                      |
+| 43, childhood  | 18.3 (−8.3 ± 1.8)     | 11              | 42%                                      |
+| 44, loss       | 18.1 (−0.2 ± 1.9)     | 9               | 35%                                      |
+
+- **It isn't the children.** Of a hundred born, 80 live to grow up with engine 44, against 84 with 41, and a couple has slightly more children than before (0.99 a year against 0.91).
+- **There are too few couples.** Of the people born in years 9 to 16, 52 to 57% had found a partner by the time they were three with engine 41, and 38 to 45% with 44 (24 worlds). Fewer couples have fewer children, then there are fewer people to meet, and so on.
+- **The cause is a rule of 2.7: nobody becomes a couple with someone who fed them as a baby.** It was meant for those who brought someone up. But neighbours give 17% of a baby's meals, and one meal is enough. In a village of 30, those are often the few people without kinship whom one gets on with.
+- **2.8 made it worse by mistake.** Since then children up to two years are fed as well, and those meals are kept in the same place. So a single meal at nearly two years old rules two people out for life. That was never decided; the brief says "as a baby".
+
+Checked by taking that part of the rule out, so that only parents and whoever took a child in are excluded: on 24 of the same worlds, villages have **31.6 people after 20 years instead of 18.6 (+13.0 ± 2.4**, more in 20 worlds and fewer in 3), 61% of grown-ups have a partner instead of 32%, and 13 of 24 have 30 to 70 people instead of 5. Before 2.7 it was 37.0 people and 19 of 24. What is left of the gap is probably that babies can die now. Asking for only half a friendship to become a couple helped less (+5.2 ± 2.5), and more couples broke up.
+
+**The rule isn't changed yet.** It is in the brief, so it is for you to decide (2.12 in the [roadmap](ROADMAP.md)). If it changes, all reports have to be made again, and the villages have to be judged on worlds that this wasn't looked into with.
+
+### What else has moved
+
+- **In the long run every village ends.** All 24 of the [genes report](reports/genes.md) came down to one person or none, after 2 to 124 years and half of them within 28. With engine 41 it was 7 of 24. None lived for 30 generations, so the goal of 2.6 on variety can't be judged any more; children still take after their parents as they should (0.97 ± 0.01).
+
+- **Learning holds:** 5.2% harmful choices against 33.8% at random (engine 40: 4.7% and 33.6%), lower on 20 of 20 worlds, and 13.8 more survivors after 30 days.
+- **People have less company:** 59.7 points instead of 66.5, and 68.3 of wellbeing instead of 70.7. A day alone costs more since 2.9. Learning whom one likes is still worth 3.4 ± 0.2 points, in 90 of 96 worlds. What they expect of someone's company is off by 9.9 points a day instead of 3.3, as it now changes the better two people know each other.
+- **Friends are treated 7.5 times as often as strangers** when ill (7.0 before), and get 17% of all herbs instead of 9%.
+- **Elders and burials** help on average as before: +5.0 people after the second winter, in 13 of 20 worlds, and +1.6 after a year, which can be chance.
+- **Speed:** a median of 60 FPS in every scene, with 400 people too. The engine alone does 5,843 ticks a second with 50 people (5,436 after 2.5) and 483 with 200 (585).
+
+### Tests and tools
+
+- **The browser tests find their own people.** Three of 29 failed at first, none because of the app: two named villagers who live differently since the rules changed, and one pattern didn't allow for spaces and had never been run. The tests now work out from the engine who is buried first or finds the herb, so a change of rules doesn't break them that way again.
+- **The speed check says when it ran on battery.** My first run did, which halved the numbers.
+- **The genes report no longer breaks when no village lives for 30 generations.** It says that the goal can't be judged then.
+- **How it learns** has three more results: babies, who brings a child up, and losing whoever is closest.
+
 ## 2026-12-28 · The challenges hold
 
 Task 2.11 of the plan. The balance reports are from engine 40, before inheritance, newborns, childhood and loss.

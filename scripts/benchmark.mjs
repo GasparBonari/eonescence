@@ -47,6 +47,18 @@ const ENGINE_ROUNDS = quick ? 1 : 5;
 const BUSY_GPU = 10;
 const OUT = resolve('docs/reports/performance.md');
 
+/** Whether the computer runs on battery, where it is often held to half its speed. Null where that can't be told. */
+function onBattery() {
+  try {
+    const supplies = '/sys/class/power_supply';
+    const mains = readdirSync(supplies).filter((d) => readFileSync(`${supplies}/${d}/type`, 'utf8').trim() === 'Mains');
+    if (mains.length === 0) return null;
+    return mains.every((d) => readFileSync(`${supplies}/${d}/online`, 'utf8').trim() === '0');
+  } catch {
+    return null;
+  }
+}
+
 function cpuModel() {
   try {
     const line = readFileSync('/proc/cpuinfo', 'utf8')
@@ -224,6 +236,8 @@ const engine = [];
 let gpu = 'unknown';
 let browserVersion;
 let othersGpu;
+let battery = onBattery() === true;
+if (battery) console.warn('On battery: these numbers will be too low.');
 try {
   const crowds = await bundledEngine();
   crowds.engineSpeed('riverbend', 50, 60); // Warms the engine up.
@@ -301,6 +315,7 @@ try {
   await browser.close();
   // Again: a hidden tab costs nothing until someone brings it back.
   if (othersGpu !== null) othersGpu = Math.max(othersGpu, (await gpuUsedByOthers()) ?? 0);
+  battery ||= onBattery() === true;
 } finally {
   server.kill();
 }
@@ -322,6 +337,7 @@ const lines = [
   '',
   `- CPU: ${cpuModel()}, ${os.cpus().length} threads, ${Math.round(os.totalmem() / 2 ** 30)} GB RAM`,
   `- GPU (WebGL renderer): ${gpu}`,
+  ...(battery ? ['- Power: battery — **the numbers below are too low; plug the computer in and rerun**'] : []),
   `- GPU used by other programs just before or after the run, whichever is more: ${
     othersGpu === null
       ? 'unknown'
