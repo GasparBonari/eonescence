@@ -150,6 +150,15 @@ export const OverviewIcon = () => (
     <path d="M4.5 21c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5" />
   </Icon>
 );
+/** Two above and one below, joined by lines. */
+export const FamilyIcon = () => (
+  <Icon>
+    <circle cx="6" cy="5.5" r="2.7" />
+    <circle cx="18" cy="5.5" r="2.7" />
+    <circle cx="12" cy="18.5" r="2.7" />
+    <path d="M6 8.2V12h12V8.2M12 12v3.8" />
+  </Icon>
+);
 export const DiaryIcon = () => (
   <Icon>
     <path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14" />

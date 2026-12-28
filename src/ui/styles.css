@@ -1949,6 +1949,173 @@ button.danger.small {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+/* ── Family tree ─────────────────────────────────────────────────────────── */
+/* Nested lists, drawn as a tree: parents grow upwards from someone, children downwards. */
+.family-tree {
+  --link: 14px;
+  margin: 12px -18px 0;
+  padding: 6px 18px 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.family-tree > div {
+  width: max-content;
+  min-width: 100%;
+}
+/* Whoever the tree is of: when it is brought into view, so is the row next to it. */
+.family-tree > div > div {
+  scroll-margin-block: 72px;
+}
+.family-tree > div,
+.family-tree li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.family-tree .up li {
+  flex-direction: column-reverse;
+}
+.family-tree ul {
+  position: relative;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.family-tree .up {
+  align-items: flex-end;
+  padding-bottom: var(--link);
+}
+.family-tree .down {
+  padding-top: var(--link);
+}
+.family-tree li {
+  position: relative;
+  padding: 0 3px;
+}
+.family-tree .up > li {
+  padding-bottom: var(--link);
+}
+.family-tree .down > li {
+  padding-top: var(--link);
+}
+/* A line from the row to whoever it belongs to; then half a line each way from everyone in the row. */
+.family-tree ul::after,
+.family-tree li::before,
+.family-tree li::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: var(--link);
+  border: 0 solid var(--text-muted);
+}
+.family-tree ul::after {
+  left: 50%;
+  border-left-width: 1px;
+}
+.family-tree li::before {
+  right: 50%;
+  width: 50%;
+}
+.family-tree li::after {
+  left: 50%;
+  width: 50%;
+  border-left-width: 1px;
+}
+.family-tree .up::after,
+.family-tree .up > li::before,
+.family-tree .up > li::after {
+  bottom: 0;
+}
+.family-tree .down::after,
+.family-tree .down > li::before,
+.family-tree .down > li::after {
+  top: 0;
+}
+.family-tree .up > li:not(:first-child)::before,
+.family-tree .up > li:not(:last-child)::after {
+  border-bottom-width: 1px;
+}
+.family-tree .down > li:not(:first-child)::before,
+.family-tree .down > li:not(:last-child)::after {
+  border-top-width: 1px;
+}
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.person {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 78px;
+  max-width: 124px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  line-height: 1.2;
+}
+.person:hover {
+  border-color: var(--mint-muted);
+}
+.person[aria-current] {
+  border-color: var(--mint);
+}
+.person.dead {
+  background: none;
+  border-style: dashed;
+  border-color: rgb(255 255 255 / 0.18);
+}
+.person.dead[aria-current] {
+  border-color: var(--mint);
+}
+.person-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.person.dead .person-name {
+  color: var(--text-muted);
+}
+.person .hair {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  outline: 1px solid rgb(255 255 255 / 0.35);
+}
+.person-family {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+/* Its family goes on beyond what is drawn: on the edge of the box, where the next line would be. */
+.person .more {
+  position: absolute;
+  left: 50%;
+  padding: 0 3px;
+  color: var(--mint);
+  background: var(--surface);
+  border-radius: 4px;
+  line-height: 0.6;
+  transform: translate(-50%, -50%);
+}
+.up .person .more {
+  top: 0;
+}
+.down .person .more {
+  top: 100%;
+}
 /* A child's traits beside its parents'. */
 .family-traits {
   width: 100%;

@@ -1,14 +1,17 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { isAlive, useAppStore } from '../state/store';
+import { familiesOf } from './family';
 import { findVillagers } from './findVillagers';
 import { ChevronIcon } from './icons';
 
 const LIST_ID = 'villager-list';
+const NOBODY: readonly string[] = [];
 const optionId = (id: number) => `villager-option-${id}`;
 
 /** Everyone there has ever been: type part of a name, or go through the list. */
 function VillagerList({ onClose }: { onClose: () => void }) {
   const villagers = useAppStore((s) => s.world?.villagers);
+  const seed = useAppStore((s) => s.world?.seed) ?? '';
   const selectedId = useAppStore((s) => s.selectedId);
   const select = useAppStore((s) => s.select);
   const [typed, setTyped] = useState('');
@@ -18,13 +21,14 @@ function VillagerList({ onClose }: { onClose: () => void }) {
   // As they were when the list opened, so nobody moves while you look for them.
   const [dead] = useState(() => new Set(villagers?.filter((v) => !isAlive(v.id)).map((v) => v.id)));
 
+  const familyNames = villagers ? familiesOf(villagers, seed).names : NOBODY;
   const groups = useMemo(() => {
-    const found = findVillagers(villagers ?? [], typed);
+    const found = findVillagers(villagers ?? [], typed, familyNames);
     return [
       { label: 'Living', people: found.filter((v) => !dead.has(v.id)) },
       { label: 'Dead', people: found.filter((v) => dead.has(v.id)) },
     ].filter((group) => group.people.length > 0);
-  }, [villagers, typed, dead]);
+  }, [villagers, typed, dead, familyNames]);
   const shown = groups.flatMap((group) => group.people);
   // Where the arrow keys are: at first on whoever is in the panel, and after typing on the best match.
   const active = reached ?? (typed ? shown[0]?.id : selectedId) ?? null;
@@ -99,7 +103,7 @@ function VillagerList({ onClose }: { onClose: () => void }) {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(v.id)}
               >
-                {v.name}
+                <span>{v.name}</span> <span className="muted">{familyNames[v.id]}</span>
               </div>
             ))}
           </div>

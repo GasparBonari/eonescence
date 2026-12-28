@@ -7,7 +7,7 @@ async function currentTick(page: Page): Promise<number> {
 }
 
 /** Shows one of the villager panel's tabs. */
-async function openTab(page: Page, name: 'Overview' | 'Diary' | 'Work' | 'Why' | 'Learned'): Promise<void> {
+async function openTab(page: Page, name: 'Overview' | 'Diary' | 'Family' | 'Work' | 'Why' | 'Learned'): Promise<void> {
   await page.getByRole('tab', { name }).click();
   await expect(page.getByRole('tabpanel', { name })).toBeVisible();
 }
@@ -18,7 +18,10 @@ const villagerList = (page: Page) => page.getByRole('listbox', { name: 'Villager
 async function show(page: Page, name: string): Promise<void> {
   await page.getByTitle('Show another villager').click();
   await page.getByRole('combobox', { name: 'Find a villager' }).fill(name);
-  await villagerList(page).getByRole('option', { name, exact: true }).click();
+  await villagerList(page)
+    .getByRole('option')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
   await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${name}`);
 }
 
@@ -166,8 +169,7 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
     /chosen on day|No choice made yet/,
   );
   await panel.getByRole('tab', { name: 'Overview' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await expect(panel.getByRole('tab', { name: 'Work' })).toBeFocused();
   await expect(panel.getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByTestId('main-work-reason')).toHaveText(/it worked \d+\.\d days: too little to say/);
@@ -557,7 +559,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
   await show(page, FIRST_BURIED);
   await expect(page.getByTestId('epitaph')).toHaveText(
-    /^\w+(, elder)?\. Died of [\w ]+ .+ on day \d+, aged \d+ years?\./,
+    /^\w+ \w+(, elder)?\. Died of [\w ]+ .+ on day \d+, aged \d+ years?\./,
     {
       timeout: 60_000,
     },
@@ -656,21 +658,38 @@ test('a couple has a child, who comes into the village while it is watched', asy
   await show(page, child.name);
   const panel = page.getByRole('complementary');
   await expect(page.getByTestId('age')).toHaveText(/^Baby, \d+ days?$/);
-  await expect(page.getByTestId('family')).toHaveText(`Child of ${one} and ${other}.`);
+  await expect(page.getByTestId('family')).toContainText(`Child of ${one} and ${other}.`);
   // It can do nothing for itself, but it has needs, and somebody holds it or it sleeps at home.
   await expect(page.getByTestId('baby')).toContainText('Someone has to feed it');
   await expect(page.getByTestId('task')).toHaveText(/^(In \w+'s arms|Asleep at home)$/);
   await expect(panel.getByRole('region', { name: 'Needs' })).toHaveText(/^Hunger\d+Health\d+Warmth\d+$/);
   // It has done and decided nothing yet.
-  await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Diary']);
+  await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Diary', 'Family']);
   // Its traits stand beside its parents'.
   await panel.getByText(`${child.name}'s traits`).click();
   await expect(panel.getByRole('columnheader')).toHaveText([child.name, one!, other!]);
   await expect(panel.getByRole('rowheader', { name: 'Strength' }).locator('..').getByRole('cell').first()).toHaveText(
     `${child.traits.strength.toFixed(1)}×`,
   );
+  // From its tree a parent opens with the mouse, and the child again with the keyboard alone.
+  await page.getByRole('button', { name: 'See its family tree' }).click();
+  const tree = page.getByRole('group', { name: /^Family tree of / });
+  await expect(tree.getByRole('button')).toHaveCount(3);
+  await tree.getByRole('button', { name: new RegExp(`^${one} `) }).click();
+  await expect(panel).toHaveAccessibleName(`Selected villager: ${one}`);
+  await expect(tree.getByRole('button', { name: new RegExp(`^${one} `) })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(tree.getByRole('button', { name: new RegExp(`^${child.name} `) })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveAccessibleName(`Selected villager: ${child.name}`);
+  // It has the family name of one of them.
+  const familyName = (name: string) => tree.getByRole('button', { name: new RegExp(`^${name} `) }).innerText();
+  const names = await Promise.all([one!, other!, child.name].map(familyName));
+  const [oneFamily, otherFamily, childFamily] = names.map((text) => text.split('\n').at(-1)!.trim());
+  expect([oneFamily, otherFamily]).toContain(childFamily);
   await show(page, one!);
-  await expect(page.getByTestId('family')).toHaveText(`A couple with ${other}. Has 1 child: ${child.name}.`);
+  await openTab(page, 'Overview');
+  await expect(page.getByTestId('family')).toContainText(`A couple with ${other}. Has 1 child: ${child.name}.`);
   await page.getByRole('button', { name: 'Chronicle' }).click();
   await expect(page.getByRole('dialog', { name: 'Chronicle' })).toContainText(
     new RegExp(`${child.name} \\(day \\d+\\) to ${one} and ${other}`),
@@ -911,7 +930,7 @@ test('food can be dropped and villagers chosen with the keyboard alone', async (
   await expect(search).toBeFocused();
   await expect(villagerList(page).getByRole('option')).toHaveCount(50);
   await page.keyboard.type('AN');
-  await expect(villagerList(page).getByRole('option')).toHaveText(['Ansel', 'Xander']);
+  await expect(villagerList(page).getByRole('option')).toHaveText([/^Ansel /, /^Xander /]);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(panel).toHaveAccessibleName('Selected villager: Xander');

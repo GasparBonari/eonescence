@@ -343,6 +343,11 @@ export function HowItLearns() {
             Nothing anyone has learned is passed on this way. Everyone also carries {SILENT_GENES.length} genes that do
             nothing. They show how much a small village changes by chance alone.
           </p>
+          <p data-testid="names-explained">
+            Family names, and the tree in the Family tab, are only for you. Whoever comes from elsewhere has a name of
+            their own, and all the children of a couple get that of the same parent, by chance. No villager knows family
+            names, and nothing any of them decides depends on one.
+          </p>
         </section>
 
         <section>

@@ -17,6 +17,15 @@ describe('finding a villager', () => {
     expect(found('mira i')).toEqual(['Mira II', 'Mira IX']);
   });
 
+  it('finds a family by the beginning of its name, after those called so themselves', () => {
+    const families = ['Tamworth', 'Ashdown', 'Ashdown', 'Birchall', 'Coldwell', 'Ashdown', 'Samson', 'Dunmore'];
+    const names = (typed: string) => findVillagers(people, typed, families).map((p) => p.name);
+    expect(names('tam')).toEqual(['Tamsin', 'Mira']);
+    expect(names('ashdown')).toEqual(['Mira II', 'Samir', 'Tamsin']);
+    expect(names('samir ash')).toEqual(['Samir']);
+    expect(names('down')).toEqual([]);
+  });
+
   it('looks past case, accents and spaces around it', () => {
     expect(found(' JOSE ')).toEqual(['José']);
     expect(found('nobody')).toEqual([]);

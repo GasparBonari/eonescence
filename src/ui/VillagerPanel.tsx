@@ -24,6 +24,7 @@ import {
   CompanyIcon,
   DiaryIcon,
   EnergyIcon,
+  FamilyIcon,
   FireIcon,
   FollowIcon,
   FoodIcon,
@@ -40,6 +41,8 @@ import {
 import { traitEffects } from './CreateVillager';
 import { orDead, TiesSection, tiesOf } from './Ties';
 import { asFriend, companionText, lossText, tiesText } from './tieText';
+import { familiesOf, fullName } from './family';
+import { FamilySection } from './FamilySection';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
 import { VillagerPicker } from './VillagerPicker';
 import { WorkSection } from './WorkSection';
@@ -54,6 +57,7 @@ const JOB_ICONS: Record<Job, () => ReactNode> = {
 const TABS = [
   ['overview', 'Overview', OverviewIcon],
   ['diary', 'Diary', DiaryIcon],
+  ['family', 'Family', FamilyIcon],
   ['work', 'Work', WorkIcon],
   ['why', 'Why', WhyIcon],
   ['learned', 'Learned', LearnedIcon],
@@ -169,7 +173,7 @@ export function VillagerPanel() {
   // A baby has done and decided nothing yet.
   const baby = detail?.alive === true && isBaby(info, tick);
   const tabs = baby
-    ? TABS.filter(([t]) => t === 'overview' || t === 'diary')
+    ? TABS.filter(([t]) => t === 'overview' || t === 'diary' || t === 'family')
     : detail?.buried
       ? TABS.filter(([t]) => t !== 'why')
       : TABS;
@@ -190,11 +194,12 @@ export function VillagerPanel() {
   const job = detail?.mainWork.job ?? null;
   const JobIcon = job ? JOB_ICONS[job] : WorkIcon;
 
-  const grave = detail && epitaph(info, detail);
+  const families = familiesOf(world.villagers, world.seed);
+  const grave = detail && epitaph({ ...info, name: fullName(info, families) }, detail);
   const legacy = detail && legacyText(info.name, detail.telling);
 
   const nameOf = (id: number) => world.villagers[id]?.name ?? 'a neighbour';
-  const children = world.villagers.filter((p) => p.parents?.includes(info.id)).map((p) => p.name);
+  const children = families.children[info.id]!.map(nameOf);
   const parents = (info.parents ?? []).flatMap((id) => world.villagers[id] ?? []);
   const resemblance = resemblanceText(info.traits, parents);
   const family =
@@ -338,7 +343,14 @@ export function VillagerPanel() {
                 </p>
               )}
               {weaker && !baby && <p data-testid="vigour">{weaker}</p>}
-              {family && <p data-testid="family">{family}</p>}
+              {family && (
+                <p data-testid="family">
+                  {family}{' '}
+                  <button type="button" className="link small" onClick={() => goTo('family')}>
+                    See its family tree
+                  </button>
+                </p>
+              )}
               {resemblance && <p data-testid="resemblance">{resemblance}</p>}
               {/* Of the buried only the best ties are kept: without any, there is nothing to say. */}
               {!baby && (!detail.buried || detail.closest.length > 0) && (
@@ -422,6 +434,8 @@ export function VillagerPanel() {
             {yearDay !== undefined && <Diary detail={detail} nameOf={nameOf} now={{ tick, yearDay }} />}
           </>
         )}
+        {/* Without waiting for the detail: whoever is opened from the tree takes the focus with them. */}
+        {tab === 'family' && <FamilySection info={info} detail={detail} />}
         {detail && tab === 'work' && <WorkSection detail={detail} nameOf={nameOf} />}
         {inLife && tab === 'why' && (
           <>

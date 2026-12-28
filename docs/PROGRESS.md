@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-28 · Session 68: the family tab ✅
+
+Task 2.10 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 53, still engine version 44).
+
+**Done**
+
+- A Family tab in the villager panel, for babies and the dead too: a tree with two generations above and two below, partners, brothers and sisters, whom someone took in or was taken in by, and the settlers it goes back to. Anyone in it opens with a click, a tap, or the arrow keys and Enter.
+- Family names (`src/ui/family.ts`), worked out from the seed and the records, so older villages have them too. They are also on the epitaph and in the list of villagers, which finds people by them.
+- How it learns says that names and tree are only for the player.
+
+**Measured** in three villages 20 years old, in Chrome: all goals hold (table in DECISIONS.md). After 20 years 4 family names are left among the living.
+
+**Changed after looking at it:** three generations of ancestors were drawn at first, which pushed someone's own parents off both edges of the panel.
+
+**Verified**
+
+- `family.test.ts` (10 tests) and a new one for finding people by family name. All unit tests of `src/ui` and those of the kept saves, types and lint passed.
+- In Chrome: mouse and keyboard at 1440 × 900, touch at 390 × 844 and 360 × 740.
+
+**Not run** (end of phase 2): the whole test suite, the browser tests, `npm run bench` and the eleven reports. The browser tests were adapted to the sixth tab and to family names, and the one about a birth now also goes through the tree. None of that has been run yet.
+
+**Next:** task 2.11, the challenges hold. Then the end of phase 2.
+
 ## 2026-12-28 · Session 67: loss, built and still to be judged 🟡
 
 Task 2.9 of [the plan](ROADMAP.md#phase-2--generations) (details in DECISIONS.md; brief revision 52, engine version 44).
