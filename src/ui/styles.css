@@ -464,6 +464,13 @@ button.link.small {
 .more dd {
   margin: 0;
 }
+/* A name in a sentence. */
+.world-card .more dd .link {
+  display: inline;
+  padding: 0;
+  color: var(--mint);
+  text-align: left;
+}
 .more dd::first-letter {
   text-transform: uppercase;
 }

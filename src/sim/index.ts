@@ -75,6 +75,7 @@ export {
   villagerById,
 } from './people';
 export { bedsFree, homeDoor, homeOf, isInside, nextPlot, housedShare, exposure, raises } from './homes';
+export { foundingsOf, type Founding } from './founding';
 export { homePart, moveWorth, villageIn } from './moving';
 export { isRuin, sameVillage, villageNumber, villageOf } from './village';
 export { SEED_WORDS, villageName } from './names';

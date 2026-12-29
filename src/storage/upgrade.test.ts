@@ -11,6 +11,7 @@ import {
   yearsOld,
   everyDeath,
   everyone,
+  foundingsOf,
   homePart,
   inherit,
   isBaby,
@@ -23,6 +24,7 @@ import {
   step,
   TICKS_PER_DAY,
   TRAIT_KEYS,
+  VILLAGER_COUNT,
   worldStats,
   worthSoFar,
   type Villager,
@@ -109,6 +111,7 @@ describe('kept saves', () => {
       ...world.ancestors.map((a) => lifeOfAncestor(world, a)),
     ];
     expect(lives.every((life) => life.diary.length > 0)).toBe(true);
+    expect(foundingsOf(world)[0]!.by).toHaveLength(VILLAGER_COUNT);
 
     live(world, 5);
     expectSound(world, 'world');

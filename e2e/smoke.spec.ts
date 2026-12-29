@@ -124,6 +124,21 @@ test('a seed in the URL changes the world', async ({ page }) => {
   await expect(page.getByTestId('population')).toHaveText(/50 people/);
 });
 
+test('any village is two clicks away: up to see the whole valley, and down on a name', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  const names = page.locator('.village-tag:visible');
+  await expect(names).toHaveCount(0);
+  // From wherever the camera is, also with somebody's panel open.
+  await page.getByRole('button', { name: 'Meet a villager' }).click();
+  await page.getByRole('button', { name: 'The whole valley' }).click();
+  await expect(names).toHaveText(/^Riverbend 50$/);
+  await expect(page.getByRole('complementary')).toHaveCount(0);
+  await names.click();
+  await expect(names).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'The whole valley' })).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('drought changes regrowth immediately, and rain restores it', async ({ page }) => {
   await page.goto('/');
   // The sandbox starts in spring; what the season does to food is said under More.

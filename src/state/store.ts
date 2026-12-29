@@ -15,6 +15,7 @@ import {
   type ChallengeState,
   type Chronicle,
   type CommandProblem,
+  type Founding,
   type LoggedCommand,
   type Looks,
   type Traits,
@@ -79,6 +80,8 @@ interface AppState {
   chronicleOpen: boolean;
   setChronicleOpen: (open: boolean) => void;
   patches: PatchInfo[];
+  /** Who founded each village, by its number. Null if nobody's diary tells. */
+  foundings: (Founding | null)[];
   tick: number;
   stats: WorldStats | null;
   selected: VillagerDetail | AncestorDetail | null;
@@ -181,6 +184,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   ground: null,
   branchGround: null,
   patches: [],
+  foundings: [],
   tick: 0,
   stats: null,
   selected: null,

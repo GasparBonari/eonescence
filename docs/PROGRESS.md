@@ -2,6 +2,48 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 81: where everyone comes from ✅
+
+Task 3.8 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 63). No rule changes and nothing new in a save: the engine stays at version 52.
+
+**Done**
+
+- Under More, the card says who founded a village and on which day. A click on a founder opens their panel, also of the dead (`foundingsOf` in `founding.ts`).
+- It also says how many of its people come from the first 50 settlers, how many from newcomers and how many from both; from far off, of everyone in the valley (`descentText` in `family.ts`).
+
+**Measured,** over 24 fresh worlds of 6 years with somebody added every season: all 52 villages name the founder noted down at the time, and none of 351 counts of descent differs from the family trees. Every village was founded by one person alone.
+
+**Verified**
+
+- Types, lint and the unit tests of the files this touches, 3 of them new. All 25 kept saves open and name their settlers.
+- In Chrome, with a copy of the app that plays ahead, at desktop and phone size.
+- **Not run,** as agreed: the browser tests and the rest of the unit tests. They are next.
+
+**Next:** the end of phase 3: `npm run check` and the browser tests, and the goals that tests and short measurements can answer.
+
+## 2026-12-29 · Session 80: the whole valley at a glance ✅
+
+Task 3.7 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 62). The page only: the engine stays at version 52.
+
+**Done**
+
+- A map button in the top bar shows the whole valley, where every village is its name and how many live there. A click on one goes there. Zooming out by hand shows the names too (`views.ts`, `VillageNames.tsx`, `CameraRig.tsx`).
+- The card shows the village the camera is on: its people, ill, ages, homes, stores and the berries of its part of the land. From far off it shows the valley's totals.
+- The list of people is divided by village.
+- A saved village opens where people live, not on an empty village. The keyboard's food drop starts from the village on the card.
+- On phones the top bar has less room between things, and below 380 pixels the logo stands without the name.
+
+**Verified**
+
+- Types, lint and the unit tests of the page, the scene and the engine files this touches, 11 of them new.
+- In Chrome, with a copy of the app and 200 people in four villages: with the mouse, a finger and the keys, at 1280 × 800, 390 × 844 and 360 × 640; an empty village; comparing worlds from far off. 60 FPS (median) in a village and over the whole valley.
+- Worlds with one village: the card and the list are as before, in the sandbox and in The Long Dry.
+- **Not run,** as agreed: the browser tests, with a new one for the two clicks, wait for the end of the phase.
+
+**Noticed:** when comparing worlds, the chart of people alive ends at 50, so a world with more people runs off it (`ChartStrip.tsx`). Not changed here.
+
+**Next:** 3.8, where everyone comes from. After it the end of phase 3, with `npm run check` and the browser tests.
+
 ## 2026-12-29 · Session 79: villages that end ✅
 
 Task 3.6 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 61, engine version 52).

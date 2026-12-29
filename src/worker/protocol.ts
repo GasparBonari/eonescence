@@ -11,6 +11,7 @@ import type {
   CommandResult,
   ForageAction,
   ForageDecision,
+  Founding,
   GrainChoice,
   MoveChoice,
   Learning,
@@ -247,6 +248,8 @@ export type WorkerMessage =
       history: { a: BranchSample; b: BranchSample }[];
     }
   | { type: 'patchAdded'; patch: PatchInfo }
+  /** Who founded each village, by its number (null if nobody's diary tells): when a world opens, and when another is founded. */
+  | { type: 'foundings'; foundings: (Founding | null)[] }
   /** Someone new in the running world: born, or added by the player (Create a villager), and then sent before the command's result. */
   | { type: 'villagerAdded'; villager: Person }
   | { type: 'commandResult'; requestId: number; result: CommandResult };

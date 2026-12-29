@@ -139,6 +139,7 @@ function handleMessage(message: WorkerMessage): void {
         ground: { cells: message.world.terrain.cells, villages: message.world.villages },
         branchGround: null,
         patches: message.world.patches,
+        foundings: [],
         shownVillage: message.world.opensOn,
         flight: null,
         village: message.village,
@@ -217,6 +218,9 @@ function handleMessage(message: WorkerMessage): void {
       break;
     case 'notice':
       useAppStore.getState().showToast(message.text);
+      break;
+    case 'foundings':
+      useAppStore.setState({ foundings: message.foundings });
       break;
     case 'patchAdded':
       useAppStore.setState((s) => ({ patches: [...s.patches, message.patch] }));

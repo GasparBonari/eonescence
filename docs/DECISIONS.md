@@ -2,6 +2,45 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · Where everyone comes from (brief revision 63, engine version 52)
+
+Task 3.8 of the plan. The card says of each village who founded it, and how many of its people come from the first 50 settlers and how many from newcomers. No rule changes and nothing is added to a save: all of it is on record already, in the founders' diaries and in who everyone's parents are.
+
+**Who is a newcomer.** Groups of strangers walking in are no longer part of the plan, so today a newcomer is whoever the player adds. Whoever has parents here comes from everyone they descend from, so a child can come from both.
+
+**The goals, written down before the code,** judged on worlds not used for tuning: 24 worlds of 6 years, with somebody added every season
+
+|                | Goal                                                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who founded it | for every village founded, the day and the people are the same as noted down while the world ran, also once those people are dead and buried                                                 |
+| Descent        | for every village at the end of every year, the figures are the same as counted by walking up the family tree of each of its people, and those of all villages add up to the valley's        |
+| Older saves    | every kept save opens and says who founded its villages, or nothing where no diary tells; the saves themselves don't change                                                                  |
+| The page       | the words are right for nobody, one person, everybody and both origins (unit tests); a click on a founder opens their panel, also of the dead; looked at in Chrome at desktop and phone size |
+| Speed          | it is worked out when a world opens and when a village is founded, never for every snapshot                                                                                                  |
+
+| Decision                                                                                                                                                 | Reason                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Two more lines under More on the card: Founded and Descent.** Seen from far off, the card gives the descent of everyone in the valley.                 | They rarely matter, and the card works per village since 3.7.                                          |
+| **The founders are those who put up the first tent there,** by name, and a click opens their panel. How many more were on their way is said as a number. | That is what their diaries say. Who joined later has "made its home in" in their diary, not "founded". |
+| **Settlers and newcomers count as coming from themselves.** As long as only settlers live somewhere, the card says "47 of the first 50 settlers".        | Otherwise the first years would say that nobody comes from anywhere.                                   |
+| **Whoever comes from both is counted in both,** and the card says how many that are.                                                                     | Leaving them out of either would be wrong, and the two figures would seem not to add up.               |
+| **The figures are worked out by the page,** from the same list of parents that the family tree is drawn from.                                            | One source, so the two can't disagree.                                                                 |
+
+**The results: every goal met**
+
+24 fresh worlds of 6 years (`or-j-0` …), somebody added every season.
+
+|                | Result                                                                                                                                      |     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Who founded it | 52 villages founded, in 22 worlds: day and people the same as noted at the time, for all of them. 33 of the 52 founders were buried by then | met |
+| Descent        | 351 checks of a village at the end of a year, none wrong, and the villages add up to the valley every time                                  | met |
+| Older saves    | all 25 kept saves open and name the 50 settlers; the saves are as they were                                                                 | met |
+| The page       | unit tests for the words; in Chrome at 1280 × 860 and 390 × 844, with newcomers, an empty village and a founder who died 200 days before    | met |
+| Speed          | worked out when a world opens and when a village is founded. After six years it takes up to 0.2 s, off the page's own thread                | met |
+
+- **People found villages alone.** Every one of the 52 was founded by one person, and only 7 had anyone else on their way, at most three. The others come later. Nothing to change: that is how they choose.
+- **With somebody added every season, newcomers count for a lot.** In one village 19 people came from the settlers and 25 from newcomers, 15 of them from both.
+
 ## 2026-12-29 · The whole valley at a glance (brief revision 62, engine version 52)
 
 Task 3.7 of the plan. The page only: no rule of the engine changes, so its version stays. Until now the camera could see little more than one village, the card added up the people of all villages under the name of the first, and the list of people didn't say who lives where.

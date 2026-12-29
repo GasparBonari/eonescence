@@ -7,6 +7,7 @@
 import { isBaby } from './ages';
 import { Cell } from './grid';
 import { bedsFree, moveTo } from './homes';
+import { everyone, lifeOfAncestor } from './people';
 import { changeLand, whatFits } from './land';
 import { villageName } from './names';
 import { record } from './diary';
@@ -56,6 +57,34 @@ export function foundVillage(
   world.chronicle.entries.push({ tick, kind: 'newVillage', name, people });
   for (const household of households) settle(world, household, number, people - 1);
   return number;
+}
+
+/** When a village was founded, by whom (ids), and how many more were on their way there. */
+export interface Founding {
+  tick: number;
+  by: number[];
+  coming: number;
+}
+
+/**
+ * How each village began, by its number: the first with those who came with the world, and any other as its founders'
+ * diaries tell, or null if none does. Reads the whole life of everyone there has ever been, so not for every tick.
+ */
+export function foundingsOf(world: World): (Founding | null)[] {
+  const settlers = everyone(world).filter((p) => !p.parents && !p.created);
+  const begun = [
+    ...world.ancestors.map((a) => ({ id: a.id, diary: lifeOfAncestor(world, a).diary })),
+    ...world.villagers,
+  ]
+    .flatMap(({ id, diary }) => diary.flatMap((e) => (e.kind === 'settled' && e.founded ? [{ ...e, id }] : [])))
+    .sort((a, b) => a.id - b.id);
+  return world.villages.map(({ name }, village) => {
+    if (village === 0) return { tick: 0, by: settlers.map((p) => p.id), coming: 0 };
+    const founders = begun.filter((e) => e.village === name);
+    const [first] = founders;
+    if (!first) return null;
+    return { tick: first.tick, by: founders.map((e) => e.id), coming: first.others + 1 - founders.length };
+  });
 }
 
 /**

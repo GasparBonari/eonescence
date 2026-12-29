@@ -184,10 +184,12 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **3.6 Villages that end or join.** The last people of a failing village may move in with another, by the same choice. An empty village stays as ruins with its graves.
   _Done when_ both happen in the century test, and the log tells how it came about.
   _Result:_ both happen, by the choice of 3.5 as it was. In 36 fresh worlds of 8 years villages were left empty 96 times, in 30 worlds. 63 times the last people joined another village, and 26 times they died there. The chronicle tells each of them right. After a year with nobody the buildings fall and half their wood is left; whoever comes can build them up again. As many people are alive as before (30.8 against 30.4), at the same speed. Some stay alone for the rest of their lives, because they have found that it costs them no more than a village does. The century itself is still to be run.
-- **3.7 The whole world at a glance.** Zoom out until villages become names with their number of people, and click one to go there. The village card and the list of people work per village.
+- ✅ **3.7 The whole world at a glance.** Zoom out until villages become names with their number of people, and click one to go there. The village card and the list of people work per village.
   _Done when_ any village is two clicks away, on phones too, with 200 people in four villages at 60 FPS (median).
-- **3.8 Where everyone comes from.** For each village: who founded it, and how many descend from the first 50 and how many from newcomers.
+  _Result:_ both. A map button in the top bar shows the whole valley, also with a panel open, and a click on a name goes there. The card shows the village the camera is on, or the valley's totals from far off, and the list of people is divided by village. The page opens on a village where people live. 200 people in four villages run at 60 FPS (median), in a village and over the whole valley.
+- ✅ **3.8 Where everyone comes from.** For each village: who founded it, and how many descend from the first 50 and how many from newcomers.
   _Done when_ the figures match the family trees.
+  _Result:_ they do, in 351 checks over 24 worlds of 6 years, and every founder is the one noted down at the time. The card has both under More, and a click on a founder opens their panel. All 52 villages in those worlds were founded by one person alone; others came later. Newcomers are the people you add.
 
 **The risk was 3.5.** Villagers plan one day ahead, and moving away pays off after weeks, so this choice looks further ahead than the others. In some worlds nobody ever leaves, and that is fine. We don't push anyone to go.
 

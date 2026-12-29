@@ -4,6 +4,7 @@
  * for whoever watches.
  */
 import { deriveRng, nextFloat, nextInt, type DiaryEntry, type Person } from '../sim';
+import { listText } from './describe';
 
 /** Enough for all the settlers and those the player adds. None of them is also a first name (src/sim/names.ts). */
 export const FAMILY_NAMES: readonly string[] = [
@@ -135,6 +136,13 @@ export interface Families {
   /** By id: everyone's family name, and their children in the order they were born. */
   names: readonly string[];
   children: readonly (readonly number[])[];
+  /** By id: whether they are or descend from one of the first settlers, and a newcomer. */
+  origins: readonly Origin[];
+}
+
+export interface Origin {
+  settlers: boolean;
+  newcomers: boolean;
 }
 
 const known = new WeakMap<People, Families>();
@@ -152,7 +160,13 @@ export function familiesOf(people: People, seed: string): Families {
   const rng = deriveRng(seed, 'family-names');
   const names: string[] = [];
   const children: number[][] = people.map(() => []);
+  const origins: Origin[] = [];
   for (const p of people) {
+    const [a, b] = p.parents?.map((id) => origins[id]!) ?? [];
+    origins.push({
+      settlers: a && b ? a.settlers || b.settlers : !p.created,
+      newcomers: a && b ? a.newcomers || b.newcomers : p.created,
+    });
     if (p.parents) {
       const [a, b] = p.parents;
       names.push(names[nextFloat(deriveRng(seed, `family-name/${a}/${b}`)) < 0.5 ? a : b]!);
@@ -162,7 +176,7 @@ export function familiesOf(people: People, seed: string): Families {
       names.push(ownFamilyName(p) ?? free.splice(nextInt(rng, free.length), 1)[0]!);
     }
   }
-  const families = { names, children };
+  const families = { names, children, origins };
   known.set(people, families);
   return families;
 }
@@ -204,6 +218,18 @@ export function partnersOf(diary: readonly DiaryEntry[]): { id: number; parted: 
   for (const e of diary)
     if (e.kind === 'becameCouple' || e.kind === 'parted') partners.set(e.neighbourId, e.kind === 'parted');
   return [...partners].map(([id, parted]) => ({ id, parted }));
+}
+
+/** From whom these people (ids) come, e.g. "44 from the first 50 settlers and 5 from newcomers, 2 of them from both". */
+export function descentText(ids: readonly number[], people: People, { origins }: Families): string {
+  const from = (kind: keyof Origin) => ids.filter((id) => origins[id]?.[kind]).length;
+  const [settlers, newcomers] = [from('settlers'), from('newcomers')];
+  const both = settlers + newcomers - ids.length;
+  const first = `the first ${people.filter((p) => !p.parents && !p.created).length} settlers`;
+  if (ids.length === 0) return 'Nobody is left';
+  if (ids.every((id) => !people[id]!.parents) && newcomers === 0) return `${ids.length} of ${first}`;
+  const parts = [settlers > 0 && `${settlers} from ${first}`, newcomers > 0 && `${newcomers} from newcomers`];
+  return `${listText(parts.filter((part) => part !== false))}${both > 0 ? `, ${both} of them from both` : ''}`;
 }
 
 /** How a family name has fared, e.g. "The first Ashdown was Mira. 23 people have had the name, and 7 of them are alive." */

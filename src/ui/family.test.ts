@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { DiaryEntry, Person } from '../sim';
 import { VILLAGER_NAMES } from '../sim/names';
-import { ancestorsOf, familiesOf, FAMILY_NAMES, familyNameText, fullName, partnersOf, siblingsOf } from './family';
+import {
+  ancestorsOf,
+  descentText,
+  familiesOf,
+  FAMILY_NAMES,
+  familyNameText,
+  fullName,
+  partnersOf,
+  siblingsOf,
+} from './family';
 
 type Parents = readonly [number, number] | null;
 
@@ -66,7 +75,7 @@ describe('family names', () => {
   });
 
   it('says how a name has fared', () => {
-    const family = { names: ['Ashdown', 'Birchall', 'Ashdown', 'Ashdown'], children: [[], [], [], []] };
+    const family = { names: ['Ashdown', 'Birchall', 'Ashdown', 'Ashdown'], children: [[], [], [], []], origins: [] };
     const of = village([null, null, [0, 1], [0, 1]]);
     const text = (id: number, ...alive: number[]) => familyNameText(of[id]!, of, family, (x) => alive.includes(x));
     expect(text(2, 2, 3)).toBe('The first Ashdown was P0. 3 people have had the name, and 2 of them are alive.');
@@ -115,5 +124,32 @@ describe('families', () => {
       { id: 3, parted: true },
       { id: 5, parted: false },
     ]);
+  });
+});
+
+describe('from whom people come', () => {
+  // As the tree above, but 9 is a newcomer: so 10 comes from both, and 11 from everyone.
+  const mixed = people.map((p) => ({ ...p, created: p.id === 9 }));
+  const families = familiesOf(mixed, 'riverbend');
+  const text = (...ids: number[]) => descentText(ids, mixed, families);
+
+  it('is what their family trees say', () => {
+    for (const { id, parents } of mixed) {
+      const firstOfAll = parents ? ancestorsOf(mixed, id).filter((a) => !mixed[a]!.parents) : [id];
+      expect(families.origins[id], `P${id}`).toEqual({
+        settlers: firstOfAll.some((a) => !mixed[a]!.created),
+        newcomers: firstOfAll.some((a) => mixed[a]!.created),
+      });
+    }
+  });
+
+  it('is said of nobody, of settlers themselves, and of those who come from them, from newcomers or from both', () => {
+    expect(text()).toBe('Nobody is left');
+    expect(text(0, 3)).toBe('2 of the first 4 settlers');
+    expect(text(0, 4, 8)).toBe('3 from the first 4 settlers');
+    expect(text(4)).toBe('1 from the first 4 settlers');
+    expect(text(9)).toBe('1 from newcomers');
+    expect(text(4, 5, 9)).toBe('2 from the first 4 settlers and 1 from newcomers');
+    expect(text(4, 5, 9, 10, 11)).toBe('4 from the first 4 settlers and 3 from newcomers, 2 of them from both');
   });
 });

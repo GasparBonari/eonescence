@@ -6,6 +6,7 @@ import {
   SEASON_DAYS,
   TICKS_PER_DAY,
   VILLAGER_COUNT,
+  type Founding,
   type Season,
   type Sky,
   type VillageStats,
@@ -15,6 +16,7 @@ import { useAppStore } from '../state/store';
 import { Alert } from './Alert';
 import { HowItLearnsButton } from './HowItLearns';
 import { agesText, challengeWeatherText, dayOf, herbText, plural, SEASON_NAMES, seasonText } from './describe';
+import { descentText, familiesOf, fullName } from './family';
 import { CHALLENGE_KINDS, CHALLENGE_TEXT } from './challenges';
 import {
   BackIcon,
@@ -24,6 +26,7 @@ import {
   ChronicleIcon,
   CompareIcon,
   CrateIcon,
+  FamilyIcon,
   FireIcon,
   FlowerIcon,
   FoodIcon,
@@ -121,6 +124,35 @@ function Progress({
   );
 }
 
+/** Who founded a village: the first settlers, or people whose panel a click opens. */
+function FoundedBy({ founding: { tick, by, coming }, first }: { founding: Founding; first: boolean }) {
+  const world = useAppStore((s) => s.world)!;
+  const select = useAppStore((s) => s.select);
+  if (first) return `On day 1, by the first ${by.length} settlers`;
+  const families = familiesOf(world.villagers, world.seed);
+  const who: ReactNode[] = by.flatMap((id) => {
+    const person = world.villagers[id];
+    if (!person) return [];
+    return [
+      <button key={id} type="button" className="link" onClick={() => select(id)}>
+        {fullName(person, families)}
+      </button>,
+    ];
+  });
+  if (coming > 0) who.push(`${coming} more on their way there`);
+  return (
+    <>
+      On day {dayOf(tick)}, by{' '}
+      {who.map((one, k) => (
+        <Fragment key={k}>
+          {k > 0 && (k === who.length - 1 ? ' and ' : ', ')}
+          {one}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 /** What a village has built and laid in. */
 function Stores({ granary, campfire, plots }: Pick<VillageStats, 'granary' | 'campfire' | 'plots'>) {
   return (
@@ -197,6 +229,7 @@ export function WorldCard() {
   const bests = useAppStore((s) => s.bests);
   const shownVillage = useAppStore((s) => s.shownVillage);
   const zoomedOut = useAppStore((s) => s.zoomedOut);
+  const foundings = useAppStore((s) => s.foundings);
   if (!stats || !world) return null;
   // Of several villages, the one the camera is on; or, seen from far off, none of them but the whole valley.
   const several = stats.villages.length > 1;
@@ -218,6 +251,8 @@ export function WorldCard() {
   const seasons = challenge?.kind !== 'longDry';
   const { herbs } = stats;
   const fields = (shown ? [shown] : stats.villages).flatMap((v) => v.fields);
+  const founding = shown && foundings[stats.villages.indexOf(shown)];
+  const people = (shown ? [shown] : stats.villages).flatMap((v) => v.people);
   const deserted = stats.villages.filter((v) => v.people.length === 0).length;
   const title = challenge ? CHALLENGE_TEXT[challenge.kind].name : (village?.name ?? 'The village');
   const name = several ? (shown?.name ?? 'The whole valley') : title;
@@ -399,6 +434,20 @@ export function WorldCard() {
           <dd data-testid="housing">
             {housed.tent} in tents, {housed.cottage} in cottages
           </dd>
+          {founding && (
+            <>
+              <dt>
+                <ChronicleIcon /> Founded
+              </dt>
+              <dd data-testid="founded">
+                <FoundedBy founding={founding} first={shown === stats.villages[0]} />
+              </dd>
+            </>
+          )}
+          <dt>
+            <FamilyIcon /> Descent
+          </dt>
+          <dd data-testid="descent">{descentText(people, world.villagers, familiesOf(world.villagers, world.seed))}</dd>
           {(herbs.found || herbs.useless.length > 0) && (
             <>
               <dt>

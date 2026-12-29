@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { learnFromSky } from './activity';
 import { TICKS_PER_DAY } from './constants';
-import { foundVillage, openSites, settle } from './founding';
+import { die } from './villager';
+import { foundingsOf, foundVillage, openSites, settle } from './founding';
 import { Cell, cellX, cellZ } from './grid';
 import { bedsFree, moveTo } from './homes';
+import { everyone, layToRest } from './people';
 import { reachableFrom } from './pathfinding';
 import { step } from './step';
 import { foundByHand, strays } from './twoVillages';
 import { Region, type Village, type Villager, type World } from './types';
 import { villageNumber } from './village';
-import { createWorld } from './world';
+import { addCreatedVillager, createWorld } from './world';
 
 const peopleOf = (world: World, village: number) =>
   world.villagers.filter((v) => v.alive && villageNumber(world, v) === village);
@@ -70,6 +72,33 @@ describe('founding a village', () => {
         again: false,
       });
     expect(world.chronicle.entries.at(-1)).toEqual({ tick: 0, kind: 'newVillage', name, people: 9 });
+  });
+
+  it('stays known: when, by whom and how many were on their way, also once a founder is buried', () => {
+    const world = createWorld('riverbend');
+    world.tick = 90;
+    const [site, another, last] = openSites(world) as [number, number, number];
+    const [a, b, c] = world.villagers.slice(10) as [Villager, Villager, Villager];
+    foundVillage(world, [[b, a]], site, 3);
+    // Whoever joins later didn't found it, and of one that nobody settled in no diary tells.
+    settle(world, [c], 1);
+    foundVillage(world, [], another);
+    foundVillage(world, [[c]], last);
+    const foundings = [
+      { tick: 0, by: Array.from({ length: 50 }, (_, id) => id), coming: 0 },
+      { tick: 90, by: [a.id, b.id], coming: 3 },
+      null,
+      { tick: 90, by: [c.id], coming: 0 },
+    ];
+    expect(foundingsOf(world)).toEqual(foundings);
+
+    die(world, a, 'cold');
+    world.deaths[0]!.grave = { village: 1, plot: 0, by: b.id, tick: 90 };
+    layToRest(world);
+    expect(world.ancestors.map((x) => x.id)).toEqual([a.id]);
+    addCreatedVillager(world, 'Wren', a.traits);
+    expect(everyone(world)).toHaveLength(51);
+    expect(foundingsOf(world)).toEqual(foundings);
   });
 
   it('lets others join: they leave their work behind, take a free bed or a pitch that was left, or bring a tent', () => {

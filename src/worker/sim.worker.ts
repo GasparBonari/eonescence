@@ -27,6 +27,7 @@ import {
   homeOf,
   homePart,
   villageIn,
+  foundingsOf,
   feederOf,
   isInside,
   storedGrain,
@@ -85,6 +86,8 @@ let selectedId: number | null = null;
 let pendingTicks = 0;
 let lastTime = performance.now();
 let lastSentTick = -1;
+/** How many villages the page has been told the founders of. */
+let foundingsSent = 0;
 let lastSavedTick = -1;
 let lastSaveTime = performance.now();
 let startToken = 0;
@@ -274,6 +277,11 @@ function newGround(w: World): Ground | null {
 }
 
 function sendSnapshot(w: World): void {
+  // shortcut: reads every life there has ever been, 0.2 s after six years; once there are thousands, read only the living when a village is founded.
+  if (w.villages.length !== foundingsSent) {
+    foundingsSent = w.villages.length;
+    post({ type: 'foundings', foundings: foundingsOf(w) });
+  }
   const positions = packPositions(w);
   const portions = packPortions(w);
   post(
@@ -353,6 +361,7 @@ async function start(from: Start): Promise<void> {
 
 function sendReady(w: World, changes: string[] = []): void {
   lastSentTick = -1;
+  foundingsSent = 0;
   post({
     type: 'ready',
     village,
