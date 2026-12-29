@@ -2,6 +2,57 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · The end of phase 3 (brief revision 63, engine version 52)
+
+All tests, and one measurement no single task could give. Each task compared itself with the version just before it, always "within chance". Six such steps can still add up.
+
+**The goal, written down before measuring,** on 40 fresh worlds of 4 years (`p3-0` …), each lived with the engine of the end of phase 2 (46: one village on the old land) and with today's (52): **as many people are alive in all villages together, within what chance can do.** How many villages there are, and how many people live in the largest, is reported without a goal.
+
+**The result: met, but with more in the balance than before.** Alive in all villages together, 40 worlds with each version:
+
+| After   | Version 46 | Version 52 | Difference |
+| ------- | ---------- | ---------- | ---------- |
+| 1 year  | 40.9 ± 1.5 | 40.9 ± 1.9 | −0.1 ± 2.1 |
+| 2 years | 39.0 ± 1.2 | 38.4 ± 2.2 | −0.7 ± 2.6 |
+| 3 years | 37.1 ± 1.9 | 35.3 ± 2.6 | −1.9 ± 3.1 |
+| 4 years | 35.7 ± 2.5 | 33.6 ± 3.0 | −2.0 ± 3.7 |
+
+Chance can do that, but it can't rule out a loss of five people either, and 3.5 leaned the same way (−1.0 ± 1.7). 1.6 ± 2.2 more starved; cold, illness and old age took as many as before. The reports at the end of phase 10 have more worlds and more years.
+
+**New villages don't make more people, so far.** The valley has four times the land, and as many people as before. In 29 of the 40 worlds 45 villages were founded. After four years 32 of the 45 are empty, and in 30 worlds everybody lives in one village. Of 1,345 people 30 live outside the largest village of their world. So the phase gave villagers the choice, but hardly anyone stays. I didn't look into why. What is known from the tasks: in 3.6's worlds the last people of an empty village had moved to another one two times in three, in 3.8's every village was founded by one person alone, and a founded village has no granary or field until 5.2.
+
+### Phase 3, goal by goal
+
+Each task was judged on fresh worlds when it was built; the entries below have the figures.
+
+| Task                             | Goals met        | What was missed                                                                                                                                                         |
+| -------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1 A wider valley               | all              | 3 of 600 parts have 13 bushes instead of 14                                                                                                                             |
+| 3.2 Land that changes            | all              |                                                                                                                                                                         |
+| 3.3 A village of its own         | all but one      | 40 of 48 villages of 25 people had a cottage after 60 days                                                                                                              |
+| 3.4 A village can be founded     | all but two of 6 | 76% of founders alive after a year, not 90% (79% of the same people when they stay at home); 85 of 96 villages with a cottage, not 87. One frame of 57 ms instead of 50 |
+| 3.4 Long walks weighed           | all but one of 5 | a third fewer founders starve on the way than with no rule, not half                                                                                                    |
+| 3.4 Grain and drops their choice | all but one of 7 | 1.2 fewer people live through The Long Winter                                                                                                                           |
+| 3.5 Leaving, if they want to     | all but one of 7 | the engine is 16 ± 4% slower, not 3%                                                                                                                                    |
+| 3.6 Villages that end or join    | all              | the century waits for the end of phase 10                                                                                                                               |
+| 3.7 The whole valley at a glance | all              |                                                                                                                                                                         |
+| 3.8 Where everyone comes from    | all              | a crash when a new world opens, found now (below)                                                                                                                       |
+
+### Found by the browser tests
+
+**The page crashed when another world opened.** The page took in the new world's people, but kept the old world's figures until the first snapshot came. Those name people by number, and since 3.8 the card looks up where each of them comes from. If more people had ever lived in the old world than in the new one, somebody was missing and the page stopped. One birth was enough. Now a world arrives together with its own figures. I hadn't tried it in 3.8: I looked at one world at a time, and the browser tests waited for the end of the phase. No village was lost by it, since a village is saved before another one opens.
+
+**Clicks were lost while the page loaded.** The tabs above, Drought and Storm could be clicked before there was a village, and then nothing happened. That was so long before phase 3; on a slow computer it lasts for seconds. Now they can be clicked once the village is there.
+
+**The page is slower without a graphics card.** The browser tests draw with the processor alone. There a picture took 350 to 417 ms at the end of phase 2 and takes 533 to 633 ms now (two runs of 12 seconds each, one after the other), and the village appears after 4.1 s instead of 3.6 (median of three). With this computer's graphics card it appears after 1.8 s instead of 1.5, and stays at 60 FPS (3.7). Weak ones are untested.
+
+**The tests had to change too.**
+
+- The panel lists five things a villager can seek instead of four (food drops, since they are a choice).
+- "riverbend" may have fewer than 50 people on day 11, and which berry first makes somebody ill there depends on the moment the drought begins.
+- The food drop is only clicked once the ground takes the pointer.
+- A test has 60 seconds instead of 30, three have 90 or 120 instead of 60, and it waits 30 for something to appear instead of 15: with three browsers drawing at once everything takes longer.
+
 ## 2026-12-29 · Where everyone comes from (brief revision 63, engine version 52)
 
 Task 3.8 of the plan. The card says of each village who founded it, and how many of its people come from the first 50 settlers and how many from newcomers. No rule changes and nothing is added to a save: all of it is on record already, in the founders' diaries and in who everyone's parents are.

@@ -208,7 +208,7 @@ export const SNAPSHOT_STRIDE = 4;
 /** Worker → main thread. */
 export type WorkerMessage =
   /** A world is there: its village (null for a shared run, which isn't saved), and what changed for it if its rules did since it was saved. */
-  | { type: 'ready'; world: StaticWorld; village: SavedVillage | null; changes: string[] }
+  | { type: 'ready'; world: StaticWorld; stats: WorldStats; village: SavedVillage | null; changes: string[] }
   /** The saved villages, the last played first (null if storage isn't available), and which of them is being played here. */
   | { type: 'villages'; villages: SavedVillage[] | null; open: string | null }
   /** The village's chronicle, as it is at this tick. */

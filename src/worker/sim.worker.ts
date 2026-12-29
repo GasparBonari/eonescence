@@ -365,6 +365,7 @@ function sendReady(w: World, changes: string[] = []): void {
   post({
     type: 'ready',
     village,
+    stats: worldStats(w),
     changes,
     world: {
       seed: w.seed,

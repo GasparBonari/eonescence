@@ -81,7 +81,7 @@ test('opens straight into a moving village without errors', async ({ page }) => 
 
   await page.goto('/');
   // The first load builds the world and compiles shaders in software rendering: allow for a busy machine.
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
   // The granary starts unbuilt: villagers cut the wood for it.
   await expect(page.getByTestId('granary')).toContainText(/Granary \d+ of (20 logs|120 grain)/);
@@ -126,7 +126,7 @@ test('a seed in the URL changes the world', async ({ page }) => {
 
 test('any village is two clicks away: up to see the whole valley, and down on a name', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   const names = page.locator('.village-tag:visible');
   await expect(names).toHaveCount(0);
   // From wherever the camera is, also with somebody's panel open.
@@ -160,17 +160,17 @@ test('drought changes regrowth immediately, and rain restores it', async ({ page
 
 test('the opening prompt starts the drought it suggests', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await page.getByRole('button', { name: 'Start a drought' }).click();
   await expect(page.getByTestId('weather')).toHaveText(/^Drought/);
   await expect(page.getByText('Try a drought.')).toBeHidden();
 });
 
 test('your villager wears the chosen colours, can be found again, and comes back in a new world', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await page.getByRole('button', { name: 'Create a villager' }).click();
   let dialog = page.getByRole('dialog', { name: 'Create a villager' });
   await expect(dialog.getByRole('heading', { name: 'Bring back one of your villagers' })).toBeHidden();
@@ -191,7 +191,7 @@ test('your villager wears the chosen colours, can be found again, and comes back
   await panel.getByRole('button', { name: 'Close (Escape)' }).click();
   await page.getByRole('button', { name: 'New world' }).click();
   await expect(page.getByRole('group', { name: 'Your villagers' })).toBeHidden();
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await page.getByRole('button', { name: 'Create a villager' }).click();
   dialog = page.getByRole('dialog', { name: 'Create a villager' });
   await expect(dialog.getByText('They join knowing nothing', { exact: false })).toBeVisible();
@@ -205,7 +205,7 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   // Many clicks, and in software rendering each waits a second or two for its frames.
   test.setTimeout(90_000);
   await page.goto('/');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await page.getByRole('button', { name: 'Meet a villager' }).click();
   const panel = page.getByRole('complementary', { name: /^Selected villager: / });
   await expect(panel).toBeVisible();
@@ -237,9 +237,10 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
 });
 
 test('the panel gives everyone’s age, and what it does to the strength of the young and the old', async ({ page }) => {
-  test.setTimeout(60_000);
+  // Three people looked up one after the other, in software 3D.
+  test.setTimeout(90_000);
   await page.goto('/?seed=riverbend');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await page.getByText('More about the village').click();
   await expect(page.getByTestId('ages')).toHaveText('8 children, 37 grown up, 5 old');
   await page.getByRole('button', { name: 'Meet a villager' }).click();
@@ -323,7 +324,7 @@ test('villagers can be pointed at and clicked in the 3D view, with the mouse ove
 
 test("a villager's learned preferences show a real decision and the value it changed", async ({ page }) => {
   // Waits for a whole foraging trip at 4×.
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Meet a villager' }).click();
   const { ateEarly: name } = peopleOfRiverbend();
@@ -331,7 +332,8 @@ test("a villager's learned preferences show a real decision and the value it cha
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   await openTab(page, 'Learned');
   const learned = page.getByRole('region', { name: `What ${name} has learned about food` });
-  await expect(learned.getByRole('listitem')).toHaveCount(4);
+  // Amber, violet, searching, the granary and a food drop.
+  await expect(learned.getByRole('listitem')).toHaveCount(5);
   await expect(learned).toContainText(/Right now |hasn't learned anything yet/);
   // Someone decides what to seek once they are hungry, and the value moves once the trip is over.
   await openTab(page, 'Why');
@@ -409,7 +411,12 @@ test('food can be dropped on land but not in the river', async ({ page }) => {
   await expect(page.getByTestId('dropped')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add food' }).click();
 
-  await page.mouse.move(RIVER_POINT.x, RIVER_POINT.y, { steps: 4 });
+  // The ground takes the pointer only once the 3D view is there. Then it says beside it what a click would do.
+  await expect(async () => {
+    await page.mouse.move(RIVER_POINT.x - 8, RIVER_POINT.y);
+    await page.mouse.move(RIVER_POINT.x, RIVER_POINT.y, { steps: 4 });
+    await expect(page.locator('.place-hint.invalid')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 40_000 });
   await page.mouse.click(RIVER_POINT.x, RIVER_POINT.y);
   await expect(page.getByRole('alert')).toHaveText('Food would wash away in the river.');
 
@@ -507,7 +514,7 @@ test('villages are kept side by side, named, opened again where they were, and d
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Second Try' })).toBeVisible();
   await page.getByRole('button', { name: 'Saved villages' }).click();
-  await expect(villageRow(page, 'Riverbend')).toContainText(/Day \d+ · 50 people · played/);
+  await expect(villageRow(page, 'Riverbend')).toContainText(/Day \d+ · \d+ people · played/);
   await villageRow(page, 'Riverbend').getByRole('button', { name: 'Open Riverbend' }).click();
   await expect(page.getByRole('heading', { name: 'Riverbend' })).toBeVisible();
   await expect(page).toHaveURL(/seed=riverbend/);
@@ -880,11 +887,11 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
 
-  // In this village someone falls ill from amber berries on the second day.
+  // Someone falls ill from berries within days. From which kind first depends on when the drought began.
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   await page.getByRole('button', { name: 'Resume (Space)' }).click();
   await open.click();
-  const illness = dialog.getByText(/^First to fall ill from amber berries: \w+, on day \d+\.$/);
+  const illness = dialog.getByText(/^First to fall ill from (amber|violet) berries: \w+, on day \d+\.$/).first();
   await expect(illness).toBeVisible({ timeout: 40_000 });
   const told = await illness.innerText();
   // On a slow computer the village may have come so far before it was paused. Then the next entry is waited for.
@@ -901,7 +908,7 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
 
 test('world of the day starts The Long Dry on today’s shared world', async ({ page }) => {
   await page.goto('/?seed=riverbend');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   await page.getByRole('button', { name: 'World of the day' }).click();
   await expect(page.getByTestId('run-kind')).toContainText('World of the day');
   await expect(page.getByTestId('goal')).toBeVisible();
@@ -913,7 +920,7 @@ test('a finished Long Dry is kept as a personal best, and its share link replays
   // balance-4 is nearly always lost early, so the run ends quickly at 4×. The moment the food lands
   // decides now and then, so what is expected below comes from the result, whichever it was.
   await page.goto('/?seed=balance-4&mode=challenge');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/, { timeout: 15_000 });
+  await expect(page.getByTestId('population')).toHaveText(/50 people/);
   const addFood = page.getByRole('button', { name: 'Add food' });
   await addFood.focus();
   await page.keyboard.press('Enter');

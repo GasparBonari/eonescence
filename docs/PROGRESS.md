@@ -2,6 +2,25 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 82: the end of phase 3 ✅
+
+All tests, one comparison of the whole phase, and its goals judged ([goal by goal](DECISIONS.md)). Still engine version 52 and brief revision 63: no rule changed.
+
+**Found and repaired: the page crashed when another world opened,** if more people had ever lived in the old one than in the new. One birth was enough. It came with 3.8 (commit `1b60ec4`). A world now arrives together with its own figures (`ready` in `protocol.ts`).
+
+**Also repaired:** the tabs, Drought and Storm could be clicked while the page was still loading, and the click was lost. They wait for the village now.
+
+**Measured,** 40 fresh worlds of 4 years with the engine from before the phase and with today's: 35.7 and 33.6 people alive, −2.0 ± 3.7, within chance. 32 of 45 new villages are empty by then, and 30 of 1,345 people live outside the largest village of their world.
+
+**Verified**
+
+- `npm run check`: types, lint and 596 unit tests. Types and lint again after the repair; no unit test covers what it touched, the browser tests do.
+- Browser tests: 28 of 30 in the last full run, with three at once (8 minutes). The other two ran out of time in the middle of a click; with two minutes instead of one they passed twice each, three at once. The first full run had found the crash.
+- Some tests were out of date or clicked before the page was ready, and all have more time now (listed in DECISIONS.md).
+- **Not run,** as agreed: `npm run bench` and the reports.
+
+**Next:** phase 4, chronicles, with 4.1 (history page).
+
 ## 2026-12-29 · Session 81: where everyone comes from ✅
 
 Task 3.8 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 63). No rule changes and nothing new in a save: the engine stays at version 52.

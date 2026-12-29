@@ -193,7 +193,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 
 **The risk was 3.5.** Villagers plan one day ahead, and moving away pays off after weeks, so this choice looks further ahead than the others. In some worlds nobody ever leaves, and that is fine. We don't push anyone to go.
 
-**Still to be judged at the end of phase 10,** with the reports: whether villages end and join over a whole century too (3.6).
+**The phase is judged** on all tests and a comparison of 40 worlds before and after it: [the results, goal by goal](DECISIONS.md). Five of its ten pieces of work meet all their goals, the other five miss one or two each. As many people are alive after four years as before the phase, within chance (33.6 against 35.7). But new villages stay small: 32 of 45 are empty after four years, and 30 of 1,345 people live outside the largest village of their world.
+
+**Still to be judged at the end of phase 10,** with the reports: whether villages end and join over a whole century too (3.6), and whether the two people fewer after four years are more than chance.
 
 ### Phase 4 · Chronicles
 
@@ -383,7 +385,9 @@ Goals for where the project goes next. Each one says what exists today and what 
 - Cold still takes many: with engine 45 it was 35% of all deaths in 20 years, more than old age (33%), illness (18%) or hunger (15%) ([births report](reports/births.md)). On 24 of those worlds it is 25% with engine 46, and old age 40%.
 - In the long run villages may still end: with engine 45, 17 of 24 were down to one person or none after 7 to 127 years ([genes report](reports/genes.md)). Most ended after a cold spell that ran from winter into spring, which 2.12 repaired. How many live on now is measured at the end of phase 10. A village that gets small runs out of people who aren't close relatives; new villages (phase 3) would help.
 - With engine 41, restfulness lost more of its variety in 30 generations than all but 0.4 of 100 genes that are passed on by chance alone. With engine 45 it didn't, on the seven villages that got that far. Phase 7 looks into it.
-- No village can grow past about 50 people: there are plots for ten cottages of five beds, and without a free bed no child is born. New villages (phase 3) and more food (phase 5) are what lifts that.
+- No village can grow past about 50 people: there are plots for ten cottages of five beds, and without a free bed no child is born. New villages (phase 3) haven't lifted that for the whole valley so far: with engine 52 it has as many people as one village had before. More food (phase 5) is next.
+- New villages stay small: of 45 founded in 40 worlds, 32 are empty after four years (engine 52). Why hasn't been looked into; they have no granary or field until 5.2.
+- Without a graphics card a picture takes about half as long again as before phase 3 (533 to 633 ms instead of 350 to 417). With this laptop's it stays at 60 FPS.
 - Small children do every job grown-ups do but feeding others, with less strength: a child of one may bury the dead.
 - About one settler in nine is a child between 1 and 2, and nobody knows whose it is. It arrives knowing nobody, so it stays with someone only once people have been good to it.
 - One in ten of those buried waited more than 33 days for it, 97 at most in 20 worlds. Villagers hear of the danger within weeks, but a burial is worth little to each of them next to food and rest.

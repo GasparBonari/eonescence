@@ -136,6 +136,8 @@ function handleMessage(message: WorkerMessage): void {
       frames.prev = frames.curr = null;
       useAppStore.setState({
         world: message.world,
+        // The figures name people by id: with those of the world before, the card would look for people who aren't here.
+        stats: message.stats,
         ground: { cells: message.world.terrain.cells, villages: message.world.villages },
         branchGround: null,
         patches: message.world.patches,

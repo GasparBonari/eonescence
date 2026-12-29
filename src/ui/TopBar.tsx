@@ -48,6 +48,7 @@ type Tab = 'world' | 'inspect' | 'experiments';
 
 /** World · Villagers · Compare worlds. Villagers opens the villager panel (a random living villager if nobody is selected). */
 function Tabs() {
+  const ready = useAppStore((s) => s.world !== null);
   const view = useAppStore((s) => s.view);
   const selectedId = useAppStore((s) => s.selectedId);
   const active: Tab = view === 'experiment' ? 'experiments' : selectedId !== null ? 'inspect' : 'world';
@@ -75,6 +76,7 @@ function Tabs() {
           type="button"
           className="tab"
           aria-current={active === tab ? 'page' : undefined}
+          disabled={!ready}
           onClick={() => go(tab)}
         >
           {label}

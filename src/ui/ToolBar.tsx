@@ -68,7 +68,7 @@ export function ToolBar() {
           <button
             type="button"
             aria-pressed={weather === 'drought'}
-            disabled={weather === 'drought'}
+            disabled={!world || weather === 'drought'}
             onClick={() => setWeather('drought')}
             title="Start a drought"
           >
@@ -86,7 +86,7 @@ export function ToolBar() {
           </button>
           <button
             type="button"
-            disabled={weather === 'drought' || sky === 'clouds' || sky === 'storm'}
+            disabled={!world || weather === 'drought' || sky === 'clouds' || sky === 'storm'}
             onClick={storm}
             title={
               weather === 'drought'
