@@ -94,16 +94,17 @@ export function foundByHand(world: World, size: number, site = openSites(world)[
   return foundVillage(world, households, site)!;
 }
 
-/** Whatever is being done or has been done for a village by someone of another. `since` is where everyone lived before, by id. */
-export function strays(world: World, since: Map<number, number>): string[] {
+/** Whatever is being done or has been done for a village by someone who never lived in it, and whoever moved without choosing to. `lived`: the villages everyone has lived in, by id. */
+export function strays(world: World, lived: Map<number, number[]>): string[] {
   const { terrain, villages, tick } = world;
   const wrong: string[] = [];
   const part = (cell: number) => partOf(terrain, cell);
   const at = (cell: number) => villages.findIndex((v) => part(v.places.plaza) === part(cell));
   for (const v of world.villagers) {
     const own = villageNumber(world, v);
-    if ((since.get(v.id) ?? own) !== own) wrong.push(`${tick}: ${v.id} moved to village ${own}`);
-    since.set(v.id, own);
+    const before = lived.get(v.id) ?? [own];
+    if (before.at(-1) !== own && v.mind.settled !== tick - 1) wrong.push(`${tick}: ${v.id} moved to village ${own}`);
+    lived.set(v.id, before.at(-1) === own ? before : [...before, own]);
     if (!v.alive) continue;
     const { task } = v;
     if (task.kind === 'deliver' || task.kind === 'harvest' || task.kind === 'bury' || task.kind === 'lightFire')
@@ -112,13 +113,13 @@ export function strays(world: World, since: Map<number, number>): string[] {
     if (seenTo !== null && villageNumber(world, villagerById(world, seenTo)!) !== own)
       wrong.push(`${tick}: ${v.id} of village ${own} sees to ${seenTo}`);
   }
-  const ofVillage = (id: number) => since.get(id);
+  const wasOf = (id: number, n: number) => lived.get(id)!.includes(n);
   villages.forEach((village, n) => {
     for (const plot of village.plots)
-      for (const b of plot.builders) if (ofVillage(b.id) !== n) wrong.push(`${tick}: ${b.id} built in village ${n}`);
+      for (const b of plot.builders) if (!wasOf(b.id, n)) wrong.push(`${tick}: ${b.id} built in village ${n}`);
   });
   for (const { id, grave } of everyDeath(world))
-    if (grave && ofVillage(id) !== grave.village) wrong.push(`${tick}: ${id} buried in village ${grave.village}`);
+    if (grave && !wasOf(id, grave.village)) wrong.push(`${tick}: ${id} buried in village ${grave.village}`);
   return wrong;
 }
 

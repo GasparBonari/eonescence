@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { isBaby, isSerious, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
+import { isBaby, isSerious, stageOf, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
 import { useAppStore } from '../state/store';
-import { ActivityPlan, LastChoice, WorldFacts } from './ActivityPlan';
+import { ActivityPlan, LastChoice, MovePlan, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
 import {
   ageText,
@@ -441,6 +441,9 @@ export function VillagerPanel() {
           <>
             {inLife.alive && <ActivityPlan name={info.name} detail={inLife} />}
             <FoodChoices name={info.name} detail={inLife} />
+            {inLife.alive && (
+              <MovePlan name={info.name} child={years !== null && stageOf(years) === 'child'} detail={inLife} />
+            )}
           </>
         )}
         {detail && tab === 'learned' && (

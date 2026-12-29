@@ -36,6 +36,7 @@ const figures = (lastDay: number, alive: number): ChronicleEntry => ({
     coldSpells: 0,
     campfire: 0,
     grain: 0,
+    land: 0,
   },
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { learnFromSky } from './activity';
 import { TICKS_PER_DAY } from './constants';
 import { foundVillage, openSites, settle } from './founding';
 import { Cell, cellX, cellZ } from './grid';
@@ -6,7 +7,7 @@ import { bedsFree, moveTo } from './homes';
 import { reachableFrom } from './pathfinding';
 import { step } from './step';
 import { foundByHand, strays } from './twoVillages';
-import { Region, type Villager, type World } from './types';
+import { Region, type Village, type Villager, type World } from './types';
 import { villageNumber } from './village';
 import { createWorld } from './world';
 
@@ -82,11 +83,32 @@ describe('founding a village', () => {
     expect(tents()[1]).toMatchObject({ active: true, condition: 1 });
   });
 
+  it('takes nobody’s measure of the old village along: neither its fire nor the work that was left there', () => {
+    const world = createWorld('riverbend');
+    const n = foundVillage(world, [], openSites(world)[0]!)!;
+    const [v] = world.villagers as [Villager];
+    const [here, there] = world.villages.map((o) => o.campfire) as [Village['campfire'], Village['campfire']];
+    Object.assign(here, { burnt: 40 });
+    learnFromSky({ ...world, sky: { ...world.sky, kind: 'cold' } }, 'clear');
+    expect(v.mind.spell?.burnt).toBe(40);
+    v.mind.left.farming.open = { tick: world.tick, about: null };
+    // Two pieces burn here in a day before it goes, and three there in a day after.
+    here.burnt += 2;
+    v.mind.spell!.fire = 2 * TICKS_PER_DAY;
+    settle(world, [v], n);
+    there.burnt += 3;
+    learnFromSky(world, 'cold');
+    expect(v.mind.beliefs.firewoodPerDay.mean).toBeCloseTo(2.5);
+    expect(v.mind.left.farming.open).toBeNull();
+  });
+
   it('is lived in: its people work for it alone, and a copy of the world lives on in the same way', () => {
     const world = createWorld('riverbend');
     const n = foundByHand(world, 14);
+    // Who works for whom is what counts here, so nobody can move away.
+    world.terrain.wilds = [];
     const copy = structuredClone(world);
-    const since = new Map<number, number>();
+    const since = new Map<number, number[]>();
     for (let t = 0; t < 20 * TICKS_PER_DAY; t++) {
       step(world);
       step(copy);

@@ -97,6 +97,7 @@ import { foodGrowth } from './food';
 import { homeDoor, homeOf, isInside, nextPlot, withWhom } from './homes';
 import { isSerious } from './illness';
 import { hungerCost } from './learning';
+import { moveTicks, moveWorth } from './moving';
 import { added, createLeft, createOthers, noteLeft } from './others';
 import { villagerById } from './people';
 import { deriveRng, nextFloat, nextInt } from './rng';
@@ -119,6 +120,7 @@ import {
   type HerbKind,
   type FoodKind,
   type GrainChoice,
+  type LandFacts,
   type Mind,
   type BerryColour,
   type PortionFacts,
@@ -148,7 +150,16 @@ const fact = (): Fact => ({ mean: 0, count: 0 });
 const portionFacts = (): PortionFacts => ({ relief: fact(), illChance: fact(), illness: fact() });
 const places = (): Record<Place, Fact> => ({ outside: fact(), tent: fact(), tornTent: fact(), cottage: fact() });
 
-export function createBeliefs(tick: number): Beliefs {
+const seasons = (): Record<Season, Fact> => ({ spring: fact(), summer: fact(), autumn: fact(), winter: fact() });
+
+/** Nothing known of any part of the land. A world with a single one has none to compare. */
+export function createLands({ wilds }: Pick<World['terrain'], 'wilds'>): LandFacts[] {
+  return wilds.length === 0
+    ? []
+    : Array.from({ length: wilds.length + 1 }, () => ({ berries: seasons(), days: seasons() }));
+}
+
+export function createBeliefs(tick: number, lands: LandFacts[] = []): Beliefs {
   return {
     mealRelief: fact(),
     mealTicks: fact(),
@@ -161,7 +172,7 @@ export function createBeliefs(tick: number): Beliefs {
     seriousResting: fact(),
     seriousActive: fact(),
     foodShortage: fact(),
-    seasonGrowth: { spring: fact(), summer: fact(), autumn: fact(), winter: fact() },
+    seasonGrowth: seasons(),
     hungerPerTick: fact(),
     restPerTick: fact(),
     activePerTick: fact(),
@@ -196,22 +207,30 @@ export function createBeliefs(tick: number): Beliefs {
     childMeal: { relief: fact(), cost: fact() },
     fedAlong: fact(),
     ties: [],
+    mornings: { hunger: fact(), energy: fact(), company: fact() },
+    lands,
     sky: { since: tick, changed: null, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
   };
 }
 
 /** An elder's beliefs: like anyone's, but it remembers how much food grows in each season, as firmly as one lived through. */
-function createElderBeliefs(tick: number, growth: Record<Season, number>): Beliefs {
-  const b = createBeliefs(tick);
+function createElderBeliefs(tick: number, growth: Record<Season, number>, lands?: LandFacts[]): Beliefs {
+  const b = createBeliefs(tick, lands);
   for (const season of SEASONS) b.seasonGrowth[season] = { count: FACT_MEMORY, mean: growth[season] };
   return b;
 }
 
-export function createMind(seed: string, id: number, tick = 0, remembered?: Record<Season, number>): Mind {
+export function createMind(
+  seed: string,
+  id: number,
+  tick = 0,
+  lands?: LandFacts[],
+  remembered?: Record<Season, number>,
+): Mind {
   return {
     current: null,
     lastChoice: null,
-    beliefs: remembered ? createElderBeliefs(tick, remembered) : createBeliefs(tick),
+    beliefs: remembered ? createElderBeliefs(tick, remembered, lands) : createBeliefs(tick, lands),
     started: null,
     spell: null,
     rng: deriveRng(seed, `activities/${id}`),
@@ -226,6 +245,9 @@ export function createMind(seed: string, id: number, tick = 0, remembered?: Reco
     factsTold: 0,
     left: createLeft(),
     tried: [],
+    move: null,
+    settled: null,
+    lostBefore: 0,
     along: { ticks: 0, points: 0 },
   };
 }
@@ -245,7 +267,7 @@ export function known(f: Fact, otherwise = 0): number {
 // ── Learning facts ──────────────────────────────────────────────────────────
 
 /** Where a home keeps the weather off: a cottage, a tent, or a torn tent. */
-function homePlace(world: World, v: Villager): Place {
+export function homePlace(world: World, v: Villager): Place {
   const home = homeOf(world, v);
   if (!home) return 'outside';
   if (home.kind === 'cottage') return 'cottage';
@@ -752,6 +774,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
       : 0;
   }
   if (kind === 'bury') return burialTicks(world, v);
+  if (kind === 'move') return moveTicks(world, v);
   const village = villageOf(world, v);
   const { places } = village;
   if (kind === 'lightFire')
@@ -823,7 +846,8 @@ export function starvingToll(world: World, v: Villager, hunger: number, ticks: n
  */
 export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValue {
   const b = v.mind.beliefs;
-  const H = PLAN_HORIZON_TICKS;
+  // Whoever moves away looks as far ahead as the walk takes: how it will arrive.
+  const H = kind === 'move' ? Math.max(PLAN_HORIZON_TICKS, moveTicks(world, v)) : PLAN_HORIZON_TICKS;
   const walkHome = isInside(world, v)
     ? 0
     : cellDistance(world.terrain, homeDoor(world, v), cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
@@ -841,7 +865,12 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
 
   // When it rests, and how long it is outside before it can be home.
   const restsAtHome = kind === 'shelter' || (kind === 'rest' && walkHome <= REST_AT_HOME_TICKS);
-  const outsideUntil = goesIn ? walkTo(world, v, leader) : restsAtHome ? walkHome : d + walkHome;
+  const outsideUntil = goesIn
+    ? walkTo(world, v, leader)
+    : restsAtHome
+      ? walkHome
+      : // Whoever moves pitches a tent where it arrives.
+        d + (kind === 'move' ? 0 : walkHome);
   const restTicks =
     kind === 'shelter'
       ? Math.max(0, H - walkHome)
@@ -967,6 +996,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
       (illnessToll(b, known(b.bodyIllness)) * LONG_HORIZON_DAYS * villageShare(world, v) +
         (world.told.includes('graves') ? BURIAL_CARE * v.traits.sociability : 0)) /
       Math.max(1, burialTicks(world, v) / H);
+  } else if (kind === 'move') {
+    // What it goes for, spread over the days it takes to get there.
+    later = moveWorth(v.mind.move) / (H / PLAN_HORIZON_TICKS);
   } else if (kind === 'scout') {
     // Knowing where food is saves a trip that comes to nothing. For itself, one more site matters less the more it
     // knows; for others, it counts those it saved from such a trip.
@@ -1131,6 +1163,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   }
   const home = homeOf(world, v);
   if (home?.kind === 'tent' && home.condition < 1 && world.sky.kind !== 'storm') valid.push('mend');
+  if (v.mind.move?.goes) valid.push('move');
   return valid;
 }
 
@@ -1153,6 +1186,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   gatherWood: 'work',
   lightFire: 'shelter',
   bury: 'work',
+  move: 'wander',
 };
 
 /** The work a rule-following villager does, in a fixed order. */

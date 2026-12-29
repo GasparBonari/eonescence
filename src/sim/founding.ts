@@ -22,9 +22,14 @@ export function openSites({ terrain, villages }: World): number[] {
 
 /**
  * These households found a village at an open site, where they already are. Returns its number, or null if it can't be
- * marked out as things stand there now.
+ * marked out as things stand there now. `coming`: how many more are on their way there.
  */
-export function foundVillage(world: World, households: readonly (readonly Villager[])[], site: number): number | null {
+export function foundVillage(
+  world: World,
+  households: readonly (readonly Villager[])[],
+  site: number,
+  coming = 0,
+): number | null {
   if (!openSites(world).includes(site)) return null;
   const { terrain, villages, seed, tick } = world;
   const cells = terrain.cells.slice();
@@ -47,7 +52,7 @@ export function foundVillage(world: World, households: readonly (readonly Villag
     villages.pop();
     return null;
   }
-  const people = households.reduce((n, h) => n + h.length, 0);
+  const people = households.reduce((n, h) => n + h.length, coming);
   world.chronicle.entries.push({ tick, kind: 'newVillage', name, people });
   for (const household of households) settle(world, household, number, people - 1);
   return number;

@@ -150,7 +150,17 @@ export function taskText(
       return 'Going home to lay the baby down';
     case 'held':
       return `In ${nameOf(task.by)}'s arms`;
+    case 'move':
+      return `On its way to live elsewhere, heading for a place ${placePhrase(terrain, task.destination)}`;
   }
+}
+
+/** The parts of a wide valley, along the rows from the north-west (partOf). shortcut: four of them, as many as WIDE_ACROSS makes. */
+const PART_WORDS = ['north-west', 'north-east', 'south-west', 'south-east'];
+
+/** Where a part of the land is: the village in it, or else which open land it is. */
+export function partText(part: number, villages: readonly (string | null)[]): string {
+  return villages[part] ? `in ${villages[part]}` : `on the open land in the ${PART_WORDS[part]}`;
 }
 
 /** Where a baby is, for its first half year. */
@@ -286,6 +296,7 @@ const TOPIC_WORDS: Record<Topic, string> = {
   coldSpells: 'cold spells',
   campfire: 'the campfire',
   grain: 'grain',
+  land: 'what it is like elsewhere',
 };
 
 /** Who still goes by what a villager found out, or null if nobody does. */
@@ -360,6 +371,14 @@ export function eventText(
       if (!founded) return `Made its home in ${village}`;
       return `Founded ${village}${others > 0 ? ` with ${plural(others, 'other', 'others')}` : ''}`;
     }
+    case 'leaving': {
+      const others = plural(e.others, 'other grown-up', 'other grown-ups');
+      if (e.village)
+        return `Made up its mind to live in ${e.village}${e.others > 0 ? `, where ${others} ${e.others === 1 ? 'lives or goes' : 'live or go'}` : ', where nobody lives now'}`;
+      return `Made up its mind to live on open land ${e.others > 0 ? `with ${others}` : 'by itself'}`;
+    }
+    case 'staying':
+      return `Changed its mind about living ${e.village ? `in ${e.village}` : 'on open land'}`;
     case 'becameCouple':
       return `Became a couple with ${nameOf(e.neighbourId)}`;
     case 'parted':

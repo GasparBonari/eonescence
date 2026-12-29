@@ -113,6 +113,7 @@ import {
 } from './babies';
 import { leaderOf, noteAlong, whomToFollow } from './childhood';
 import { chooseHost, hostOf } from './company';
+import { nextStop, settleDown } from './moving';
 import { abilityFor, canDo, noteWork, practise } from './skills';
 import { experience, hungerOfWalk } from './ties';
 import { villageNumber, villageOf } from './village';
@@ -509,6 +510,8 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
       return kind === 'follow';
     case 'bringHome':
       return needsHands(kind);
+    case 'move':
+      return kind === 'move';
     case 'pickHerbs':
     case 'treat':
       return kind === 'heal';
@@ -616,6 +619,9 @@ function startActivity(world: World, v: Villager, kind: ActivityKind): void {
       return;
     case 'mend':
       startMend(world, v);
+      return;
+    case 'move':
+      startMove(world, v);
       return;
     default:
       startWork(world, v, kind);
@@ -1173,6 +1179,36 @@ function startBringHome(world: World, v: Villager, kind: ActivityKind): void {
   startActivity(world, v, kind);
 }
 
+/** Sets out for where it wants to live, first to a baby that comes too. Once there, it makes its home there. */
+function startMove(world: World, v: Villager): void {
+  // They have made up their minds to stay after all.
+  if (!v.mind.move?.goes) {
+    takeBreak(world, v);
+    return;
+  }
+  const { cell, baby } = nextStop(world, v);
+  const path = findPath(world.terrain, currentCell(world, v), cell);
+  if (path && path.length > 0) {
+    v.task = { kind: 'move', destination: cell };
+    setRoute(v, path);
+    return;
+  }
+  if (path && baby) {
+    if (v.carrying === 'body') layDown(world, v);
+    dropCarried(v);
+    takeUp(world, v, baby);
+    startMove(world, v);
+    return;
+  }
+  if (path && settleDown(world, v)) {
+    takeBreak(world, v);
+    return;
+  }
+  // Somebody stands where the fire goes, or there is no way: it tries again.
+  v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
+  setRoute(v, []);
+}
+
 /** Goes home and mends its torn tent. */
 export function startMend(world: World, v: Villager): void {
   const door = homeDoor(world, v);
@@ -1616,6 +1652,9 @@ function arrive(world: World, v: Villager): void {
     case 'bringHome':
       // Its home may have become another on the way.
       if (v.mind.current) startBringHome(world, v, v.mind.current);
+      break;
+    case 'move':
+      startMove(world, v);
       break;
     case 'chop':
       v.task.untilTick = world.tick + workTicks(world, v, 'building', CUT_WOOD_TICKS);

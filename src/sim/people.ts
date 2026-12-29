@@ -79,8 +79,8 @@ export function lifeOf(world: World, v: Villager): Life {
 export function lifeOfAncestor(world: World, a: Ancestor): Life {
   const life = unpack(a.life, world.shapes) as Life;
   // Nobody visited anyone yet when those buried before engine version 37 lived, fed a baby before 42, or stayed with someone as a child before 43.
-  const { visit = 0, feed = 0, follow = 0 } = life.timeSpent as Partial<Life['timeSpent']>;
-  return { ...life, timeSpent: { ...life.timeSpent, visit, feed, follow } };
+  const { visit = 0, feed = 0, follow = 0, move = 0 } = life.timeSpent as Partial<Life['timeSpent']>;
+  return { ...life, timeSpent: { ...life.timeSpent, visit, feed, follow, move } };
 }
 
 /** Whoever has been buried leaves the villagers, and its record takes its place. */

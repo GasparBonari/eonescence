@@ -61,6 +61,8 @@ function keep(v: Villager, e: VillagerEvent): void {
     case 'movedIn':
     case 'movedHome':
     case 'settled':
+    case 'leaving':
+    case 'staying':
     case 'becameCouple':
     case 'parted':
     case 'born':

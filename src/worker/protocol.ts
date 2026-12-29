@@ -12,6 +12,7 @@ import type {
   ForageAction,
   ForageDecision,
   GrainChoice,
+  MoveChoice,
   Learning,
   Life,
   LearningUpdate,
@@ -146,7 +147,10 @@ export interface VillagerDetail extends LifeDetail {
     left: Mind['left'];
     choices: number;
     instincts: number;
+    move: MoveChoice | null;
   };
+  /** The part of the land it lives in, and the name of the village in each part. */
+  lives: { part: number; villages: (string | null)[] };
   memory: Memory[];
   carrying: Carried | null;
   carryCount: number;

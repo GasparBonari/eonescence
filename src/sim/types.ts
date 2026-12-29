@@ -209,6 +209,8 @@ export type Task =
   | { kind: 'feed'; babyId: number; destination: number; untilTick: number | null }
   /** Bringing the baby in its arms home, to have its hands free for what it means to do. */
   | { kind: 'bringHome'; destination: number }
+  /** On its way to live elsewhere, or first to a baby that comes too (moving.ts). */
+  | { kind: 'move'; destination: number }
   /** A child staying with someone, wherever they go. `resting`: they are asleep, and it lies down beside them. */
   | { kind: 'follow'; leaderId: number; destination: number; resting: boolean }
   /** A baby in the arms of `by`. */
@@ -273,6 +275,9 @@ export type VillagerEvent =
     }
   /** It made its home in another village, which it founded with `others` more, or joined. */
   | { tick: number; kind: 'settled'; village: string; founded: boolean; others: number }
+  /** It made up its mind to live in another village, or on open land (null), with so many other grown-ups who go there or live there; or to stay after all. */
+  | { tick: number; kind: 'leaving'; village: string | null; others: number }
+  | { tick: number; kind: 'staying'; village: string | null }
   | { tick: number; kind: 'becameCouple'; neighbourId: number }
   /** One of a couple came to be worth nothing to the other any more. */
   | { tick: number; kind: 'parted'; neighbourId: number }
@@ -325,6 +330,8 @@ export type DiaryEntry =
           | 'movedIn'
           | 'movedHome'
           | 'settled'
+          | 'leaving'
+          | 'staying'
           | 'becameCouple'
           | 'parted'
           | 'born'
@@ -807,6 +814,7 @@ export const ACTIVITIES = [
   'gatherWood',
   'lightFire',
   'bury',
+  'move',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
 export const WORK_KINDS = [
@@ -857,6 +865,7 @@ export const TOPICS = [
   'coldSpells',
   'campfire',
   'grain',
+  'land',
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 
@@ -1013,6 +1022,10 @@ export interface Beliefs {
   fedAlong: Fact;
   /** What each of the TIES_KEPT people it keeps in mind has been worth to it. Own. */
   ties: Tie[];
+  /** How hungry and how rested it is in the morning, and how content with the company it has. Own. */
+  mornings: { hunger: Fact; energy: Fact; company: Fact };
+  /** What it knows of each part of the land (partOf). None where there is only one. Own, and told. */
+  lands: LandFacts[];
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
   sky: {
     since: number;
@@ -1038,6 +1051,35 @@ export interface ActivityChoice {
   values: Partial<Record<ActivityKind, PlanValue>>;
   chosen: ActivityKind;
   reason: ActivityReason;
+}
+
+/** What a villager knows of one part of the land, in each season. */
+export interface LandFacts {
+  /** Portions on the bushes there it had news of that day. */
+  berries: Record<Season, Fact>;
+  /** What a day of living there came to for the people of its village, in points: what hunger, tiredness and loneliness cost, and the health they lost. */
+  days: Record<Season, Fact>;
+}
+
+/**
+ * The last time a villager weighed living in another part of the land against staying (moving.ts): points, above 0 what
+ * speaks for going.
+ */
+export interface MoveChoice {
+  tick: number;
+  /** The part of the land. */
+  to: number;
+  /** What living there does for it over the coming year, by what it knows of both places. */
+  land: number;
+  /** The home it leaves for a tent. */
+  home: number;
+  /** The way there: hunger, tiredness, starving and the weather. */
+  walk: number;
+  /** Company among more or fewer people, the friends it leaves behind, and those it goes to. */
+  people: number;
+  /** Grown-ups who go there too, or live there. */
+  others: number;
+  goes: boolean;
 }
 
 export interface Mind {
@@ -1098,6 +1140,12 @@ export interface Mind {
   >;
   /** Activities it has done at least once. */
   tried: ActivityKind[];
+  /** When it last thought of living elsewhere, or null if it knows nothing of anywhere else. A child's is that of whoever it goes with. */
+  move: MoveChoice | null;
+  /** When it last moved to another village, or null. */
+  settled: number | null;
+  /** Its healthLost this morning. */
+  lostBefore: number;
   /** The day of staying with someone it is on, as a child: how much of it is over, and the hunger others took away. */
   along: { ticks: number; points: number };
 }

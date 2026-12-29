@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ADULT_YEARS,
+  createLands,
   createNature,
   ELDER_YEARS,
   ENGINE_VERSION,
@@ -10,7 +11,9 @@ import {
   yearsOld,
   everyDeath,
   everyone,
+  homePart,
   inherit,
+  isBaby,
   isInside,
   JOBS,
   lifeOf,
@@ -56,9 +59,9 @@ const inOrder = (world: World): string =>
       : value,
   );
 
-/** A child for a village of an older version. Being born is today's engine, and that asks for a map's size and a world's villages: older ones didn't say. */
+/** A child for a village of an older version. Being born is today's engine, and that asks for a map's size, its open land and a world's villages: older ones didn't say. */
 function bornInto(world: World, parents: [Villager, Villager]): Villager {
-  const terrain = { ...world.terrain, size: PART_SIZE };
+  const terrain = { ...world.terrain, size: PART_SIZE, wilds: [] };
   // The same people, so the child is among them.
   return addNewborn({ ...world, terrain, villages: [{ places: terrain }] } as unknown as World, parents);
 }
@@ -268,6 +271,36 @@ describe('food choices in a village from before drops were one', () => {
   });
 });
 
+describe('living elsewhere in a village from before anybody could leave', () => {
+  it('begins with nobody knowing what the land is like, and they find out from then on', async () => {
+    const world = await kept('50-own-food');
+    bringUpToDate(world);
+    for (const v of world.villagers) {
+      expect(v.mind).toMatchObject({ move: null, settled: null, lostBefore: v.healthLost });
+      expect(v.mind.beliefs.lands).toEqual(createLands(world.terrain));
+    }
+    live(world, 3);
+    const home = homePart(world, world.villagers[0]!);
+    // All but those who were far from home that morning.
+    const up = world.villagers.filter((v) => v.alive && !isBaby(v, world.tick));
+    const know = up.filter((v) => v.mind.beliefs.lands[home]!.days.winter.count > 1);
+    expect(know.length).toBeGreaterThan(up.length * 0.8);
+  });
+
+  it('is nothing to think about in the smaller valley', async () => {
+    const world = await kept('46-winter-ends');
+    bringUpToDate(world);
+    live(world, 5);
+    for (const v of world.villagers) expect([v.mind.beliefs.lands, v.mind.move]).toEqual([[], null]);
+  });
+
+  it('has a kept save with two villages in it', async () => {
+    const world = await kept('51-leaving');
+    expect(world.villages).toHaveLength(2);
+    expect(world.villagers.some((v) => v.alive && world.homes[v.home]!.village === 1)).toBe(true);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -355,11 +388,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('50-own-food');
+    const world = await kept('51-leaving');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 51)).toThrow('No step from engine version 50 to 51');
+    expect(() => bringUpToDate(world, {}, 52)).toThrow('No step from engine version 51 to 52');
   });
 });
 

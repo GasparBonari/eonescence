@@ -59,6 +59,27 @@ describe('the diary in words', () => {
     ).toEqual(['Founded Oakford with 11 others', 'Founded Oakford', 'Made its home in Oakford']);
   });
 
+  it('tells when it made up its mind to live elsewhere, and when it thought better of it', () => {
+    const leaving = { kind: 'leaving', tick: 1 } as const;
+    expect(
+      lines([
+        { ...leaving, village: null, others: 3 },
+        { ...leaving, village: null, others: 0 },
+        { ...leaving, village: 'Oakford', others: 1 },
+        { ...leaving, village: 'Oakford', others: 0 },
+        { tick: 2, kind: 'staying', village: 'Oakford' },
+        { tick: 2, kind: 'staying', village: null },
+      ]),
+    ).toEqual([
+      'Made up its mind to live on open land with 3 other grown-ups',
+      'Made up its mind to live on open land by itself',
+      'Made up its mind to live in Oakford, where 1 other grown-up lives or goes',
+      'Made up its mind to live in Oakford, where nobody lives now',
+      'Changed its mind about living in Oakford',
+      'Changed its mind about living on open land',
+    ]);
+  });
+
   it('says whether it lived something or saw it, and how a close call ended', () => {
     const found = { kind: 'foundOut', herb: null } as const;
     expect(

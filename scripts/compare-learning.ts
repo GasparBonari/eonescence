@@ -1553,6 +1553,7 @@ const TOPIC_LABELS: Record<FactTopic, string> = {
   coldSpells: 'What cold spells do',
   campfire: 'How fast the campfire burns',
   grain: 'How filling grain is',
+  land: 'What it is like in other parts of the land',
 };
 for (const t of FACT_TOPICS)
   out(

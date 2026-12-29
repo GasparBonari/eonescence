@@ -14,7 +14,16 @@ import { bearerOf } from './babies';
 import { isChild, leaderOf } from './childhood';
 import { cellAt, cellX, cellZ } from './grid';
 import { villagerById } from './people';
-import { Region, type Home, type RegionId, type Village, type VillagePlaces, type Villager, type World } from './types';
+import {
+  JOBS,
+  Region,
+  type Home,
+  type RegionId,
+  type Village,
+  type VillagePlaces,
+  type Villager,
+  type World,
+} from './types';
 import { villageNumber, villageOf } from './village';
 
 /** The tents a village starts with. */
@@ -85,7 +94,7 @@ export function bedsFree(world: World, index: number): number {
 
 /** Whether `p` is a parent of `v`, or took it in as a baby. */
 export const raises = (p: Villager, v: Villager) => v.raisedBy === p.id || v.parents?.includes(p.id) === true;
-const parentsAtHome = (world: World, v: Villager) =>
+export const parentsAtHome = (world: World, v: Villager) =>
   world.villagers.filter((p) => p.alive && p.home === v.home && raises(p, v));
 
 /** A child lives where its parents do, as long as one of them is there. */
@@ -107,12 +116,21 @@ export function householdOf(world: World, v: Villager): Villager[] {
   return [...grownUps, ...children];
 }
 
+/** What it was finding out about the village it leaves goes on without it: how fast the fire burns there, and who does the work it left. */
+function leaveBehind(v: Villager, from: Village, to: Village): void {
+  if (from === to) return;
+  if (v.mind.spell) v.mind.spell.burnt += to.campfire.burnt - from.campfire.burnt;
+  for (const job of JOBS) v.mind.left[job].open = null;
+}
+
 /** Gives people another home. A baby asleep in the old one is carried there, and a tent left empty is taken down. */
 export function moveTo(world: World, movers: readonly Villager[], index: number): void {
   const left = new Set(movers.map((v) => v.home));
   for (const v of movers) {
     const asleep = !isUp(v, world.tick) && isInside(world, v) && !bearerOf(world, v);
+    const from = villageOf(world, v);
     v.home = index;
+    leaveBehind(v, from, villageOf(world, v));
     if (!asleep) continue;
     const door = homeDoor(world, v);
     v.x = cellX(world.terrain, door);

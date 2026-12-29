@@ -10,6 +10,7 @@ import { growFields, regrowPatches } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
 import { noteAge, noteSafe } from './diary';
 import { notePreference } from './learning';
+import { thinkOfLeaving } from './moving';
 import { layToRest } from './people';
 import type { World } from './types';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
@@ -30,6 +31,7 @@ export function step(world: World): void {
   learnFromDay(world);
   wakeUp(world);
   liveTogether(world);
+  thinkOfLeaving(world);
   if (world.tick % TICKS_PER_DAY === 0) writeDiaries(world);
   regrowPatches(world);
   growFields(world);

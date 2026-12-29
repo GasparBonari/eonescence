@@ -17,7 +17,7 @@ import { LISTEN_TO_EXPERIENCE, SOCIAL_NOTICE_RADIUS, TALK_INTERVAL_TICKS, TOLD_W
 import { trusts } from './childhood';
 import { record } from './diary';
 import { hearOfBerry, knowsBerryBetter } from './learning';
-import { HERBS, TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
+import { HERBS, SEASONS, TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
 import { inEarshot, isAsleep, sense } from './villager';
 
 const BERRIES = ['amber', 'violet'] as const;
@@ -79,16 +79,18 @@ function listFacts(b: Beliefs, topic: Topic): Fact[] {
       return [b.firewoodPerDay];
     case 'grain':
       return [b.grainRelief];
+    case 'land':
+      return b.lands.flatMap((l) => SEASONS.flatMap((s) => [l.berries[s], l.days[s]]));
   }
 }
 
 /** How often a fact was observed by whoever found it out. */
-const experience = (f: Fact) => f.told?.seen ?? f.count;
+export const experienceOf = (f: Fact) => f.told?.seen ?? f.count;
 
 /** The listener knows nothing of it, or has only heard of it from someone with clearly less experience behind it. */
 function believes(theirs: Fact, mine: Fact): boolean {
   if (mine.count === 0) return false;
-  return theirs.count === 0 || (!!theirs.told && experience(mine) >= LISTEN_TO_EXPERIENCE * theirs.told.seen);
+  return theirs.count === 0 || (!!theirs.told && experienceOf(mine) >= LISTEN_TO_EXPERIENCE * theirs.told.seen);
 }
 
 /**
@@ -119,7 +121,7 @@ function tell(world: World, v: Villager, n: Villager, topic: Topic): void {
     from = heard.told?.from ?? v.id;
     f.mean = heard.mean;
     f.count = TOLD_WEIGHT * n.traits.intelligence;
-    f.told = { by: v.id, from, seen: experience(heard) };
+    f.told = { by: v.id, from, seen: experienceOf(heard) };
   });
   // What it heard a berry is worth is an event of its own (hearOfBerry).
   if (better.length === 0) record(n, { tick: world.tick, kind: 'toldFact', neighbourId: v.id, topic, from });

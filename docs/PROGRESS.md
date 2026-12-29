@@ -2,6 +2,30 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 78: leaving, if they want to ✅
+
+Task 3.5 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 60, engine version 51).
+
+**Done**
+
+- Every morning each grown-up who knows anything of another part of the land weighs living there against staying: the land over a year, the home, the walk and the people. What it goes by it has seen, lived through or been told.
+- They talk it over, so friends go together or stay. Children go with whoever brings them up. Whoever comes first founds a village, others join, anyone can turn back on the way, and whoever left can return.
+- People learn two new things about each part of the land and tell each other: how full its bushes are, and what a day of living there costs.
+- The Why tab shows the last weighing, the Learned tab what somebody knows of the land, and the diary when they made up their mind. How it learns explains it.
+- Whoever changes village stops measuring things in the old one. Found while looking at the page: a mover believed that a fire burns −6 pieces of wood a day.
+- Older saves begin with nobody knowing the land (`thinkOfElsewhere` in `upgrade.ts`). `51-leaving` is a save with two villages in it.
+
+**Measured,** over 48 fresh worlds for each case: 27 of 100 grown-ups leave hungry villages in a year, against 3 where half as many people share the bushes. Where the land elsewhere is secretly poor 48% come back, against 16%. After four years as many people are alive as with version 50 (34.8 against 35.7, within chance). The engine is 16 ± 4% slower (goal: 3%, missed).
+
+**Verified**
+
+- Types, lint, and the unit tests of the engine, the page and the saves, 15 of them new. Two older tests looked at the first village only and count all of them now. One about visits had a limit that version 50 no longer met either; it is 70% instead of 80% now.
+- Both challenges, the smaller valley and all 18 kept saves from before the wide valley: the same as with version 50, tick for tick.
+- In Chrome, with a copy of the app that plays ahead: the panel of someone on the way, someone who has arrived and someone who stays, and a new village, at desktop and phone size.
+- **Not run,** as agreed: the browser tests (end of the phase) and the reports (end of phase 10).
+
+**Next:** 3.6, villages that end or join.
+
 ## 2026-12-29 · Session 77: food drops and grain are theirs to choose ✅
 
 The user's choice: the last two fixed rules about food are replaced by choices villagers learn (details in DECISIONS.md; brief revision 59, engine version 50).

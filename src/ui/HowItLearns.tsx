@@ -374,6 +374,33 @@ export function HowItLearns() {
           </p>
         </section>
 
+        <section data-testid="moving-explained">
+          <h3>Moving away</h3>
+          <p>
+            The valley has room for a village in each of its four parts. Whether anyone uses it is up to them. Whoever
+            comes by another part, looking for food, remembers how much the bushes there held at that time of year. And
+            wherever people live they find out what a day there costs their village in hunger, tiredness, loneliness and
+            lost health. They tell each other about both. The first {LONG_HORIZON_DAYS} days after a move don&apos;t
+            count, as the walk itself wears people out.
+          </p>
+          <p>
+            Every morning each grown-up who knows anything of another part weighs living there against staying. What
+            counts is the land over a whole year, the cottage it would give up, the walk with its hunger and its
+            weather, and the people: less company where fewer live, the friends it leaves and those it goes to. Days
+            lived in a place count for more than how its bushes looked, and of a season it knows nothing of, it expects
+            no difference. Then they talk it over: someone who would go only with a friend goes if the friend does, and
+            whoever cares least for it drops out first. Children go with whoever brings them up.
+          </p>
+          <p>
+            Whoever comes first to open land founds a village there, and others can join. On the way they still eat and
+            rest when they choose to, and any morning they may turn back. Whoever has left weighs coming back in the
+            same way. How the weighing is added up is built in, and so are two guesses people make until they have lived
+            there: that everyone who goes shares the bushes, and that fewer people are less company. What they weigh,
+            they have found out or been told; only who lives where is known to everyone. In some valleys nobody ever
+            leaves. In the smaller valley of the challenges and of old villages there is nowhere else to live.
+          </p>
+        </section>
+
         <section>
           <h3>The campfire</h3>
           <p>

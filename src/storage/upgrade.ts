@@ -8,6 +8,7 @@ import {
   chronicleFromRecords,
   createAge,
   createCompanySense,
+  createLands,
   createNature,
   deriveRng,
   ELDER_YEARS,
@@ -89,6 +90,10 @@ export const STEPS: Readonly<Record<number, Step>> = {
   49: {
     what: 'When to eat from the granary, and whether to go to a food drop, is up to each villager now.',
     run: chooseFood,
+  },
+  50: {
+    what: 'People may go and live elsewhere if they want to, where the valley has room for another village.',
+    run: thinkOfElsewhere,
   },
 };
 
@@ -192,6 +197,17 @@ function chooseFood(world: World): void {
     add(life.learning);
     life.learning.now.values.drop = 0;
     (a as { life: string }).life = pack(life, world.shapes);
+  }
+}
+
+/** Nobody has thought of living elsewhere yet, or knows what any part of the land is like: they begin to find out. */
+function thinkOfElsewhere(world: World): void {
+  const fact = (): Fact => ({ mean: 0, count: 0 });
+  for (const v of world.villagers) {
+    Object.assign(v.mind, { move: null, settled: null, lostBefore: v.healthLost });
+    v.mind.beliefs.mornings = { hunger: fact(), energy: fact(), company: fact() };
+    v.mind.beliefs.lands = createLands(world.terrain);
+    v.timeSpent.move = 0;
   }
 }
 

@@ -35,7 +35,7 @@ import { record } from './diary';
 import { yearGrowth } from './food';
 import { genesBehind, inherit, shownBy } from './genes';
 import { createLearning } from './learning';
-import { createMind } from './activity';
+import { createLands, createMind } from './activity';
 import { doorOf, homeDoor, homeForNewcomer, pitchedTents } from './homes';
 import { createSkills, createTalents, createTimeSpent } from './skills';
 import { headcount } from './people';
@@ -354,7 +354,7 @@ function createVillagers(
         nextDecisionTick: id % DECISION_INTERVAL_TICKS,
         memory,
         diary: [{ tick: 0, kind: 'arrived' }],
-        mind: createMind(seed, id, 0, elderIds.has(id) ? remembered : undefined),
+        mind: createMind(seed, id, 0, createLands(terrain), elderIds.has(id) ? remembered : undefined),
       }),
     );
   }
@@ -483,7 +483,7 @@ function addVillager(
     energy: 80,
     nextDecisionTick: tick,
     diary: [],
-    mind: createMind(seed, id, tick),
+    mind: createMind(seed, id, tick, createLands(world.terrain)),
   });
   world.villagers.push(villager);
   return villager;
@@ -561,7 +561,7 @@ export function addNewborn(world: World, parents: readonly [Villager, Villager])
 export function setOut(world: World, v: Villager): void {
   const { ties } = v.mind.beliefs;
   letGo(world, v);
-  v.mind = createMind(world.seed, v.id, world.tick);
+  v.mind = createMind(world.seed, v.id, world.tick, createLands(world.terrain));
   v.mind.beliefs.ties = ties;
   rememberBabyhood(v);
   v.task = { kind: 'idle', untilTick: world.tick };

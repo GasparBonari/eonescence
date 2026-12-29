@@ -30,7 +30,9 @@ describe('two villages in one world', () => {
     expect(reachable[world.villages[1]!.places.plaza]).toBe(1);
     expect([0, 1].map((n) => peopleOf(world, n).length)).toEqual([25, 25]);
     gather(world, 0);
-    const since = new Map<number, number>();
+    // Who works for whom is what counts here, so nobody can move away.
+    world.terrain.wilds = [];
+    const since = new Map<number, number[]>();
     for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
       step(world);
       expect(strays(world, since)).toEqual([]);

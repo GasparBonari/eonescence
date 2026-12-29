@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 50;
+export const ENGINE_VERSION = 51;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -394,6 +394,8 @@ export const MAIN_WORK_MIN_DAYS = 3;
 export const BUILDING_HORIZON_DAYS = 30;
 /** A fact is the mean of about this many latest observations, so it follows a changing world. */
 export const FACT_MEMORY = 20;
+/** Someone trusts what they know of the bushes in a part of the land once they, or whoever told them, have come by so many. */
+export const LOOKS_TO_TELL = 4;
 /** What a villager sees happen to a neighbour counts this much of what happens to itself. */
 export const SEEN_WEIGHT = 0.5;
 /** What a villager has only heard counts this much: living through it once soon outweighs it. */

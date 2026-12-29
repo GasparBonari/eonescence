@@ -9,12 +9,13 @@ import {
   type Beliefs,
   type Fact,
   type HerbKind,
+  moveWorth,
   type Place,
   SEASONS,
   type Season,
 } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
-import { dayOf, legacyText, listText } from './describe';
+import { dayOf, legacyText, listText, partText, plural } from './describe';
 
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   eat: 'Seek food',
@@ -33,6 +34,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   gatherWood: 'Gather firewood',
   lightFire: 'Light the campfire',
   bury: 'Bury the dead',
+  move: 'Move away',
 };
 
 const PLACE_WORDS: Record<Place, string> = {
@@ -68,7 +70,7 @@ const days = (f: Fact) => {
   return `${n} ${n === '1.0' ? 'day' : 'days'}`;
 };
 
-type FactTopic = 'Food and rest' | 'Illness' | 'Weather and fire';
+type FactTopic = 'Food and rest' | 'Illness' | 'Weather and fire' | 'The land';
 
 /** What it has learned, by topic: one sentence per fact it has observed or been told. Nothing it hasn't. */
 function learnedFacts(
@@ -76,6 +78,7 @@ function learnedFacts(
   tick: number,
   elder: boolean,
   nameOf: (id: number) => string,
+  villages: VillagerDetail['lives']['villages'],
 ): { topic: FactTopic; facts: string[] }[] {
   const topics: { topic: FactTopic; facts: string[] }[] = [];
   let facts: string[] = [];
@@ -244,6 +247,21 @@ function learnedFacts(
       `Has seen ${sky.storms} ${sky.storms === 1 ? 'storm' : 'storms'} and ${sky.coldSpells} cold ${sky.coldSpells === 1 ? 'spell' : 'spells'} in ${watched} ${watched === 1 ? 'day' : 'days'}${clouds}.`,
     );
   }
+  begin('The land');
+  b.lands.forEach(({ berries, days }, part) => {
+    const seen = SEASONS.filter((s) => has(berries[s]));
+    if (seen.length > 0)
+      add(
+        `Portions on a bush ${partText(part, villages)}: about ${seen.map((s) => `${berries[s].mean.toFixed(1)} in ${s}`).join(', ')}.`,
+        ...seen.map((s) => berries[s]),
+      );
+    const lived = SEASONS.filter((s) => has(days[s]));
+    if (lived.length > 0)
+      add(
+        `Points a day that hunger, tiredness, loneliness and lost health cost people ${partText(part, villages)}: about ${lived.map((s) => `${Math.round(-days[s].mean)} in ${s}`).join(', ')}.`,
+        ...lived.map((s) => days[s]),
+      );
+  });
   return topics.filter((t) => t.facts.length > 0);
 }
 
@@ -301,6 +319,63 @@ export function ActivityPlan({ name, detail }: { name: string; detail: VillagerD
   );
 }
 
+/** The last time it weighed living elsewhere, and what decided it. Null where there is nowhere else to live. */
+export function MovePlan({ name, child, detail }: { name: string; child: boolean; detail: VillagerDetail }) {
+  const { move } = detail.mind;
+  const { part, villages } = detail.lives;
+  if (villages.length === 1) return null;
+  if (child)
+    return move?.goes ? (
+      <section aria-label="Living elsewhere" className="activity-plan" data-testid="move-plan">
+        <h3>Living elsewhere</h3>
+        <p>
+          {name} goes with whoever brings it up, to live {partText(move.to, villages)}.
+        </p>
+      </section>
+    ) : null;
+  const rows: [string, number][] | null = move && [
+    ['The land there, over a year', move.land],
+    ['A tent instead of its home', move.home],
+    ['The walk there, against the walk home', move.walk],
+    ['The people', move.people],
+  ];
+  return (
+    <section aria-label="Living elsewhere" className="activity-plan" data-testid="move-plan">
+      <h3>Living elsewhere</h3>
+      {!move || !rows ? (
+        <p className="muted">It knows nothing of any other part of the land, so it hasn&apos;t thought about it.</p>
+      ) : (
+        <>
+          <p>
+            <strong>{move.goes ? 'It goes' : 'It stays'}.</strong> On the morning of day {dayOf(move.tick)}, {name}{' '}
+            weighed living {partText(move.to, villages)} against living {partText(part, villages)}.{' '}
+            {move.others > 0
+              ? `${plural(move.others, 'other grown-up lives there or goes', 'other grown-ups live there or go')} too.`
+              : 'Nobody else lives there or goes.'}
+          </p>
+          <table className="plan">
+            <caption className="fine-print">
+              What speaks for going (+) and against it (−), in points, by what {name} has found out or been told.
+            </caption>
+            <tbody>
+              {rows.map(([label, points]) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td>{Math.abs(points) > 0.05 ? signed(points) : '–'}</td>
+                </tr>
+              ))}
+              <tr className="chosen">
+                <th scope="row">Together</th>
+                <td>{signed(moveWorth(move))}</td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** The facts a villager's plans are made from, as far as it has found them out or been told. */
 export function WorldFacts({
   name,
@@ -315,7 +390,7 @@ export function WorldFacts({
   tick: number;
   nameOf: (id: number) => string;
 }) {
-  const topics = learnedFacts(detail.mind.beliefs, tick, elder, nameOf);
+  const topics = learnedFacts(detail.mind.beliefs, tick, elder, nameOf, detail.lives.villages);
   const times = detail.factsTold;
   return (
     <section aria-label={`What ${name} knows of the world`} className="world-facts">

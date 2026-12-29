@@ -45,7 +45,17 @@ export { varietyByChance } from './kinship';
 export { chronicleFromRecords } from './chronicle';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, storedGrain, validActions, sense, knowsFood, walkTolls } from './villager';
-export { illnessToll, known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
+export {
+  createLands,
+  illnessToll,
+  known,
+  loadOf,
+  placeOf,
+  planFor,
+  planValues,
+  validActivities,
+  wellbeing,
+} from './activity';
 export { abilityFor, canDo, herbCure, JOB_WORK, mainWork, roleFit, roleFor, ROLE_WORK } from './skills';
 export { careAt, closest, worthSoFar } from './ties';
 export { pack, unpack } from './pack';
@@ -64,6 +74,7 @@ export {
   villagerById,
 } from './people';
 export { bedsFree, homeDoor, homeOf, isInside, nextPlot, housedShare, exposure, raises } from './homes';
+export { homePart, moveWorth, villageIn } from './moving';
 export { sameVillage, villageNumber, villageOf } from './village';
 export { SEED_WORDS, villageName } from './names';
 export { warmthLossPerDay } from './weather';
