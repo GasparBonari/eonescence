@@ -6,6 +6,7 @@ import {
   cellZ,
   createWorld,
   currentCell,
+  networkValues,
   PATCH_CAPACITY,
   PERCEPTION_RADIUS,
   TICKS_PER_DAY,
@@ -18,8 +19,10 @@ import {
 import { bushOptions, createBushSense, expectsBerries, learnFromTrip } from './bushes';
 import { followTrips, hardyColour, removeNourishing, runDays } from './experiments';
 import { beginChoice, chooseAction } from './learning';
-import { FAR_AWAY } from './constants';
-import { decide, knownColours, sense, startForaging, validActions } from './villager';
+import { learnFromStarved, learnFromStarving, observe } from './activity';
+import { FAR_AWAY, TALK_INTERVAL_TICKS } from './constants';
+import { talk } from './talk';
+import { decide, knownColours, sense, startForaging, validActions, walkTolls } from './villager';
 
 const DAY = TICKS_PER_DAY;
 
@@ -123,19 +126,81 @@ describe('learning which bush to walk to', () => {
     expect(bushOptions(world, v, 'amber')[0]!.memory.patchId).toBe(near.id);
   });
 
-  it('leaves food out that is further than it can tell distances, grain too, until it is nearer', () => {
-    const { world, v } = alone();
-    v.hunger = 80;
-    const far = (p: FoodPatch) => cellDistance(world.terrain, p.cell, currentCell(world, v));
-    const bush = world.patches.filter((p) => p.kind === 'amber').sort((a, b) => far(b) - far(a))[0]!;
-    const granary = world.patches.find((p) => p.kind === 'granary')!;
-    Object.assign(granary, { active: true, portions: 50 });
-    v.memory = [bush, granary].map((p) => ({ patchId: p.id, portionsSeen: 5, tickSeen: world.tick }));
-    expect(far(bush)).toBeGreaterThan(FAR_AWAY);
-    expect(validActions(world, v)).toEqual(['explore', 'granary']);
-    Object.assign(v, { x: cellX(world.terrain, bush.cell), z: cellZ(world.terrain, bush.cell) });
-    expect(validActions(world, v)).toEqual(['amber', 'explore']);
-    expect(sense(world, v).slice(-2)).toEqual([0, 0]);
+  describe('and a walk too long for its network to tell how long', () => {
+    /** It is hungry, and remembers the amber bush furthest from it and a granary with grain close by. */
+    function farFromFood() {
+      const { world, v } = alone();
+      observe(v.mind.beliefs.hungerPerTick, 8 / DAY);
+      v.hunger = 65;
+      const far = (p: FoodPatch) => cellDistance(world.terrain, p.cell, currentCell(world, v));
+      const bush = world.patches.filter((p) => p.kind === 'amber').sort((a, b) => far(b) - far(a))[0]!;
+      const granary = world.patches.find((p) => p.kind === 'granary')!;
+      Object.assign(granary, { active: true, portions: 50 });
+      v.memory = [bush, granary].map((p) => ({ patchId: p.id, portionsSeen: 5, tickSeen: world.tick }));
+      expect(far(bush)).toBeGreaterThan(FAR_AWAY);
+      const tolls = () => walkTolls(world, v, sense(world, v));
+      return { world, v, bush, tolls };
+    }
+
+    it('is its own to choose: every food it knows is an option, however far', () => {
+      const { world, v } = farFromFood();
+      expect(validActions(world, v)).toEqual(['amber', 'explore', 'granary']);
+    });
+
+    it('has nothing against it until it has lived, seen or heard what starving does', () => {
+      const starve = (world: World, v: Villager) => {
+        v.hunger = 90;
+        learnFromStarving(world, v, 25 / DAY, true);
+        v.hunger = 65;
+      };
+      const ways: Record<string, (world: World, v: Villager, n: Villager) => void> = {
+        lived: starve,
+        seen: (world, _, n) => {
+          starve(world, n);
+          learnFromStarved(world, n);
+        },
+        heard: (world, _, n) => {
+          starve(world, n);
+          while ((world.tick + n.id) % TALK_INTERVAL_TICKS !== 0) world.tick += 1;
+          talk(world, n);
+        },
+      };
+      for (const [way, find] of Object.entries(ways)) {
+        const { world, v, tolls } = farFromFood();
+        const n = world.villagers[1]!;
+        Object.assign(n, { alive: true, x: v.x, z: v.z, task: { kind: 'idle', untilTick: 1e9 } });
+        expect(tolls(), way).toEqual({});
+        find(world, v, n);
+        // Only for the far bush. What a nearer one costs its network learns from its own trips.
+        expect(Object.keys(tolls()), way).toEqual(['amber']);
+        expect(tolls().amber, way).toBeGreaterThan(0);
+      }
+    });
+
+    it('goes or doesn’t by what it has learned, and keeps what the walk took off', () => {
+      const { world, v, bush, tolls } = farFromFood();
+      v.memory = v.memory.slice(0, 1);
+      // Its network thinks well of amber.
+      v.learning.network.b2 = [2, 0, 0, 0];
+      const choose = () => {
+        do startForaging(world, v);
+        while (v.learning.lastDecision!.random);
+        return v.learning.lastDecision!;
+      };
+      expect(choose()).toMatchObject({ action: 'amber' });
+      expect(v.task).toMatchObject({ kind: 'forage', patchId: bush.id });
+      expect(v.learning.lastDecision).not.toHaveProperty('tolls');
+
+      observe(v.mind.beliefs.starvingAt, 90);
+      observe(v.mind.beliefs.starvingPerDay, 25);
+      const { action, values, tolls: kept } = choose();
+      expect(action).toBe('explore');
+      expect(kept).toEqual(tolls());
+      expect(values.amber).toBeCloseTo(networkValues(v.learning, sense(world, v)).amber - kept!.amber!);
+      // The less hungry it is, the less of the walk it would be starving.
+      v.hunger = 30;
+      expect(tolls().amber ?? 0).toBeLessThan(kept!.amber!);
+    });
   });
 
   it('may set out for a bush last seen empty, but not for one it sees empty right now', () => {

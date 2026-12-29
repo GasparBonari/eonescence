@@ -33,6 +33,7 @@ import type {
   ValueParts,
   WorldCommand,
   WorldStats,
+  WalkTolls,
 } from '../sim';
 import type { SavedVillage } from '../storage/villages';
 
@@ -154,8 +155,16 @@ export interface VillagerDetail extends LifeDetail {
   /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
   known: BerryColour[];
   learning: Life['learning'] & {
-    /** What its network expects of each option right now, from what it senses now, and what each value is made of. */
-    now: { senses: number[]; values: Record<ForageAction, number>; parts: Record<ForageAction, ValueParts> };
+    /**
+     * What its network expects of each option right now, from what it senses now, and what each value is made of.
+     * `values` are less what it reckons a long walk would cost it: `tolls`. `parts` add up to them without that.
+     */
+    now: {
+      senses: number[];
+      values: Record<ForageAction, number>;
+      parts: Record<ForageAction, ValueParts>;
+      tolls: WalkTolls;
+    };
     lastDecision: ForageDecision | null;
     /** True while the last decision's outcome is not known yet. */
     pending: boolean;

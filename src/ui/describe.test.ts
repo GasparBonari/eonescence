@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SENSES,
+  type ForageDecision,
   FORAGE_ACTIONS,
   TICKS_PER_DAY,
   YEAR_DAYS,
@@ -11,6 +13,8 @@ import {
 } from '../sim';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import {
+  choiceText,
+  partsText,
   agesText,
   ageText,
   babyText,
@@ -207,6 +211,29 @@ describe('what a villager expects of food, in words', () => {
       'In the end nothing looked good to Mira: amber berries looked least bad.',
     );
     expect(say(learned({}, none), false)).toBe('Mira never learned anything.');
+  });
+});
+
+describe('a long walk for food, in words', () => {
+  const values = { amber: -31.5, violet: 0, explore: 1.2, granary: 0 };
+  const choice = { hunger: 65, valid: ['amber', 'explore'], values, action: 'explore', random: false } as const;
+
+  it('says what starving on the way was reckoned to cost, behind the value it was taken off', () => {
+    const decision = { ...choice, parts: null, tolls: { amber: 40.2 } } as unknown as ForageDecision;
+    expect(choiceText('Ada', decision)).toEqual({
+      main: 'Chose to search for new food, the highest value.',
+      context:
+        'Hunger 65, knew of amber bushes only. Values then: amber −31.5 (−40.2 for starving on the way there), explore +1.2.',
+    });
+    const near = { ...decision, tolls: {} };
+    expect(choiceText('Ada', near).context).not.toContain('starving');
+  });
+
+  it('counts it among what a value is made of', () => {
+    const parts = { baseline: 1, parts: SENSES.map((s) => (s === 'hunger' ? 3 : 0)) };
+    expect(partsText(parts, 40)).toBe(
+      'starving on the way there −40.0, hunger +3.0 and +1.0 from its baseline and other senses',
+    );
   });
 });
 

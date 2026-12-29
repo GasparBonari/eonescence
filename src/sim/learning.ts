@@ -58,6 +58,7 @@ import type {
   ValueParts,
   ValueTable,
   Villager,
+  WalkTolls,
   World,
 } from './types';
 
@@ -137,6 +138,13 @@ export function valuesNow(world: World, v: Villager, senses: readonly number[]):
     : { ...v.learning.values[hungerBand(v.hunger)] };
 }
 
+/** The same values, less what it reckons starving on a long walk would cost it. */
+export function lessTolls(values: Record<ForageAction, number>, tolls: WalkTolls): Record<ForageAction, number> {
+  const less = { ...values };
+  for (const a of FORAGE_ACTIONS) less[a] -= tolls[a] ?? 0;
+  return less;
+}
+
 /**
  * A made-up moment to ask every network the same question: hungry, otherwise well, on green land, with a bush of
  * either berry beside it that is sure to have food. Senses in SENSES order.
@@ -180,10 +188,11 @@ export function chooseAction(
   valid: readonly ForageAction[],
   senses: readonly number[],
   expected: readonly BerryColour[],
+  tolls: WalkTolls = {},
 ): ForageDecision {
   const learning = v.learning;
   const band = hungerBand(v.hunger);
-  const values = valuesNow(world, v, senses);
+  const values = lessTolls(valuesNow(world, v, senses), tolls);
   const pick = (options: readonly ForageAction[]): ForageAction =>
     options.length === 1
       ? (options[0] as ForageAction)
@@ -208,6 +217,7 @@ export function chooseAction(
     valid: [...valid],
     expected: [...expected],
     values,
+    ...(Object.keys(tolls).length > 0 ? { tolls } : {}),
     senses: [...senses],
     parts: world.learner === 'network' ? valueParts(learning, senses, action) : null,
     action,

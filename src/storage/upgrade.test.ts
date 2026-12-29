@@ -334,11 +334,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('48-far-food');
+    const world = await kept('49-own-choice');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 49)).toThrow('No step from engine version 48 to 49');
+    expect(() => bringUpToDate(world, {}, 50)).toThrow('No step from engine version 49 to 50');
   });
 });
 

@@ -33,6 +33,8 @@ import {
   personOf,
   sense,
   valueParts,
+  lessTolls,
+  walkTolls,
   step,
   worldStats,
   everyone,
@@ -161,6 +163,7 @@ function detailOf(w: World, id: number): VillagerDetail | AncestorDetail | null 
 function villagerDetail(w: World, v: Villager): VillagerDetail {
   const life = lifeOf(w, v);
   const senses = sense(w, v);
+  const tolls = walkTolls(w, v, senses);
   const home = homeOf(w, v);
   const { lastDecision, pending, updates, lastBush, lastPortion } = v.learning;
   const parts = Object.fromEntries(FORAGE_ACTIONS.map((a) => [a, valueParts(v.learning, senses, a)])) as Record<
@@ -204,7 +207,7 @@ function villagerDetail(w: World, v: Villager): VillagerDetail {
     known: knownColours(w, v),
     learning: {
       ...life.learning,
-      now: { ...life.learning.now, senses, parts },
+      now: { values: lessTolls(life.learning.now.values, tolls), senses, parts, tolls },
       lastDecision,
       pending: pending !== null,
       updates,

@@ -44,7 +44,7 @@ export { GENE_KEYS, genesBehind, inherit, middle, settlerRange, shownBy, type Sh
 export { varietyByChance } from './kinship';
 export { chronicleFromRecords } from './chronicle';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
-export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood } from './villager';
+export { isWalking, regionAt, currentCell, knownColours, validActions, sense, knowsFood, walkTolls } from './villager';
 export { illnessToll, known, loadOf, placeOf, planFor, planValues, validActivities, wellbeing } from './activity';
 export { abilityFor, canDo, herbCure, JOB_WORK, mainWork, roleFit, roleFor, ROLE_WORK } from './skills';
 export { careAt, closest, worthSoFar } from './ties';
@@ -76,6 +76,7 @@ export {
   hungerCost,
   networkValues,
   valueParts,
+  lessTolls,
 } from './learning';
 export type { Network } from './network';
 export { challengeEndTick, DROUGHT_END_TICK, DROUGHT_START_TICK, isOver, scheduledWeather } from './challenge';

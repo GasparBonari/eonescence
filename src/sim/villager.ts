@@ -50,6 +50,8 @@ import {
   herbsToGive,
   isDecisionPoint,
   known,
+  starvingToll,
+  WALK_PER_TICK,
   learnFromIllness,
   learnFromPortion,
   learnFromStarved,
@@ -91,7 +93,7 @@ import {
   isWalkableType,
 } from './grid';
 import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
-import { bushOptions, expectsBerries, expectsToEat, inReach, isBush, learnFromTrip, type BushOption } from './bushes';
+import { bushOptions, expectsBerries, expectsToEat, isBush, learnFromTrip, type BushOption } from './bushes';
 import { findPath } from './pathfinding';
 import { villagerById } from './people';
 import { nextInt } from './rng';
@@ -116,6 +118,7 @@ import { experience, hungerOfWalk } from './ties';
 import { villageNumber, villageOf } from './village';
 import {
   Region,
+  SENSES,
   type ActivityKind,
   type BerryColour,
   type DeathCause,
@@ -128,6 +131,7 @@ import {
   type StillLooking,
   type Task,
   type Villager,
+  type WalkTolls,
   type World,
 } from './types';
 
@@ -618,20 +622,15 @@ function startActivity(world: World, v: Villager, kind: ActivityKind): void {
 }
 
 /**
- * Food by all it knows: seen with food, or a bush seen empty long enough ago that
+ * Worth walking to: seen with food, or a bush seen empty long enough ago that
  * it may have regrown. An empty granary only fills when someone stocks it, so
  * it is not rechecked.
  */
-function stillFood(world: World, m: Memory): boolean {
+function worthVisiting(world: World, m: Memory): boolean {
   const patch = world.patches[m.patchId];
   if (!patch?.active) return false;
   if (m.portionsSeen > 0) return true;
   return patch.kind !== 'granary' && world.tick - m.tickSeen >= RECHECK_AFTER_TICKS;
-}
-
-/** The same, and near enough to set out for. */
-function worthVisiting(world: World, v: Villager, m: Memory): boolean {
-  return stillFood(world, m) && inReach(world, v, world.patches[m.patchId]!);
 }
 
 function forageTargetStillValid(world: World, v: Villager, patchId: number): boolean {
@@ -640,18 +639,18 @@ function forageTargetStillValid(world: World, v: Villager, patchId: number): boo
   // It may have set out hoping that an empty bush had grown some: until it sees or hears that it hasn't.
   if (world.judging && isBush(world.patches[patchId]) && v.task.kind === 'forage')
     return memory.portionsSeen > 0 || memory.tickSeen <= v.task.seen.tickSeen;
-  return stillFood(world, memory);
+  return worthVisiting(world, memory);
 }
 
 function knowsDrop(world: World, v: Villager): boolean {
-  return v.memory.some((m) => world.patches[m.patchId]?.kind === 'drop' && worthVisiting(world, v, m));
+  return v.memory.some((m) => world.patches[m.patchId]?.kind === 'drop' && worthVisiting(world, m));
 }
 
 /** Berry colours the villager knows a site worth visiting for: its valid berry actions. */
 export function knownColours(world: World, v: Villager): BerryColour[] {
   if (world.judging) return BERRIES.filter((colour) => bushOptions(world, v, colour).length > 0);
   return BERRIES.filter((colour) =>
-    v.memory.some((m) => world.patches[m.patchId]?.kind === colour && worthVisiting(world, v, m)),
+    v.memory.some((m) => world.patches[m.patchId]?.kind === colour && worthVisiting(world, m)),
   );
 }
 
@@ -674,7 +673,7 @@ export function sense(world: World, v: Villager): number[] {
     let distance = Infinity;
     for (const m of v.memory) {
       const patch = world.patches[m.patchId];
-      if (patch?.kind !== colour || !worthVisiting(world, v, m)) continue;
+      if (patch?.kind !== colour || !worthVisiting(world, m)) continue;
       const d = cellDistance(world.terrain, patch.cell, here);
       if (d < distance || (d === distance && m.patchId < (nearest?.patchId ?? Infinity))) {
         nearest = m;
@@ -704,16 +703,13 @@ export function sense(world: World, v: Villager): number[] {
   ];
 }
 
-/** Its memory of the nearest granary in reach that had food when last seen, or else of the nearest it has seen built. Whose it is doesn't matter. */
+/** Its memory of the nearest granary that had food when last seen, or else of the nearest it has seen built. Whose it is doesn't matter. */
 function granaryMemory(world: World, v: Villager): Memory | undefined {
-  const known = v.memory.filter((m) => {
-    const patch = world.patches[m.patchId];
-    return patch?.kind === 'granary' && inReach(world, v, patch);
-  });
+  const known = v.memory.filter((m) => world.patches[m.patchId]?.kind === 'granary');
   if (known.length < 2) return known[0];
   const here = currentCell(world, v);
   const far = (m: Memory) => cellDistance(world.terrain, world.patches[m.patchId]!.cell, here);
-  const stocked = known.filter((m) => stillFood(world, m));
+  const stocked = known.filter((m) => worthVisiting(world, m));
   return (stocked.length > 0 ? stocked : known).sort((a, b) => far(a) - far(b) || a.patchId - b.patchId)[0];
 }
 
@@ -723,15 +719,37 @@ function granaryMemory(world: World, v: Villager): Memory | undefined {
  */
 export function knowsGranaryFood(world: World, v: Villager): boolean {
   const m = granaryMemory(world, v);
-  return Boolean(m && stillFood(world, m));
+  return Boolean(m && worthVisiting(world, m));
 }
 
-/** It knows food worth walking to, and near enough: a berry site, a drop, or grain in the granary. */
+/** It knows food worth walking to: a berry site, a drop, or grain in the granary. */
 export function knowsFood(world: World, v: Villager): boolean {
   return v.memory.some((m) => {
     const patch = world.patches[m.patchId];
-    return world.judging && isBush(patch) ? expectsToEat(world, v, m, patch) : worthVisiting(world, v, m);
+    return world.judging && isBush(patch) ? expectsToEat(world, v, m, patch) : worthVisiting(world, m);
   });
+}
+
+/** What it chooses between that is somewhere it knows. */
+const WALKED_TO = ['amber', 'violet', 'granary'] as const;
+
+/**
+ * What it reckons starving on the way would cost it, in health, for food so far away that its network can't tell how
+ * far. It reckons with what it has learned of starving and of its own hunger: knowing nothing of it, it sees no cost.
+ */
+export function walkTolls(world: World, v: Villager, senses: readonly number[]): WalkTolls {
+  const tolls: WalkTolls = {};
+  const here = currentCell(world, v);
+  for (const action of WALKED_TO) {
+    // As near as the network can tell apart, or not known at all.
+    if (senses[SENSES.indexOf(`${action}Near`)] !== 0) continue;
+    const memory = action === 'granary' ? granaryMemory(world, v) : bushOptions(world, v, action)[0]?.memory;
+    const patch = memory && world.patches[memory.patchId];
+    if (!patch) continue;
+    const toll = starvingToll(world, v, v.hunger, cellDistance(world.terrain, patch.cell, here) / WALK_PER_TICK);
+    if (toll > 0) tolls[action] = toll;
+  }
+  return tolls;
 }
 
 export function validActions(world: World, v: Villager): ForageAction[] {
@@ -776,7 +794,7 @@ function setRoute(v: Villager, path: number[]): void {
 function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) => boolean): boolean {
   const here = currentCell(world, v);
   const candidates = v.memory
-    .filter((m) => worthVisiting(world, v, m) && accept(world.patches[m.patchId] as FoodPatch))
+    .filter((m) => worthVisiting(world, m) && accept(world.patches[m.patchId] as FoodPatch))
     .map((m) => ({ m, distance: cellDistance(world.terrain, world.patches[m.patchId]?.cell ?? here, here) }))
     .sort((a, b) => a.distance - b.distance || a.m.patchId - b.m.patchId);
   return goToFirst(
@@ -820,7 +838,9 @@ function goToFirst(world: World, v: Villager, sites: readonly Memory[]): boolean
 export function startForaging(world: World, v: Villager): void {
   if (goToNearestSite(world, v, (p) => p.kind === 'drop')) return;
 
-  const decision = chooseAction(world, v, validActions(world, v), sense(world, v), expectedColours(world, v));
+  const senses = sense(world, v);
+  const tolls = walkTolls(world, v, senses);
+  const decision = chooseAction(world, v, validActions(world, v), senses, expectedColours(world, v), tolls);
   beginChoice(v, decision);
   if (decision.action === 'explore') {
     startExplore(world, v, world.tick + SEARCH_TICKS);

@@ -209,10 +209,15 @@ export function HowItLearns() {
             and the listener&apos;s network takes one step toward that, as if it had seen a meal.
           </p>
           <p>
-            Food {FAR_AWAY} cells away or further is left out, as a villager can&apos;t tell such distances apart and
-            may starve on the way. A food drop it knows about nearer than that is always taken. Anyone may eat from the
-            granary, once hungry ({GRANARY_OPEN_HUNGER}+) and when they last saw or heard of grain in it; grain is
-            learned from like any meal, but neighbours do not watch it being eaten.
+            To the network everything {FAR_AWAY} cells away or further looks equally far. For such a walk a villager
+            reckons what starving on the way would cost it, and takes that off the value: at what hunger starving
+            begins, what a day of it costs and how fast it gets hungry, all as it has learned them. Someone who knows
+            nothing of starving yet sees nothing against going.
+          </p>
+          <p>
+            A food drop a villager knows about is always taken: that is built in. Anyone may eat from the granary, once
+            hungry ({GRANARY_OPEN_HUNGER}+) and when they last saw or heard of grain in it; grain is learned from like
+            any meal, but neighbours do not watch it being eaten.
           </p>
           <p>
             Bad berries, and getting nearly frozen, make a villager ill. An illness lasts: it costs health every day and

@@ -576,15 +576,16 @@ export function preferenceSummary(
 
 /**
  * What a network value is made of, largest parts first, e.g. "hunger +3.0,
- * dry land −1.2 and +0.4 from its baseline and other senses". The parts add up to the value.
+ * dry land −1.2 and +0.4 from its baseline and other senses", and what it reckons a long walk would cost it. They add up to the value.
  */
-export function partsText(p: ValueParts, top = 3): string {
+export function partsText(p: ValueParts, toll = 0, top = 3): string {
   const ranked = SENSES.map((sense, i) => ({ sense, v: p.parts[i] ?? 0 })).sort(
     (a, b) => Math.abs(b.v) - Math.abs(a.v),
   );
   const shown = ranked.slice(0, top).filter((x) => Math.abs(x.v) >= NOTABLE_PART);
   const rest = p.baseline + ranked.filter((x) => !shown.includes(x)).reduce((t, x) => t + x.v, 0);
   const named = shown.map((x) => `${SENSE_LABELS[x.sense]} ${signed(x.v)}`);
+  if (toll > 0) named.unshift(`starving on the way there ${signed(-toll)}`);
   if (named.length === 0) return `${signed(rest)}, with no sense standing out`;
   return `${listText([...named, `${signed(rest)} from its baseline and other senses`])}`;
 }
@@ -610,6 +611,11 @@ export function searchRecord(own: number, found: number, failed: number): string
   return `Not tried yet; saw ${plural(found + failed, 'search', 'searches')}, ${failed} for nothing`;
 }
 
+/** What it reckons a long walk would cost it, behind the value that was taken off. */
+export function tollText(toll = 0): string {
+  return toll > 0 ? ` (${signed(-toll)} for starving on the way there)` : '';
+}
+
 /** The last food choice, from the values it was made with: what was chosen and why, then the context. */
 export function choiceText(name: string, d: ForageDecision): { main: string; context: string } {
   const hunger = `Hunger ${Math.round(d.hunger)}, ${knownText(d.valid)}.`;
@@ -619,8 +625,8 @@ export function choiceText(name: string, d: ForageDecision): { main: string; con
       context: hunger,
     };
   }
-  const values = `Values then: ${d.valid.map((a) => `${ACTION_LABELS[a].toLowerCase()} ${signed(d.values[a])}`).join(', ')}.`;
-  const made = d.parts ? ` ${ACTION_LABELS[d.action]} came from ${partsText(d.parts)}.` : '';
+  const values = `Values then: ${d.valid.map((a) => `${ACTION_LABELS[a].toLowerCase()} ${signed(d.values[a])}${tollText(d.tolls?.[a])}`).join(', ')}.`;
+  const made = d.parts ? ` ${ACTION_LABELS[d.action]} came from ${partsText(d.parts, d.tolls?.[d.action])}.` : '';
   let main: string;
   if (d.random) {
     main = `Made a random try: ${CHOICE_NAMES[d.action]}. ${Math.round(RANDOM_TRY_CHANCE * 100)}% of choices are random, so other options keep getting tested.`;

@@ -13,7 +13,7 @@
  * for whoever is still on the way (docs/DECISIONS.md).
  */
 import { mealTicks, forWatchers, seenWeight, WALK_PER_TICK } from './activity';
-import { BUSH_LEARNING_RATE, DECISION_INTERVAL_TICKS, FAR_AWAY, PATCH_CAPACITY, TICKS_PER_DAY } from './constants';
+import { BUSH_LEARNING_RATE, DECISION_INTERVAL_TICKS, PATCH_CAPACITY, TICKS_PER_DAY } from './constants';
 import { cellAt, cellDistance } from './grid';
 import type { BerryColour, BushSense, FoodPatch, Memory, Villager, World } from './types';
 
@@ -73,14 +73,6 @@ export function learnFromTrip(world: World, v: Villager, ate: boolean): void {
   });
 }
 
-/** Near enough to set out for: FAR_AWAY and further all look the same to it, and it may starve on the way. */
-const near = (distance: number) => distance < FAR_AWAY;
-
-/** This food is near enough to set out for. */
-export function inReach({ terrain }: World, v: Villager, patch: FoodPatch): boolean {
-  return near(cellDistance(terrain, patch.cell, cellAt(terrain, v.x, v.z)));
-}
-
 export interface BushOption {
   memory: Memory;
   distance: number;
@@ -99,7 +91,6 @@ export function bushOptions(world: World, v: Villager, colour: BerryColour): Bus
     const patch = world.patches[memory.patchId];
     if (patch?.kind !== colour || seesEmpty(world, memory)) continue;
     const distance = cellDistance(world.terrain, patch.cell, here);
-    if (!near(distance)) continue;
     const chance = chanceThere(world, v, colour, memory, distance);
     options.push({ memory, distance, chance, wait: distance / WALK_PER_TICK + (1 - chance) * again });
   }
@@ -122,8 +113,15 @@ export function expectsToEat(
   patch: FoodPatch & { kind: BerryColour },
 ): boolean {
   if (seesEmpty(world, memory)) return false;
-  const distance = cellDistance(world.terrain, patch.cell, cellAt(world.terrain, v.x, v.z));
-  return near(distance) && chanceThere(world, v, patch.kind, memory, distance) >= 0.5;
+  return (
+    chanceThere(
+      world,
+      v,
+      patch.kind,
+      memory,
+      cellDistance(world.terrain, patch.cell, cellAt(world.terrain, v.x, v.z)),
+    ) >= 0.5
+  );
 }
 
 /** It sees right now that the bush is empty. */

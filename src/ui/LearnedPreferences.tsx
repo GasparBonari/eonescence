@@ -113,7 +113,8 @@ export function LearnedPreferences({
       </ul>
       {best && !detail.buried && alive && (
         <p className="value-parts" data-testid="value-parts">
-          {ACTION_LABELS[best]} {signed(now.values[best])} right now: {partsText(detail.learning.now.parts[best])}.
+          {ACTION_LABELS[best]} {signed(now.values[best])} right now:{' '}
+          {partsText(detail.learning.now.parts[best], detail.learning.now.tolls[best])}.
         </p>
       )}
       <p className="fine-print">
@@ -127,7 +128,9 @@ export function LearnedPreferences({
           They show what {name}&apos;s network {alive ? 'expects' : 'expected'} each choice to bring{' '}
           {alive ? 'right now' : 'in the end'}, from what it {alive ? 'senses' : 'sensed'}: hunger, health, energy, the
           food sites and granary it {alive ? 'knows' : 'knew'} and whether the land {alive ? 'is' : 'was'} dry. Right is
-          better, left is worse.
+          better, left is worse. For food too far away for the network to tell how far, {name}{' '}
+          {alive ? 'takes' : 'took'} off what it {alive ? 'reckons' : 'reckoned'} starving on the way would cost, from
+          what it {alive ? 'has' : 'had'} learned of starving.
         </p>
       </details>
       {lastSeen && fromNeighbour && (

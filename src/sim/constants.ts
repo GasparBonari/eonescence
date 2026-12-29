@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 48;
+export const ENGINE_VERSION = 49;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -115,7 +115,7 @@ export const LEAN_SEASON = 0.9;
 export const PART_SIZE = 48;
 /** The sandbox's land is this many parts across. Challenges are played on one part. */
 export const WIDE_ACROSS = 2;
-/** For a villager's food network anything this many cells away or more is as far as can be, so it looks for food no further off (bushes.ts). */
+/** For a villager's food network anything this many cells away or more is as far as can be: such a walk it reckons apart (`walkTolls`). */
 export const FAR_AWAY = 48;
 
 // ── Villagers ───────────────────────────────────────────────────────────────

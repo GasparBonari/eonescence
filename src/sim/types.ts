@@ -674,6 +674,9 @@ export interface ValueParts {
 /** Which learner villagers use. The app always uses one; the other exists only for headless comparison. */
 export type Learner = 'table' | 'network';
 
+/** What a villager reckons starving on the way would cost it, for food further away than its network can tell apart. */
+export type WalkTolls = Partial<Record<ForageAction, number>>;
+
 /** One foraging choice exactly as it was made. */
 export interface ForageDecision {
   tick: number;
@@ -683,8 +686,10 @@ export interface ForageDecision {
   valid: ForageAction[];
   /** The berry colours it thought it knew food of. A search doesn't count finding those. */
   expected: BerryColour[];
-  /** The villager's values for this hunger band at the moment of choosing. */
+  /** The villager's values for this hunger band at the moment of choosing, less what it reckoned a long walk would cost it. */
   values: Record<ForageAction, number>;
+  /** What that took off, if anything. */
+  tolls?: WalkTolls;
   /** What the villager sensed (network inputs, in SENSES order). */
   senses: number[];
   /** What the chosen action's value was made of (network learner only). */

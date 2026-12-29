@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 76: long walks are theirs to weigh ✅
+
+The user asked whether anything tells villagers what to do. The rule of session 75 about far food did, so it is replaced (details in DECISIONS.md; brief revision 58, engine version 49).
+
+**Done**
+
+- Nothing forbids a walk for food any more, however long. For food too far away for its network to tell how far (48 cells), a villager reckons what starving on the way would cost, from what it has learned of starving, and takes that off the value. Whoever has learned nothing of starving sees nothing against going.
+- The panel shows what the walk took off, and How it learns explains it.
+- A guard: CLAUDE.md and the brief now say that a fixed rule about what villagers do needs the user's yes before it is built. The brief's list of what is built in was missing two older ones: a known food drop is always taken, and grain is an option only from hunger 60.
+- A kept save of this version (`49-own-choice`).
+
+**Measured,** over the 96 worlds of session 75: 76.4% of founders alive after a year, as with the fixed rule, against 71.7% with no rule. 92 starved, against 73 and 141 (goal: at most half of 141, missed). As fast as version 47.
+
+**Verified**
+
+- Types, lint and the unit tests of the files this touches, 5 of them new.
+- Three seeds in the sandbox and both challenges, and all 20 kept saves up to version 47: the same as with version 47, tick for tick.
+- In Chrome, with a copy of the app that founds a village: the panel of someone who weighed a long walk, at desktop and phone size.
+- **Not run,** as agreed: the whole test suite and the browser tests (end of the phase) and the reports (end of phase 10).
+
+**Next:** 3.5, leaving, if they want to.
+
 ## 2026-12-29 · Session 75: a village can be founded ✅
 
 Task 3.4 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 57, engine version 48).
