@@ -1,0 +1,76 @@
+/**
+ * Land that changes while the world runs: grass becomes a street, a house or a
+ * field, a tree is cut down. A world's cells are always its land as it is now,
+ * so a save keeps it, and the page is sent it whenever it has changed.
+ */
+import { Cell, cellAt, isWalkableType } from './grid';
+import { reachableFrom } from './pathfinding';
+import { findSpots } from './terrain';
+import type { RegionId, World } from './types';
+import { findNewWays } from './villager';
+
+export interface CellChange {
+  cell: number;
+  /** What it becomes: any kind of `Cell` but water and bridge. */
+  type: number;
+  /** What the place is called from now on, if that changes too. */
+  region?: RegionId;
+}
+
+/** Only open land changes. The rivers stay where they are, and what was built stays too. */
+const isOpen = (type: number | undefined) =>
+  type === Cell.Grass || type === Cell.Path || type === Cell.Tree || type === Cell.Rock;
+
+/**
+ * Makes all of these changes, or none and returns false: where the land isn't
+ * open, where there is a bush or a food drop, where somebody stands or lies and
+ * couldn't any more, or where they would cut off anything that people go to. Whoever was walking
+ * there finds another way.
+ */
+export function changeLand(world: World, changes: readonly CellChange[]): boolean {
+  const { terrain } = world;
+  const taken = new Set(world.patches.filter((p) => p.active).map((p) => p.cell));
+  // But not a body that is already in its grave.
+  const people = world.villagers
+    .map((v) => cellAt(terrain, v.x, v.z))
+    .filter((c) => isWalkableType(terrain.cells[c] ?? Cell.Water));
+  const occupied = new Set(people);
+  for (const { cell, type } of changes)
+    if (
+      !isOpen(terrain.cells[cell]) ||
+      type === Cell.Water ||
+      type === Cell.Bridge ||
+      taken.has(cell) ||
+      (occupied.has(cell) && !isWalkableType(type))
+    )
+      return false;
+
+  const before = changes.map(({ cell }) => terrain.cells[cell]!);
+  for (const { cell, type } of changes) terrain.cells[cell] = type;
+  const reachable = reachableFrom(terrain, terrain.plaza);
+  if (![...placesToGo(world), ...taken, ...people].every((c) => reachable[c])) {
+    changes.forEach(({ cell }, k) => (terrain.cells[cell] = before[k]!));
+    return false;
+  }
+
+  for (const { cell, region } of changes) if (region !== undefined) terrain.regions[cell] = region;
+  findSpots(terrain, reachable);
+  findNewWays(
+    world,
+    changes.map((c) => c.cell),
+  );
+  return true;
+}
+
+/** Doors, graves, and the way to the other parts of the land. */
+function placesToGo({ terrain }: World): number[] {
+  return [
+    terrain.mill.door,
+    terrain.granary.door,
+    ...terrain.plots.map((p) => p.door),
+    ...terrain.tents.map((t) => t.door),
+    ...terrain.graveyard.graves.map((g) => g.spot),
+    ...terrain.bridge,
+    ...terrain.wilds.flatMap((w) => [w.site, ...w.bridge]),
+  ];
+}

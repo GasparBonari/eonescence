@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Matrix4 } from 'three';
+import { Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Matrix4 } from 'three';
 
 /** Room to start with: the first village, and a few newcomers. */
 export const START_ROOM = 64;
@@ -52,6 +52,27 @@ function makeRoom({ meshes }: Copies<unknown>): void {
     for (const [name, values] of Object.entries(mesh.geometry.attributes))
       if (values instanceof InstancedBufferAttribute) mesh.geometry.setAttribute(name, bigger(values));
   }
+}
+
+/**
+ * Draws one copy per matrix, for copies that stay where they are until the land changes. The mesh stays
+ * the same for any number of them: when there is no room, only its buffers are new.
+ */
+export function setCopies(mesh: InstancedMesh, matrices: Matrix4[], colours?: (string | Color)[]): void {
+  if (matrices.length > mesh.instanceMatrix.count) {
+    mesh.instanceMatrix = new InstancedBufferAttribute(new Float32Array(matrices.length * 16), 16);
+    // The first colour set makes one of the same length.
+    mesh.instanceColor = null;
+  }
+  mesh.count = matrices.length;
+  matrices.forEach((m, k) => mesh.setMatrixAt(k, m));
+  mesh.instanceMatrix.needsUpdate = true;
+  if (colours) {
+    const c = new Color();
+    colours.forEach((colour, k) => mesh.setColorAt(k, c.set(colour)));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+  mesh.computeBoundingSphere();
 }
 
 /** Lays out one more copy, of `what` if given, and returns its place. */

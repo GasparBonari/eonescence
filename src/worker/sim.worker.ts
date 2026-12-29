@@ -58,6 +58,7 @@ import {
   type Speed,
   type Start,
   type AncestorDetail,
+  type Ground,
   type LifeDetail,
   type VillagerDetail,
   type WorkerMessage,
@@ -246,6 +247,20 @@ function packPortions(w: World): Float32Array {
   return portions;
 }
 
+/** The land the page last got of each world. */
+const sentGround = new WeakMap<World, Ground>();
+
+/** The land, if the page hasn't got it as it is now. */
+function newGround(w: World): Ground | null {
+  const { cells, regions } = w.terrain;
+  const sent = sentGround.get(w);
+  const same = (a: Uint8Array, b: Uint8Array) => a.every((x, k) => x === b[k]);
+  if (sent && same(cells, sent.cells) && same(regions, sent.regions)) return null;
+  const ground = { cells: cells.slice(), regions: regions.slice() };
+  sentGround.set(w, ground);
+  return ground;
+}
+
 function sendSnapshot(w: World): void {
   const positions = packPositions(w);
   const portions = packPortions(w);
@@ -257,6 +272,7 @@ function sendSnapshot(w: World): void {
       portions,
       droughtLevel: w.droughtLevel,
       stats: worldStats(w),
+      ground: newGround(w),
       selected: selectedId === null ? null : detailOf(w, selectedId),
       challenge: w.challenge ? { ...w.challenge } : null,
       interventions: w.challenge ? structuredClone(w.commandLog) : [],
@@ -338,6 +354,8 @@ function sendReady(w: World, changes: string[] = []): void {
       patches: w.patches.map((p) => patchInfo(w, p.id)),
     },
   });
+  // The page has it now.
+  newGround(w);
   sendSnapshot(w);
 }
 
@@ -397,6 +415,7 @@ function branchFrame(w: World): BranchFrame {
     portions: packPortions(w),
     droughtLevel: w.droughtLevel,
     stats: worldStats(w),
+    ground: newGround(w),
   };
 }
 

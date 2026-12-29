@@ -53,6 +53,10 @@ export interface ExperimentState {
 /** UI state only. Per-frame positions live in simBridge's `frames`, outside React. */
 interface AppState {
   world: StaticWorld | null;
+  /** The land's cells as they are now: another array whenever any of them has changed. */
+  cells: Uint8Array;
+  /** The same for the two branches of the running experiment, or null until they have been sent. */
+  branchCells: { a: Uint8Array; b: Uint8Array } | null;
   /** What is saved about the world's village. Null for a shared run, which isn't saved. */
   village: Village | null;
   /** What is different since the village was saved, if the rules changed, until the player has read it. */
@@ -162,6 +166,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   chronicle: null,
   chronicleOpen: false,
   setChronicleOpen: (chronicleOpen) => set({ chronicleOpen }),
+  cells: new Uint8Array(),
+  branchCells: null,
   patches: [],
   tick: 0,
   stats: null,
@@ -205,7 +211,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   startExperiment: () => {
     get().select(null);
-    set({ view: 'experiment', experiment: null, tool: 'select', following: false, promptDismissed: true });
+    set({
+      view: 'experiment',
+      experiment: null,
+      branchCells: null,
+      tool: 'select',
+      following: false,
+      promptDismissed: true,
+    });
     sendCommand({ type: 'startExperiment', scenario: get().experimentScenario });
     if (get().paused) get().setPaused(false);
   },

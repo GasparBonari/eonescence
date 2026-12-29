@@ -57,7 +57,7 @@ export interface GravePlot {
   spot: number;
 }
 
-/** Static layout: generated once from the seed, never changed by the simulation. */
+/** The land and what stands on it: generated from the seed. Only `changeLand` (land.ts) changes its cells afterwards. */
 export interface Terrain {
   /** Cells along each side of the map, a square of parts (terrain.ts). */
   size: number;

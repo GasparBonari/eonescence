@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 73: land that changes ✅
+
+Task 3.2 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; the brief stays at revision 56 and the engine at version 47, as nothing in the app changes the land yet).
+
+**Done**
+
+- `changeLand` turns open land into something else while the world runs, all of the changes or none. It refuses where somebody stands, food grows, or anything people go to would be cut off. Whoever was walking there finds another way.
+- The page is sent the land when it has changed. The ground, trees, rocks and river banks follow it, each cell by itself, in compare worlds for each side.
+- Instanced meshes stay when the number of copies changes, so no shader compiles again.
+- Trees, rocks and the shades of the ground look a little different from before, once.
+
+**Measured:** one changed cell costs no frame, 300 at once at most one (33 ms). Over 24 worlds, 4,006 changes in 30 days left nobody in a wall or shut in.
+
+**Verified**
+
+- Types, lint and the 93 unit tests of the files this touches, 11 of them new.
+- Three seeds in both challenges and in the sandbox: the same as before, tick for tick.
+- In Chrome, with a copy of the app that changes land when asked: the same picture to the last pixel when the village is opened again, compare worlds with different land on each side, and phone size.
+- **Not run,** as agreed: the whole test suite and the browser tests (end of the phase) and the reports (end of phase 10).
+
+**Next:** 3.3, a village as a thing of its own.
+
 ## 2026-12-29 · Session 72: a wider valley ✅
 
 Task 3.1 of [the plan](ROADMAP.md#phase-3--new-villages), the first of phase 3 (details in DECISIONS.md; brief revision 56, engine version 47).

@@ -106,13 +106,22 @@ preloadCharacters();
  * Everything that shows one world. Reads per-frame data from FramesContext.
  * The models load once; until then the world is empty sky. Someone who comes
  * changes neither the land nor the seed, so nothing here has to look again.
+ * Where the land has changed, `cells` is new and `terrain` stays: only what is drawn from cells follows.
  */
-export const WorldContent = memo(function WorldContent({ terrain, seed }: { terrain: Land; seed: string }) {
+export const WorldContent = memo(function WorldContent({
+  terrain,
+  cells,
+  seed,
+}: {
+  terrain: Land;
+  cells: Uint8Array;
+  seed: string;
+}) {
   return (
     <Suspense fallback={null}>
-      <Terrain terrain={terrain} seed={seed} />
+      <Terrain terrain={terrain} cells={cells} seed={seed} />
       <Water terrain={terrain} seed={seed} />
-      <RiverBanks terrain={terrain} seed={seed} />
+      <RiverBanks terrain={terrain} cells={cells} seed={seed} />
       <Bridges terrain={terrain} />
       <Tents terrain={terrain} />
       <Plots terrain={terrain} />
@@ -121,7 +130,7 @@ export const WorldContent = memo(function WorldContent({ terrain, seed }: { terr
       <Granary terrain={terrain} />
       <Campfire terrain={terrain} />
       <Graveyard terrain={terrain} seed={seed} />
-      <Vegetation terrain={terrain} seed={seed} />
+      <Vegetation terrain={terrain} cells={cells} seed={seed} />
       <Food terrain={terrain} />
       <Villagers />
       <Weather seed={seed} />
@@ -138,6 +147,7 @@ export function Scene() {
   const world = useAppStore((s) => s.world);
   const tool = useAppStore((s) => s.tool);
   const experiment = useAppStore((s) => s.view === 'experiment');
+  const cells = useAppStore((s) => (s.view === 'experiment' && s.branchCells?.a) || s.cells);
 
   return (
     <Canvas
@@ -156,7 +166,7 @@ export function Scene() {
       <Lights shadowMapSize={experiment ? 1024 : 2048} />
       {world && (
         <FramesContext.Provider value={experiment ? experimentFrames.a : frames}>
-          <WorldContent terrain={world.terrain} seed={world.seed} />
+          <WorldContent terrain={world.terrain} cells={cells} seed={world.seed} />
           {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
           <GroundInput />

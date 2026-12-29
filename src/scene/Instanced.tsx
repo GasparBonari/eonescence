@@ -1,5 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
-import { Color, type InstancedMesh, type Matrix4 } from 'three';
+import type { Color, InstancedMesh, Matrix4 } from 'three';
+import { setCopies } from './copies';
 
 interface Props {
   matrices: Matrix4[];
@@ -17,26 +18,12 @@ export function Instanced({ matrices, colours, castShadow = true, receiveShadow 
   useImperativeHandle<InstancedMesh | null, InstancedMesh | null>(meshRef, () => ref.current);
   useLayoutEffect(() => {
     const mesh = ref.current;
-    if (!mesh) return;
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.instanceMatrix.needsUpdate = true;
-    if (colours) {
-      const c = new Color();
-      colours.forEach((colour, i) => mesh.setColorAt(i, c.set(colour)));
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
-    mesh.computeBoundingSphere();
+    if (mesh) setCopies(mesh, matrices, colours);
   }, [matrices, colours]);
 
   if (matrices.length === 0) return null;
   return (
-    <instancedMesh
-      key={matrices.length}
-      ref={ref}
-      args={[undefined, undefined, matrices.length]}
-      castShadow={castShadow}
-      receiveShadow={receiveShadow}
-    >
+    <instancedMesh ref={ref} args={[undefined, undefined, 0]} castShadow={castShadow} receiveShadow={receiveShadow}>
       {children}
     </instancedMesh>
   );

@@ -125,8 +125,7 @@ export function generateTerrain(rng: RngState, { across = 1, home = 0 } = {}): T
   placeRocks(land, parts.length, rng);
   const graveyard = layGraveyard(land, at);
   const regions = assignRegions(land, parts, home, mill, clusters, graveyard);
-  const reachable = reachableFrom(land, plaza);
-  return {
+  const terrain: Terrain = {
     size,
     cells,
     regions,
@@ -136,12 +135,21 @@ export function generateTerrain(rng: RngState, { across = 1, home = 0 } = {}): T
     mill,
     bridge,
     wilds: parts.filter((_, k) => k !== home).map((p) => ({ site: p.site, bridge: p.bridge })),
-    fields: fields.map((f) => ({ ...f, edges: fieldEdges(land, reachable, f) })),
+    fields: fields.map((f) => ({ ...f, edges: [] })),
     granary,
-    campfire: { cell: campfire, spots: fireSpots(land, reachable, campfire) },
+    campfire: { cell: campfire, spots: [] },
     graveyard,
-    woodcuts: woodcutCells(land, reachable),
+    woodcuts: [],
   };
+  findSpots(terrain, reachableFrom(land, plaza));
+  return terrain;
+}
+
+/** Works out where wood is cut, each field is harvested and people sit by the fire: again whenever the land has changed (land.ts). */
+export function findSpots(terrain: Terrain, reachable: Uint8Array): void {
+  for (const f of terrain.fields) f.edges = fieldEdges(terrain, reachable, f);
+  terrain.campfire.spots = fireSpots(terrain, reachable, terrain.campfire.cell);
+  terrain.woodcuts = woodcutCells(terrain, reachable);
 }
 
 /** Clears trees and rocks for the graveyard, with a cell of grass round it, and treads its paths. No random draws. */

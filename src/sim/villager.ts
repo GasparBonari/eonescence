@@ -1445,6 +1445,36 @@ function takeBreak(world: World, v: Villager): void {
   setRoute(v, []);
 }
 
+/**
+ * The land changed in these cells. Whoever was about to walk there finds another way, and whoever was after a tree that
+ * is gone, or can't get where it was going any more, thinks again.
+ */
+export function findNewWays(world: World, changed: readonly number[]): void {
+  const { terrain } = world;
+  // Beside a changed cell as well: people don't squeeze past the corner of what stands there.
+  const near = new Set(
+    changed.flatMap((c) => [-1, 0, 1].flatMap((di) => [-1, 0, 1].map((dj) => c + di + dj * terrain.size))),
+  );
+  for (const v of world.villagers) {
+    if (!v.alive) continue;
+    const { task } = v;
+    const byTree = task.kind === 'chop' || task.kind === 'gather' || task.kind === 'pickHerbs';
+    if (byTree && !terrain.woodcuts.includes(task.destination)) {
+      takeBreak(world, v);
+      continue;
+    }
+    const ahead = v.path.slice(v.pathIndex);
+    if (!ahead.some((c) => near.has(c))) continue;
+    const goal = ahead[ahead.length - 1]!;
+    const path = findPath(terrain, currentCell(world, v), goal);
+    if (path) setRoute(v, path.length > 0 ? path : [goal]);
+    else {
+      endChoice(world, v);
+      takeBreak(world, v);
+    }
+  }
+}
+
 /** `count` of the `load` it carried went in; the rest didn't fit. */
 function recordDelivery(
   world: World,

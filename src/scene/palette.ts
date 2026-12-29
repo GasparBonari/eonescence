@@ -42,8 +42,8 @@ export const WOOD = '#8f6a43';
 export const EMBER = '#d9501e';
 export const FLAME = '#ffb52e';
 export const TRUNK = '#6e4b2f';
-export const CANOPY = ['#8db53e', '#7aa83a', '#9cc14a', '#6f9b35'];
-export const PINE = ['#4f7f3a', '#5a8c40', '#46733a'];
+export const CANOPY = ['#8db53e', '#7aa83a', '#9cc14a', '#6f9b35'] as const;
+export const PINE = ['#4f7f3a', '#5a8c40', '#46733a'] as const;
 /** Multiplied into canopy colours as drought sets in. */
 export const DROUGHT_CANOPY_TINT = '#e3b27a';
 export const BUSH = '#4f7a35';

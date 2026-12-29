@@ -169,8 +169,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **3.1 A wider valley.** Map size belongs to the world instead of being fixed. The sandbox gets four times the land, with bushes, woods, herbs and river of its own in every part. Challenges and older villages keep their map.
   _Done when_ each part feeds a village about as well as today's map does, the median stays at 60 FPS, and both challenges run exactly as before.
   _Result:_ over 24 fresh worlds a village in any of the four parts has 41.7 to 44.9 people after a year, against 44.6 on the old map. The median is 60 FPS in every scene of a short speed check, and both challenges and older villages are the same, tick for tick. Within a year a third to half of the villagers have found a bush in another part by themselves.
-- **3.2 Land that changes.** Changed cells on top of the generated terrain, sent to the page as they change, so that a village can rise where there was grass.
+- ✅ **3.2 Land that changes.** Changed cells on top of the generated terrain, sent to the page as they change, so that a village can rise where there was grass.
   _Done when_ a changed cell costs no rebuild of the scene, and saves and replays keep it.
+  _Result:_ one changed cell costs no frame, and 300 at once at most one. No shader compiles again, and a village opened again shows the same land to the last pixel. Over 24 worlds with 4,006 changes in 30 days nobody ended up in a wall or shut in. Nothing in the app changes the land yet: 3.4 will be the first.
 - **3.3 A village as a thing of its own.** Granary, campfire, homes, plots and graveyard belong to a village with a name, and every villager belongs to one.
   _Done when_ a world with one village runs exactly as before, tick for tick.
 - **3.4 A village can be founded.** Whoever settles on empty land starts in a tent, as the first 50 did, and builds the rest. Others may join. Newcomers can be the first, as they have no home here yet. Groups are placed by hand only in test runs, never in the app.

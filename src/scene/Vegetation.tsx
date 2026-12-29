@@ -1,55 +1,17 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Color, type Matrix4, type MeshLambertMaterial } from 'three';
-import { Cell, cellX, cellZ, nextFloat, nextInt, PART_SIZE, type Terrain } from '../sim';
+import { nextFloat, PART_SIZE, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
 import { useKit, type ModelName } from './kit';
 import { fitScale, KitInstances } from './KitInstances';
-import { CANOPY, DROUGHT_CANOPY_TINT, GRASS_DARK, PINE, STONE, TRUNK } from './palette';
+import { DROUGHT_CANOPY_TINT, GRASS_DARK, STONE, TRUNK } from './palette';
 import { riversOf } from './river';
 import { seasonLook, snowy } from './season';
-import { BELT, decorRng, placement } from './util';
+import { decorRng, placement } from './util';
+import { beltTrees, growth, ROCKS, type RockSpot, type TreeSpot } from './woods';
 
-interface TreeSpot {
-  x: number;
-  z: number;
-  scale: number;
-  pine: boolean;
-}
-
-/** Trees in the belt beyond the map, for each cell of it. */
-const BELT_TREES = 0.045;
-
-/** Trees on tree cells, plus a belt of woods and hills beyond the map edge to hide it. */
-function treeSpots(terrain: Terrain, seed: string): TreeSpot[] {
-  const rng = decorRng(seed, 'trees');
-  const rivers = riversOf(terrain, seed);
-  const spots: TreeSpot[] = [];
-  terrain.cells.forEach((type, c) => {
-    if (type !== Cell.Tree) return;
-    spots.push({
-      x: cellX(terrain, c) + (nextFloat(rng) - 0.5) * 0.35,
-      z: cellZ(terrain, c) + (nextFloat(rng) - 0.5) * 0.35,
-      scale: 0.8 + nextFloat(rng) * 0.45,
-      pine: nextFloat(rng) < 0.35,
-    });
-  });
-  const half = terrain.size / 2;
-  const width = 2 * (half + BELT);
-  for (let k = 0; k < Math.round(BELT_TREES * width * width); k++) {
-    const x = (nextFloat(rng) - 0.5) * width;
-    const z = (nextFloat(rng) - 0.5) * width;
-    if (Math.abs(x) < half + 0.5 && Math.abs(z) < half + 0.5) continue;
-    const spot = { x, z, scale: 1 + nextFloat(rng) * 0.6, pine: nextFloat(rng) < 0.45 };
-    if (rivers.distance(x, z) > 0.9) spots.push(spot);
-  }
-  return spots;
-}
-
-/** Broadleaf tree models, chosen per tree; pines use the pine model. */
-const BROADLEAF = ['tree-a', 'tree-b', 'birch'] as const;
-const ROCKS = ['rock-a', 'rock-b', 'rock-c'] as const;
 /** Tree heights in cells, per unit of a spot's scale. */
 const BROADLEAF_HEIGHT = 2.1;
 const PINE_HEIGHT = 2.2;
@@ -67,7 +29,53 @@ interface Copies {
 
 const darker = (hex: string) => `#${new Color(hex).multiplyScalar(0.78).getHexString()}`;
 
-export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }) {
+/** Copies of the models for everything that grows or lies on the land, and for the woods around it. */
+function placeGrowth(
+  terrain: Terrain,
+  cells: Uint8Array,
+  seed: string,
+  sizes: Record<(TreeSpot | RockSpot)['model'], { x: number; y: number; z: number }>,
+) {
+  const half = terrain.size / 2;
+  const across = terrain.size / PART_SIZE;
+  const grown = growth(terrain, cells, seed);
+  /** By model and part of the land: `pine/0,1`. */
+  const trees: Record<string, Copies> = {};
+  for (const { model, x, z, turn, scale, leaf } of [...beltTrees(terrain, seed), ...grown.trees]) {
+    const k = ((model === 'pine' ? PINE_HEIGHT : BROADLEAF_HEIGHT) * scale) / sizes[model].y;
+    // By part of the land as well, so that the GPU gets only the woods in view.
+    const part = [x, z].map((at) => Math.min(across - 1, Math.max(0, Math.floor((at + half) / PART_SIZE))));
+    const copies = (trees[`${model}/${part.join()}`] ??= { matrices: [], leaves: { Green: [], DarkGreen: [] } });
+    copies.matrices.push(placement(x, 0, z, turn, k));
+    copies.leaves.Green?.push(leaf);
+    copies.leaves.DarkGreen?.push(darker(leaf));
+  }
+  const rocks: Record<string, Matrix4[]> = {};
+  for (const { model, x, z, turn, scale } of grown.rocks)
+    (rocks[model] ??= []).push(placement(x, 0, z, turn, fitScale(sizes[model], scale)));
+  return { trees, rocks };
+}
+
+function placeHills(terrain: Terrain, seed: string): Matrix4[] {
+  const rng = decorRng(seed, 'hills');
+  const half = terrain.size / 2;
+  // They stand clear of the river, which runs on between them.
+  const rivers = riversOf(terrain, seed);
+  const hills: Matrix4[] = [];
+  for (let k = 0; k < Math.round(HILLS * (half + 20)); k++) {
+    const side = k % 4;
+    const along = (nextFloat(rng) - 0.5) * 2 * (half + 20);
+    const out = half + 16 + nextFloat(rng) * 12;
+    const [x, z] = side === 0 ? [along, -out] : side === 1 ? [out, along] : side === 2 ? [along, out] : [-out, along];
+    const s = 7 + nextFloat(rng) * 6;
+    const hill = placement(x, -1, z, nextFloat(rng) * 6, s, s * (0.35 + nextFloat(rng) * 0.3), s);
+    if (rivers.distance(x, z) > s) hills.push(hill);
+  }
+  return hills;
+}
+
+/** The trees and rocks on `cells`, the land as it is now, and the woods and hills beyond the map that hide its edge. */
+export function Vegetation({ terrain, cells, seed }: { terrain: Terrain; cells: Uint8Array; seed: string }) {
   const frames = useFrames();
   const leafMaterials = useRef(new Map<string, MeshLambertMaterial>());
   const hillMaterial = useRef<MeshLambertMaterial>(null);
@@ -79,55 +87,20 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
   const rockB = useKit('rock-b');
   const rockC = useKit('rock-c');
 
-  const parts = useMemo(() => {
-    const heights: Record<string, number> = {
-      'tree-a': treeA.size.y,
-      'tree-b': treeB.size.y,
-      birch: birch.size.y,
-      pine: pine.size.y,
-    };
-    const rockSizes = { 'rock-a': rockA.size, 'rock-b': rockB.size, 'rock-c': rockC.size };
-    const rng = decorRng(seed, 'tree-colour');
-    const half = terrain.size / 2;
-    const across = terrain.size / PART_SIZE;
-    /** By model and part of the land: `pine/0,1`. */
-    const trees: Record<string, Copies> = {};
-    for (const s of treeSpots(terrain, seed)) {
-      const model: ModelName = s.pine ? 'pine' : (BROADLEAF[nextInt(rng, BROADLEAF.length)] ?? 'tree-a');
-      const height = (s.pine ? PINE_HEIGHT : BROADLEAF_HEIGHT) * s.scale;
-      const k = height / (heights[model] ?? 1);
-      // By part of the land as well, so that the GPU gets only the woods in view.
-      const part = [s.x, s.z].map((at) => Math.min(across - 1, Math.max(0, Math.floor((at + half) / PART_SIZE))));
-      const copies = (trees[`${model}/${part.join()}`] ??= { matrices: [], leaves: { Green: [], DarkGreen: [] } });
-      copies.matrices.push(placement(s.x, 0, s.z, nextFloat(rng) * 6.28, k));
-      const palette = s.pine ? PINE : CANOPY;
-      const leaf = palette[nextInt(rng, palette.length)] ?? '#8db53e';
-      copies.leaves.Green?.push(leaf);
-      copies.leaves.DarkGreen?.push(darker(leaf));
-    }
-
-    const rocks: Record<string, Matrix4[]> = {};
-    terrain.cells.forEach((type, c) => {
-      if (type !== Cell.Rock) return;
-      const model = ROCKS[nextInt(rng, ROCKS.length)] ?? 'rock-a';
-      const k = fitScale(rockSizes[model], 0.75 + nextFloat(rng) * 0.35);
-      (rocks[model] ??= []).push(placement(cellX(terrain, c), 0, cellZ(terrain, c), nextFloat(rng) * 6.28, k));
-    });
-
-    // Hills stand clear of the river, which runs on between them.
-    const rivers = riversOf(terrain, seed);
-    const hills: Matrix4[] = [];
-    for (let k = 0; k < Math.round(HILLS * (half + 20)); k++) {
-      const side = k % 4;
-      const along = (nextFloat(rng) - 0.5) * 2 * (half + 20);
-      const out = half + 16 + nextFloat(rng) * 12;
-      const [x, z] = side === 0 ? [along, -out] : side === 1 ? [out, along] : side === 2 ? [along, out] : [-out, along];
-      const s = 7 + nextFloat(rng) * 6;
-      const hill = placement(x, -1, z, nextFloat(rng) * 6, s, s * (0.35 + nextFloat(rng) * 0.3), s);
-      if (rivers.distance(x, z) > s) hills.push(hill);
-    }
-    return { trees, rocks, hills };
-  }, [terrain, seed, treeA, treeB, birch, pine, rockA, rockB, rockC]);
+  const { trees, rocks } = useMemo(
+    () =>
+      placeGrowth(terrain, cells, seed, {
+        'tree-a': treeA.size,
+        'tree-b': treeB.size,
+        birch: birch.size,
+        pine: pine.size,
+        'rock-a': rockA.size,
+        'rock-b': rockB.size,
+        'rock-c': rockC.size,
+      }),
+    [terrain, cells, seed, treeA, treeB, birch, pine, rockA, rockB, rockC],
+  );
+  const hills = useMemo(() => placeHills(terrain, seed), [terrain, seed]);
 
   const applied = useRef(-1);
   const appliedSeason = useRef('');
@@ -158,7 +131,7 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
 
   return (
     <group>
-      {Object.entries(parts.trees).map(([key, copies]) => (
+      {Object.entries(trees).map(([key, copies]) => (
         <KitInstances
           key={key}
           model={key.split('/')[0] as ModelName}
@@ -172,12 +145,12 @@ export function Vegetation({ terrain, seed }: { terrain: Terrain; seed: string }
         <KitInstances
           key={model}
           model={model}
-          matrices={parts.rocks[model] ?? []}
+          matrices={rocks[model] ?? []}
           recolour={{ Stone: STONE }}
           receiveShadow
         />
       ))}
-      <Instanced matrices={parts.hills} castShadow={false} receiveShadow>
+      <Instanced matrices={hills} castShadow={false} receiveShadow>
         <icosahedronGeometry args={[1, 1]} />
         <meshLambertMaterial ref={hillMaterial} color={GRASS_DARK} flatShading onBeforeCompile={snowy} />
       </Instanced>

@@ -65,8 +65,16 @@ function blossomGeometry(): BufferGeometry {
   ]);
 }
 
+/** Cells on which no grass or flowers grow. */
+const BARE: (number | undefined)[] = [Cell.Path, Cell.Field, Cell.Building, Cell.Grave];
+
 /** Where the banks' rocks, reeds and flowers stand. Rocks lie in the water's own cells, so nobody walks through them. */
-function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, size: number) => number) {
+function dressBanks(
+  terrain: Terrain,
+  cells: Uint8Array,
+  seed: string,
+  rockScale: (model: string, size: number) => number,
+) {
   const rng = decorRng(seed, 'river-banks');
   // As far beyond the map as the trees go.
   const reach = terrain.size / 2 + BELT;
@@ -81,7 +89,6 @@ function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, s
     x: river.centre(z) + side * (river.halfWidth(z) + distance),
     z,
   });
-  const onPath = (x: number, z: number) => terrain.cells[cellAt(terrain, x, z)] === Cell.Path;
   const turn = () => nextFloat(rng) * 6.28;
 
   const banks = riversOf(terrain, seed).courses.flatMap((river) => {
@@ -120,12 +127,15 @@ function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, s
         for (let k = 0; k < patch; k++) {
           const distance = 0.45 + nextFloat(rng) * 0.9;
           const at = point(river, z + (nextFloat(rng) - 0.5) * 1.4, side, distance);
-          if (onPath(at.x, at.z)) continue;
           const y = bankHeight(distance, 0) - 0.02;
           const s = 0.75 + nextFloat(rng) * 0.4;
-          grass.push(placement(at.x, y, at.z, turn(), 0.8 * s, 0.3 * s, 0.8 * s));
-          if (nextFloat(rng) > 0.75) continue;
-          blossoms.push(placement(at.x, y, at.z, turn(), s));
+          const tuft = placement(at.x, y, at.z, turn(), 0.8 * s, 0.3 * s, 0.8 * s);
+          const blossom = nextFloat(rng) <= 0.75 && placement(at.x, y, at.z, turn(), s);
+          // Only now, so that the others stay as they are when this cell changes.
+          if (BARE.includes(cells[cellAt(terrain, at.x, at.z)])) continue;
+          grass.push(tuft);
+          if (!blossom) continue;
+          blossoms.push(blossom);
           blossomColours.push(colour);
         }
       }
@@ -135,7 +145,7 @@ function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, s
 }
 
 /** What grows and lies along the river: boulders with foam around them, reeds, grass and flowers. */
-export function RiverBanks({ terrain, seed }: { terrain: Terrain; seed: string }) {
+export function RiverBanks({ terrain, cells, seed }: { terrain: Terrain; cells: Uint8Array; seed: string }) {
   const frames = useFrames();
   const rockA = useKit('rock-a');
   const rockB = useKit('rock-b');
@@ -152,8 +162,8 @@ export function RiverBanks({ terrain, seed }: { terrain: Terrain; seed: string }
       'rock-b': rockB.size,
       'rock-c': rockC.size,
     };
-    return dressBanks(terrain, seed, (model, size) => fitScale(sizes[model] ?? rockA.size, size));
-  }, [terrain, seed, rockA, rockB, rockC]);
+    return dressBanks(terrain, cells, seed, (model, size) => fitScale(sizes[model] ?? rockA.size, size));
+  }, [terrain, cells, seed, rockA, rockB, rockC]);
   const shapes = useMemo(
     () => ({
       reed: clumpGeometry(9, 3),

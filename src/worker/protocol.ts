@@ -78,7 +78,7 @@ export interface PatchInfo {
   capacity: number;
 }
 
-/** Everything that doesn't change while the world runs, sent once. */
+/** What is there when a world opens. What comes later, or changes, has messages of its own. */
 export interface StaticWorld {
   seed: string;
   mode: WorldMode;
@@ -164,6 +164,9 @@ export interface VillagerDetail extends LifeDetail {
   };
 }
 
+/** The land's cells and what each of them is called, as they are now. */
+export type Ground = Pick<Terrain, 'cells' | 'regions'>;
+
 /** Per-frame data for one experiment branch. */
 export interface BranchFrame {
   tick: number;
@@ -171,6 +174,8 @@ export interface BranchFrame {
   portions: Float32Array;
   droughtLevel: number;
   stats: WorldStats;
+  /** All of it, if any has changed since the last message, or in the first. Otherwise null. */
+  ground: Ground | null;
 }
 
 /**
@@ -201,6 +206,8 @@ export type WorkerMessage =
       portions: Float32Array;
       droughtLevel: number;
       stats: WorldStats;
+      /** All of it, if any has changed since the last message. Otherwise null. */
+      ground: Ground | null;
       selected: VillagerDetail | AncestorDetail | null;
       challenge: ChallengeState | null;
       /** The challenge's interventions so far (empty in the sandbox). */

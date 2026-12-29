@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, type InstancedMesh, type Matrix4, type MeshLambertMaterial } from 'three';
+import type { InstancedMesh, Matrix4, MeshLambertMaterial } from 'three';
+import { setCopies } from './copies';
 import { useKit, type KitPart, type ModelName } from './kit';
 import { snowy } from './season';
 
@@ -50,22 +51,14 @@ function PartInstances({
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.instanceMatrix.needsUpdate = true;
-    if (instanceColours) {
-      const c = new Color();
-      instanceColours.forEach((value, i) => mesh.setColorAt(i, c.set(value)));
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
-    mesh.computeBoundingSphere();
+    setCopies(mesh, matrices, instanceColours);
     onMesh?.(index, mesh);
   }, [matrices, instanceColours, onMesh, index]);
 
   return (
     <instancedMesh
-      key={matrices.length}
       ref={ref}
-      args={[part.geometry, undefined, matrices.length]}
+      args={[part.geometry, undefined, 0]}
       castShadow={castShadow}
       receiveShadow={receiveShadow}
       frustumCulled={!onMesh}

@@ -11,7 +11,7 @@ import { loadBests, recordResult } from '../storage/results';
 import { CHALLENGE_TEXT } from '../ui/challenges';
 import { dayOf } from '../ui/describe';
 import { encodeRun, type RunResult } from '../ui/runs';
-import type { BranchFrame, Command, Start, WorkerMessage, WorldMode } from '../worker/protocol';
+import type { BranchFrame, Command, Ground, Start, WorkerMessage, WorldMode } from '../worker/protocol';
 import { useAppStore } from './store';
 
 /**
@@ -106,6 +106,16 @@ function receive(target: FrameData, { tick, positions, portions, droughtLevel, s
   };
 }
 
+/** The land changed. The land itself stays the same object, so only what is drawn from its cells is drawn again. */
+function changeGround({ cells, regions }: Ground): void {
+  const terrain = useAppStore.getState().world?.terrain;
+  if (!terrain) return;
+  terrain.cells.set(cells);
+  terrain.regions.set(regions);
+  frames.reachable = reachableFrom(terrain, terrain.plaza);
+  useAppStore.setState({ cells });
+}
+
 let worker: Worker | null = null;
 let requestCounter = 0;
 const pending = new Map<number, (result: CommandResult) => void>();
@@ -130,6 +140,8 @@ function handleMessage(message: WorkerMessage): void {
       frames.prev = frames.curr = null;
       useAppStore.setState({
         world: message.world,
+        cells: message.world.terrain.cells,
+        branchCells: null,
         patches: message.world.patches,
         village: message.village,
         // The list may be shown again before a new one arrives.
@@ -154,6 +166,7 @@ function handleMessage(message: WorkerMessage): void {
       break;
     case 'snapshot':
       receive(frames, message);
+      if (message.ground) changeGround(message.ground);
       noteChallengeEnd(useAppStore.getState().challenge, message);
       // A challenge that has just ended stops the clock: pause so animations stop too.
       if (message.challenge && message.challenge.status !== 'playing' && !useAppStore.getState().paused) {
@@ -172,6 +185,13 @@ function handleMessage(message: WorkerMessage): void {
     case 'experimentSnapshot':
       receive(experimentFrames.a, message.a);
       receive(experimentFrames.b, message.b);
+      if (message.a.ground || message.b.ground)
+        useAppStore.setState(({ cells, branchCells }) => ({
+          branchCells: {
+            a: message.a.ground?.cells ?? branchCells?.a ?? cells,
+            b: message.b.ground?.cells ?? branchCells?.b ?? cells,
+          },
+        }));
       useAppStore.setState({
         experiment: {
           scenario: message.scenario,

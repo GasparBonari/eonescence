@@ -7,6 +7,7 @@ export * from './rng';
 export * from './types';
 export * from './grid';
 export { findPath, reachableFrom } from './pathfinding';
+export { changeLand, type CellChange } from './land';
 export { createWorld, CLOTHING_COLOURS, HAIR_COLOURS, type WorldOptions } from './world';
 export { step } from './step';
 export {

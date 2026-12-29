@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import { addCopy, copiesOf, perCopy, showCopies, START_ROOM } from './copies';
+import { addCopy, copiesOf, perCopy, setCopies, showCopies, START_ROOM } from './copies';
 
 const at = (x: number) => new Matrix4().makeTranslation(x, 0, 0);
 
@@ -53,5 +53,29 @@ describe('copies with room to spare', () => {
     expect(first.geometry.getAttribute('vatFrame').count).toBe(START_ROOM * 2);
     expect(first.geometry.getAttribute('vatFrame').getZ(7)).toBe(3);
     expect(first.instanceMatrix).toBe(second.instanceMatrix);
+  });
+});
+
+describe('copies that stay where they are', () => {
+  it('are drawn by the same mesh however many they are, with new buffers only when there is no room', () => {
+    const mesh = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 0);
+    const look = (k: number) => {
+      const [matrix, colour] = [new Matrix4(), new Color()];
+      mesh.getMatrixAt(k, matrix);
+      mesh.getColorAt(k, colour);
+      return { matrix, colour };
+    };
+    setCopies(mesh, [at(1), at(2), at(3)], ['red', 'red', 'red']);
+    const room = mesh.instanceMatrix;
+    setCopies(mesh, [at(5), at(6)], ['blue', 'lime']);
+    expect([mesh.count, mesh.instanceMatrix]).toEqual([2, room]);
+    expect(look(1)).toEqual({ matrix: at(6), colour: new Color('lime') });
+    // Whatever was cut away no longer counts, or it would be pointed at and drawn from afar.
+    expect(mesh.boundingSphere?.center.x).toBeCloseTo(5.5);
+
+    setCopies(mesh, [at(1), at(2), at(3), at(4)], ['red', 'red', 'red', 'blue']);
+    expect(mesh.count).toBe(4);
+    expect(mesh.instanceMatrix).not.toBe(room);
+    expect(look(3)).toEqual({ matrix: at(4), colour: new Color('blue') });
   });
 });
