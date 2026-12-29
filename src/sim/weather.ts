@@ -3,7 +3,9 @@
  * to survive). They come on a seeded schedule from the world's `sky` stream:
  * a clear gap, then a cold spell, or clouds for a day followed by a storm. How
  * far apart, how likely a storm and how long a cold spell lasts depend on the
- * season (SEASON_RULES). No storm comes in a drought: a cold spell comes instead.
+ * season (SEASON_RULES), and a cold spell of days ends with it: a winter's is
+ * long but mild, a spring's short but fierce, and none is both. No storm comes in
+ * a drought: a cold spell comes instead.
  */
 import {
   CLOUDS_TICKS,
@@ -27,7 +29,7 @@ import { byTheFire } from './fire';
 import { catchIllness } from './illness';
 import { exposure, homeOf, withWhom, isInside } from './homes';
 import { nextFloat, nextInt, type RngState } from './rng';
-import { seasonRules } from './seasons';
+import { seasonRules, seasonTicksLeft } from './seasons';
 import type { SkyState, Villager, World } from './types';
 
 function gapTicks(world: World): number {
@@ -68,7 +70,8 @@ function moveSky(world: World): void {
       // The same roll, spread over what it can still be, sets the length: one draw an event, whatever comes.
       const share = roll < stormChance ? roll / stormChance : (roll - stormChance) / (1 - stormChance);
       const [min, max] = coldDays;
-      sky.untilTick = world.tick + Math.round((min + share * (max - min)) * TICKS_PER_DAY);
+      const lasts = Math.round((min + share * (max - min)) * TICKS_PER_DAY);
+      sky.untilTick = world.tick + Math.min(lasts, Math.max(TICKS_PER_DAY, seasonTicksLeft(world)));
       sky.coldSpells += 1;
     }
     return;

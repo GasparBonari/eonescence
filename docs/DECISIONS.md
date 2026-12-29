@@ -2,6 +2,135 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · Winter's cold ends with winter (brief revision 55, engine version 46)
+
+The second half of task 2.12. The first half (next entry) gave villages their couples back, but still only 7 of 24 lived for 30 generations.
+
+**What ended them.** Nine villages that ended after 64 to 128 years with engine 45 were followed year by year. Each had 3 to 10 years in which 8 or more people died of cold, one year in 17, up to 24 of 35 people at once. After the last of these most of them dwindled, until no two single people were left who weren't close relatives. Eight of the nine were followed again up to such a year: **in 33 of 52 such years the deaths came in the first ten days of spring.**
+
+**The reason is a mistake in the weather rules, as old as the seasons (revision 22).** A winter's cold spell is long but mild: 2 to 3 days that take 15 points of warmth a day. In every other season it is short but fierce: one day that takes 80. How long a spell lasts was set as it began, but what it takes was read from the season of the moment. So a spell from the last days of winter went on into spring, long and fierce at once, which no season was meant to have. Whoever was outside, at 50 points of warmth after a winter's day, was frozen in less than a day and had up to two more to go. The reports of a year end the day before, so they never saw it.
+
+| Decision                                                                   | Reason                                                                                                                 |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **A cold spell ends with its season, but not before it has lasted a day.** | No spell is now worse than its season's own. In spring, summer and autumn nothing changes, as spells last a day there. |
+| **Not** a spell that keeps the mildness it began with                      | It would need something new in every save, for a day or two once a year.                                               |
+| In older villages, a spell under way goes on as it began                   | Nothing to make up.                                                                                                    |
+
+**Tried on 24 worlds** (`compare-1` … `compare-24`), against engine 45: 36.8 people after 20 years instead of 31.6 (+5.1 ± 2.2), and 21 villages with 30 to 70 people instead of 13. Before 2.7 it was 37.0 and 19. The first year is the same, person for person.
+
+**The goals, written down before the code.** They are those of 2.12, judged on 96 other worlds nobody has looked at (`mend-97` … `mend-192`), and one of its own.
+
+|                                                                                             | Goal                                                                                         |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Villages that still have people after 20 years, of 96 fresh ones                            | 77                                                                                           |
+| Those with 30 to 70 people then                                                             | more than 48                                                                                 |
+| Villages of the genes report that live for 30 generations                                   | at least 12 of 24. Eight of its worlds showed the mistake, though nothing was tuned on them. |
+| The goals of 2.7 and 2.8 that were met                                                      | still are                                                                                    |
+| Years after the first in which 8 or more people die of cold in the first ten days of spring | at most a quarter as many as with engine 45, on the same eight villages                      |
+| Reports that end with the first year, and both challenges                                   | every figure as with engine 45                                                               |
+
+**Results**
+
+|                                                                                | Goal              | Measured                                                              |      |
+| ------------------------------------------------------------------------------ | ----------------- | --------------------------------------------------------------------- | ---- |
+| Fresh villages with people after 20 years, of 96                               | 77                | 96                                                                    | met  |
+| Those with 30 to 70 people                                                     | more than 48      | 73                                                                    | met  |
+| Springs in which 8 or more die of cold in ten days, on the same eight villages | at most 8         | 1 instead of 33                                                       | met  |
+| Villages that live for 30 generations                                          | at least 12 of 24 | not measured                                                          | open |
+| The goals of 2.7 and 2.8 that were met                                         | still are         | not measured with 46                                                  | open |
+| Reports that end with the first year, and both challenges                      | as with engine 45 | the first year is the same on the 24 worlds; the reports weren't made | open |
+
+- **Villages hold their size:** 33.0 people on average after 5 years, 35.3 after 10, 35.9 after 15 and 34.3 ± 1.0 after 20; the smallest has 3 and the largest 48. The half with the new couples alone had 24.3 after 20 years, on 96 other worlds.
+- The eight villages of before have 16 to 43 people at the end of the year that had left them with 5 to 21. Years in which 8 or more die of cold still come, 22 instead of 50 in the same time.
+- **One mistake found on the way:** in one of the 96 worlds a couple was made of someone and whoever had taken them in. They had turned two in the night while a neighbour was feeding them, became a couple with that neighbour at midnight, and were "taken in" when the meal was over. Now nobody who has grown up is taken in. The 96 worlds were measured before that repair, which can only change such a world from that day on.
+
+**What is open waits for the end of phase 10.** The reports were stopped after these two measurements: by your decision of 2026-12-29 they run once, then. Those in the repository are of engine version 45 and say so.
+
+## 2026-12-28 · Villages that don't shrink (brief revision 54, engine version 45)
+
+Task 2.12 of the plan, your decision. Why villages shrink is in the next entry.
+
+| Decision                                                                                                                                                                                 | Reason                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Only someone's parents and whoever took them in can't become a couple with them.** Until now nobody could who had ever fed them, as a baby or since 2.8 as a child of up to two years. | The rule was meant for those who brought someone up. A neighbour who gave a hungry child a meal didn't. |
+| **In older villages** nothing else changes: couples stay together, and who fed whom is still remembered.                                                                                 | Nothing to make up.                                                                                     |
+
+**The goals, written down before any code.** The change was tried on `compare-1` … `compare-24`, so the villages are judged on 96 worlds nobody has looked at (`mend-1` … `mend-96`). Then all reports are made again.
+
+|                                                                                                           | Goal                                                            | Tried on 24 worlds |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------ |
+| Villages that still have people after 20 years, of 96 fresh ones                                          | 77, as in 2.5                                                   | 24 of 24           |
+| Those with 30 to 70 people then                                                                           | more than 48, as in 2.5                                         | 13 of 24           |
+| Villages of the genes report that live for 30 generations                                                 | at least 12 of 24 (17 with engine 41, none with 44)             | –                  |
+| Nobody becomes a couple with a parent or with whoever took them in, but may with a neighbour who fed them | tested                                                          | –                  |
+| The goals of 2.7 and 2.8 that were met                                                                    | still are                                                       | –                  |
+| The two challenges                                                                                        | no win rate lower than in 2.11 by more than two standard errors | –                  |
+
+**On the 96 fresh worlds** 90 villages still have people after 20 years (goal 77: met), and **45 have 30 to 70 (goal more than 48: missed, by little)**. On average 24.3 ± 1.5 people live in one, and it still goes down slowly: 28.4 after 5 years, 27.5 after 10, 25.8 after 15. No couple was ever made of someone and whoever took them in.
+
+**What is left isn't about couples.** On the 24 worlds the change was tried on, against engine 41:
+
+| Per village over 20 years                                         | Engine 41 | With the new rule |
+| ----------------------------------------------------------------- | --------- | ----------------- |
+| Born                                                              | 103.9     | 111.5             |
+| Died before they were two, of 100 born                            | 16        | 24 (+8.7 ± 1.5)   |
+| Grown-ups who died before they were old, for 100 years they lived | 10.0      | 14.0 (+4.0 ± 0.6) |
+| Hunger on average                                                 | 27.8      | 30.1 (+2.3 ± 0.2) |
+
+So as many children are born as before, but more people die, of hunger, illness and cold alike. **The reason is food.** Until 2.7 a baby needed nothing; now babies and small children eat from what others have. Tested on 24 other villages, eight years old, that lived on for six more years in four versions:
+
+|                                                                            | People, from 32.8 | Against the new rule | Grown-ups who died before they were old, for 100 years |
+| -------------------------------------------------------------------------- | ----------------- | -------------------- | ------------------------------------------------------ |
+| The new rule                                                               | 33.8              | –                    | 10.8                                                   |
+| Feeding a child costs whoever does it nothing                              | 40.3              | +6.5 ± 1.4           | 7.5                                                    |
+| Children come 1.4 times as easily (a chance of 0.07 a day instead of 0.05) | 34.2              | +0.5 ± 1.0           | 11.7                                                   |
+| Twice as easily (0.1)                                                      | 36.0              | +2.3 ± 1.3           | 12.9                                                   |
+
+**Left as it is.** More births don't clearly help, as more children need more food. Making children cheaper to feed would undo what 2.7 was for, and more food in the valley would change both challenges. More food and land come with phases 3 and 5. So the goal of more than 48 villages is missed with this half alone.
+
+### The first half, judged
+
+With all eleven reports made again with engine version 45. The second half is in the entry above.
+
+| Goal                                                                                                 | Measured                                                         |                   |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------- |
+| 77 of 96 fresh villages still have people after 20 years                                             | 90                                                               | met               |
+| More than 48 of them have 30 to 70                                                                   | 45                                                               | missed, by little |
+| At least 12 of the 24 villages of the genes report live for 30 generations                           | 7                                                                | **missed**        |
+| Nobody becomes a couple with a parent or whoever took them in, but may with a neighbour who fed them | tested; none among the 96 worlds                                 | met               |
+| The goals of 2.7 and 2.8 that were met still are                                                     | all of them are                                                  | met               |
+| No win rate of the two challenges is lower                                                           | every game of both balance reports ends as it did with engine 44 | met               |
+
+- **Twenty years are fine, a hundred and fifty aren't.** On the 96 worlds of the [births report](reports/births.md) 91 villages have people after 20 years and 42 have 30 to 70, with 27.3 people on average (engine 44: 89, 17 and 16.3; that is +11.0 ± 1.3 people a village). But of the 24 villages of the [genes report](reports/genes.md) 17 end before the 30th generation, after 7 to 127 years. With engine 41 it was 7, with 44 all 24.
+
+- **Why they end** is in the entry above: cold spells that ran from winter into spring.
+
+**The goals of 2.7 to 2.9 with engine 45.** Only what the rule could move is given here; the reports have the rest.
+
+|                                                                                                      | Engine 44          | Engine 45          |                                                       |
+| ---------------------------------------------------------------------------------------------------- | ------------------ | ------------------ | ----------------------------------------------------- |
+| Babies who live to be half a year old                                                                | 92.9%              | 90.6%              | met (80%)                                             |
+| Of a baby's meals, given by a parent                                                                 | 76.2%              | 77.2%              | met (more than half)                                  |
+| How much more people eat who have a baby                                                             | 13.5%              | 12.6%              | missed (25%)                                          |
+| Time it takes them                                                                                   | 11.6%              | 11.9%              | met (3%)                                              |
+| Babies without parents who were taken in                                                             | 41 of 63           | 75 of 112          | met (half)                                            |
+| Of those, by a housemate or a friend of a parent                                                     | 17 of 41           | 22 of 75           | missed (half)                                         |
+| Left over at half a year                                                                             | 6                  | 9                  | missed (none)                                         |
+| Days until a child knows the better berry: parents who know / who are kept from knowing / no parents | 5.6 / 11.2 / 9.0   | 5.7 / 9.3 / 9.6    | first step met (3.5 ± 0.8), second missed (0.3 ± 1.1) |
+| Harmful portions, in the same order                                                                  | 2.30 / 2.48 / 2.51 | 2.12 / 2.28 / 2.65 | met                                                   |
+| Children who set out and grow up                                                                     | 73.0%              | 73.6%              | missed (80%)                                          |
+| Time small children spend near who brings them up                                                    | 39.6%              | 39.1%              | missed (50%)                                          |
+| Of their food, given by others                                                                       | 31.4%              | 31.3%              | missed (a third)                                      |
+| Of the meals they are given, by who brings them up                                                   | 55.9%              | 55.1%              | met (more than half)                                  |
+| The bereaved: company                                                                                | −3.9 ± 1.2         | −4.7 ± 1.2         | met                                                   |
+| Their wellbeing                                                                                      | −1.0 ± 0.6         | +0.3 ± 0.7         | missed                                                |
+| Going to see others                                                                                  | +1.7 ± 0.3%        | +1.0 ± 0.3%        | met                                                   |
+| Already know someone as good                                                                         | 43.0%              | 39.2%              | missed (a quarter)                                    |
+
+So that a loss shows in wellbeing as a whole, which was still open with engine 44, isn't borne out. The goal that it wears off within 120 days counts as missed too now, as there is no drop that could wear off.
+
+**In the first year nothing has moved beyond chance:** 38.1 alive instead of 38.5 on the 20 worlds of the [learning comparison](reports/learning-comparison.md), 5.2% harmful choices late on against 33.8% at random as before, elders +4.9 people after the second winter (+5.0), burials +1.4 (+1.6). The median stays at 60 FPS in every scene.
+
 ## 2026-12-28 · Phase 2, judged
 
 All tests, the speed check and all eleven reports with engine version 44, and the goals of 2.7, 2.8 and 2.9 against them. The goals were written down before each task; what they said to expect is in the entries below.

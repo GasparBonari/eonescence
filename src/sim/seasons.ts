@@ -32,6 +32,12 @@ export function comingSeason(world: World): Season {
   return SEASONS[(SEASONS.indexOf(seasonOf(world)) + 1) % SEASONS.length] ?? 'spring';
 }
 
+/** How many ticks the present season has left. */
+export function seasonTicksLeft({ tick, firstYearDay }: World): number {
+  const season = SEASON_DAYS * TICKS_PER_DAY;
+  return season - ((firstYearDay * TICKS_PER_DAY + tick) % season);
+}
+
 /** The first day of a season, as a day of the year. */
 export function firstDayOf(season: Season): number {
   return SEASONS.indexOf(season) * SEASON_DAYS;

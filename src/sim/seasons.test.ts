@@ -80,6 +80,29 @@ describe('what a season does', () => {
     }
   });
 
+  it("ends a winter's long cold spell with winter, once it has lasted a day, as spring's are fiercer", () => {
+    const winterEnds = SEASON_DAYS * TICKS_PER_DAY;
+    let cut = 0;
+    for (let i = 0; i < 200; i++) {
+      const world = createWorld(`edge-${i}`, { startSeason: 'winter' });
+      let start = 0;
+      for (; world.tick <= winterEnds + 2 * TICKS_PER_DAY; world.tick++) {
+        const before = world.sky.kind;
+        advanceSky(world);
+        if (world.sky.kind === 'cold' && before !== 'cold') start = world.tick;
+        if (before !== 'cold' || world.sky.kind === 'cold' || start >= winterEnds) continue;
+        const lasted = world.tick - start;
+        expect(lasted).toBeGreaterThanOrEqual(TICKS_PER_DAY);
+        if (world.tick > winterEnds) expect(lasted).toBe(TICKS_PER_DAY);
+        else if (lasted < 2 * TICKS_PER_DAY) {
+          expect(world.tick).toBe(winterEnds);
+          cut += 1;
+        }
+      }
+    }
+    expect(cut).toBeGreaterThan(10);
+  });
+
   it('counts a long cold spell by its days in what villagers have seen of the sky', () => {
     const world = createWorld('riverbend', { startSeason: 'winter' });
     while (world.sky.coldSpells === 0 || world.sky.kind !== 'clear') step(world);

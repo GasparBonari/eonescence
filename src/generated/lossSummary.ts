@@ -7,19 +7,19 @@ export const LOSS_SUMMARY = {
     30
   ],
   "company": {
-    "mean": -3.9,
+    "mean": -4.7,
     "error": 1.2
   },
   "wellbeing": {
-    "mean": -1,
-    "error": 0.6
+    "mean": 0.3,
+    "error": 0.7
   },
   "visiting": {
-    "mean": 1.7,
+    "mean": 1,
     "error": 0.3
   },
   "strangers": {
-    "mean": 0.2,
-    "error": 0.4
+    "mean": 0.1,
+    "error": 0.6
   }
 } as const;

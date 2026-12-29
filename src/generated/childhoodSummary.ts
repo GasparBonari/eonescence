@@ -3,21 +3,21 @@ export const CHILDHOOD_SUMMARY = {
   "children": 192,
   "villages": 48,
   "days": {
-    "know": 5.6,
-    "kept": 11.2,
-    "orphan": 9
+    "know": 5.7,
+    "kept": 9.3,
+    "orphan": 9.6
   },
   "later": {
     "kept": {
-      "mean": 5.6,
-      "error": 1
+      "mean": 3.5,
+      "error": 0.8
     },
     "orphan": {
-      "mean": -2.2,
+      "mean": 0.3,
       "error": 1.1
     }
   },
-  "near": 0.396,
-  "given": 0.314,
-  "grewUp": 0.73
+  "near": 0.391,
+  "given": 0.313,
+  "grewUp": 0.736
 } as const;

@@ -116,13 +116,6 @@ export function areRelated(world: World, a: Person, b: Person): boolean {
   return near(a, b) || near(b, a);
 }
 
-/** Whether one of them fed the other as a baby, or took it in: such people never become a couple. */
-function broughtUp(a: Villager, b: Villager): boolean {
-  const by = (child: Villager, other: Villager) =>
-    raises(other, child) || child.mind.beliefs.ties.some((t) => t.id === other.id && t.nursed !== undefined);
-  return by(a, b) || by(b, a);
-}
-
 /** A couple is over when one of them is worth nothing to the other any more, or dies (`die` in villager.ts). */
 function partCouples(world: World): void {
   for (const v of world.villagers) {
@@ -135,7 +128,10 @@ function partCouples(world: World): void {
   }
 }
 
-/** Grown-ups who are friends to each other and aren't closely related, or one brought up by the other, become couples, the closest first. */
+/**
+ * Grown-ups who are friends to each other become couples, the closest first, unless they are closely related or one
+ * took the other in as a child. Having fed someone now and then is no hindrance: neighbours do that too.
+ */
 function joinCouples(world: World): void {
   const single = world.villagers.filter(
     (v) => isUp(v, world.tick) && v.partner === null && stageOf(yearsOld(v, world.tick) ?? 0) !== 'child',
@@ -146,7 +142,9 @@ function joinCouples(world: World): void {
       const b = tie.id > a.id ? byId.get(tie.id) : undefined;
       if (!b) return [];
       const worth = Math.min(worthSoFar(tie), worthOfTie(b, a.id));
-      return worth >= CARE_POINTS && !areRelated(world, a, b) && !broughtUp(a, b) ? [{ a, b, worth }] : [];
+      return worth >= CARE_POINTS && !areRelated(world, a, b) && !raises(a, b) && !raises(b, a)
+        ? [{ a, b, worth }]
+        : [];
     }),
   );
   // Whoever came first goes first when two pairs are equally close, so that the order doesn't hang on anybody's memory.

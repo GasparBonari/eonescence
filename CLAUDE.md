@@ -31,10 +31,11 @@ Read before working:
 
 ## When to run the tests and reports
 
-The user's choice (2026-12-28): implement the tasks of a phase first, then run all tests and reports once, at the end of the phase.
+The user's choice (2026-12-29): build first. All tests run once at the end of each phase; the long reports run only once, at the end of phase 10, because they take well over an hour.
 
 - **Every task:** write its goals down in `docs/DECISIONS.md` before any code, and its unit tests with it. Run only `npm run typecheck`, `npm run lint` and the unit tests of the files it touches (`npx vitest run <files>`). Look at it in Chrome if it shows something new. Measure only what a rule can't be chosen without, in about a minute, on worlds the reports don't use. No whole test suite, browser tests, reports or `bench`.
-- **At the end of each phase of the roadmap:** `npm run check`, the browser tests, `npm run bench` and all eleven reports in full (`compare`, `balance`, `balance:winter`, `elders`, `burials`, `company`, `care`, `births`, `genes`, `childhood`, `loss`). Judge the goals of every task in the phase, report misses as misses, and look into what has moved. The roadmap lists under each phase what is still to be judged.
+- **At the end of each phase of the roadmap:** `npm run check` and the browser tests, some minutes together. Judge the goals that tests and short measurements can answer. No reports and no `bench`, and no measurement that takes longer than a few minutes unless the user asks for it. The roadmap lists under each phase what is still to be judged.
+- **At the end of phase 10:** `npm run bench` and all eleven reports in full (`compare`, `balance`, `balance:winter`, `elders`, `burials`, `company`, `care`, `births`, `genes`, `childhood`, `loss`). Judge every goal that is still open, report misses as misses, and look into what has moved. Until then the reports stay as they are, however many engine versions they are behind.
 - Never copy a number from a report as if it were of today's rules: each report names the engine version it was made with.
 
 ## Rules

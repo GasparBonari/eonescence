@@ -15,7 +15,7 @@
  * mostly those who have had it in their arms, and a neglected one may starve.
  */
 import { known, observe, forWatchers, seenWeight, starvingToll, WALK_PER_TICK } from './activity';
-import { isBaby } from './ages';
+import { isBaby, stageOf, yearsOld } from './ages';
 import {
   BABY_MEAL,
   CRY_EVERY_HUNGER,
@@ -197,8 +197,9 @@ export function feedBaby(world: World, v: Villager, id: number): void {
   experience(baby, v.id, 'nursed', points);
   record(v, { tick, kind: 'fedBaby', babyId: baby.id, points });
   record(baby, { tick, kind: 'wasFed', neighbourId: v.id, points });
-  // Of the settlers' children nobody knows whose they are.
-  if (baby.parents && !world.villagers.some((p) => p.alive && raises(p, baby))) takeIn(world, v, baby);
+  // Of the settlers' children nobody knows whose they are. Whoever grew up over this very meal needs nobody to bring it up.
+  const child = stageOf(yearsOld(baby, tick) ?? 0) === 'child';
+  if (child && baby.parents && !world.villagers.some((p) => p.alive && raises(p, baby))) takeIn(world, v, baby);
   // A neighbour's baby stays where it lives.
   if (small && baby.home !== v.home && cellAt(v.x, v.z) === homeDoor(world, baby)) layBabyDown(world, v);
 }

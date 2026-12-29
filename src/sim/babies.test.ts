@@ -14,6 +14,7 @@ import {
   takeUp,
 } from './babies';
 import {
+  ADULT_YEARS,
   BABY_DAYS,
   BABY_MEAL,
   BABY_SIZE,
@@ -270,11 +271,26 @@ describe('a baby whose parents are both dead', () => {
     expect(mayHaveChild(world, c, d)).toBe(true);
   });
 
-  it('never becomes a couple with whoever brought it up, and keeps knowing who fed it', () => {
+  it('is taken in by nobody if it grows up over the meal', () => {
+    const { world, people, baby } = family();
+    const [a, b, c] = people;
+    die(world, a, 'cold');
+    die(world, b, 'cold');
+    Object.assign(baby, { born: world.tick - ADULT_YEARS * YEAR_DAYS * TICKS_PER_DAY });
+    feedBaby(world, c, baby.id);
+    expect(baby.hunger).toBeLessThan(50);
+    expect([baby.raisedBy, kinds(c).includes('tookIn')]).toEqual([null, false]);
+  });
+
+  it.each([
+    ['may become a couple with a neighbour who fed it, as with anyone', false],
+    ['never becomes a couple with whoever took it in', true],
+  ])('%s, and keeps knowing who fed it', (_, tookIn) => {
     const { world, people, baby } = family();
     const [, , c, d] = people;
     takeUp(world, c, baby);
     feedBaby(world, c, baby.id);
+    if (tookIn) baby.raisedBy = c.id;
     Object.assign(baby, { born: world.tick - BABY_DAYS * TICKS_PER_DAY });
     liveTogether(world);
     expect([baby.task.kind, c.carrying]).toEqual(['idle', null]);
@@ -287,6 +303,7 @@ describe('a baby whose parents are both dead', () => {
     }
     world.tick += TICKS_PER_DAY;
     liveTogether(world);
-    expect([baby.partner, c.partner]).toEqual([d.id, null]);
+    // Nobody is closer to it than whoever fed it.
+    expect([baby.partner, c.partner, d.partner]).toEqual(tookIn ? [d.id, null, baby.id] : [c.id, baby.id, null]);
   });
 });

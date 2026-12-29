@@ -65,6 +65,12 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'The better people know each other, the more their company does, so someone who dies can be missed.',
     run: () => {},
   },
+  // Who took whom in is kept already, and couples stay as they are.
+  44: {
+    what: 'People can become a couple with a neighbour who fed them as a child, but not with whoever took them in.',
+    run: () => {},
+  },
+  45: { what: 'A long cold spell of winter no longer goes on into spring, where it would be much colder.', run: () => {} },
 };
 
 /**

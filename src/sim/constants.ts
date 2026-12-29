@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 44;
+export const ENGINE_VERSION = 46;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -32,9 +32,10 @@ export interface SeasonRules {
  * What each season does. Berries and grain: growth as a share of the rates
  * below (a drought multiplies on top). Sky: clear days between one cold spell
  * or storm and the next (uniform), the chance that the next is a storm, how many
- * days a cold spell lasts, and the warmth it takes a day (a winter's is slower
- * but longer, and finds bodies already chilled), and how warm a body
- * can stay outside under a clear or cloudy sky. Summer is the reference:
+ * days a cold spell lasts (one of more than a day ends with the season), and the
+ * warmth it takes a day (a winter's is slower but longer, and finds bodies
+ * already chilled), and how warm a body can stay outside under a clear or
+ * cloudy sky. Summer is the reference:
  * The Long Dry is played in it.
  */
 export const SEASON_RULES: Record<Season, SeasonRules> = {

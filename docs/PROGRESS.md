@@ -2,6 +2,31 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 71: villages that don't shrink ✅
+
+Task 2.12 of [the plan](ROADMAP.md#phase-2--generations), which ends phase 2 (details in DECISIONS.md; brief revisions 54 and 55, engine versions 45 and 46).
+
+**Done**
+
+- Only parents and whoever took a child in can't become a couple with it. Until now one meal from a neighbour ruled two people out for life.
+- A cold spell ends with its season, once it has lasted a day. A long one of winter used to go on into spring, where cold takes five times as much warmth. That mistake was as old as the seasons, and halved a village every few decades.
+- Nobody who has grown up is taken in any more: it could happen to someone who turned two while being fed.
+- All eleven reports and the speed check with engine 45, and the figures in the roadmap brought up from engine 40.
+
+**Measured** with engine 46, on 96 fresh worlds over 20 years: all still have people, 73 have 30 to 70, and 34 live in one on average. Goals: 77 and more than 48.
+
+**Changed routine, your decision:** the long reports and the speed check run once, at the end of phase 10. The end of each phase has the unit and browser tests. It is in CLAUDE.md and the roadmap.
+
+**Not run:** the reports with engine 46. They were stopped; the ones in the repository are of engine 45. What waits for them is listed under phase 2 in the roadmap.
+
+**Verified**
+
+- Types, lint and all 509 unit tests.
+- The world in which that couple came about, followed for six years: it no longer does.
+- The browser tests that close the phase were still running when this was written.
+
+**Next:** phase 3, new villages, with 3.1 (a wider valley).
+
 ## 2026-12-28 · Session 70: the end of phase 2 🟡
 
 All tests, the speed check and the reports, and the goals of 2.7 to 2.9 judged ([goal by goal](DECISIONS.md)). Still engine version 44 and brief revision 53.
