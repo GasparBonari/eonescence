@@ -24,9 +24,13 @@ import {
   SETTLER_YEARS,
   TICKS_PER_DAY,
   unpack,
+  villageName,
   YEAR_DAYS,
   type Ancestor,
   type Fact,
+  type Home,
+  type Village,
+  type VillagePlaces,
   type Villager,
   type World,
 } from '../sim';
@@ -171,9 +175,29 @@ function complete35(world: World): void {
   (world as Partial<World>).chronicle ??= chronicleFromRecords(world);
 }
 
+/**
+ * Up to the first saves of version 47 a world was one village: its places were the land's, and how they stood was the
+ * world's. Homes and graves didn't say whose they were. No rule changed.
+ */
+function gatherVillage(world: World): void {
+  const old = world as World & Partial<Omit<Village, 'name' | 'places'>>;
+  const { size, cells, regions, bridge, wilds, woodcuts, ...places } = world.terrain as World['terrain'] &
+    VillagePlaces;
+  const { granary, fields, plots, campfire } = old as Village & World;
+  Object.assign(world, {
+    terrain: { size, cells, regions, bridge, wilds, woodcuts },
+    villages: [{ name: villageName(world.seed), places, granary, fields, plots, campfire }],
+    homes: world.homes.map((h): Home => ({ ...h, village: 0 })),
+  });
+  for (const key of ['granary', 'fields', 'plots', 'campfire'] as const) delete old[key];
+  for (const { grave } of [...world.deaths, ...((world as Partial<World>).ancestors ?? []).map((a) => a.death)])
+    if (grave) grave.village = 0;
+}
+
 /** Makes an older world one of today's, in place. Says what changed for the village: nothing if it already was one. */
 export function bringUpToDate(world: World, steps = STEPS, today = ENGINE_VERSION): string[] {
-  // First of all, because the steps use today's engine, and that asks a map for its size. Up to version 46 all had the same.
+  // First of all, because the steps use today's engine: it asks for a world's villages, and a map for its size. Up to version 46 all had the same.
+  if (!(world as Partial<World>).villages) gatherVillage(world);
   if (world.engineVersion < Math.min(47, today)) Object.assign(world.terrain, { size: PART_SIZE, wilds: [] });
   if (world.engineVersion === 35) complete35(world);
   const changes: string[] = [];

@@ -31,7 +31,7 @@ import {
   type VillagerDetail,
 } from '../worker/protocol';
 import type { Recorded } from '../storage/results';
-import type { Village } from '../storage/villages';
+import type { SavedVillage } from '../storage/villages';
 import { CHALLENGE_TEXT } from '../ui/challenges';
 import { encodeRun, shareUrl, type RunResult, type SharedRun } from '../ui/runs';
 import { frames, sendCommand, sendWorldCommand } from './simBridge';
@@ -58,13 +58,13 @@ interface AppState {
   /** The same for the two branches of the running experiment, or null until they have been sent. */
   branchCells: { a: Uint8Array; b: Uint8Array } | null;
   /** What is saved about the world's village. Null for a shared run, which isn't saved. */
-  village: Village | null;
+  village: SavedVillage | null;
   /** What is different since the village was saved, if the rules changed, until the player has read it. */
   rulesChanged: string[];
   /** Another tab opened the village, so it is no longer saved here. */
   takenOver: boolean;
   /** The saved villages as last listed, or null if storage isn't available, and the id of the one being played and saved here. */
-  villages: Village[] | null;
+  villages: SavedVillage[] | null;
   openVillage: string | null;
   /** Wall-clock time they were listed. */
   villagesListedAt: number;
@@ -311,7 +311,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   movePlacement: (di, dj) => {
     const { world, placementCell } = get();
     if (!world) return;
-    const from = placementCell ?? world.terrain.plaza;
+    const from = placementCell ?? world.villages[0]!.plaza;
     const i = cellI(world.terrain, from) + di;
     const j = cellJ(world.terrain, from) + dj;
     if (inBounds(world.terrain, i, j)) set({ placementCell: cellIndex(world.terrain, i, j) });

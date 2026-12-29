@@ -1,9 +1,9 @@
 import { MapControls } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { memo, Suspense, useRef } from 'react';
+import { Fragment, memo, Suspense, useRef } from 'react';
 import { Vector3, type DirectionalLight } from 'three';
 import type { MapControls as Controls } from 'three-stdlib';
-import type { Terrain as Land } from '../sim';
+import type { Terrain as Land, VillagePlaces } from '../sim';
 import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore } from '../state/store';
 import { Bridges, Mill } from './Buildings';
@@ -110,10 +110,12 @@ preloadCharacters();
  */
 export const WorldContent = memo(function WorldContent({
   terrain,
+  villages,
   cells,
   seed,
 }: {
   terrain: Land;
+  villages: readonly VillagePlaces[];
   cells: Uint8Array;
   seed: string;
 }) {
@@ -123,13 +125,20 @@ export const WorldContent = memo(function WorldContent({
       <Water terrain={terrain} seed={seed} />
       <RiverBanks terrain={terrain} cells={cells} seed={seed} />
       <Bridges terrain={terrain} />
-      <Tents terrain={terrain} />
-      <Plots terrain={terrain} />
-      <Mill terrain={terrain} />
-      <Fields terrain={terrain} seed={seed} />
-      <Granary terrain={terrain} />
-      <Campfire terrain={terrain} />
-      <Graveyard terrain={terrain} seed={seed} />
+      {villages.map((places, village) => {
+        const at = { terrain, places, village };
+        return (
+          <Fragment key={village}>
+            <Tents {...at} />
+            <Plots {...at} />
+            <Mill {...at} />
+            <Fields {...at} seed={seed} />
+            <Granary {...at} />
+            <Campfire {...at} />
+            <Graveyard {...at} seed={seed} />
+          </Fragment>
+        );
+      })}
       <Vegetation terrain={terrain} cells={cells} seed={seed} />
       <Food terrain={terrain} />
       <Villagers />
@@ -166,7 +175,7 @@ export function Scene() {
       <Lights shadowMapSize={experiment ? 1024 : 2048} />
       {world && (
         <FramesContext.Provider value={experiment ? experimentFrames.a : frames}>
-          <WorldContent terrain={world.terrain} cells={cells} seed={world.seed} />
+          <WorldContent terrain={world.terrain} villages={world.villages} cells={cells} seed={world.seed} />
           {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
           <GroundInput />

@@ -34,19 +34,22 @@ describe('world generation', () => {
         // Everyone starts in a tent of the camp, near its door.
         const home = world.homes[v.home]!;
         expect(home.kind).toBe('tent');
-        expect(cellDistance(world.terrain, cell, world.terrain.tents[home.site]!.door)).toBeLessThanOrEqual(5);
+        expect(cellDistance(world.terrain, cell, world.villages[0]!.places.tents[home.site]!.door)).toBeLessThanOrEqual(
+          5,
+        );
       }
     }
   });
 
   it('connects both banks by the bridge and places every food patch within reach', () => {
     for (const seed of SEEDS) {
-      const { terrain, patches } = createWorld(seed);
-      const reachable = reachableFrom(terrain, terrain.plaza);
+      const { terrain, patches, villages } = createWorld(seed);
+      const { plaza, plots, tents } = villages[0]!.places;
+      const reachable = reachableFrom(terrain, plaza);
       expect(reachable[terrain.bridge.at(-1) ?? 0]).toBe(1);
-      expect(terrain.plots.length).toBe(PLOT_COUNT);
-      expect(terrain.tents.length).toBe(TENT_COUNT);
-      for (const t of terrain.tents) expect(reachable[t.door]).toBe(1);
+      expect(plots.length).toBe(PLOT_COUNT);
+      expect(tents.length).toBe(TENT_COUNT);
+      for (const t of tents) expect(reachable[t.door]).toBe(1);
       for (const p of patches) expect(reachable[p.cell]).toBe(1);
       expect(patches.filter((p) => p.kind === 'amber').length).toBeGreaterThan(0);
       expect(patches.filter((p) => p.kind === 'violet').length).toBeGreaterThan(0);
@@ -57,8 +60,9 @@ describe('world generation', () => {
     const seeds = [...SEEDS, ...Array.from({ length: 60 }, (_, i) => `plan-${i}`)];
     // On a valley of its own, and in each of the parts of a wide land.
     for (const [across, seed, home] of [1, 2].flatMap((n) => seeds.map((s, i) => [n, s, i % (n * n)] as const))) {
-      const terrain = generateTerrain(deriveRng(seed, 'world-gen'), { across, home });
-      const { cells, plaza, bridge, fields, mill, granary, plots, tents, graveyard } = terrain;
+      const { terrain, places } = generateTerrain(deriveRng(seed, 'world-gen'), { across, home });
+      const { cells, bridge } = terrain;
+      const { plaza, fields, mill, granary, plots, tents, graveyard } = places;
       const count = (type: number) => cells.reduce((n, c) => n + (c === type ? 1 : 0), 0);
       // 2×2 buildings, one-cell tents and the campfire, all in cells of their own; and the rivers whole.
       expect(count(Cell.Building), seed).toBe(4 * (plots.length + 2) + tents.length + 1);
@@ -104,6 +108,7 @@ describe('world generation', () => {
 });
 
 describe('a wide land', () => {
+  const homePart = ({ terrain, villages }: World) => partOf(terrain, villages[0]!.places.plaza);
   const lands = Array.from({ length: 24 }, (_, i) => createWorld(`wide-land-${i}`, { home: i % 4 }));
 
   it('is four parts in the sandbox and one in a challenge', () => {
@@ -114,15 +119,16 @@ describe('a wide land', () => {
   });
 
   it('has the village in the part the seed says, and in each of them in some worlds', () => {
-    const homes = Array.from({ length: 24 }, (_, i) => createWorld(`home-${i}`).terrain).map((t) => partOf(t, t.plaza));
+    const homes = Array.from({ length: 24 }, (_, i) => createWorld(`home-${i}`)).map(homePart);
     expect(new Set(homes).size).toBe(4);
-    lands.forEach(({ terrain }, i) => expect(partOf(terrain, terrain.plaza)).toBe(i % 4));
+    lands.forEach((world, i) => expect(homePart(world)).toBe(i % 4));
   });
 
   it('has bushes of both kinds, wood, herbs and a bridge in every part, all within reach on foot', () => {
-    for (const { seed, terrain, patches } of lands) {
-      const reachable = reachableFrom(terrain, terrain.plaza);
-      const homes = [terrain.plaza, ...terrain.wilds.map((w) => w.site)];
+    for (const { seed, terrain, patches, villages } of lands) {
+      const { plaza } = villages[0]!.places;
+      const reachable = reachableFrom(terrain, plaza);
+      const homes = [plaza, ...terrain.wilds.map((w) => w.site)];
       expect(new Set(homes.map((site) => partOf(terrain, site))).size, seed).toBe(4);
       for (const site of homes) {
         const part = partOf(terrain, site);
@@ -148,8 +154,9 @@ describe('a wide land', () => {
   });
 
   it('is new to its settlers: they know no bush outside their own part', () => {
-    for (const { terrain, patches, villagers } of lands) {
-      const home = partOf(terrain, terrain.plaza);
+    for (const world of lands) {
+      const { terrain, patches, villagers } = world;
+      const home = homePart(world);
       for (const v of villagers) {
         expect(v.memory.length).toBeGreaterThan(0);
         for (const m of v.memory) expect(partOf(terrain, patches[m.patchId]!.cell)).toBe(home);

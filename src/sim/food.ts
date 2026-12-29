@@ -16,7 +16,7 @@ import { catchIllness } from './illness';
 import { nextFloat } from './rng';
 import { seasonRules } from './seasons';
 import { partOf } from './terrain';
-import type { BerryColour, BerryRole, FoodKind, Season, Villager, World } from './types';
+import type { BerryColour, BerryRole, FoodKind, Season, Village, Villager, World } from './types';
 
 /** Food drops and grain are always nourishing. */
 export function roleOf(world: World, kind: FoodKind): BerryRole {
@@ -27,7 +27,7 @@ export function roleOf(world: World, kind: FoodKind): BerryRole {
 export function growFields(world: World): void {
   if (world.weather === 'drought') return;
   const { grain } = seasonRules(world);
-  for (const field of world.fields) {
+  for (const field of world.villages.flatMap((v) => v.fields)) {
     if (field.grain >= FIELD_CAPACITY) {
       field.growth = 0;
       continue;
@@ -47,11 +47,11 @@ export function regrowthMultiplier(world: World, colour: BerryColour): number {
   return berries * (world.roles[colour] === 'nourishing' ? DROUGHT_REGROWTH_NOURISHING : DROUGHT_REGROWTH_HARDY);
 }
 
-/** Portions of food growing a day on every bush of the village's part of the land and on its fields, with room for it. */
-export function foodGrowth(world: World): number {
+/** Portions of food growing a day on every bush of a village's part of the land and on its fields, with room for it. */
+export function foodGrowth(world: World, { places, fields }: Village): number {
   const { terrain } = world;
-  const home = partOf(terrain, terrain.plaza);
-  let portions = world.weather === 'drought' ? 0 : world.fields.length * FIELD_GRAIN_PER_DAY * seasonRules(world).grain;
+  const home = partOf(terrain, places.plaza);
+  let portions = world.weather === 'drought' ? 0 : fields.length * FIELD_GRAIN_PER_DAY * seasonRules(world).grain;
   for (const patch of world.patches)
     if ((patch.kind === 'amber' || patch.kind === 'violet') && partOf(terrain, patch.cell) === home)
       portions += PATCH_REGROWTH_PER_DAY * regrowthMultiplier(world, patch.kind);

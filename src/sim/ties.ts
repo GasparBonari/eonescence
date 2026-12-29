@@ -13,6 +13,7 @@ import { known, observe, WALK_PER_TICK } from './activity';
 import { CARE_POINTS, CLOSEST_KEPT, LONG_HORIZON_DAYS, TELLING_DAYS, TIES_KEPT, VILLAGE_SHARE } from './constants';
 import { villagerById } from './people';
 import { EXPERIENCES, type Experience, type Fact, type Tie, type Villager, type World } from './types';
+import { villageNumber } from './village';
 
 /** All that came of knowing someone so far, in points of its needs: below 0 if they cost it more than they gave. */
 export function worthSoFar(tie: Tie): number {
@@ -74,7 +75,8 @@ export function careFor(world: World, v: Villager, id: number): number {
  * of them in `among`. As for a stranger if there are none.
  */
 export function usualCare(world: World, v: Villager, among: (x: Villager) => boolean = () => true): number {
-  const counts = (x: Villager) => x.alive && x.id !== v.id && among(x);
+  const own = villageNumber(world, v);
+  const counts = (x: Villager) => x.alive && x.id !== v.id && villageNumber(world, x) === own && among(x);
   const stranger = careAt(v.traits.sociability, 0);
   if (!world.careByTie) return stranger;
   let n = 0;

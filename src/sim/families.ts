@@ -23,6 +23,7 @@ import { personById, villagerById } from './people';
 import { deriveRng, nextFloat } from './rng';
 import { worthSoFar } from './ties';
 import type { Home, Person, Villager, World } from './types';
+import { sameVillage } from './village';
 import { emptyHands, leaveOldHome, regionAt } from './villager';
 import { addNewborn, setOut } from './world';
 
@@ -51,24 +52,26 @@ export function liveTogether(world: World): void {
  * there is one with beds for all. A couple moves to live together. Anyone
  * leaves a tent for a cottage, once it has learned that tents keep out less of
  * the weather, and a home without a bed left for one that has a bed to spare.
- * They take the home with most room. `free` has the beds free in each home, and
+ * They take the home with most room in their village. `free` has the beds free in each home, and
  * is kept up to date.
  */
 function chooseHome(world: World, v: Villager, free: number[]): void {
   const partner = v.partner === null ? undefined : villagerById(world, v.partner);
-  const apart = partner !== undefined && partner.home !== v.home;
+  // Going to live in another village is nobody's side effect: homes there don't count, and a partner there stays there.
+  const near = partner && sameVillage(world, partner, v) ? partner : undefined;
+  const apart = near !== undefined && near.home !== v.home;
   const crowded = free[v.home]! < 1;
   const here = homeOf(world, v)!;
   if (!(apart || crowded || here.kind === 'tent') || livesWithParents(world, v)) return;
   const tentsAreWorse = spared(world, v, 'tent', 'cottage') > 0;
   const drier = (home: Home) => tentsAreWorse && home.kind === 'cottage';
-  const movers = [...new Set([v, partner].flatMap((p) => (p ? householdOf(world, p) : [])))];
+  const movers = [...new Set([v, near].flatMap((p) => (p ? householdOf(world, p) : [])))];
   /** Beds left there once they all live there. */
   const room = (index: number) => free[index]! - movers.filter((m) => m.home !== index).length;
 
   let best = apart && room(v.home) >= 0 ? v.home : null;
   for (const [index, home] of world.homes.entries()) {
-    if (index === v.home || room(index) < 0) continue;
+    if (index === v.home || home.village !== here.village || room(index) < 0) continue;
     if (drier(here) && !drier(home)) continue;
     if (!apart && !(drier(home) && !drier(here)) && !(crowded && room(index) >= 1)) continue;
     const than = best === null ? null : world.homes[best]!;
@@ -84,7 +87,7 @@ function chooseHome(world: World, v: Villager, free: number[]): void {
   const { kind: to } = world.homes[best]!;
   const region = regionAt(world, homeDoor(world, v));
   for (const m of going) {
-    const parent = m !== v && m !== partner ? movers.find((p) => m.parents?.includes(p.id)) : undefined;
+    const parent = m !== v && m !== near ? movers.find((p) => m.parents?.includes(p.id)) : undefined;
     const companion = parent ? parent.id : apart ? m.partner : null;
     record(m, { tick: world.tick, kind: 'movedHome', region, to, why: parent ? 'child' : why, with: companion });
     leaveOldHome(world, m);

@@ -8,7 +8,7 @@
  */
 import type { World } from '../sim';
 import { bringUpToDate } from './upgrade';
-import { newId, newVillage, openProblem, summaryOf, type Village } from './villages';
+import { newId, newVillage, openProblem, summaryOf, type SavedVillage } from './villages';
 
 const DB_NAME = 'eonescence';
 const STORE = 'saves';
@@ -58,10 +58,10 @@ export async function transaction<T>(mode: IDBTransactionMode, run: (store: IDBO
   }
 }
 
-const readVillages = (store: IDBObjectStore): Promise<Village[]> =>
-  asked(store.getAll(IDBKeyRange.bound(...ALL_VILLAGES)) as IDBRequest<Village[]>);
+const readVillages = (store: IDBObjectStore): Promise<SavedVillage[]> =>
+  asked(store.getAll(IDBKeyRange.bound(...ALL_VILLAGES)) as IDBRequest<SavedVillage[]>);
 
-function put(store: IDBObjectStore, village: Village, world: World): void {
+function put(store: IDBObjectStore, village: SavedVillage, world: World): void {
   store.put(world, worldKey(village.id));
   store.put(village, aboutKey(village.id));
 }
@@ -72,7 +72,7 @@ function remove(store: IDBObjectStore, id: string): void {
 }
 
 /** Every saved village, the last played first. The one from before there were several becomes one of them. */
-export function listVillages(): Promise<Village[]> {
+export function listVillages(): Promise<SavedVillage[]> {
   return transaction('readwrite', async (store) => {
     const villages = await readVillages(store);
     const old = (await asked(store.get(OLD_SLOT))) as { savedAt: number; world: World } | undefined;
@@ -87,16 +87,21 @@ export function listVillages(): Promise<Village[]> {
 }
 
 export interface OpenedVillage {
-  village: Village;
+  village: SavedVillage;
   world: World;
   /** What is different since it was saved, if the rules changed. */
   changes: string[];
 }
 
+/** The village in the world goes by the name its save has. A challenge's game has none, and its village keeps its own. */
+function nameVillage(world: World, { name }: SavedVillage): void {
+  if (name) world.villages[0]!.name = name;
+}
+
 /** Opens a village to play it: from now on only this opening may save it. Null if it isn't there or can't be opened. */
 export async function openVillage(id: string, now: number): Promise<OpenedVillage | null> {
   const saved = await transaction('readwrite', async (store) => {
-    const about = (await asked(store.get(aboutKey(id)))) as Village | undefined;
+    const about = (await asked(store.get(aboutKey(id)))) as SavedVillage | undefined;
     const world = (await asked(store.get(worldKey(id)))) as World | undefined;
     if (!about || !world || openProblem(about)) return null;
     const village = { ...about, playedAt: now, holder: newId() };
@@ -106,6 +111,7 @@ export async function openVillage(id: string, now: number): Promise<OpenedVillag
   if (!saved) return null;
   const { village, world } = saved;
   const changes = bringUpToDate(world);
+  nameVillage(world, village);
   if (world.engineVersion !== village.engineVersion)
     village.rules = [...village.rules, { version: world.engineVersion, fromTick: world.tick }];
   return { village, world, changes };
@@ -116,15 +122,16 @@ export async function openVillage(id: string, now: number): Promise<OpenedVillag
  * somewhere else, which then has the say. A challenge's game replaces the one
  * before: they aren't villages to come back to.
  */
-export function saveVillage(village: Village, world: World, now: number): Promise<Village | null> {
+export function saveVillage(village: SavedVillage, world: World, now: number): Promise<SavedVillage | null> {
   return transaction('readwrite', async (store) => {
-    const stored = (await asked(store.get(aboutKey(village.id)))) as Village | undefined;
+    const stored = (await asked(store.get(aboutKey(village.id)))) as SavedVillage | undefined;
     if (stored && stored.holder !== village.holder) return null;
     if (village.mode !== 'sandbox')
       for (const other of await readVillages(store))
         if (other.mode !== 'sandbox' && other.id !== village.id) remove(store, other.id);
     // The name may have been changed since: the stored one is right.
     const saved = { ...village, name: stored?.name ?? village.name, ...summaryOf(world), playedAt: now };
+    nameVillage(world, saved);
     put(store, saved, world);
     return saved;
   });
@@ -132,7 +139,7 @@ export function saveVillage(village: Village, world: World, now: number): Promis
 
 export function renameVillage(id: string, name: string): Promise<void> {
   return transaction('readwrite', async (store) => {
-    const village = (await asked(store.get(aboutKey(id)))) as Village | undefined;
+    const village = (await asked(store.get(aboutKey(id)))) as SavedVillage | undefined;
     if (village) store.put({ ...village, name }, aboutKey(id));
   });
 }

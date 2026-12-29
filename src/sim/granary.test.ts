@@ -20,14 +20,14 @@ function stepDays(world: World, days: number): void {
 }
 
 function granarySite(world: World) {
-  return world.patches[world.granary.patchId]!;
+  return world.patches[world.villages[0]!.granary.patchId]!;
 }
 
 /** Stocks the granary directly, as if villagers had built it and filled it. */
 function builtAndStocked(world: World, grain: number): void {
-  world.granary.wood = GRANARY_WOOD;
-  world.granary.built = true;
-  world.granary.builtTick = world.tick;
+  world.villages[0]!.granary.wood = GRANARY_WOOD;
+  world.villages[0]!.granary.built = true;
+  world.villages[0]!.granary.builtTick = world.tick;
   const site = granarySite(world);
   site.active = true;
   site.portions = grain;
@@ -41,8 +41,8 @@ function seesGranary(world: World, v: Villager): void {
 describe('wood and the granary', () => {
   it('marks a walkable plot by the plaza, with wood-cutting spots beside trees and field edges', () => {
     for (const seed of ['riverbend', 'alpha', 'balance-3']) {
-      const { terrain } = createWorld(seed);
-      const g = terrain.granary;
+      const { terrain, villages } = createWorld(seed);
+      const { granary: g, fields } = villages[0]!.places;
       for (const [di, dj] of [
         [0, 0],
         [1, 0],
@@ -55,7 +55,7 @@ describe('wood and the granary', () => {
       expect(isWalkableType(terrain.cells[g.door]!)).toBe(true);
       expect(terrain.woodcuts.length).toBeGreaterThan(20);
       for (const c of terrain.woodcuts) expect(isWalkableType(terrain.cells[c]!)).toBe(true);
-      for (const f of terrain.fields) expect(f.edges.length).toBeGreaterThan(0);
+      for (const f of fields) expect(f.edges.length).toBeGreaterThan(0);
     }
   });
 
@@ -63,22 +63,22 @@ describe('wood and the granary', () => {
   // doesn't hang on when learners judge it worth their time.
   it('is built from logs villagers bring, then filled with grain from the fields', () => {
     const world = createWorld('riverbend', { activityPolicy: 'rules', land: 'part' });
-    expect(world.granary.built).toBe(false);
+    expect(world.villages[0]!.granary.built).toBe(false);
     expect(granarySite(world).active).toBe(false);
-    for (let day = 0; day < 21 && !world.granary.built; day++) stepDays(world, 1);
-    expect(world.granary.built).toBe(true);
-    expect(world.granary.wood).toBe(GRANARY_WOOD);
+    for (let day = 0; day < 21 && !world.villages[0]!.granary.built; day++) stepDays(world, 1);
+    expect(world.villages[0]!.granary.built).toBe(true);
+    expect(world.villages[0]!.granary.wood).toBe(GRANARY_WOOD);
     expect(world.villagers.some((v) => v.skills.building.loads > 0)).toBe(true);
-    for (let day = 0; day < 14 && world.granary.stored === 0; day++) stepDays(world, 1);
-    expect(world.granary.stored).toBeGreaterThan(0);
+    for (let day = 0; day < 14 && world.villages[0]!.granary.stored === 0; day++) stepDays(world, 1);
+    expect(world.villages[0]!.granary.stored).toBeGreaterThan(0);
     // Every portion stored came out of a field, and each was eaten from the granary at most once.
-    expect(world.granary.stored).toBe(granarySite(world).portions + world.granary.eaten);
+    expect(world.villages[0]!.granary.stored).toBe(granarySite(world).portions + world.villages[0]!.granary.eaten);
   });
 
   it('never builds when building is off (headless comparison only)', () => {
     const world = createWorld('riverbend', { building: false });
     stepDays(world, 4);
-    expect(world.granary.wood).toBe(0);
+    expect(world.villages[0]!.granary.wood).toBe(0);
     expect(
       // Healers still carry herbs.
       world.villagers.every(
@@ -89,13 +89,13 @@ describe('wood and the granary', () => {
 
   it('grows grain in normal weather and not in a drought', () => {
     const world = createWorld('riverbend', { building: false, startSeason: 'summer' });
-    for (const f of world.fields) f.grain = 0;
+    for (const f of world.villages[0]!.fields) f.grain = 0;
     stepDays(world, 2);
-    expect(world.fields.every((f) => f.grain >= 3 && f.grain <= FIELD_CAPACITY)).toBe(true);
+    expect(world.villages[0]!.fields.every((f) => f.grain >= 3 && f.grain <= FIELD_CAPACITY)).toBe(true);
     applyCommand(world, { type: 'setWeather', weather: 'drought' });
-    const before = world.fields.map((f) => f.grain);
+    const before = world.villages[0]!.fields.map((f) => f.grain);
     stepDays(world, 3);
-    expect(world.fields.map((f) => f.grain)).toEqual(before);
+    expect(world.villages[0]!.fields.map((f) => f.grain)).toEqual(before);
   });
 
   it('harvests a basket at a time and carries it to the granary', () => {
@@ -103,16 +103,17 @@ describe('wood and the granary', () => {
     builtAndStocked(world, 0);
     // A drought stops the fields growing, so every portion taken can be counted.
     applyCommand(world, { type: 'setWeather', weather: 'drought' });
-    for (let t = 0; t < 14 * TICKS_PER_DAY && world.granary.stored === 0; t++) step(world);
-    expect(world.granary.stored).toBeGreaterThan(0);
+    for (let t = 0; t < 14 * TICKS_PER_DAY && world.villages[0]!.granary.stored === 0; t++) step(world);
+    expect(world.villages[0]!.granary.stored).toBeGreaterThan(0);
     const carriers = world.villagers.filter((v) => v.carrying === 'grain');
     for (const v of carriers) {
       expect(v.carryCount).toBeGreaterThanOrEqual(1);
       expect(v.carryCount).toBeLessThanOrEqual(loadOf(v.traits.strength, 'grain'));
     }
-    const harvested = world.fields.length * FIELD_CAPACITY - world.fields.reduce((s, f) => s + f.grain, 0);
+    const harvested =
+      world.villages[0]!.fields.length * FIELD_CAPACITY - world.villages[0]!.fields.reduce((s, f) => s + f.grain, 0);
     const carried = carriers.reduce((s, v) => s + v.carryCount, 0);
-    expect(world.granary.stored + carried).toBe(harvested);
+    expect(world.villages[0]!.granary.stored + carried).toBe(harvested);
   });
 
   it('is a choice for anyone very hungry who saw it with grain, and is not rechecked when empty', () => {
@@ -153,7 +154,7 @@ describe('wood and the granary', () => {
     v.pathIndex = 0;
     step(world);
     expect(site.portions).toBe(4);
-    expect(world.granary.eaten).toBe(1);
+    expect(world.villages[0]!.granary.eaten).toBe(1);
     expect(v.hunger).toBeLessThanOrEqual(80 - GRAIN_HUNGER_RELIEF + 1);
     expect(v.events.at(-1)).toMatchObject({ kind: 'ate', food: 'grain', stored: true });
     expect(site.capacity).toBe(GRANARY_CAPACITY);

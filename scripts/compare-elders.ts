@@ -60,7 +60,7 @@ function run(seed: string, variant: Variant): Run {
     until(year * YEAR_DAYS - SEASON_DAYS);
     const start = world.tick;
     r.before.push(alive());
-    r.grain.push(world.patches[world.granary.patchId]?.portions ?? 0);
+    r.grain.push(world.patches[world.villages[0]!.granary.patchId]?.portions ?? 0);
     until(year * YEAR_DAYS);
     r.alive.push(alive());
     r.starved.push(everyDeath(world).filter((d) => d.cause === 'starvation' && d.tick >= start).length);

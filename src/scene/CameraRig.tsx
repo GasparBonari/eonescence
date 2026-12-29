@@ -32,7 +32,7 @@ export function CameraRig() {
   const camera = useThree((s) => s.camera);
   const world = useAppStore((s) => s.world);
   const seed = world?.seed;
-  const { x, z } = world ? homeCentre(world.terrain) : { x: 0, z: 0 };
+  const { x, z } = world ? homeCentre(world.terrain, world.villages[0]!) : { x: 0, z: 0 };
 
   useEffect(() => {
     if (!controls || seed === undefined) return;

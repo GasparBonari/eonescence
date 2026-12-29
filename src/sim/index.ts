@@ -22,7 +22,7 @@ export {
   type PlacementProblem,
   type CommandResult,
 } from './commands';
-export { worldStats, type WorldStats } from './stats';
+export { worldStats, type VillageStats, type WorldStats } from './stats';
 export {
   forkBranch,
   forkScenario,
@@ -64,6 +64,8 @@ export {
   villagerById,
 } from './people';
 export { bedsFree, homeDoor, homeOf, isInside, nextPlot, housedShare, exposure, raises } from './homes';
+export { sameVillage, villageNumber, villageOf } from './village';
+export { SEED_WORDS, villageName } from './names';
 export { warmthLossPerDay } from './weather';
 export { firstDayOf, isThawing, seasonAt, seasonOf, yearDayAt } from './seasons';
 export {

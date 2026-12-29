@@ -23,6 +23,22 @@ import {
   type World,
 } from './types';
 
+/** How one village's places stand. */
+export interface VillageStats {
+  /** The granary, open to everyone. */
+  granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
+  /** The campfire: firewood on its pile, and whether it is burning. */
+  campfire: { wood: number; capacity: number; burning: boolean };
+  /** Ripe grain in each field (VillagePlaces.fields order). */
+  fields: number[];
+  /** Tents in VillagePlaces.tents order: standing or taken down, and how whole (0–1). */
+  tents: { active: boolean; condition: number; residents: number; capacity: number }[];
+  /** Cottage plots in VillagePlaces.plots order. */
+  plots: { wood: number; woodNeeded: number; built: boolean; residents: number; capacity: number }[];
+  /** Graves filled (indices into VillagePlaces.graveyard.graves) and who lies in each (a villager's id). */
+  graves: { plot: number; id: number }[];
+}
+
 export interface WorldStats {
   alive: number;
   /** Those of the living who weren't born here: what a challenge counts. */
@@ -44,8 +60,7 @@ export interface WorldStats {
   losses: Record<DeathCause, number>;
   /** Living villagers by age. */
   ages: Record<Stage, number>;
-  /** Graves filled (indices into Terrain.graveyard.graves) and who lies in each (a villager's id); and bodies not buried yet. */
-  graves: { plot: number; id: number }[];
+  /** Bodies not buried yet. */
   unburied: number;
   /** Mean hunger of the living, 0–100. */
   meanHunger: number;
@@ -53,20 +68,46 @@ export interface WorldStats {
   sick: number;
   /** Which herb heals, once someone has given it, and how many of the living know; and those given that did nothing. */
   herbs: { found: { herb: HerbKind; by: number; tick: number } | null; know: number; useless: HerbKind[] };
-  /** The granary, open to everyone. */
-  granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
-  /** The campfire: firewood on its pile, and whether it is burning. */
-  campfire: { wood: number; capacity: number; burning: boolean };
-  /** Ripe grain in each field (Terrain.fields order). */
-  fields: number[];
+  /** In World.villages order. */
+  villages: VillageStats[];
   /** Cold spells and storms: the sky now, when it changes, and how many have come. */
   sky: { kind: Sky; untilTick: number; storms: number; coldSpells: number };
-  /** Tents in Terrain.tents order: standing or taken down, and how whole (0–1). */
-  tents: { active: boolean; condition: number; residents: number; capacity: number }[];
-  /** Cottage plots in Terrain.plots order. */
-  plots: { wood: number; woodNeeded: number; built: boolean; residents: number; capacity: number }[];
   /** Living villagers in a cottage, and in a tent. */
   housed: { cottage: number; tent: number; share: number };
+}
+
+function villageStats(world: World): VillageStats[] {
+  const residents = world.homes.map(() => 0);
+  for (const v of world.villagers) if (v.alive) residents[v.home] = (residents[v.home] ?? 0) + 1;
+  const graves = gravesNow(world);
+  return world.villages.map(({ granary, campfire, fields, plots }, village) => {
+    const homes = world.homes.flatMap((h, index) =>
+      h.village === village ? [{ ...h, residents: residents[index] ?? 0 }] : [],
+    );
+    const site = world.patches[granary.patchId];
+    return {
+      granary: {
+        built: granary.built,
+        wood: granary.wood,
+        woodNeeded: GRANARY_WOOD,
+        grain: site?.portions ?? 0,
+        capacity: site?.capacity ?? 0,
+      },
+      campfire: { wood: campfire.wood, capacity: FIRE_WOOD_CAPACITY, burning: campfire.burning },
+      fields: fields.map((f) => f.grain),
+      tents: homes
+        .filter((h) => h.kind === 'tent')
+        .map(({ active, condition, residents }) => ({ active, condition, residents, capacity: TENT_CAPACITY })),
+      plots: plots.map(({ wood, built }, index) => ({
+        wood,
+        woodNeeded: COTTAGE_WOOD,
+        built,
+        residents: homes.find((h) => h.kind === 'cottage' && h.site === index)?.residents ?? 0,
+        capacity: COTTAGE_CAPACITY,
+      })),
+      graves: [...graves[village]!].map(([plot, { id }]) => ({ plot, id })),
+    };
+  });
 }
 
 export function worldStats(world: World): WorldStats {
@@ -75,10 +116,6 @@ export function worldStats(world: World): WorldStats {
   const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0, 'old age': 0 };
   const ages: Record<Stage, number> = { child: 0, adult: 0, old: 0 };
   for (const v of living) ages[stageOf(yearsOld(v, world.tick) ?? ADULT_YEARS)] += 1;
-  const residents = world.homes.map(() => 0);
-  for (const v of living) residents[v.home] = (residents[v.home] ?? 0) + 1;
-  const tents = world.homes.filter((h) => h.kind === 'tent');
-  const cottageHome = (plot: number) => world.homes.findIndex((h) => h.kind === 'cottage' && h.site === plot);
   const inCottages = living.filter((v) => world.homes[v.home]?.kind === 'cottage').length;
   const deaths = everyDeath(world);
   for (const { parents, death } of world.ancestors) if (!parents) losses[death.cause] += 1;
@@ -97,7 +134,6 @@ export function worldStats(world: World): WorldStats {
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
     ages,
-    graves: [...gravesNow(world)].map(([plot, { id }]) => ({ plot, id })),
     unburied: deaths.filter((d) => !d.grave).length,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
     sick: living.filter((v) => v.sick).length,
@@ -106,34 +142,13 @@ export function worldStats(world: World): WorldStats {
       know: living.filter((v) => v.mind.beliefs.herbRelief[herbs.heals].count > 0).length,
       useless: HERBS.filter((h) => h !== herbs.heals && herbs.doses[h] > 0),
     },
-    granary: {
-      built: world.granary.built,
-      wood: world.granary.wood,
-      woodNeeded: GRANARY_WOOD,
-      grain: world.patches[world.granary.patchId]?.portions ?? 0,
-      capacity: world.patches[world.granary.patchId]?.capacity ?? 0,
-    },
-    campfire: { wood: world.campfire.wood, capacity: FIRE_WOOD_CAPACITY, burning: world.campfire.burning },
-    fields: world.fields.map((f) => f.grain),
+    villages: villageStats(world),
     sky: {
       kind: world.sky.kind,
       untilTick: world.sky.untilTick,
       storms: world.sky.storms,
       coldSpells: world.sky.coldSpells,
     },
-    tents: tents.map((h) => ({
-      active: h.active,
-      condition: h.condition,
-      residents: residents[world.homes.indexOf(h)] ?? 0,
-      capacity: TENT_CAPACITY,
-    })),
-    plots: world.plots.map((p, index) => ({
-      wood: p.wood,
-      woodNeeded: COTTAGE_WOOD,
-      built: p.built,
-      residents: residents[cottageHome(index)] ?? 0,
-      capacity: COTTAGE_CAPACITY,
-    })),
     housed: { cottage: inCottages, tent: living.length - inCottages, share: housedShare(world) },
   };
 }

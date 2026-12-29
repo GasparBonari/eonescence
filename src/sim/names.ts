@@ -1,4 +1,4 @@
-import { nextInt, type RngState } from './rng';
+import { deriveRng, nextInt, type RngState } from './rng';
 
 /**
  * Names for the people of Riverbend. The first 50 are the settlers', by id. No
@@ -444,4 +444,33 @@ export function freshName(taken: readonly string[], rng: RngState, names: readon
       .filter((name) => !used.has(name.toLowerCase()));
     if (free.length > 0) return free[nextInt(rng, free.length)]!;
   }
+}
+
+/** The words that new worlds' seeds start with, and that villages are named after. */
+export const SEED_WORDS = [
+  'river',
+  'meadow',
+  'willow',
+  'ember',
+  'harvest',
+  'thistle',
+  'barley',
+  'heron',
+  'clover',
+  'hollow',
+] as const;
+const ENDINGS = ['brook', 'field', 'ford', 'dale', 'stead', 'mere', 'combe', 'ton', 'bourne', 'ham'];
+
+const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/**
+ * A name for a new village: the seed itself if it is a word ("riverbend"), or
+ * one made from its first word ("willow-4821" may be Willowbrook). Never one
+ * that is taken.
+ */
+export function villageName(seed: string, taken: readonly string[] = []): string {
+  const rng = deriveRng(seed, 'villageName');
+  const isWord = /^[a-z]{2,20}$/i.test(seed);
+  const start = SEED_WORDS.find((word) => seed.startsWith(`${word}-`)) ?? freshName([], rng, SEED_WORDS);
+  return freshName(taken, rng, isWord ? [capitalised(seed)] : ENDINGS.map((end) => capitalised(start) + end));
 }

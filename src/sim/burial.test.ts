@@ -31,8 +31,8 @@ function mourners(count: number, options: WorldOptions = {}) {
     v.energy = 100;
     v.task = { kind: 'idle', untilTick: 0 };
   }
-  dead.x = cellX(world.terrain, world.terrain.plaza);
-  dead.z = cellZ(world.terrain, world.terrain.plaza);
+  dead.x = cellX(world.terrain, world.villages[0]!.places.plaza);
+  dead.z = cellZ(world.terrain, world.villages[0]!.places.plaza);
   die(world, dead);
   return { world, living, dead, death: deathOf(world, dead.id)! };
 }
@@ -69,7 +69,7 @@ describe('a burial', () => {
 
     stepUntil(world, () => bodyState(world, death) === 'atGrave');
     const digging = world.tick;
-    const plot = world.terrain.graveyard.graves[0]!;
+    const plot = world.villages[0]!.places.graveyard.graves[0]!;
     expect([dead.x, dead.z]).toEqual([plot.x, plot.z]);
 
     stepUntil(world, () => death.grave !== null);
@@ -134,12 +134,12 @@ describe('a burial', () => {
   describe('once every grave is taken', () => {
     /** Fills the graveyard, each grave a day after the one before, from plot 5 on: so that one is the oldest. */
     function fillGraves(world: World, by: Villager): Ancestor[] {
-      const { graves } = world.terrain.graveyard;
+      const { graves } = world.villages[0]!.places.graveyard;
       world.tick = 100 * TICKS_PER_DAY;
       return graves.map((_, k) => {
         const plot = (5 + k) % graves.length;
         const id = headcount(world);
-        const grave = { plot, by: by.id, tick: k * TICKS_PER_DAY };
+        const grave = { village: 0, plot, by: by.id, tick: k * TICKS_PER_DAY };
         const spread = { points: 0, caught: [] };
         const death: Death = { id, tick: 0, cause: 'cold', region: Region.Village, carrier: null, grave, spread };
         const settler: Ancestor = { ...personOf(by), id, name: `Settler ${k}`, death, life: '' };
@@ -154,7 +154,7 @@ describe('a burial', () => {
       const settlers = fillGraves(world, v);
       const before = structuredClone(settlers);
       death.tick = world.tick;
-      expect(worldStats(world).graves).toHaveLength(settlers.length);
+      expect(worldStats(world).villages[0]!.graves).toHaveLength(settlers.length);
       expect(freePlot(world, v)?.plot).toBe(5);
       setBurying(world, v);
       stepUntil(world, () => {
@@ -169,15 +169,15 @@ describe('a burial', () => {
       expect(world.ancestors.slice(0, settlers.length)).toEqual(before);
       // The next oldest is next, and no grave counts twice.
       expect(freePlot(world, v)?.plot).toBe(6);
-      const filled = worldStats(world).graves.sort((a, b) => a.plot - b.plot);
-      expect(filled.map((g) => g.plot)).toEqual(world.terrain.graveyard.graves.map((_, k) => k));
+      const filled = worldStats(world).villages[0]!.graves.sort((a, b) => a.plot - b.plot);
+      expect(filled.map((g) => g.plot)).toEqual(world.villages[0]!.places.graveyard.graves.map((_, k) => k));
     });
 
     it('gives two bodies two of the oldest', () => {
       const { world, living } = mourners(2);
       const [a, b] = living as [Villager, Villager];
       fillGraves(world, a);
-      a.task = { kind: 'bury', plot: 5, destination: world.terrain.plaza, untilTick: null };
+      a.task = { kind: 'bury', plot: 5, destination: world.villages[0]!.places.plaza, untilTick: null };
       expect(freePlot(world, a)?.plot).toBe(5);
       expect(freePlot(world, b)?.plot).toBe(6);
     });
@@ -240,7 +240,7 @@ describe('a body left unburied', () => {
     death.carrier = living[0]!.id;
     expect(isSpreading(world, death)).toBe(false);
     death.carrier = null;
-    death.grave = { plot: 0, by: living[0]!.id, tick: world.tick };
+    death.grave = { village: 0, plot: 0, by: living[0]!.id, tick: world.tick };
     expect(isSpreading(world, death)).toBe(false);
   });
 

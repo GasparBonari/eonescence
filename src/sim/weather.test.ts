@@ -65,10 +65,10 @@ describe('the sky', () => {
     const world = createWorld('riverbend');
     // The cottage takes its builder and the first tent dwellers by id, so the others are picked from the end.
     const [out, tent, cottage] = [world.villagers[48]!, world.villagers[49]!, world.villagers[2]!];
-    world.plots[0]!.wood = COTTAGE_WOOD;
-    world.plots[0]!.built = true;
-    world.plots[0]!.builders = [{ id: cottage.id, logs: COTTAGE_WOOD }];
-    moveIn(world, 0);
+    world.villages[0]!.plots[0]!.wood = COTTAGE_WOOD;
+    world.villages[0]!.plots[0]!.built = true;
+    world.villages[0]!.plots[0]!.builders = [{ id: cottage.id, logs: COTTAGE_WOOD }];
+    moveIn(world, 0, 0);
     expect(homeOf(world, cottage)?.kind).toBe('cottage');
     applyCommand(world, { type: 'storm' });
     stepTicks(world, CLOUDS_TICKS + 1);
@@ -93,10 +93,10 @@ describe('a clear winter day', () => {
     const world = createWorld('riverbend', { startSeason });
     world.sky.nextEventTick = Infinity;
     const [out, tent, cottage] = [world.villagers[48]!, world.villagers[49]!, world.villagers[2]!];
-    world.plots[0]!.wood = COTTAGE_WOOD;
-    world.plots[0]!.built = true;
-    world.plots[0]!.builders = [{ id: cottage.id, logs: COTTAGE_WOOD }];
-    moveIn(world, 0);
+    world.villages[0]!.plots[0]!.wood = COTTAGE_WOOD;
+    world.villages[0]!.plots[0]!.built = true;
+    world.villages[0]!.plots[0]!.builders = [{ id: cottage.id, logs: COTTAGE_WOOD }];
+    moveIn(world, 0, 0);
     expect(homeOf(world, cottage)?.kind).toBe('cottage');
     for (const v of [out, tent, cottage]) v.warmth = from;
     out.task = { kind: 'idle', untilTick: Infinity };
@@ -138,7 +138,7 @@ describe('homes', () => {
     let finished = false;
     for (let k = 0; k < COTTAGE_WOOD; k++) finished = addLogs(world, k < 6 ? builder : helper, 0, 1);
     expect(finished).toBe(true);
-    const moved = moveIn(world, 0);
+    const moved = moveIn(world, 0, 0);
     expect(moved).toHaveLength(COTTAGE_CAPACITY);
     expect(moved[0]).toEqual({ villager: builder, built: true });
     expect(moved[1]).toEqual({ villager: helper, built: true });

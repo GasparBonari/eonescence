@@ -131,7 +131,7 @@ function takeAway(world: World, id: number): void {
   const v = villagerById(world, id)!;
   die(world, v, 'old age');
   const death = world.deaths.find((d) => d.id === id);
-  if (death) death.grave = { plot: -1, by: id, tick: world.tick };
+  if (death) death.grave = { village: 0, plot: -1, by: id, tick: world.tick };
 }
 
 function run(seed: string): Run {

@@ -48,7 +48,7 @@ function learnOfHomes(world: World): void {
 function cottage(world: World, plot = 0): number {
   const none = world.villagers;
   world.villagers = [];
-  moveIn(world, plot);
+  moveIn(world, 0, plot);
   world.villagers = none;
   return world.homes.length - 1;
 }

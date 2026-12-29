@@ -172,8 +172,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **3.2 Land that changes.** Changed cells on top of the generated terrain, sent to the page as they change, so that a village can rise where there was grass.
   _Done when_ a changed cell costs no rebuild of the scene, and saves and replays keep it.
   _Result:_ one changed cell costs no frame, and 300 at once at most one. No shader compiles again, and a village opened again shows the same land to the last pixel. Over 24 worlds with 4,006 changes in 30 days nobody ended up in a wall or shut in. Nothing in the app changes the land yet: 3.4 will be the first.
-- **3.3 A village as a thing of its own.** Granary, campfire, homes, plots and graveyard belong to a village with a name, and every villager belongs to one.
+- ✅ **3.3 A village as a thing of its own.** Granary, campfire, homes, plots and graveyard belong to a village with a name, and every villager belongs to one.
   _Done when_ a world with one village runs exactly as before, tick for tick.
+  _Result:_ it does, in the sandbox and both challenges, and all 19 kept saves live on as before. With two villages placed by hand in a test, nobody worked for or moved to the other in 24 worlds of 60 days. All 48 villages built their granary, and 40 had a cottage by then. In the app every world still has one village: 3.4 will add the first.
 - **3.4 A village can be founded.** Whoever settles on empty land starts in a tent, as the first 50 did, and builds the rest. Others may join. Newcomers can be the first, as they have no home here yet. Groups are placed by hand only in test runs, never in the app.
   _Done when_, over 96 fresh worlds, at least 9 in 10 founders are alive after a year in groups of 8 to 20.
 - **3.5 Leaving, if they want to.** Moving away becomes one more thing a villager can choose, weighed about once a season. It compares how life has been here with what it knows of life elsewhere, from its own walks and from what others tell, and with who it would leave behind. Every adult decides for itself, partners and friends too; children go with their parents. Whoever left can come back.

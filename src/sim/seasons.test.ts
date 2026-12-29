@@ -58,9 +58,9 @@ describe('what a season does', () => {
   it('ripens grain best in autumn and not at all in winter', () => {
     const grown = SEASONS.map((startSeason) => {
       const world = createWorld('riverbend', { startSeason });
-      for (const f of world.fields) f.grain = 0;
+      for (const f of world.villages[0]!.fields) f.grain = 0;
       for (let t = 0; t < 4 * TICKS_PER_DAY; t++) growFields(world);
-      return world.fields.reduce((s, f) => s + f.grain, 0);
+      return world.villages[0]!.fields.reduce((s, f) => s + f.grain, 0);
     });
     const [spring, summer, autumn, winter] = grown as [number, number, number, number];
     expect(winter).toBe(0);

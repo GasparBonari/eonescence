@@ -55,13 +55,11 @@ const inOrder = (world: World): string =>
       : value,
   );
 
-/** A child for a village of an older version. Being born is today's engine, and that asks a map for its size: older ones didn't say. */
+/** A child for a village of an older version. Being born is today's engine, and that asks for a map's size and a world's villages: older ones didn't say. */
 function bornInto(world: World, parents: [Villager, Villager]): Villager {
-  const terrain = world.terrain as { size?: number };
-  terrain.size = PART_SIZE;
-  const child = addNewborn(world, parents);
-  delete terrain.size;
-  return child;
+  const terrain = { ...world.terrain, size: PART_SIZE };
+  // The same people, so the child is among them.
+  return addNewborn({ ...world, terrain, villages: [{ places: terrain }] } as unknown as World, parents);
 }
 
 function live(world: World, days: number): void {
@@ -136,6 +134,16 @@ describe('kept saves', () => {
     expect(before.ancestors.map((a) => lifeOfAncestor(before, a).diary)).toEqual(
       after.ancestors.map((a) => lifeOfAncestor(after, a).diary),
     );
+  });
+});
+
+describe('a world from before it could hold more than one village', () => {
+  it('becomes exactly what it would have been, its homes and graves in the one it is', async () => {
+    const [before, after] = [await kept('47-wide-valley'), await kept('47-villages')];
+    expect(before).not.toHaveProperty('villages');
+    expect(everyDeath(before).some((d) => d.grave)).toBe(true);
+    expect(bringUpToDate(before)).toEqual([]);
+    expect(inOrder(before)).toBe(inOrder(after));
   });
 });
 
@@ -263,7 +271,7 @@ describe('genes in a village from before there were any', () => {
       for (const job of JOBS) expect(middle(v.genes[job])).toBeCloseTo(v.talents[job]);
     }
     const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
-    const child = bornInto(world, [a, b]);
+    const child = addNewborn(world, [a, b]);
     expect(child.genes).toEqual(inherit(world.seed, child.id, a.genes, b.genes));
   });
 });
@@ -326,11 +334,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('36-ages');
+    const world = await kept('47-villages');
     const before = worldToText(world);
-    expect(bringUpToDate(world, {}, 36)).toEqual([]);
+    expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 37)).toThrow('No step from engine version 36 to 37');
+    expect(() => bringUpToDate(world, {}, 48)).toThrow('No step from engine version 47 to 48');
   });
 });
 

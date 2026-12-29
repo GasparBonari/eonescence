@@ -16,6 +16,7 @@ import { LONG_HORIZON_DAYS, TICKS_PER_DAY } from './constants';
 import { nextPlot } from './homes';
 import { villagerById } from './people';
 import { JOBS, type ActivityKind, type Beliefs, type Job, type Mind, type Villager, type World } from './types';
+import { sameVillage, villageOf } from './village';
 
 /** As far ahead as a plan counts what work pays. */
 const WAIT_TICKS = LONG_HORIZON_DAYS * TICKS_PER_DAY;
@@ -72,7 +73,7 @@ export function noteLeft(world: World, v: Villager, valid: readonly ActivityKind
     let about: number | null = null;
     if (job === 'healing') about = nextPatient(world, v)?.id ?? null;
     // The village needs the granary first.
-    if (job === 'building') about = valid.includes('buildGranary') ? GRANARY : nextPlot(world);
+    if (job === 'building') about = valid.includes('buildGranary') ? GRANARY : nextPlot(villageOf(world, v));
     left[job].open = { tick: world.tick, about };
   }
 }
@@ -102,7 +103,8 @@ export function seeDone(world: World, v: Villager, doer: Villager, job: Job, abo
 
 /** Somebody has done the last of a job. Word of it gets round the village, as it does of who is ill and what is being built. */
 export function wordOfWork(world: World, doer: Villager, job: Job, about: number | null = null): void {
-  for (const v of world.villagers) if (v.alive && v.id !== doer.id) seeDone(world, v, doer, job, about);
+  for (const v of world.villagers)
+    if (v.alive && v.id !== doer.id && sameVillage(world, v, doer)) seeDone(world, v, doer, job, about);
 }
 
 /** A load brought in: its carrier learns what its own trips bring, and whoever sees it what others' do. */

@@ -47,8 +47,10 @@ function fromDiary(world: World, id: number, e: DiaryEntry): ChronicleEntry | nu
     case 'builtGranary':
       return { tick, kind: 'built', what: 'granary', by: id };
     case 'builtCottage': {
-      const plot = world.plots.findIndex((p) => p.builtTick === tick && p.builders.some((b) => b.id === id));
-      return { tick, kind: 'built', what: 'cottage', by: id, plot };
+      const plot = world.villages
+        .map((v) => v.plots.findIndex((p) => p.builtTick === tick && p.builders.some((b) => b.id === id)))
+        .find((index) => index >= 0);
+      return { tick, kind: 'built', what: 'cottage', by: id, plot: plot ?? -1 };
     }
     case 'ate':
       if (e.food === 'grain') return { tick, kind: 'discovery', what: 'grain', by: id };
@@ -136,8 +138,10 @@ function countTheIll(world: World): void {
   if (line?.kind === 'outbreak' && shareOf(now) > shareOf(line.worst)) line.worst = now;
 }
 
+const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
+
 function closeSeason(world: World): void {
-  const { chronicle, herbs } = world;
+  const { chronicle, herbs, villages } = world;
   const living = world.villagers.filter((v) => v.alive);
   const { amber, violet } = edibleCounts(world);
   const knowing = (topic: Topic) =>
@@ -148,11 +152,11 @@ function closeSeason(world: World): void {
     tick: world.tick,
     kind: 'season',
     alive: living.length,
-    cottages: world.plots.filter((p) => p.built).length,
+    cottages: sum(villages.map((v) => v.plots.filter((p) => p.built).length)),
     inCottages: living.filter((v) => homeOf(world, v)?.kind === 'cottage').length,
     berries: { amber, violet },
-    grain: world.patches[world.granary.patchId]?.portions ?? 0,
-    firewood: world.campfire.wood,
+    grain: sum(villages.map((v) => world.patches[v.granary.patchId]?.portions ?? 0)),
+    firewood: sum(villages.map((v) => v.campfire.wood)),
     fellIll: chronicle.fellIll,
     knows: Object.fromEntries(TOPICS.map((topic) => [topic, knowing(topic)])) as Record<Topic, number>,
   });

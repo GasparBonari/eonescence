@@ -1,14 +1,14 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useMemo, useRef } from 'react';
 import { Matrix4, type Group, type InstancedMesh } from 'three';
-import { cellX, cellZ, GRANARY_CAPACITY, GRANARY_WOOD, type Terrain } from '../sim';
+import { cellX, cellZ, GRANARY_CAPACITY, GRANARY_WOOD } from '../sim';
 import { useAppStore } from '../state/store';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { fitScale, KitInstances, setInstances } from './KitInstances';
 import { SOIL, STONE, TIMBER, WHEAT, WOOD } from './palette';
 import { snowy } from './season';
-import { placement } from './util';
+import { placement, type VillageProps } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 /** Sacks drawn in front of the door when the granary is full. */
@@ -22,9 +22,11 @@ const STAGES = { stilts: 0.3, floor: 0.6, frame: 0.85 } as const;
  * finished building (a model) with sacks of grain by the door. Reads the logs, whether it stands and the grain held from
  * per-frame data, so it changes without React renders.
  */
-export function Granary({ terrain }: { terrain: Terrain }) {
+export function Granary({ terrain, places, village }: VillageProps) {
   const frames = useFrames();
-  const patchId = useAppStore((s) => s.patches.find((p) => p.kind === 'granary')?.id ?? -1);
+  const patchId = useAppStore(
+    (s) => s.patches.find((p) => p.kind === 'granary' && p.cell === places.granary.door)?.id ?? -1,
+  );
   const logs = useRef<InstancedMesh[]>([]);
   const sacks = useRef<InstancedMesh[]>([]);
   const hut = useKit('granary');
@@ -36,8 +38,8 @@ export function Granary({ terrain }: { terrain: Terrain }) {
   const body = useRef<Group>(null);
   const shown = useRef({ wood: -1, built: false, sacks: -1 });
 
-  const cx = cellX(terrain, terrain.granary.cell) + 0.5;
-  const cz = cellZ(terrain, terrain.granary.cell) + 0.5;
+  const cx = cellX(terrain, places.granary.cell) + 0.5;
+  const cz = cellZ(terrain, places.granary.cell) + 0.5;
 
   // The woodpile sits beside the plot, four logs to a row; sacks stand in front of the door.
   const { logMatrices, sackMatrices, hidden } = useMemo(() => {
@@ -81,7 +83,7 @@ export function Granary({ terrain }: { terrain: Terrain }) {
   const hutMatrix = useMemo(() => [placement(0, 0.67, 0, 0, fitScale(hut.size, 1.8))], [hut]);
 
   useFrame(() => {
-    const works = frames.works;
+    const works = frames.works?.villages[village]?.granary;
     if (!works) return;
     const s = shown.current;
     const grain = patchId >= 0 ? Math.max(0, frames.portions?.[patchId] ?? 0) : 0;

@@ -1,18 +1,18 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useMemo, useRef } from 'react';
 import { Color, type InstancedMesh, type Matrix4, type MeshLambertMaterial } from 'three';
-import { cellX, cellZ, FIELD_CAPACITY, nextFloat, type Terrain } from '../sim';
+import { cellX, cellZ, FIELD_CAPACITY, nextFloat } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
 import { TIMBER, WHEAT, WHEAT_DRY } from './palette';
-import { decorRng, placement } from './util';
+import { decorRng, placement, type VillageProps } from './util';
 
 /**
  * Fenced wheat fields. Ripe wheat stands in proportion to the grain left in
  * each field; harvested ground shows stubble. The wheat fades in a drought.
  */
-export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
+export function Fields({ terrain, places, village, seed }: VillageProps & { seed: string }) {
   const frames = useFrames();
   const wheatMaterial = useRef<MeshLambertMaterial>(null);
   const wheatMeshes = useRef<InstancedMesh[]>([]);
@@ -30,7 +30,7 @@ export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
     const stubble: Matrix4[] = [];
     const fieldOf: { field: number; index: number; count: number }[] = [];
     const fences: Matrix4[] = [];
-    terrain.fields.forEach((f, field) => {
+    places.fields.forEach((f, field) => {
       const x0 = cellX(terrain, f.cell) - 0.5;
       const z0 = cellZ(terrain, f.cell) - 0.5;
       const first = tufts.length;
@@ -52,7 +52,7 @@ export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
         for (const x of [x0, x1]) fences.push(placement(x, 0, z, Math.PI / 2, fx, fy, 0.5));
     });
     return { tufts, stubble, fieldOf, fences };
-  }, [terrain, seed, wheatKit, fenceKit]);
+  }, [terrain, places, seed, wheatKit, fenceKit]);
 
   const applied = useRef(-1);
   // Ripe everywhere until the next frame says otherwise.
@@ -62,7 +62,7 @@ export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
   }, []);
 
   useFrame(() => {
-    const grain = frames.works?.fields;
+    const grain = frames.works?.villages[village]?.fields;
     if (grain && grain.join() !== shownGrain.current) {
       shownGrain.current = grain.join();
       setInstances(wheatMeshes.current, fieldOf.length, (k) => {

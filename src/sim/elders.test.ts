@@ -19,8 +19,8 @@ function pair(startSeason: Season): { world: World; elder: Villager; neighbour: 
   const neighbour = others(world)[0]!;
   for (const v of world.villagers) if (v !== elder && v !== neighbour) v.alive = false;
   for (const v of [elder, neighbour]) {
-    v.x = cellX(world.terrain, world.terrain.plaza);
-    v.z = cellZ(world.terrain, world.terrain.plaza);
+    v.x = cellX(world.terrain, world.villages[0]!.places.plaza);
+    v.z = cellZ(world.terrain, world.villages[0]!.places.plaza);
     v.task = { kind: 'idle', untilTick: 0 };
   }
   return { world, elder, neighbour };
@@ -45,7 +45,10 @@ describe('elders', () => {
   it('remember what really grows in each season; the others start knowing nothing of it', () => {
     for (const startSeason of ['spring', 'summer', 'autumn', 'winter'] as const) {
       const world = createWorld('riverbend', { startSeason });
-      expect(known(elderOf(world).mind.beliefs.seasonGrowth[startSeason])).toBeCloseTo(foodGrowth(world), 6);
+      expect(known(elderOf(world).mind.beliefs.seasonGrowth[startSeason])).toBeCloseTo(
+        foodGrowth(world, world.villages[0]!),
+        6,
+      );
       expect(others(world)[0]!.mind.beliefs.seasonGrowth[startSeason].count).toBe(0);
     }
   });
@@ -74,9 +77,9 @@ describe('elders', () => {
 describe('preparing for winter', () => {
   it('values storing grain more once it knows a leaner season is coming', () => {
     const world = createWorld('riverbend', { startSeason: 'autumn', elders: 0 });
-    world.granary.built = true;
-    world.granary.wood = GRANARY_WOOD;
-    const site = world.patches[world.granary.patchId]!;
+    world.villages[0]!.granary.built = true;
+    world.villages[0]!.granary.wood = GRANARY_WOOD;
+    const site = world.patches[world.villages[0]!.granary.patchId]!;
     site.active = true;
     site.portions = 60;
     const farmer = world.villagers[1]!;

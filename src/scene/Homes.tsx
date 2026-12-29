@@ -16,7 +16,7 @@ import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
 import { PLASTER, SOIL, THATCH, TIMBER, WOOD } from './palette';
 import { snowy } from './season';
-import { placement } from './util';
+import { placement, type VillageProps } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const CANVAS = '#dccca4';
@@ -42,7 +42,7 @@ function useTentGeometry() {
  * it, and is gone once nobody lives in it. Reads tent state from per-frame
  * data, so it changes without React renders.
  */
-export function Tents({ terrain }: { terrain: Terrain }) {
+export function Tents({ terrain, places, village }: VillageProps) {
   const frames = useFrames();
   const geometry = useTentGeometry();
   const tents = useRef<(Mesh | null)[]>([]);
@@ -50,7 +50,7 @@ export function Tents({ terrain }: { terrain: Terrain }) {
   const colour = useMemo(() => new Color(), []);
 
   useFrame(() => {
-    const state = frames.works?.tents;
+    const state = frames.works?.villages[village]?.tents;
     if (!state) return;
     state.forEach((t, k) => {
       const mesh = tents.current[k];
@@ -71,7 +71,7 @@ export function Tents({ terrain }: { terrain: Terrain }) {
 
   return (
     <group>
-      {terrain.tents.map((pitch, k) => (
+      {places.tents.map((pitch, k) => (
         <group key={pitch.cell} position={[cellX(terrain, pitch.cell), 0, cellZ(terrain, pitch.cell)]}>
           <mesh
             ref={(m) => {
@@ -114,7 +114,7 @@ const FRAME_STAGE = 0.5;
  * corner posts from halfway, and the cottage once the last log is in. Reads
  * each plot's logs from per-frame data.
  */
-export function Plots({ terrain }: { terrain: Terrain }) {
+export function Plots({ terrain, places, village }: VillageProps) {
   const frames = useFrames();
   const log = useKit('log');
   const logs = useRef<InstancedMesh[]>([]);
@@ -125,7 +125,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
   const layout = useMemo(() => {
     const logMatrices: Matrix4[] = [];
     const byModel: Record<string, { plot: number; matrix: Matrix4 }[]> = {};
-    terrain.plots.forEach((b, i) => {
+    places.plots.forEach((b, i) => {
       const [cx, cz] = footprintCentre(terrain, b);
       // The woodpile beside the plot, four logs to a layer; logs 0.7 cells long and 0.12 thick.
       for (let k = 0; k < COTTAGE_WOOD; k++) {
@@ -147,7 +147,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
       (byModel[model] ??= []).push({ plot: i, matrix: placement(cx, 0, cz, 0, COTTAGE_SCALE) });
     });
     return { logMatrices, byModel, hiddenLogs: logMatrices.map(() => HIDDEN) };
-  }, [terrain, log]);
+  }, [terrain, places, log]);
 
   const onLogMesh = useCallback((index: number, mesh: InstancedMesh) => {
     logs.current[index] = mesh;
@@ -165,7 +165,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
   }, []);
 
   useFrame(() => {
-    const plots = frames.works?.plots;
+    const plots = frames.works?.villages[village]?.plots;
     if (!plots) return;
     const key = plots.map((p) => (p.built ? 'b' : p.wood)).join(',');
     if (key === shown.current) return;
@@ -196,7 +196,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
 
   return (
     <group>
-      {terrain.plots.map((b, i) => {
+      {places.plots.map((b, i) => {
         const [cx, cz] = footprintCentre(terrain, b);
         return (
           <group key={b.cell} position={[cx, 0, cz]}>

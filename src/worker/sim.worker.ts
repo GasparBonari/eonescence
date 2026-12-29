@@ -64,14 +64,14 @@ import {
   type WorkerMessage,
 } from './protocol';
 import { deleteVillage, listVillages, openVillage, renameVillage, saveVillage } from '../storage/saves';
-import { latest, modeOf, newVillage, openProblem, type Village } from '../storage/villages';
+import { latest, modeOf, newVillage, openProblem, type SavedVillage } from '../storage/villages';
 
 /** Never run more than this much simulated catch-up after a stall. */
 const MAX_CATCH_UP_MS = 250;
 
 let world: World | null = null;
 /** What is saved about the world's village. Null while it isn't saved: a shared run, or a village that another tab has taken over. */
-let village: Village | null = null;
+let village: SavedVillage | null = null;
 /** Whether the village has been saved at least once. */
 let kept = false;
 let paused = false;
@@ -138,12 +138,12 @@ function patchInfo(w: World, id: number): PatchInfo {
 function onRecord(w: World, id: number): Pick<LifeDetail, 'id' | 'death' | 'deeds' | 'telling'> {
   const death = deathOf(w, id);
   const graves = gravesNow(w);
-  const inGrave = death?.grave ? (graves.get(death.grave.plot)?.id ?? null) : null;
+  const inGrave = death?.grave ? (graves[death.grave.village]!.get(death.grave.plot)?.id ?? null) : null;
   return {
     id,
     death: death ? { ...death, state: bodyState(w, death, graves), inGrave } : null,
     deeds: {
-      cottages: w.plots.filter((p) => p.built && p.builders.some((b) => b.id === id)).length,
+      cottages: w.villages.flatMap((v) => v.plots).filter((p) => p.built && p.builders.some((b) => b.id === id)).length,
       burials: everyDeath(w).filter((d) => d.grave?.by === id).length,
       herb: w.herbs.found?.by === id ? w.herbs.heals : null,
     },
@@ -230,7 +230,7 @@ function packPositions(w: World): Float32Array {
   const graves = gravesNow(w);
   for (const d of everyDeath(w)) {
     const o = d.id * SNAPSHOT_STRIDE;
-    const grave = d.grave && w.terrain.graveyard.graves[d.grave.plot];
+    const grave = d.grave && w.villages[d.grave.village]!.places.graveyard.graves[d.grave.plot];
     if (grave) {
       positions[o] = grave.x;
       positions[o + 1] = grave.z;
@@ -300,7 +300,7 @@ async function start(from: Start): Promise<void> {
   world = null;
   if (leaving) await autosave(leaving);
 
-  let villages: Village[] = [];
+  let villages: SavedVillage[] = [];
   if (from.kind !== 'watch') {
     try {
       villages = await listVillages();
@@ -350,6 +350,7 @@ function sendReady(w: World, changes: string[] = []): void {
       mode: modeOf(w),
       firstYearDay: w.firstYearDay,
       terrain: w.terrain,
+      villages: w.villages.map((v) => v.places),
       villagers: everyone(w).map(personOf),
       patches: w.patches.map((p) => patchInfo(w, p.id)),
     },

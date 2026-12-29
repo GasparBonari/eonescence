@@ -75,7 +75,8 @@ describe('A* pathfinding', () => {
 
   it('gives connected, walkable routes across Riverbend', () => {
     const world = createWorld('riverbend');
-    const { cells, plaza, bridge } = world.terrain;
+    const { cells, bridge } = world.terrain;
+    const { plaza } = world.villages[0]!.places;
     const farBank = bridge.at(-1) ?? plaza;
     const path = findPath(world.terrain, plaza, farBank);
     expect(path).not.toBeNull();

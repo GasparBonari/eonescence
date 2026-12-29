@@ -101,7 +101,7 @@ describe('what talent changes', () => {
       return freeGrain(world, 0, v);
     });
     expect(left[0]).toBe(left[1]);
-    expect(left[0]).toBe(world.fields[0]!.grain - expectedLoad(world, reaper, 'grain'));
+    expect(left[0]).toBe(world.villages[0]!.fields[0]!.grain - expectedLoad(world, reaper, 'grain'));
   });
 });
 
@@ -109,7 +109,7 @@ describe('finding out what it is good at', () => {
   it('finds out what its armfuls of firewood hold, also from one that no longer fits on the pile', () => {
     const world = createWorld('riverbend');
     const [v, watcher, far] = [world.villagers[3]!, world.villagers[4]!, world.villagers[5]!];
-    const beside = world.terrain.campfire.spots[0]!;
+    const beside = world.villages[0]!.places.campfire.spots[0]!;
     for (const x of [v, watcher, far]) x.traits.strength = 1;
     for (const x of [v, watcher]) {
       x.x = cellX(world.terrain, beside);
@@ -118,11 +118,11 @@ describe('finding out what it is good at', () => {
     far.x = cellX(world.terrain, 0);
     far.z = cellZ(world.terrain, 0);
     expect(expectedLoad(world, v, 'firewood')).toBe(loadOf(1, 'firewood'));
-    world.campfire.wood = FIRE_WOOD_CAPACITY - 2;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY - 2;
     v.carrying = 'firewood';
     v.carryCount = 7;
     startWork(world, v, 'gatherWood');
-    expect(world.campfire.wood).toBe(FIRE_WOOD_CAPACITY);
+    expect(world.villages[0]!.campfire.wood).toBe(FIRE_WOOD_CAPACITY);
     expect(v.mind.beliefs.firewood.brings).toEqual({ mean: 7, count: 1 });
     expect(expectedLoad(world, v, 'firewood')).toBe(7);
     // Whoever saw it expects as much of itself, until it has tried.
@@ -144,15 +144,15 @@ describe('finding out what it is good at', () => {
 
   it('expects what its own trips brought from then on, and values the work by that', () => {
     const world = createWorld('riverbend');
-    world.granary.built = true;
-    const site = world.patches[world.granary.patchId]!;
+    world.villages[0]!.granary.built = true;
+    const site = world.patches[world.villages[0]!.granary.patchId]!;
     site.active = true;
     const v = world.villagers[3]!;
     v.traits.strength = 1;
     v.mind.beliefs.foodShortage = { mean: 0.5, count: 4 };
     v.mind.beliefs.grainRelief = { mean: 30, count: 1 };
     const hoped = planFor(world, v, 'harvest').later;
-    const door = world.terrain.granary.door;
+    const door = world.villages[0]!.places.granary.door;
     v.x = cellX(world.terrain, door);
     v.z = cellZ(world.terrain, door);
     v.carrying = 'grain';

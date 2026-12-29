@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createWorld, ENGINE_VERSION } from '../sim';
+import { createWorld, ENGINE_VERSION, villageName } from '../sim';
 import { OLDEST_VERSION } from './upgrade';
-import { latest, newVillage, openProblem, villageName, type Village } from './villages';
+import { latest, newVillage, openProblem, type SavedVillage } from './villages';
 
-const village = (over: Partial<Village>): Village => ({
+const village = (over: Partial<SavedVillage>): SavedVillage => ({
   ...newVillage(createWorld('riverbend'), [], 0),
   ...over,
 });

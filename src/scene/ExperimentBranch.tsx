@@ -93,7 +93,7 @@ export function ExperimentBranch({ world }: { world: StaticWorld }) {
   return createPortal(
     <FramesContext.Provider value={experimentFrames.b}>
       <Lights shadowMapSize={1024} turn={1} />
-      <WorldContent terrain={world.terrain} cells={cells} seed={world.seed} />
+      <WorldContent terrain={world.terrain} villages={world.villages} cells={cells} seed={world.seed} />
     </FramesContext.Provider>,
     branchScene,
   );

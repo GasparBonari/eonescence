@@ -4,7 +4,7 @@ import { spreadFromBodies } from './burial';
 import { writeChronicle } from './chronicle';
 import { keepCompany, wakeUp } from './company';
 import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
-import { advanceCampfire } from './fire';
+import { advanceCampfires } from './fire';
 import { liveTogether } from './families';
 import { growFields, regrowPatches } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
@@ -26,7 +26,7 @@ export function step(world: World): void {
   updateChallengeWeather(world);
   advanceWeather(world);
   advanceSky(world);
-  advanceCampfire(world);
+  advanceCampfires(world);
   learnFromDay(world);
   wakeUp(world);
   liveTogether(world);

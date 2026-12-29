@@ -25,7 +25,7 @@ export interface StrategyInfo {
 
 /** Cells where food may be dropped right now. */
 function validDropCells(world: World): number[] {
-  const reachable = reachableFrom(world.terrain, world.terrain.plaza);
+  const reachable = reachableFrom(world.terrain, world.villages[0]!.places.plaza);
   const food = world.patches.filter((p) => p.active).map((p) => p.cell);
   const cells: number[] = [];
   for (let c = 0; c < world.terrain.cells.length; c++) {

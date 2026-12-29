@@ -28,12 +28,13 @@ import type {
   Place,
   Task,
   Terrain,
+  VillagePlaces,
   Topic,
   ValueParts,
   WorldCommand,
   WorldStats,
 } from '../sim';
-import type { Village } from '../storage/villages';
+import type { SavedVillage } from '../storage/villages';
 
 export const SPEEDS = [1, 2, 4] as const;
 export type WorldMode = 'sandbox' | ChallengeKind;
@@ -85,6 +86,8 @@ export interface StaticWorld {
   /** The day of the year (0-based) it began on. */
   firstYearDay: number;
   terrain: Terrain;
+  /** Each village's places, in World.villages order. */
+  villages: VillagePlaces[];
   /** Everyone there has ever been, the buried included: someone's id is its place here. */
   villagers: Person[];
   patches: PatchInfo[];
@@ -187,9 +190,9 @@ export const SNAPSHOT_STRIDE = 4;
 /** Worker → main thread. */
 export type WorkerMessage =
   /** A world is there: its village (null for a shared run, which isn't saved), and what changed for it if its rules did since it was saved. */
-  | { type: 'ready'; world: StaticWorld; village: Village | null; changes: string[] }
+  | { type: 'ready'; world: StaticWorld; village: SavedVillage | null; changes: string[] }
   /** The saved villages, the last played first (null if storage isn't available), and which of them is being played here. */
-  | { type: 'villages'; villages: Village[] | null; open: string | null }
+  | { type: 'villages'; villages: SavedVillage[] | null; open: string | null }
   /** The village's chronicle, as it is at this tick. */
   | { type: 'chronicle'; chronicle: Chronicle; tick: number }
   /** The village was opened in another tab, so what happens to it here is no longer saved. */

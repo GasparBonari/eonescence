@@ -1,0 +1,86 @@
+/**
+ * For tests only: a world with two villages, the second placed by hand. In the
+ * app nobody is ever put anywhere: a village comes about where people settle.
+ */
+import { reachableFrom } from './pathfinding';
+import { everyDeath } from './burial';
+import { villagerById } from './people';
+import { findSpots, partOf } from './terrain';
+import { pitchedTents } from './homes';
+import type { Villager, World } from './types';
+import { createVillage, villageNumber } from './village';
+import { createWorld, type WorldOptions } from './world';
+
+/** The part of the land each village stands in: the first and the last. */
+const PARTS = [0, 3] as const;
+
+/** Of a seed's settlers, those with an even id live in the first village and the others in the second. */
+export function twoVillages(seed: string, options: Omit<WorldOptions, 'home' | 'land' | 'challenge'> = {}): World {
+  // Which part has the village changes neither rivers, bridges nor people, so the second is taken from the same world with it there.
+  const world = createWorld(seed, { ...options, home: PARTS[0] });
+  const other = createWorld(seed, { ...options, home: PARTS[1] });
+  const { terrain, patches, villages, homes } = world;
+  const { places } = other.villages[0]!;
+  const there = (cell: number) => partOf(terrain, cell) === PARTS[1];
+  for (let c = 0; c < terrain.cells.length; c++) {
+    if (!there(c)) continue;
+    terrain.cells[c] = other.terrain.cells[c]!;
+    terrain.regions[c] = other.terrain.regions[c]!;
+  }
+  // The bushes there move to where they leave room for the village.
+  const bushes = other.patches.filter((p) => p.kind !== 'granary' && there(p.cell));
+  for (const p of patches.filter((p) => p.kind !== 'granary' && there(p.cell))) {
+    const { cell, kind } = bushes.pop() ?? p;
+    Object.assign(p, { cell, kind, active: terrain.cells[cell] === 0 });
+  }
+  const store = patches.find((p) => p.kind === 'granary')!;
+  patches.push({ ...store, id: patches.length, cell: places.granary.door });
+  villages.push(createVillage('Otherham', places, patches.length - 1));
+  const firstTent = homes.length;
+  homes.push(...pitchedTents(1, places));
+  const near = villages.map((v) => v.places);
+  findSpots(terrain, near, reachableFrom(terrain, near[0]!.plaza));
+  for (const v of world.villagers.filter((v) => v.id % 2 === 1)) {
+    const { home, x, z, memory } = other.villagers[v.id]!;
+    const known = memory.flatMap((m) => {
+      const site = patches.find((p) => p.active && p.cell === other.patches[m.patchId]!.cell);
+      return site ? [{ ...m, patchId: site.id }] : [];
+    });
+    Object.assign(v, { home: firstTent + home, x, z, memory: known });
+  }
+  return world;
+}
+
+/** Whatever is being done or has been done for a village by someone of another. `since` is where everyone lived before, by id. */
+export function strays(world: World, since: Map<number, number>): string[] {
+  const { terrain, villages, tick } = world;
+  const wrong: string[] = [];
+  const at = (cell: number) => PARTS.indexOf(partOf(terrain, cell) as (typeof PARTS)[number]);
+  for (const v of world.villagers) {
+    const own = villageNumber(world, v);
+    if ((since.get(v.id) ?? own) !== own) wrong.push(`${tick}: ${v.id} moved to village ${own}`);
+    since.set(v.id, own);
+    if (!v.alive) continue;
+    const { task } = v;
+    if (task.kind === 'deliver' || task.kind === 'harvest' || task.kind === 'bury' || task.kind === 'lightFire')
+      if (at(task.destination) !== own) wrong.push(`${tick}: ${v.id} of village ${own} ${task.kind}s elsewhere`);
+    const seenTo = task.kind === 'fetchBody' ? task.bodyId : task.kind === 'treat' ? task.patientId : null;
+    if (seenTo !== null && villageNumber(world, villagerById(world, seenTo)!) !== own)
+      wrong.push(`${tick}: ${v.id} of village ${own} sees to ${seenTo}`);
+  }
+  const ofVillage = (id: number) => since.get(id);
+  villages.forEach((village, n) => {
+    for (const plot of village.plots)
+      for (const b of plot.builders) if (ofVillage(b.id) !== n) wrong.push(`${tick}: ${b.id} built in village ${n}`);
+  });
+  for (const { id, grave } of everyDeath(world))
+    if (grave && ofVillage(id) !== grave.village) wrong.push(`${tick}: ${id} buried in village ${grave.village}`);
+  return wrong;
+}
+
+/** Everyone of either village standing where this one's people are: they mix as much as they can. */
+export function gather(world: World, village: number): void {
+  const hosts = world.villagers.filter((v) => villageNumber(world, v) === village);
+  const guests = world.villagers.filter((v) => villageNumber(world, v) !== village);
+  guests.forEach((v: Villager, k) => Object.assign(v, { x: hosts[k]!.x, z: hosts[k]!.z }));
+}

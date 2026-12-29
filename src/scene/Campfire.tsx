@@ -8,7 +8,7 @@ import {
   type InstancedMesh,
   type MeshBasicMaterial,
 } from 'three';
-import { cellX, cellZ, FIRE_WOOD_CAPACITY, type Terrain } from '../sim';
+import { cellX, cellZ, FIRE_WOOD_CAPACITY } from '../sim';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { useFrames } from './frameSource';
@@ -16,7 +16,7 @@ import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
 import { EMBER, FLAME, SOIL, STONE, WOOD } from './palette';
 import { snowy } from './season';
-import { placement } from './util';
+import { placement, type VillageProps } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 /** Branches drawn on the pile when it is full. */
@@ -57,7 +57,7 @@ function glowTexture(): CanvasTexture {
  * the ground while it burns, which leave embers behind. No light source: each
  * one makes every surface dearer to draw.
  */
-export function Campfire({ terrain }: { terrain: Terrain }) {
+export function Campfire({ terrain, places, village }: VillageProps) {
   const frames = useFrames();
   const reducedMotion = usePrefersReducedMotion();
   const branch = useKit('log');
@@ -71,8 +71,8 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
   const pile = useRef<InstancedMesh[]>([]);
   const shown = useRef(-1);
   const glow = useMemo(() => glowTexture(), []);
-  const x = cellX(terrain, terrain.campfire.cell);
-  const z = cellZ(terrain, terrain.campfire.cell);
+  const x = cellX(terrain, places.campfire.cell);
+  const z = cellZ(terrain, places.campfire.cell);
 
   const { branches, hidden, hearth } = useMemo(() => {
     const at = (px: number, py: number, pz: number, turn: number, length: number) =>
@@ -93,7 +93,7 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
   }, []);
 
   useFrame(({ clock }, delta) => {
-    const fire = frames.works?.fire;
+    const fire = frames.works?.villages[village]?.campfire;
     if (!fire) return;
     const count = Math.min(PILE, Math.ceil((fire.wood / FIRE_WOOD_CAPACITY) * PILE));
     if (count !== shown.current) {

@@ -96,7 +96,7 @@ function forgetBerries(world: World, v: Villager): void {
 function takeAway(world: World, v: Villager): void {
   die(world, v, 'old age');
   const death = world.deaths.find((d) => d.id === v.id);
-  if (death) death.grave = { plot: -1, by: v.id, tick: world.tick };
+  if (death) death.grave = { village: 0, plot: -1, by: v.id, tick: world.tick };
 }
 
 function grow(from: World, id: number, version: Version): Half {

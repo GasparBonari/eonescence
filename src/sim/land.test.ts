@@ -60,27 +60,29 @@ describe('land that changes', () => {
 
   it('works out the same places as when the land was made, where nothing changed', () => {
     for (const land of ['part', 'wide'] as const) {
-      const { terrain } = createWorld('riverbend', { land });
-      const made = clonePlain(terrain);
-      findSpots(terrain, reachableFrom(terrain, terrain.plaza));
-      expect(terrain).toEqual(made);
+      const { terrain, villages } = createWorld('riverbend', { land });
+      const { places } = villages[0]!;
+      const made = clonePlain({ terrain, places });
+      findSpots(terrain, [places], reachableFrom(terrain, places.plaza));
+      expect({ terrain, places }).toEqual(made);
     }
   });
 
   it('stays as it is where there is river, a building, food or somebody, and where it would shut anything in', () => {
     const world = clearing();
-    const { terrain, patches, villagers } = world;
+    const { terrain, patches, villagers, villages } = world;
+    const { plots } = villages[0]!.places;
     const [v, dead] = villagers as [Villager, Villager];
     const [spot, grave] = block(world, 0, 2, 2, 1, Cell.Grass) as [CellChange, CellChange];
     placeAt(world, v, spot.cell);
     Object.assign(dead, { alive: false, task: { kind: 'dead' }, path: [] });
     placeAt(world, dead, grave.cell);
-    const { door } = terrain.plots[0]!;
+    const { door } = plots[0]!;
     const around = [-1, 0, 1].flatMap((di) => [-1, 0, 1].map((dj) => spot.cell + di + dj * terrain.size));
     const refused: Record<string, CellChange[]> = {
       'a river': [{ cell: terrain.cells.indexOf(Cell.Water), type: Cell.Grass }],
       'a bridge': [{ cell: terrain.bridge[2]!, type: Cell.Grass }],
-      'a cottage': [{ cell: terrain.plots[0]!.cell, type: Cell.Grass }],
+      'a cottage': [{ cell: plots[0]!.cell, type: Cell.Grass }],
       'a grave': [{ cell: terrain.cells.indexOf(Cell.Grave), type: Cell.Field }],
       'a new river': [{ cell: spot.cell + 4, type: Cell.Water }],
       'a cell off the map': [{ cell: terrain.cells.length, type: Cell.Grass }],
@@ -170,14 +172,22 @@ describe('land that changes', () => {
 
   it('never has anybody walk through what was built, or shut in', () => {
     for (const seed of ['unrest-1', 'unrest-2']) {
-      const made = unrest(createWorld(seed), deriveRng(seed, 'test'), 8, ({ terrain, villagers, patches, tick }) => {
-        for (const v of villagers.filter((v) => v.alive))
-          expect(isWalkableType(terrain.cells[cellAt(terrain, v.x, v.z)]!), `${seed}: ${v.name} at ${tick}`).toBe(true);
-        if (tick % 30 !== 0) return;
-        const reachable = reachableFrom(terrain, terrain.plaza);
-        for (const c of [...terrain.plots, ...terrain.tents].map((h) => h.door)) expect(reachable[c]).toBe(1);
-        for (const p of patches) if (p.active) expect(reachable[p.cell]).toBe(1);
-      });
+      const made = unrest(
+        createWorld(seed),
+        deriveRng(seed, 'test'),
+        8,
+        ({ terrain, villages, villagers, patches, tick }) => {
+          for (const v of villagers.filter((v) => v.alive))
+            expect(isWalkableType(terrain.cells[cellAt(terrain, v.x, v.z)]!), `${seed}: ${v.name} at ${tick}`).toBe(
+              true,
+            );
+          if (tick % 30 !== 0) return;
+          const { plaza, plots, tents } = villages[0]!.places;
+          const reachable = reachableFrom(terrain, plaza);
+          for (const c of [...plots, ...tents].map((h) => h.door)) expect(reachable[c]).toBe(1);
+          for (const p of patches) if (p.active) expect(reachable[p.cell]).toBe(1);
+        },
+      );
       expect(made).toBeGreaterThan(20);
     }
   });

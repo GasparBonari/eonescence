@@ -1,5 +1,5 @@
 import { Color, Matrix4, Quaternion, Vector3 } from 'three';
-import { cellI, cellJ, PART_SIZE, type Terrain } from '../sim';
+import { cellI, cellJ, PART_SIZE, type Terrain, type VillagePlaces } from '../sim';
 import { deriveRng, type RngState } from '../sim/rng';
 
 /** Seeded stream for decoration, separate from the simulation's streams. */
@@ -24,16 +24,23 @@ export function lerpColour(a: string, b: string, t: number, out = new Color()): 
   return out.set(a).lerp(new Color(b), t);
 }
 
+/** What each thing a village has is drawn from: where it stands, and the village's number in per-frame data. */
+export interface VillageProps {
+  terrain: Terrain;
+  places: VillagePlaces;
+  village: number;
+}
+
 /** Woods go on this far beyond the map, to hide its edge. */
 export const BELT = 14;
 
-/** The bridge of every part of the land, the village's first. */
+/** The bridge of every part of the land, the first village's first. */
 export function bridgesOf(terrain: Terrain): number[][] {
   return [terrain.bridge, ...terrain.wilds.map((w) => w.bridge)];
 }
 
-/** The middle of the part of the land the village stands in. */
-export function homeCentre({ size, plaza }: Terrain): { x: number; z: number } {
+/** The middle of the part of the land a village stands in. */
+export function homeCentre({ size }: Terrain, { plaza }: VillagePlaces): { x: number; z: number } {
   const middle = (at: number) => (Math.floor(at / PART_SIZE) + 0.5) * PART_SIZE - size / 2;
   return { x: middle(cellI({ size }, plaza)), z: middle(cellJ({ size }, plaza)) };
 }

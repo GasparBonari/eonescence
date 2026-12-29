@@ -33,7 +33,7 @@ const costs = (f: Fact) => Array.from({ length: ILLNESS_BANDS }, () => ({ ...f }
 function quietWorld(told: readonly FactOfLife[] = [], awake = 1): World {
   const world = createWorld('riverbend', { sameTalents: true, told });
   world.sky.nextEventTick = 1e9;
-  const spot = world.terrain.plaza;
+  const spot = world.villages[0]!.places.plaza;
   for (const v of world.villagers) {
     v.x = cellX(world.terrain, spot);
     v.z = cellZ(world.terrain, spot);
@@ -127,9 +127,9 @@ describe('facts of life are found out, not told', () => {
   it('watching the sky teaches how long clouds and storms last, and the fire how fast it burns', () => {
     const world = quietWorld();
     startStorm(world);
-    world.campfire.wood = FIRE_WOOD_CAPACITY;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY;
     for (let t = 0; t < CLOUDS_TICKS + STORM_TICKS + 2; t++) {
-      if (world.sky.kind === 'storm' && !world.campfire.burning) lightCampfire(world);
+      if (world.sky.kind === 'storm' && !world.villages[0]!.campfire.burning) lightCampfire(world, world.villages[0]!);
       step(world);
     }
     expect(world.sky.kind).toBe('clear');
@@ -142,7 +142,7 @@ describe('facts of life are found out, not told', () => {
 
   it('eating grain teaches how filling a portion is', () => {
     const world = createWorld('riverbend');
-    while (world.granary.eaten < 5 && world.tick < 60 * TICKS_PER_DAY) step(world);
+    while (world.villages[0]!.granary.eaten < 5 && world.tick < 60 * TICKS_PER_DAY) step(world);
     const knowing = world.villagers.filter((v) => v.mind.beliefs.grainRelief.count > 0);
     expect(knowing.length).toBeGreaterThan(0);
     for (const v of knowing) {

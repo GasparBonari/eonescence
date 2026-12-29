@@ -8,7 +8,7 @@ import { Instanced } from './Instanced';
 import { bake, useModel, type KitPart } from './kit';
 import { PLASTER, THATCH, TIMBER } from './palette';
 import { snowy } from './season';
-import { bridgesOf, placement } from './util';
+import { bridgesOf, placement, type VillageProps } from './util';
 
 /** Centre of a 2×2 footprint whose top-left cell is `cell`. */
 function footprintCentre(terrain: Terrain, b: Building): [number, number] {
@@ -42,10 +42,10 @@ function Parts({ parts }: { parts: KitPart[] }) {
 }
 
 /** The windmill; its sails turn as scenery (no milling mechanic yet). */
-export function Mill({ terrain }: { terrain: Terrain }) {
+export function Mill({ terrain, places }: VillageProps) {
   const sails = useRef<Group>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const [cx, cz] = footprintCentre(terrain, terrain.mill);
+  const [cx, cz] = footprintCentre(terrain, places.mill);
   const parts = useMillParts();
 
   useFrame((_, delta) => {

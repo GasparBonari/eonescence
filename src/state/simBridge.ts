@@ -5,7 +5,7 @@ import {
   type CommandResult,
   type Sky,
   type WorldCommand,
-  type WorldStats,
+  type VillageStats,
 } from '../sim';
 import { loadBests, recordResult } from '../storage/results';
 import { CHALLENGE_TEXT } from '../ui/challenges';
@@ -48,18 +48,9 @@ export interface FrameData {
   tick: number;
   portions: Float32Array | null;
   droughtLevel: number;
-  /**
-   * The granary's logs and whether it stands, the campfire, ripe grain per field, each
-   * tent's state, each plot's logs and cottage, the graves filled and by whom, the sky and the day of the year.
-   */
+  /** How each village's places stand, the sky and the day of the year. */
   works: {
-    wood: number;
-    built: boolean;
-    fire: { wood: number; burning: boolean };
-    fields: number[];
-    tents: { active: boolean; condition: number }[];
-    plots: { wood: number; built: boolean }[];
-    graves: WorldStats['graves'];
+    villages: VillageStats[];
     sky: Sky;
     yearDay: number;
     winter: boolean;
@@ -92,13 +83,7 @@ function receive(target: FrameData, { tick, positions, portions, droughtLevel, s
   target.portions = portions;
   target.droughtLevel = droughtLevel;
   target.works = {
-    wood: stats.granary.wood,
-    built: stats.granary.built,
-    fire: stats.campfire,
-    fields: stats.fields,
-    tents: stats.tents,
-    plots: stats.plots,
-    graves: stats.graves,
+    villages: stats.villages,
     sky: stats.sky.kind,
     yearDay: stats.yearDay,
     winter: stats.season === 'winter',
@@ -108,11 +93,11 @@ function receive(target: FrameData, { tick, positions, portions, droughtLevel, s
 
 /** The land changed. The land itself stays the same object, so only what is drawn from its cells is drawn again. */
 function changeGround({ cells, regions }: Ground): void {
-  const terrain = useAppStore.getState().world?.terrain;
-  if (!terrain) return;
+  const { terrain, villages } = useAppStore.getState().world ?? {};
+  if (!terrain || !villages) return;
   terrain.cells.set(cells);
   terrain.regions.set(regions);
-  frames.reachable = reachableFrom(terrain, terrain.plaza);
+  frames.reachable = reachableFrom(terrain, villages[0]!.plaza);
   useAppStore.setState({ cells });
 }
 
@@ -136,7 +121,7 @@ export function sendWorldCommand(command: WorldCommand): Promise<CommandResult> 
 function handleMessage(message: WorkerMessage): void {
   switch (message.type) {
     case 'ready':
-      frames.reachable = reachableFrom(message.world.terrain, message.world.terrain.plaza);
+      frames.reachable = reachableFrom(message.world.terrain, message.world.villages[0]!.plaza);
       frames.prev = frames.curr = null;
       useAppStore.setState({
         world: message.world,

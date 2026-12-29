@@ -136,7 +136,8 @@ export function placementProblem(
 
 export function checkFoodPlacement(world: World, cell: number): PlacementProblem | null {
   const food = world.patches.filter((p) => p.active).map((p) => p.cell);
-  return placementProblem(world.terrain, food, reachableFrom(world.terrain, world.terrain.plaza), cell);
+  const reachable = reachableFrom(world.terrain, world.villages[0]!.places.plaza);
+  return placementProblem(world.terrain, food, reachable, cell);
 }
 
 export type CommandResult = { ok: true } | { ok: false; problem: CommandProblem };

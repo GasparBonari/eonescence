@@ -14,7 +14,7 @@ import {
 } from './grid';
 import { findPath, reachableFrom } from './pathfinding';
 import { nextFloat, nextInt, type RngState } from './rng';
-import { Region, type Building, type GravePlot, type Pitch, type Terrain } from './types';
+import { Region, type Building, type GravePlot, type Pitch, type Terrain, type VillagePlaces } from './types';
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
@@ -95,7 +95,10 @@ export function partOf(map: GridMap, cell: number): number {
  * clearing, which draws nothing from the stream. The plan is fixed; the seed
  * varies the details.
  */
-export function generateTerrain(rng: RngState, { across = 1, home = 0 } = {}): Terrain {
+export function generateTerrain(
+  rng: RngState,
+  { across = 1, home = 0 } = {},
+): { terrain: Terrain; places: VillagePlaces } {
   const size = across * PART_SIZE;
   const cells = new Uint8Array(size * size); // all grass
   const land: Land = { size, cells };
@@ -129,31 +132,35 @@ export function generateTerrain(rng: RngState, { across = 1, home = 0 } = {}): T
     size,
     cells,
     regions,
+    bridge,
+    wilds: parts.filter((_, k) => k !== home).map((p) => ({ site: p.site, bridge: p.bridge })),
+    woodcuts: [],
+  };
+  const places: VillagePlaces = {
     plaza,
     tents,
     plots,
     mill,
-    bridge,
-    wilds: parts.filter((_, k) => k !== home).map((p) => ({ site: p.site, bridge: p.bridge })),
     fields: fields.map((f) => ({ ...f, edges: [] })),
     granary,
     campfire: { cell: campfire, spots: [] },
     graveyard,
-    woodcuts: [],
   };
-  findSpots(terrain, reachableFrom(land, plaza));
-  return terrain;
+  findSpots(terrain, [places], reachableFrom(land, plaza));
+  return { terrain, places };
 }
 
-/** Works out where wood is cut, each field is harvested and people sit by the fire: again whenever the land has changed (land.ts). */
-export function findSpots(terrain: Terrain, reachable: Uint8Array): void {
-  for (const f of terrain.fields) f.edges = fieldEdges(terrain, reachable, f);
-  terrain.campfire.spots = fireSpots(terrain, reachable, terrain.campfire.cell);
+/** Works out where wood is cut, and in each village where the fields are harvested and people sit by the fire: again whenever the land has changed (land.ts). */
+export function findSpots(terrain: Terrain, villages: readonly VillagePlaces[], reachable: Uint8Array): void {
+  for (const { fields, campfire } of villages) {
+    for (const f of fields) f.edges = fieldEdges(terrain, reachable, f);
+    campfire.spots = fireSpots(terrain, reachable, campfire.cell);
+  }
   terrain.woodcuts = woodcutCells(terrain, reachable);
 }
 
 /** Clears trees and rocks for the graveyard, with a cell of grass round it, and treads its paths. No random draws. */
-function layGraveyard(land: Land, at: (site: Site) => number): Terrain['graveyard'] {
+function layGraveyard(land: Land, at: (site: Site) => number): VillagePlaces['graveyard'] {
   const { cells } = land;
   const [east, south] = GRAVEYARD;
   const row = (r: number, from: number, to: number) => {
@@ -435,7 +442,7 @@ function assignRegions(
   home: number,
   mill: Building,
   clusters: Cluster[],
-  graveyard: Terrain['graveyard'],
+  graveyard: VillagePlaces['graveyard'],
 ): Uint8Array {
   const { cells } = land;
   const regions = new Uint8Array(cells.length);

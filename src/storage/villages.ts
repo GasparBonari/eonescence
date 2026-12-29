@@ -2,12 +2,11 @@
  * What is kept about each saved village besides its world, and which of them
  * can be opened. Pure, so it is unit tested; saves.ts does the storing.
  */
-import { deriveRng, ENGINE_VERSION, type World } from '../sim';
-import { freshName } from '../sim/names';
+import { ENGINE_VERSION, villageName, type World } from '../sim';
 import type { WorldMode } from '../worker/protocol';
 import { OLDEST_VERSION } from './upgrade';
 
-export interface Village {
+export interface SavedVillage {
   id: string;
   /** Given by the player, or made from the seed. A challenge's game has none: the challenge's name says enough. */
   name: string;
@@ -27,35 +26,6 @@ export interface Village {
 
 export const VILLAGE_NAME_MAX_LENGTH = 24;
 
-/** The words that new worlds' seeds start with, and that villages are named after. */
-export const SEED_WORDS = [
-  'river',
-  'meadow',
-  'willow',
-  'ember',
-  'harvest',
-  'thistle',
-  'barley',
-  'heron',
-  'clover',
-  'hollow',
-] as const;
-const ENDINGS = ['brook', 'field', 'ford', 'dale', 'stead', 'mere', 'combe', 'ton', 'bourne', 'ham'];
-
-const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
-
-/**
- * A name for a new village: the seed itself if it is a word ("riverbend"), or
- * one made from its first word ("willow-4821" may be Willowbrook). Never one
- * that another saved village has.
- */
-export function villageName(seed: string, taken: readonly string[]): string {
-  const rng = deriveRng(seed, 'villageName');
-  const isWord = /^[a-z]{2,20}$/i.test(seed);
-  const start = SEED_WORDS.find((word) => seed.startsWith(`${word}-`)) ?? freshName([], rng, SEED_WORDS);
-  return freshName(taken, rng, isWord ? [capitalised(seed)] : ENDINGS.map((end) => capitalised(start) + end));
-}
-
 /** Different every time, also where `crypto.randomUUID` is missing (a page opened over plain http). */
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -69,7 +39,7 @@ export const summaryOf = (world: World) => ({
 });
 
 /** The record of a world that isn't saved yet. */
-export function newVillage(world: World, others: readonly Village[], now: number): Village {
+export function newVillage(world: World, others: readonly SavedVillage[], now: number): SavedVillage {
   const mode = modeOf(world);
   const names = others.map((v) => v.name);
   return {
@@ -91,13 +61,13 @@ export function newVillage(world: World, others: readonly Village[], now: number
 export function openProblem({
   mode,
   engineVersion,
-}: Pick<Village, 'mode' | 'engineVersion'>): 'older' | 'newer' | null {
+}: Pick<SavedVillage, 'mode' | 'engineVersion'>): 'older' | 'newer' | null {
   if (engineVersion > ENGINE_VERSION) return 'newer';
   return engineVersion < (mode === 'sandbox' ? OLDEST_VERSION : ENGINE_VERSION) ? 'older' : null;
 }
 
 /** The last village played in this mode, of this seed or of any (null). One that can be opened, if there is any. */
-export function latest(villages: readonly Village[], mode: WorldMode, seed: string | null): Village | null {
+export function latest(villages: readonly SavedVillage[], mode: WorldMode, seed: string | null): SavedVillage | null {
   const fit = villages
     .filter((v) => v.mode === mode && (seed === null || v.seed === seed))
     .sort((a, b) => b.playedAt - a.playedAt);

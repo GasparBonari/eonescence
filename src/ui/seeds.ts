@@ -1,4 +1,4 @@
-import { SEED_WORDS } from '../storage/villages';
+import { SEED_WORDS } from '../sim';
 import type { WorldMode } from '../worker/protocol';
 import { challengeFromMode } from './challenges';
 

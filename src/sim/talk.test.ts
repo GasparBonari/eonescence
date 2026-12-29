@@ -22,7 +22,7 @@ import { talk } from './talk';
 /** The first `awake` villagers side by side on the plaza; everyone else there too, asleep. */
 function gathering(awake: number, talking = true): { world: World; people: Villager[] } {
   const world = createWorld('riverbend', { talk: talking });
-  const spot = world.terrain.plaza;
+  const spot = world.villages[0]!.places.plaza;
   for (const v of world.villagers) {
     v.x = cellX(world.terrain, spot);
     v.z = cellZ(world.terrain, spot);
@@ -81,7 +81,7 @@ describe('villagers tell each other what they learned', () => {
     const { world, people } = gathering(3);
     const [finder, second, third] = people as [Villager, Villager, Villager];
     observe(herbs(finder), 25);
-    third.task = { kind: 'rest', destination: world.terrain.plaza, resting: true };
+    third.task = { kind: 'rest', destination: world.villages[0]!.places.plaza, resting: true };
     speak(world, finder);
     finder.alive = false;
     third.task = { kind: 'idle', untilTick: 1e9 };
@@ -135,8 +135,8 @@ describe('villagers tell each other what they learned', () => {
     expect(knowsBerryBetter(teller, listener, 'violet')).toBe(true);
     expect(knowsBerryBetter(listener, teller, 'violet')).toBe(false);
     for (const v of [teller, listener]) {
-      v.x = cellX(world.terrain, world.terrain.plaza);
-      v.z = cellZ(world.terrain, world.terrain.plaza);
+      v.x = cellX(world.terrain, world.villages[0]!.places.plaza);
+      v.z = cellZ(world.terrain, world.villages[0]!.places.plaza);
       v.task = { kind: 'idle', untilTick: 1e9 };
     }
     const now = sense(world, listener);

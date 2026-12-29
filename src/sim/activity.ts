@@ -104,6 +104,7 @@ import { comingSeason, seasonOf } from './seasons';
 import { strengthOf } from './ages';
 import { abilityFor, canDo, herbCure } from './skills';
 import { careFor, usualCare } from './ties';
+import { sameVillage, villageNumber, villageOf } from './village';
 import { isAsleep } from './villager';
 import {
   SEASONS,
@@ -124,6 +125,7 @@ import {
   type Place,
   type PlanValue,
   type Sky,
+  type Village,
   type Villager,
   type WorkKind,
   type World,
@@ -378,8 +380,9 @@ export function noteFoodOutcome(v: Villager, failed: boolean): void {
 /** Once a day everyone sees how much food is growing, whatever the season and the rain make of it. */
 export function learnFromDay(world: World): void {
   if (world.tick % TICKS_PER_DAY !== 0) return;
-  const growth = foodGrowth(world);
-  for (const v of world.villagers) if (v.alive) observe(v.mind.beliefs.seasonGrowth[seasonOf(world)], growth);
+  const growth = world.villages.map((village) => foodGrowth(world, village));
+  for (const v of world.villagers)
+    if (v.alive) observe(v.mind.beliefs.seasonGrowth[seasonOf(world)], growth[villageNumber(world, v)]!);
 }
 
 /** Awake villagers outside within sight of `v` (SOCIAL_NOTICE_RADIUS × their sociability), in id order. */
@@ -535,14 +538,15 @@ export function learnFromSky(world: World, before: Sky): void {
         end: null,
         ticks: { outside: 0, tent: 0, tornTent: 0, cottage: 0 },
         fire: 0,
-        burnt: world.campfire.burnt,
+        burnt: villageOf(world, v).campfire.burnt,
         lost: 0,
       };
     } else if (v.mind.spell && v.mind.spell.end === null) {
       v.mind.spell.end = world.tick;
       // The pile went down while the fire burned: everyone saw how fast.
       const { fire, burnt } = v.mind.spell;
-      if (fire > 0) observe(v.mind.beliefs.firewoodPerDay, ((world.campfire.burnt - burnt) / fire) * TICKS_PER_DAY);
+      if (fire > 0)
+        observe(v.mind.beliefs.firewoodPerDay, ((villageOf(world, v).campfire.burnt - burnt) / fire) * TICKS_PER_DAY);
       // It counted as one day when it began; now its length is known.
       if (v.mind.spell.kind === 'cold') sky.coldDays += (world.tick - v.mind.spell.start) / TICKS_PER_DAY - 1;
     }
@@ -560,7 +564,7 @@ export function learnFromWeather(world: World, v: Villager, healthLost: number):
   if (!spell) return;
   spell.lost += healthLost;
   if (spell.end === null) {
-    if (world.campfire.burning) spell.fire += 1;
+    if (villageOf(world, v).campfire.burning) spell.fire += 1;
     spell.ticks[placeOf(world, v)] += 1;
     return;
   }
@@ -622,15 +626,17 @@ export function spared(world: World, v: Villager, from: Place, to: Place, days =
   return days * (rates.storms * diff('storm') + rates.cold * diff('cold'));
 }
 
-function living(world: World): number {
+/** How many live in its village, itself included. */
+function villageSize(world: World, v: Villager): number {
+  const own = villageNumber(world, v);
   let n = 0;
-  for (const x of world.villagers) if (x.alive) n += 1;
+  for (const x of world.villagers) if (x.alive && villageNumber(world, x) === own) n += 1;
   return n;
 }
 
 /** What a benefit shared by the whole village counts for: its own share, one in as many as live here, and the others' by how much it cares for each. */
 function villageShare(world: World, v: Villager): number {
-  const n = living(world);
+  const n = villageSize(world, v);
   return (1 + usualCare(world, v) * (n - 1)) / n;
 }
 
@@ -666,7 +672,8 @@ function grainWorth(world: World, v: Villager): number {
 function fireSpares(world: World, v: Villager, sky: 'cold' | 'storm'): number {
   const b = v.mind.beliefs;
   return (
-    Math.max(0, known(b.withoutFire[sky]) - known(b.withFire[sky])) * (1 + usualCare(world, v) * (living(world) - 1))
+    Math.max(0, known(b.withoutFire[sky]) - known(b.withFire[sky])) *
+    (1 + usualCare(world, v) * (villageSize(world, v) - 1))
   );
 }
 
@@ -716,15 +723,17 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
       : 0;
   }
   if (kind === 'bury') return burialTicks(world, v);
+  const village = villageOf(world, v);
+  const { places } = village;
   if (kind === 'lightFire')
-    return cellDistance(world.terrain, world.terrain.campfire.cell, cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
+    return cellDistance(world.terrain, places.campfire.cell, cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
   if (usesLoad(world, v, kind)) {
     const door =
       kind === 'buildCottage'
-        ? world.terrain.plots[nextPlot(world) ?? -1]?.door
+        ? places.plots[nextPlot(village) ?? -1]?.door
         : kind === 'gatherWood'
-          ? world.terrain.campfire.cell
-          : world.terrain.granary.door;
+          ? places.campfire.cell
+          : places.granary.door;
     if (door !== undefined) return cellDistance(world.terrain, door, cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
   }
   // A meal or a work trip under way has only what is left of its usual length to go (at least a quarter of it).
@@ -914,7 +923,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     later = (grainWorth(world, v) * GRANARY_CAPACITY * load('wood')) / GRANARY_WOOD;
   } else if (kind === 'harvest') {
     // The fuller the granary, the less another portion is likely to be eaten, unless a lean season will need it all.
-    const site = world.patches[world.granary.patchId];
+    const site = world.patches[villageOf(world, v).granary.patchId];
     const room = !site ? 0 : site.portions < comingLack(world, v) ? 1 : 1 - site.portions / site.capacity;
     later = grainWorth(world, v) * load('grain') * room;
   } else if (kind === 'gatherWood') {
@@ -975,23 +984,25 @@ export function planValues(
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
-/** Ripe grain in a field that nobody else is already on the way to reap, by how much they expect to. */
+/** Ripe grain in a field of its village that nobody else is already on the way to reap, by how much they expect to. */
 export function freeGrain(world: World, field: number, v: Villager): number {
-  let grain = world.fields[field]?.grain ?? 0;
+  let grain = villageOf(world, v).fields[field]?.grain ?? 0;
   for (const o of world.villagers)
-    if (o.alive && o.id !== v.id && o.task.kind === 'harvest' && o.task.field === field)
+    if (o.alive && o.id !== v.id && o.task.kind === 'harvest' && o.task.field === field && sameVillage(world, o, v))
       grain -= expectedLoad(world, o, 'grain');
   return grain;
 }
 
 /**
- * Everyone ill enough to need herbs that no other healer is on the way to, in
+ * Everyone of its village ill enough to need herbs that no other healer is on the way to, in
  * id order, itself included. Word of who is ill gets round the village.
  */
 export function patientsFor(world: World, v: Villager): Villager[] {
   const taken = new Set<number>();
   for (const o of world.villagers) if (o.alive && o.id !== v.id && o.task.kind === 'treat') taken.add(o.task.patientId);
-  return world.villagers.filter((p) => p.alive && (p.sick?.level ?? 0) >= HEAL_FROM && !taken.has(p.id));
+  return world.villagers.filter(
+    (p) => p.alive && (p.sick?.level ?? 0) >= HEAL_FROM && !taken.has(p.id) && sameVillage(world, p, v),
+  );
 }
 
 /**
@@ -1017,41 +1028,43 @@ export function nextPatient(world: World, v: Villager): Villager | null {
 }
 
 /** The granary has room for grain. */
-function harvestPossible(world: World): boolean {
-  const site = world.patches[world.granary.patchId];
-  return Boolean(world.granary.built && site && site.portions < site.capacity);
+function harvestPossible(world: World, { granary }: Village): boolean {
+  const site = world.patches[granary.patchId];
+  return Boolean(granary.built && site && site.portions < site.capacity);
 }
 
 /** Firewood on the pile and what others are already fetching, by how much they expect to. */
 function firewoodComing(world: World, v: Villager): number {
-  let wood = world.campfire.wood;
+  let wood = villageOf(world, v).campfire.wood;
   for (const o of world.villagers) {
-    if (!o.alive || o.id === v.id || o.mind.current !== 'gatherWood') continue;
+    if (!o.alive || o.id === v.id || o.mind.current !== 'gatherWood' || !sameVillage(world, o, v)) continue;
     wood += o.carrying === 'firewood' ? o.carryCount : expectedLoad(world, o, 'firewood');
   }
   return wood;
 }
 
 /** The campfire's pile has room. */
-function firewoodFits(world: World): boolean {
-  return world.fire && world.campfire.wood <= FIRE_WOOD_CAPACITY - 1;
+function firewoodFits(world: World, { campfire }: Village): boolean {
+  return world.fire && campfire.wood <= FIRE_WOOD_CAPACITY - 1;
 }
 
 /** It carries something this activity can still use: firewood for a pile with room, wood for a building still going up, grain for a granary with room. */
 function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
+  const village = villageOf(world, v);
   if (v.carrying === 'wood') {
-    if (kind === 'buildGranary') return !world.granary.built;
-    if (kind === 'buildCottage') return nextPlot(world) !== null;
+    if (kind === 'buildGranary') return !village.granary.built;
+    if (kind === 'buildCottage') return nextPlot(village) !== null;
   }
-  if (v.carrying === 'firewood') return kind === 'gatherWood' && firewoodFits(world);
+  if (v.carrying === 'firewood') return kind === 'gatherWood' && firewoodFits(world, village);
   if (v.carrying === 'body') return kind === 'bury';
   if (v.carrying === 'herbs')
     return kind === 'heal' && dosesToGive(world, v).length > 0 && patientsFor(world, v).length > 0;
-  return v.carrying === 'grain' && kind === 'harvest' && harvestPossible(world);
+  return v.carrying === 'grain' && kind === 'harvest' && harvestPossible(world, village);
 }
 
 /** The activities possible for this villager now. */
 export function validActivities(world: World, v: Villager): ActivityKind[] {
+  const village = villageOf(world, v);
   // It can't eat when full, rest when rested, or shelter or light a fire against weather that isn't there.
   const valid: ActivityKind[] = ['wander'];
   if (v.hunger >= SATED_HUNGER) valid.push('eat');
@@ -1063,7 +1076,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
     if (whomToFollow(world, v)) valid.push('follow');
   } else if (v.hunger < INSTINCT_HUNGER && nextToFeed(world, v)) valid.push('feed');
   const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
-  if (firewoodFits(world) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
+  if (firewoodFits(world, village) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
   if (world.sky.kind !== 'clear' && canLightFire(world, v)) valid.push('lightFire');
   if (world.burial && (v.carrying === 'body' || nextBody(world, v)) && freePlot(world, v)) valid.push('bury');
   if (canDo(world, v, 'scout')) valid.push('scout');
@@ -1076,12 +1089,12 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
     valid.push('heal');
   if (world.building) {
     const canCut = v.carrying === 'wood' || world.terrain.woodcuts.length > 0;
-    if (canCut && canDo(world, v, 'buildCottage') && nextPlot(world) !== null) valid.push('buildCottage');
-    if (canCut && canDo(world, v, 'buildGranary') && !world.granary.built) valid.push('buildGranary');
+    if (canCut && canDo(world, v, 'buildCottage') && nextPlot(village) !== null) valid.push('buildCottage');
+    if (canCut && canDo(world, v, 'buildGranary') && !village.granary.built) valid.push('buildGranary');
     if (
       canDo(world, v, 'harvest') &&
-      harvestPossible(world) &&
-      (v.carrying === 'grain' || world.fields.some((_, i) => freeGrain(world, i, v) >= 1))
+      harvestPossible(world, village) &&
+      (v.carrying === 'grain' || village.fields.some((_, i) => freeGrain(world, i, v) >= 1))
     )
       valid.push('harvest');
   }
@@ -1118,7 +1131,7 @@ function ruleJob(world: World, v: Villager, valid: readonly ActivityKind[]): Act
   if (v.carrying === 'body') return 'bury';
   if (v.carrying === 'grain' && valid.includes('harvest')) return 'harvest';
   if (valid.includes('feed') && nextToFeed(world, v)!.hunger >= RECOVERY_MAX_HUNGER) return 'feed';
-  if (valid.includes('gatherWood') && world.campfire.wood < RULE_FIREWOOD) return 'gatherWood';
+  if (valid.includes('gatherWood') && villageOf(world, v).campfire.wood < RULE_FIREWOOD) return 'gatherWood';
   for (const kind of ['heal', 'bury', 'mend', 'buildGranary', 'harvest', 'buildCottage', 'scout'] as const)
     if (valid.includes(kind)) return kind;
   return null;

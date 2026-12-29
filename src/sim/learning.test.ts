@@ -126,10 +126,10 @@ describe('learning', () => {
       .filter((p) => p.kind === 'amber')
       .sort(
         (a, b) =>
-          cellDistance(world.terrain, b.cell, world.terrain.plaza) -
-          cellDistance(world.terrain, a.cell, world.terrain.plaza),
+          cellDistance(world.terrain, b.cell, world.villages[0]!.places.plaza) -
+          cellDistance(world.terrain, a.cell, world.villages[0]!.places.plaza),
       )[0]!;
-    placeAt(world, v, world.terrain.plaza);
+    placeAt(world, v, world.villages[0]!.places.plaza);
     knowOnly(world, v, [amber]); // remembered full...
     amber.portions = 0; // ...but eaten meanwhile, and it won't regrow in time
     (amber as { capacity: number }).capacity = 0;

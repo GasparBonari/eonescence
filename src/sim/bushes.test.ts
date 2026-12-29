@@ -30,8 +30,8 @@ function alone(options: WorldOptions = {}): { world: World; v: Villager } {
   const v = world.villagers[0]!;
   for (const o of world.villagers) if (o !== v) o.alive = false;
   v.memory = [];
-  v.x = cellX(world.terrain, world.terrain.plaza);
-  v.z = cellZ(world.terrain, world.terrain.plaza);
+  v.x = cellX(world.terrain, world.villages[0]!.places.plaza);
+  v.z = cellZ(world.terrain, world.villages[0]!.places.plaza);
   return { world, v };
 }
 

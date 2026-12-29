@@ -33,6 +33,7 @@ import { hungerCost } from './learning';
 import { villagerById } from './people';
 import { careFor, experience } from './ties';
 import { WORK_KINDS, type ActivityKind, type Fact, type Villager, type World } from './types';
+import { sameVillage } from './village';
 import { leaveOldHome } from './villager';
 
 /** Who holds this baby, if somebody does. */
@@ -157,7 +158,9 @@ export function canFeed(world: World, v: Villager, baby: Villager): boolean {
   if (!isBaby(baby, world.tick))
     return cellsApart(world.terrain, v, baby) <= VISIT_MAX_DISTANCE && !isSeenTo(world, v, baby);
   const bearer = bearerOf(world, baby);
-  return (!bearer || bearer.id === v.id || baby.home === v.home) && !isSeenTo(world, v, baby);
+  return (
+    sameVillage(world, v, baby) && (!bearer || bearer.id === v.id || baby.home === v.home) && !isSeenTo(world, v, baby)
+  );
 }
 
 /** The baby or child it would feed: the one in its arms, or else where it does most good for the time, by how much it cares. */

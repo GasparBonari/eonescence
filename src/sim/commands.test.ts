@@ -13,7 +13,7 @@ function findCell(world: ReturnType<typeof createWorld>, type: number): number {
 
 /** The nearest cell to the plaza where food can be dropped (the camp's tents stand right by it). */
 function nearPlaza(world: ReturnType<typeof createWorld>): number {
-  const plaza = world.terrain.plaza;
+  const plaza = world.villages[0]!.places.plaza;
   const reachable = reachableFrom(world.terrain, plaza);
   const food = world.patches.filter((p) => p.active).map((p) => p.cell);
   let best = -1;

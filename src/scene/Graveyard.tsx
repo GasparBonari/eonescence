@@ -1,18 +1,18 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { ExtrudeGeometry, IcosahedronGeometry, Matrix4, Shape, type InstancedMesh } from 'three';
-import { Cell, cellX, cellZ, nextFloat, type Terrain, type WorldStats } from '../sim';
+import { Cell, cellX, cellZ, nextFloat, type VillageStats } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
 import { SOIL, STONE, TIMBER } from './palette';
 import { pointingAt } from './pointing';
 import { snowy } from './season';
-import { decorRng, placement } from './util';
+import { decorRng, placement, type VillageProps } from './util';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
-const NO_GRAVES: WorldStats['graves'] = [];
+const NO_GRAVES: VillageStats['graves'] = [];
 
 /** A headstone with a rounded top, 0.3 wide and 0.46 tall, facing +z (south), toward the camera's starting side. */
 function stoneGeometry(): ExtrudeGeometry {
@@ -30,18 +30,18 @@ function stoneGeometry(): ExtrudeGeometry {
  * for everyone buried there. Clicking a grave selects who lies in it. Reads the
  * graves from per-frame data, so a new one appears without React renders.
  */
-export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string }) {
+export function Graveyard({ terrain, places, village, seed }: VillageProps & { seed: string }) {
   const frames = useFrames();
   const fenceKit = useKit('fence');
   const stones = useRef<InstancedMesh>(null);
   const mounds = useRef<InstancedMesh>(null);
   const boxes = useRef<InstancedMesh>(null);
-  const shown = useRef<WorldStats['graves'] | null>(null);
-  const { graves } = terrain.graveyard;
+  const shown = useRef<VillageStats['graves'] | null>(null);
+  const { graves } = places.graveyard;
   const [stone, mound] = useMemo(() => [stoneGeometry(), new IcosahedronGeometry(1, 1)], []);
 
   const { fences, stoneAt, moundAt, boxAt } = useMemo(() => {
-    const { cell, width, depth } = terrain.graveyard;
+    const { cell, width, depth } = places.graveyard;
     const fx = 1 / fenceKit.size.x;
     const fy = 0.5 / fenceKit.size.y;
     const [x0, z0] = [cellX(terrain, cell) - 0.5, cellZ(terrain, cell) - 0.5];
@@ -69,7 +69,7 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
       boxAt.push(placement(x, 0.25, z, 0, 0.46, 0.5, 0.95));
     }
     return { fences, stoneAt, moundAt, boxAt };
-  }, [terrain, graves, seed, fenceKit]);
+  }, [terrain, places, graves, seed, fenceKit]);
 
   // None until the first frame says which are filled.
   useLayoutEffect(() => {
@@ -78,7 +78,7 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
 
   useFrame(() => {
     if (!stones.current || !mounds.current || !boxes.current) return;
-    const now = frames.works?.graves ?? NO_GRAVES;
+    const now = frames.works?.villages[village]?.graves ?? NO_GRAVES;
     if (now === shown.current) return;
     shown.current = now;
     const filled = new Set(now.map((g) => g.plot));
@@ -91,7 +91,10 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
     // Worked out again at the next pointer move: three keeps the bounds it finds at the first.
     boxes.current.boundingSphere = null;
   });
-  const pointing = useMemo(() => pointingAt((plot) => frames.works?.graves.find((g) => g.plot === plot)?.id), [frames]);
+  const pointing = useMemo(
+    () => pointingAt((plot) => frames.works?.villages[village]?.graves.find((g) => g.plot === plot)?.id),
+    [frames, village],
+  );
 
   return (
     <group>

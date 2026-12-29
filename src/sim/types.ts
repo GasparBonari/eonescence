@@ -57,7 +57,7 @@ export interface GravePlot {
   spot: number;
 }
 
-/** The land and what stands on it: generated from the seed. Only `changeLand` (land.ts) changes its cells afterwards. */
+/** The land: generated from the seed, and what stands on it. Only `changeLand` (land.ts) changes its cells afterwards. */
 export interface Terrain {
   /** Cells along each side of the map, a square of parts (terrain.ts). */
   size: number;
@@ -65,6 +65,16 @@ export interface Terrain {
   cells: Uint8Array;
   /** Region id per cell. */
   regions: Uint8Array;
+  /** Cells of the bridge in the part of the land the first village stands in, west to east. */
+  bridge: number[];
+  /** The other parts of a wide valley, where nobody lives: the middle of the open ground of each, and its old bridge, west to east. */
+  wilds: { site: number; bridge: number[] }[];
+  /** Walkable cells next to a tree that people can get to: where wood can be cut. */
+  woodcuts: number[];
+}
+
+/** Where everything of a village stands. */
+export interface VillagePlaces {
   /** Cell where the village paths meet. */
   plaza: number;
   /** Where the settlers' tents stand at the start, around the plaza. */
@@ -72,10 +82,6 @@ export interface Terrain {
   /** Cottage plots near the plaza: marked from the start, built by villagers. */
   plots: Building[];
   mill: Building;
-  /** Bridge cells, west to east. */
-  bridge: number[];
-  /** The other parts of a wide valley, where nobody lives: the middle of the open ground of each, and its old bridge, west to east. */
-  wilds: { site: number; bridge: number[] }[];
   /** Fenced field rectangles: top-left cell, width and depth in cells; `edges`: walkable cells beside it, where it is harvested. */
   fields: { cell: number; width: number; depth: number; edges: number[] }[];
   /** The granary's plot near the plaza: marked from the start, built by villagers. */
@@ -84,8 +90,6 @@ export interface Terrain {
   campfire: { cell: number; spots: number[] };
   /** The graveyard: its top-left cell, width and depth in cells, and its graves in the order they are used. */
   graveyard: { cell: number; width: number; depth: number; graves: GravePlot[] };
-  /** Walkable cells next to a tree, reachable from the plaza: where wood can be cut. */
-  woodcuts: number[];
 }
 
 // ── Food ────────────────────────────────────────────────────────────────────
@@ -180,9 +184,9 @@ export type Task =
   | { kind: 'chop'; destination: number; untilTick: number | null }
   /** Gathering fallen branches for the campfire: walking to a spot by a tree, then until `untilTick` (null while walking). */
   | { kind: 'gather'; destination: number; untilTick: number | null }
-  /** Harvesting grain: walking to the edge of field `field` (index into World.fields), then reaping until `untilTick`. */
+  /** Harvesting grain: walking to the edge of field `field` (index into the fields of its village), then reaping until `untilTick`. */
   | { kind: 'harvest'; field: number; destination: number; untilTick: number | null }
-  /** Carrying wood or grain to the granary, wood to a cottage plot (index into World.plots), or firewood to the campfire. */
+  /** Carrying wood or grain to the granary, wood to a cottage plot (index into the plots of its village), or firewood to the campfire. */
   | { kind: 'deliver'; destination: number; to: 'granary' | 'campfire' | number }
   /** A healer picking herbs, these doses: walking to a spot by a tree, then picking until `untilTick` (null while walking). */
   | { kind: 'pickHerbs'; herbs: HerbKind[]; destination: number; untilTick: number | null }
@@ -192,7 +196,7 @@ export type Task =
   | { kind: 'visit'; hostId: number; destination: number; untilTick: number | null }
   /** Walking to a body that lies unburied. */
   | { kind: 'fetchBody'; bodyId: number; destination: number }
-  /** Carrying a body to grave `plot` (index into Terrain.graveyard.graves), then digging until `untilTick` (null while walking). */
+  /** Carrying a body to grave `plot` (index into the graves of its village), then digging until `untilTick` (null while walking). */
   | { kind: 'bury'; plot: number; destination: number; untilTick: number | null }
   /** Going home to stay inside, or (`fire`) to sit by the campfire; `inside` once there. */
   | { kind: 'shelter'; destination: number; inside: boolean; since: number; fire: boolean }
@@ -413,8 +417,8 @@ export interface Death {
   region: RegionId;
   /** Who is carrying the body, or digging its grave. */
   carrier: number | null;
-  /** Its grave (index into Terrain.graveyard.graves), who dug it and when; null until buried. */
-  grave: { plot: number; by: number; tick: number } | null;
+  /** Its grave (a village's number, and an index into the graves there), who dug it and when; null until buried. */
+  grave: { village: number; plot: number; by: number; tick: number } | null;
   /** The illness the body has brought on since the last day of it was learned from: points, and who caught it. */
   spread: { points: number; caught: number[] };
 }
@@ -1098,10 +1102,12 @@ export interface SkyState {
   coldSpells: number;
 }
 
-/** A tent or a cottage. Tents come first, in Terrain.tents order; cottages are added as they are built. */
+/** A tent or a cottage. Of a village, tents come first, in the order of its places; cottages are added as they are built. */
 export interface Home {
+  /** The village it is in (index into World.villages), and with it whoever lives there. */
+  readonly village: number;
   kind: 'tent' | 'cottage';
-  /** Index into Terrain.tents or Terrain.plots. */
+  /** Index into the tents or the plots among the places of its village. */
   site: number;
   /** 1 is whole. Storms tear tents; mending restores them. Cottages stay at 1. */
   condition: number;
@@ -1166,11 +1172,23 @@ export interface GranaryState {
   eaten: number;
 }
 
-/** Grain ripening in one field (same order as Terrain.fields). */
+/** Grain ripening in one field. */
 export interface FieldState {
   grain: number;
   /** Fractional growth carried between ticks. */
   growth: number;
+}
+
+/** A village: where its places are, and how they are now. */
+export interface Village {
+  /** No rule reads it. */
+  name: string;
+  readonly places: VillagePlaces;
+  granary: GranaryState;
+  /** In the order of its places, as the cottage plots are. */
+  fields: FieldState[];
+  plots: PlotState[];
+  campfire: CampfireState;
 }
 
 /** A command and the tick it executed at, for replays and intervention history. */
@@ -1266,12 +1284,10 @@ export interface World {
   chronicle: Chronicle;
   /** The Long Dry's progress, or null in the sandbox. */
   challenge: ChallengeState | null;
-  granary: GranaryState;
-  fields: FieldState[];
+  /** The villages, in the order they were founded: a village's number is its place here. Who belongs to it: village.ts. */
+  villages: Village[];
+  /** The homes of all villages. */
   homes: Home[];
-  /** Cottage plots, in Terrain.plots order. */
-  plots: PlotState[];
-  campfire: CampfireState;
   /** There is a campfire. Always on in the app; off only in headless comparisons. */
   readonly fire: boolean;
   /** Villagers cut wood, build and stock the granary. Always on in the app; off only in headless comparisons. */

@@ -28,7 +28,7 @@ const isOpen = (type: number | undefined) =>
  * there finds another way.
  */
 export function changeLand(world: World, changes: readonly CellChange[]): boolean {
-  const { terrain } = world;
+  const { terrain, villages } = world;
   const taken = new Set(world.patches.filter((p) => p.active).map((p) => p.cell));
   // But not a body that is already in its grave.
   const people = world.villagers
@@ -47,14 +47,18 @@ export function changeLand(world: World, changes: readonly CellChange[]): boolea
 
   const before = changes.map(({ cell }) => terrain.cells[cell]!);
   for (const { cell, type } of changes) terrain.cells[cell] = type;
-  const reachable = reachableFrom(terrain, terrain.plaza);
+  const reachable = reachableFrom(terrain, villages[0]!.places.plaza);
   if (![...placesToGo(world), ...taken, ...people].every((c) => reachable[c])) {
     changes.forEach(({ cell }, k) => (terrain.cells[cell] = before[k]!));
     return false;
   }
 
   for (const { cell, region } of changes) if (region !== undefined) terrain.regions[cell] = region;
-  findSpots(terrain, reachable);
+  findSpots(
+    terrain,
+    villages.map((v) => v.places),
+    reachable,
+  );
   findNewWays(
     world,
     changes.map((c) => c.cell),
@@ -63,13 +67,15 @@ export function changeLand(world: World, changes: readonly CellChange[]): boolea
 }
 
 /** Doors, graves, and the way to the other parts of the land. */
-function placesToGo({ terrain }: World): number[] {
+function placesToGo({ terrain, villages }: World): number[] {
   return [
-    terrain.mill.door,
-    terrain.granary.door,
-    ...terrain.plots.map((p) => p.door),
-    ...terrain.tents.map((t) => t.door),
-    ...terrain.graveyard.graves.map((g) => g.spot),
+    ...villages.flatMap(({ places }) => [
+      places.mill.door,
+      places.granary.door,
+      ...places.plots.map((p) => p.door),
+      ...places.tents.map((t) => t.door),
+      ...places.graveyard.graves.map((g) => g.spot),
+    ]),
     ...terrain.bridge,
     ...terrain.wilds.flatMap((w) => [w.site, ...w.bridge]),
   ];

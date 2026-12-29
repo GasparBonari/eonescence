@@ -17,7 +17,7 @@ import { startWork, tellNeighbours } from './villager';
 import { createWorld } from './world';
 
 function atPlotWithWood(world: World, v: Villager): void {
-  const door = world.terrain.plots[0]!.door;
+  const door = world.villages[0]!.places.plots[0]!.door;
   v.x = cellX(world.terrain, door);
   v.z = cellZ(world.terrain, door);
   v.carrying = 'wood';
@@ -47,8 +47,8 @@ describe('skills', () => {
 
   it('grain is worth less to bring as the granary fills', () => {
     const world = createWorld('riverbend');
-    world.granary.built = true;
-    const site = world.patches[world.granary.patchId]!;
+    world.villages[0]!.granary.built = true;
+    const site = world.patches[world.villages[0]!.granary.patchId]!;
     const v = world.villagers[3]!;
     v.mind.beliefs.foodShortage = { mean: 0.5, count: 4 };
     v.mind.beliefs.grainRelief = { mean: 30, count: 1 };
@@ -72,7 +72,7 @@ describe('finishing work', () => {
     v.energy = 60;
     v.mind.current = 'buildCottage';
     v.mind.lastChoice = { tick: world.tick, values: {}, chosen: 'buildCottage', reason: 'learned' };
-    v.task = { kind: 'deliver', destination: world.terrain.plots[0]!.door, to: 0 };
+    v.task = { kind: 'deliver', destination: world.villages[0]!.places.plots[0]!.door, to: 0 };
     world.tick += PLAN_HORIZON_TICKS;
     expect(isDecisionPoint(world, v)).toBe(true);
     v.carrying = 'wood';
@@ -86,7 +86,7 @@ describe('finishing work', () => {
     const world = createWorld('riverbend', { sameTalents: true });
     const [a, b] = [world.villagers[1]!, world.villagers[2]!];
     b.traits.strength = 1;
-    world.fields[0]!.grain = 6;
+    world.villages[0]!.fields[0]!.grain = 6;
     b.task = { kind: 'harvest', field: 0, destination: 0, untilTick: null };
     expect(freeGrain(world, 0, a)).toBe(6 - HARVEST_BASKET);
     expect(freeGrain(world, 0, b)).toBe(6);

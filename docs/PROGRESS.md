@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 74: a village as a thing of its own ✅
+
+Task 3.3 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; the brief stays at revision 56 and the engine at version 47, as no rule changed).
+
+**Done**
+
+- A world has a list of villages. Each has its name, places, granary, fields, cottage plots, campfire and graveyard; the land keeps only what belongs to nobody. In the app there is still one.
+- Everyone belongs to the village their home is in. Work, and word of it, is for the own village; warmth, illness, talk, visits and hunger don't ask whose anything is.
+- Older saves are put into the new shape when they are opened (`gatherVillage` in `upgrade.ts`), and a new save is kept (`47-villages`).
+- The scene draws the parts of every village. The card still shows the first one's only, until 3.7.
+- `twoVillages.ts` makes a world with two villages, for tests.
+
+**Measured:** at most 1% slower in new worlds, 4% in a village opened from an older save. Two villages in one world, 24 worlds of 60 days: nobody worked for or moved to the other; all 48 built a granary, 40 a cottage (goal: all).
+
+**Verified**
+
+- Types, lint and the unit tests of the files this touches, 6 of them new.
+- Three seeds in the sandbox and both challenges, and all 19 kept saves: the same as before, tick for tick.
+- In Chrome: the same picture as before, two villages, a save of the version before opened and renamed, compare worlds, and phone size.
+- **Not run,** as agreed: the whole test suite and the browser tests (end of the phase) and the reports (end of phase 10).
+
+**Next:** 3.4, a village can be founded.
+
 ## 2026-12-29 · Session 73: land that changes ✅
 
 Task 3.2 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; the brief stays at revision 56 and the engine at version 47, as nothing in the app changes the land yet).

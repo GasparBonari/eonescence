@@ -5,7 +5,7 @@ import { chronicleSeasons, sinceText } from './chronicleText';
 
 const NAMES = ['Ada', 'Bo', 'Cy', 'Di', 'Ed'];
 const nameOf = (id: number) => NAMES[id]!;
-const { terrain } = createWorld('riverbend');
+const { terrain, villages } = createWorld('riverbend');
 /** The first tick of a day, counted from 1. */
 const day = (n: number) => (n - 1) * TICKS_PER_DAY;
 const log = (entries: ChronicleEntry[], since = 0): Chronicle => ({ since, entries, going: {}, fellIll: null });
@@ -134,7 +134,7 @@ describe('the chronicle in words', () => {
       kind: 'you',
       command,
     });
-    const cell = terrain.plaza;
+    const cell = villages[0]!.places.plaza;
     const drops = [3, 5, 5].map((n) => you(n, { type: 'placeFood', cell }));
     const entries = [founded, ...drops, you(8, { type: 'setWeather', weather: 'drought' })];
     expect(texts(entries, 9)[0]!.slice(0, 2)).toEqual([

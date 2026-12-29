@@ -304,16 +304,17 @@ function granaryRun(seed: string, key: GranaryWeather, building: boolean): Grana
   if (droughtDay !== null) {
     const start = withNote[droughtDay];
     withNote[droughtDay] = (w) => {
-      atDrought = w.patches[w.granary.patchId]?.portions ?? 0;
+      atDrought = w.patches[w.villages[0]!.granary.patchId]?.portions ?? 0;
       start?.(w);
     };
   }
   runDays(world, 30, undefined, withNote);
   return {
     alive: alive(world),
-    builtDay: world.granary.builtTick === null ? null : world.granary.builtTick / TICKS_PER_DAY,
-    stored: world.granary.stored,
-    eaten: world.granary.eaten,
+    builtDay:
+      world.villages[0]!.granary.builtTick === null ? null : world.villages[0]!.granary.builtTick / TICKS_PER_DAY,
+    stored: world.villages[0]!.granary.stored,
+    eaten: world.villages[0]!.granary.eaten,
     atDrought,
   };
 }
@@ -340,7 +341,8 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
   let firstCottage: number | null = null;
   while (world.tick < CONTROLLED_DAYS * TICKS_PER_DAY) {
     step(world);
-    if (firstCottage === null && world.plots.some((p) => p.built)) firstCottage = world.tick / TICKS_PER_DAY;
+    if (firstCottage === null && world.villages[0]!.plots.some((p) => p.built))
+      firstCottage = world.tick / TICKS_PER_DAY;
     if (world.sky.kind !== 'storm') continue;
     for (const v of world.villagers) {
       if (!counts(v)) continue;
@@ -358,9 +360,10 @@ function activityRun(seed: string, policy: ActivityPolicy): ActivityRun {
   return {
     alive: alive(world),
     deaths,
-    cottages: world.plots.filter((p) => p.built).length,
+    cottages: world.villages[0]!.plots.filter((p) => p.built).length,
     firstCottageDay: firstCottage,
-    granaryDay: world.granary.builtTick === null ? null : world.granary.builtTick / TICKS_PER_DAY,
+    granaryDay:
+      world.villages[0]!.granary.builtTick === null ? null : world.villages[0]!.granary.builtTick / TICKS_PER_DAY,
     stormOutside,
     stormTicks,
     storms: world.sky.storms,
@@ -467,9 +470,9 @@ function roleRun(seed: string, options: WorldOptions): RoleRun {
   ) as Record<Job, number>;
   return {
     alive: alive(world),
-    cottages: world.plots.filter((p) => p.built).length,
-    granary: world.granary.built,
-    stored: world.granary.stored,
+    cottages: world.villages[0]!.plots.filter((p) => p.built).length,
+    granary: world.villages[0]!.granary.built,
+    stored: world.villages[0]!.granary.stored,
     ...t,
     doses: dosesOf(world),
     deaths: everyDeath(world).filter((d) => d.cause === 'sickness').length,
@@ -552,9 +555,9 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
       if (endlessSummer)
         (world as { firstYearDay: number }).firstYearDay =
           firstDayOf('summer') + SEASON_DAYS / 2 + YEAR_DAYS - world.tick / TICKS_PER_DAY;
-      const burned = world.campfire.burning;
+      const burned = world.villages[0]!.campfire.burning;
       step(world);
-      if (world.campfire.burning && !burned) run.lit += 1;
+      if (world.villages[0]!.campfire.burning && !burned) run.lit += 1;
       if (KNOWING_DAYS.some((d) => world.tick === d * TICKS_PER_DAY)) {
         const living = world.villagers.filter(counts);
         const share = (t: FactTopic) => living.filter((v) => knowsOf(world, v, t)).length / living.length;
@@ -562,16 +565,16 @@ function yearRun(seed: string, { endlessSummer = false, ...options }: WorldOptio
       }
       if (world.sky.kind !== 'cold' && world.sky.kind !== 'storm') continue;
       run.badDays += 1 / TICKS_PER_DAY;
-      if (world.campfire.burning) run.litDays += 1 / TICKS_PER_DAY;
+      if (world.villages[0]!.campfire.burning) run.litDays += 1 / TICKS_PER_DAY;
     }
     const deaths: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0, 'old age': 0 };
     for (const d of everyDeath(world)) if (d.tick >= start) deaths[d.cause] += 1;
     run.alive.push(alive(world));
-    run.grain.push(world.patches[world.granary.patchId]?.portions ?? 0);
+    run.grain.push(world.patches[world.villages[0]!.granary.patchId]?.portions ?? 0);
     run.deaths.push(deaths);
   }
-  run.cottages = world.plots.filter((p) => p.built).length;
-  run.firewood = world.campfire.brought;
+  run.cottages = world.villages[0]!.plots.filter((p) => p.built).length;
+  run.firewood = world.villages[0]!.campfire.brought;
   run.doses = dosesOf(world);
   run.waits = everyDeath(world).flatMap((d) => (d.grave ? [(d.grave.tick - d.tick) / TICKS_PER_DAY] : []));
   const foundOutByTheDead = (v: Villager) =>

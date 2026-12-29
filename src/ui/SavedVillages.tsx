@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { sendCommand } from '../state/simBridge';
 import { useAppStore } from '../state/store';
-import { VILLAGE_NAME_MAX_LENGTH, type Village } from '../storage/villages';
+import { VILLAGE_NAME_MAX_LENGTH, type SavedVillage } from '../storage/villages';
 import { randomSeed } from './seeds';
 import { openProblemText, villageFacts, villageTitle } from './villageText';
 
 /** One saved village: open it, name it, or delete it after asking. */
-function SavedVillage({ village, open, now }: { village: Village; open: boolean; now: number }) {
+function VillageRow({ village, open, now }: { village: SavedVillage; open: boolean; now: number }) {
   const startWorld = useAppStore((s) => s.startWorld);
   // The one being played goes on meanwhile.
   const tick = useAppStore((s) => (open ? s.tick : village.tick));
@@ -165,7 +165,7 @@ export function SavedVillages() {
               </p>
               <ul className="saved-villages">
                 {villages.map((v) => (
-                  <SavedVillage key={v.id} village={v} open={v.id === openVillage} now={now} />
+                  <VillageRow key={v.id} village={v} open={v.id === openVillage} now={now} />
                 ))}
               </ul>
             </>

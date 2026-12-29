@@ -14,19 +14,12 @@ import { bearerOf } from './babies';
 import { isChild, leaderOf } from './childhood';
 import { cellAt, cellX, cellZ } from './grid';
 import { villagerById } from './people';
-import { Region, type Home, type PlotState, type RegionId, type Terrain, type Villager, type World } from './types';
+import { Region, type Home, type RegionId, type Village, type VillagePlaces, type Villager, type World } from './types';
+import { villageNumber, villageOf } from './village';
 
-export function createHomes(terrain: Terrain): Home[] {
-  return terrain.tents.map((_, site) => ({ kind: 'tent', site, condition: 1, active: true }));
-}
-
-export function createPlots(terrain: Terrain): PlotState[] {
-  return terrain.plots.map(() => ({ wood: 0, built: false, builtTick: null, builders: [] }));
-}
-
-/** The tent a generated villager starts in: villagers fill the tents in turn. */
-export function startingTent(id: number, terrain: Terrain): number {
-  return id % terrain.tents.length;
+/** The tents a village starts with. */
+export function pitchedTents(village: number, { tents }: VillagePlaces): Home[] {
+  return tents.map((_, site) => ({ village, kind: 'tent', site, condition: 1, active: true }));
 }
 
 export function homeOf(world: World, v: Villager): Home | undefined {
@@ -34,9 +27,9 @@ export function homeOf(world: World, v: Villager): Home | undefined {
 }
 
 export function doorOf(world: World, home: Home | undefined): number {
-  if (!home) return world.terrain.plaza;
-  const site = home.kind === 'tent' ? world.terrain.tents[home.site] : world.terrain.plots[home.site];
-  return site?.door ?? world.terrain.plaza;
+  const { places } = world.villages[home?.village ?? 0]!;
+  const site = home && (home.kind === 'tent' ? places.tents : places.plots)[home.site];
+  return site?.door ?? places.plaza;
 }
 
 /** The walkable cell in front of the villager's home, where it goes inside. */
@@ -133,23 +126,23 @@ export function moveTo(world: World, movers: readonly Villager[], index: number)
 }
 
 /** The plot builders should bring wood to: the unfinished one with the most wood, ties to the one nearest the plaza. */
-export function nextPlot(world: World): number | null {
+export function nextPlot({ plots }: Village): number | null {
   let best: number | null = null;
-  world.plots.forEach((plot, index) => {
+  plots.forEach((plot, index) => {
     if (plot.built) return;
-    if (best === null || plot.wood > (world.plots[best]?.wood ?? 0)) best = index;
+    if (best === null || plot.wood > (plots[best]?.wood ?? 0)) best = index;
   });
   return best;
 }
 
-export function plotRegion(world: World, plot: number): RegionId {
-  const site = world.terrain.plots[plot];
+export function plotRegion(world: World, village: Village, plot: number): RegionId {
+  const site = village.places.plots[plot];
   return (site ? (world.terrain.regions[site.door] ?? Region.None) : Region.None) as RegionId;
 }
 
-/** Adds one log to a plot. Returns true if it finished the cottage. */
+/** Adds logs to a plot of the villager's village. Returns true if they finished the cottage. */
 export function addLogs(world: World, v: Villager, plotIndex: number, count: number): boolean {
-  const plot = world.plots[plotIndex];
+  const plot = villageOf(world, v).plots[plotIndex];
   if (!plot || plot.built) return false;
   plot.wood += count;
   const builder = plot.builders.find((b) => b.id === v.id);
@@ -162,19 +155,19 @@ export function addLogs(world: World, v: Villager, plotIndex: number, count: num
 }
 
 /**
- * Moves people into a finished cottage: its builders first (most logs first,
+ * Moves people of the village into its finished cottage: its builders first (most logs first,
  * then who started first), then tent dwellers in id order, each with its
  * household if that still fits. Returns who moved
  * in and whether each helped build it.
  */
-export function moveIn(world: World, plotIndex: number): { villager: Villager; built: boolean }[] {
-  const plot = world.plots[plotIndex];
+export function moveIn(world: World, village: number, plotIndex: number): { villager: Villager; built: boolean }[] {
+  const plot = world.villages[village]?.plots[plotIndex];
   if (!plot) return [];
   const homeIndex = world.homes.length;
-  world.homes.push({ kind: 'cottage', site: plotIndex, condition: 1, active: true });
+  world.homes.push({ village, kind: 'cottage', site: plotIndex, condition: 1, active: true });
   // Babies come with whoever looks after them.
   const inTent = (v: Villager | undefined): v is Villager =>
-    v !== undefined && isUp(v, world.tick) && world.homes[v.home]?.kind === 'tent';
+    v !== undefined && isUp(v, world.tick) && homeOf(world, v)?.kind === 'tent' && villageNumber(world, v) === village;
   const builders = plot.builders
     .map((b, order) => ({ ...b, order }))
     .sort((a, b) => b.logs - a.logs || a.order - b.order)
@@ -191,7 +184,7 @@ export function moveIn(world: World, plotIndex: number): { villager: Villager; b
   return residents.map((v) => ({ villager: v, built: builders.includes(v) }));
 }
 
-/** A home for a villager joining a running world: the active home with the most room. */
+/** A home for a villager joining a running world: the active home with the most room, in any village. */
 export function homeForNewcomer(world: World): number {
   let best = 0;
   let bestRoom = -Infinity;

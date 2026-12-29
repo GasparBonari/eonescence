@@ -49,8 +49,10 @@ describe('creating a villager', () => {
       strength: 1,
       intelligence: 1,
     });
-    expect(cellAt(world.terrain, v.x, v.z)).toBe(world.terrain.plaza);
-    expect(v.events).toEqual([{ tick: 30, kind: 'joined', region: world.terrain.regions[world.terrain.plaza] }]);
+    expect(cellAt(world.terrain, v.x, v.z)).toBe(world.villages[0]!.places.plaza);
+    expect(v.events).toEqual([
+      { tick: 30, kind: 'joined', region: world.terrain.regions[world.villages[0]!.places.plaza] },
+    ]);
     expect(v.memory.length).toBeGreaterThan(0);
     expect(v.nextDecisionTick).toBe(world.tick);
     // Everyone else is untouched.
@@ -160,7 +162,7 @@ describe('traits change real rules', () => {
       for (let k = 0; k < 60; k++) {
         startExplore(world, v, world.tick + 100);
         if (v.task.kind === 'explore')
-          max = Math.max(max, cellDistance(world.terrain, v.task.destination, world.terrain.plaza));
+          max = Math.max(max, cellDistance(world.terrain, v.task.destination, world.villages[0]!.places.plaza));
       }
       return max;
     };
@@ -195,14 +197,18 @@ describe('traits change real rules', () => {
   it('two logs where one is needed finish the cottage without overfilling it', () => {
     const world = createWorld('riverbend');
     const v = add(world, 'Strong', { strength: 1.5 });
-    world.plots[0]!.wood = COTTAGE_WOOD - 1;
-    const door = world.terrain.plots[0]!.door;
+    world.villages[0]!.plots[0]!.wood = COTTAGE_WOOD - 1;
+    const door = world.villages[0]!.places.plots[0]!.door;
     v.x = cellX(world.terrain, door);
     v.z = cellZ(world.terrain, door);
     v.carrying = 'wood';
     v.carryCount = 2;
     startWork(world, v, 'buildCottage');
-    expect(world.plots[0]).toMatchObject({ wood: COTTAGE_WOOD, built: true, builders: [{ id: v.id, logs: 1 }] });
+    expect(world.villages[0]!.plots[0]).toMatchObject({
+      wood: COTTAGE_WOOD,
+      built: true,
+      builders: [{ id: v.id, logs: 1 }],
+    });
     expect(v.carrying).toBeNull();
   });
 

@@ -44,15 +44,15 @@ function only(world: World, ...keep: Villager[]): void {
 describe('the campfire', () => {
   it('stands beside the plaza where it blocks no way, in every world', () => {
     for (const seed of ['riverbend', 'alpha', 'beta', 'gamma', ...Array.from({ length: 60 }, (_, i) => `fire-${i}`)]) {
-      const { terrain } = createWorld(seed);
-      const { cell, spots } = terrain.campfire;
-      expect(cell).not.toBe(terrain.plaza);
+      const { terrain, villages } = createWorld(seed);
+      const { plaza, campfire, granary, mill, tents, plots } = villages[0]!.places;
+      const { cell, spots } = campfire;
+      expect(cell).not.toBe(plaza);
       expect(isWalkableType(terrain.cells[cell]!)).toBe(false);
-      expect(cellDistance(terrain, cell, terrain.plaza)).toBeLessThanOrEqual(6);
+      expect(cellDistance(terrain, cell, plaza)).toBeLessThanOrEqual(6);
       expect(spots.length).toBeGreaterThanOrEqual(8);
-      const reachable = reachableFrom(terrain, terrain.plaza);
-      for (const { door } of [terrain.granary, terrain.mill, ...terrain.tents, ...terrain.plots])
-        expect(reachable[door]).toBe(1);
+      const reachable = reachableFrom(terrain, plaza);
+      for (const { door } of [granary, mill, ...tents, ...plots]) expect(reachable[door]).toBe(1);
     }
   });
 
@@ -60,30 +60,30 @@ describe('the campfire', () => {
     const world = createWorld('riverbend');
     const v = world.villagers[0]!;
     only(world, v);
-    world.campfire.wood = FIRE_WOOD_CAPACITY;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY;
     setSky(world, 'cold');
     v.warmth = 40;
-    const seat = world.terrain.campfire.spots[0]!;
+    const seat = world.villages[0]!.places.campfire.spots[0]!;
     hold(world, v, seat, 2);
-    expect(world.campfire).toMatchObject({ burning: false, wood: FIRE_WOOD_CAPACITY });
-    lightCampfire(world);
+    expect(world.villages[0]!.campfire).toMatchObject({ burning: false, wood: FIRE_WOOD_CAPACITY });
+    lightCampfire(world, world.villages[0]!);
     hold(world, v, seat, FIRE_LASTS_TICKS - 1);
-    expect(world.campfire.burning).toBe(true);
+    expect(world.villages[0]!.campfire.burning).toBe(true);
     expect(v.warmth).toBe(100);
     hold(world, v, seat, 2);
-    expect(world.campfire.burning).toBe(false);
-    expect(world.campfire.burnt).toBeCloseTo(FIRE_WOOD_PER_DAY, 0);
-    world.campfire.wood = 1;
-    lightCampfire(world);
+    expect(world.villages[0]!.campfire.burning).toBe(false);
+    expect(world.villages[0]!.campfire.burnt).toBeCloseTo(FIRE_WOOD_PER_DAY, 0);
+    world.villages[0]!.campfire.wood = 1;
+    lightCampfire(world, world.villages[0]!);
     hold(world, v, seat, TICKS_PER_DAY / 2);
-    expect(world.campfire).toMatchObject({ burning: false, wood: 0 });
+    expect(world.villages[0]!.campfire).toMatchObject({ burning: false, wood: 0 });
   });
 
   it('can be lit in bad weather only, by whoever is near enough to see that it is out', () => {
     const world = createWorld('riverbend');
     const [near, far] = [world.villagers[0]!, world.villagers[1]!];
     only(world, near, far);
-    const { cell, spots } = world.terrain.campfire;
+    const { cell, spots } = world.villages[0]!.places.campfire;
     const farCell = world.terrain.woodcuts.find((c) => cellDistance(world.terrain, c, cell) > FIRE_RADIUS + 1)!;
     [near.x, near.z, far.x, far.z] = [
       cellX(world.terrain, spots[0]!),
@@ -92,7 +92,7 @@ describe('the campfire', () => {
       cellZ(world.terrain, farCell),
     ];
     const can = (v: Villager) => validActivities(world, v).includes('lightFire');
-    world.campfire.wood = FIRE_WOOD_CAPACITY;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY;
     expect(can(near)).toBe(false);
     setSky(world, 'cold');
     expect([can(near), can(far)]).toEqual([true, false]);
@@ -101,11 +101,11 @@ describe('the campfire', () => {
     near.mind.current = 'lightFire';
     expect([can(near), can(far)]).toEqual([true, false]);
     near.mind.current = null;
-    lightCampfire(world);
+    lightCampfire(world, world.villages[0]!);
     expect(can(near)).toBe(false);
-    world.tick = world.campfire.burnsUntil - 1;
+    world.tick = world.villages[0]!.campfire.burnsUntil - 1;
     expect(can(near)).toBe(true);
-    world.campfire.wood = 0;
+    world.villages[0]!.campfire.wood = 0;
     expect(can(near)).toBe(false);
   });
 
@@ -113,9 +113,9 @@ describe('the campfire', () => {
     const world = createWorld('riverbend');
     const v = world.villagers[0]!;
     only(world, v);
-    const seat = world.terrain.campfire.spots[0]!;
+    const seat = world.villages[0]!.places.campfire.spots[0]!;
     [v.x, v.z] = [cellX(world.terrain, seat), cellZ(world.terrain, seat)];
-    world.campfire.wood = FIRE_WOOD_CAPACITY;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY;
     setSky(world, 'cold');
     expect(planFor(world, v, 'lightFire').later).toBe(0);
     const b = v.mind.beliefs;
@@ -132,8 +132,8 @@ describe('the campfire', () => {
 
     v.mind.current = 'lightFire';
     startWork(world, v, 'lightFire');
-    for (let t = 0; t < TICKS_PER_DAY / 4 && !world.campfire.burning; t++) step(world);
-    expect(world.campfire.burning).toBe(true);
+    for (let t = 0; t < TICKS_PER_DAY / 4 && !world.villages[0]!.campfire.burning; t++) step(world);
+    expect(world.villages[0]!.campfire.burning).toBe(true);
     expect(v.events.some((e) => e.kind === 'litFire' && !e.fed)).toBe(true);
     expect(v.diary.some((e) => e.kind === 'litFire')).toBe(true);
   });
@@ -142,12 +142,12 @@ describe('the campfire', () => {
     const world = createWorld('riverbend');
     const v = world.villagers[0]!;
     only(world, v);
-    world.campfire.wood = FIRE_WOOD_CAPACITY;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY;
     setSky(world, 'cold');
     v.mind.current = 'lightFire';
     startWork(world, v, 'lightFire');
     expect(v.task.kind).toBe('lightFire');
-    lightCampfire(world);
+    lightCampfire(world, world.villages[0]!);
     decide(world, v);
     expect(v.task.kind).not.toBe('lightFire');
     expect(v.events.some((e) => e.kind === 'litFire')).toBe(false);
@@ -157,19 +157,19 @@ describe('the campfire', () => {
     const world = createWorld('riverbend');
     const [near, far] = [world.villagers[0]!, world.villagers[1]!];
     only(world, near, far);
-    world.campfire.wood = FIRE_WOOD_CAPACITY;
-    lightCampfire(world);
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY;
+    lightCampfire(world, world.villages[0]!);
     setSky(world, 'storm');
     near.warmth = 50;
     const farCell = world.terrain.woodcuts.find(
-      (c) => cellDistance(world.terrain, c, world.terrain.campfire.cell) > FIRE_RADIUS + 1,
+      (c) => cellDistance(world.terrain, c, world.villages[0]!.places.campfire.cell) > FIRE_RADIUS + 1,
     )!;
     for (let t = 0; t < TICKS_PER_DAY / 4; t++) {
       far.x = cellX(world.terrain, farCell);
       far.z = cellZ(world.terrain, farCell);
       far.task = { kind: 'idle', untilTick: world.tick + 10 };
       far.nextDecisionTick = world.tick + 10;
-      hold(world, near, world.terrain.campfire.spots[0]!, 1);
+      hold(world, near, world.villages[0]!.places.campfire.spots[0]!, 1);
     }
     expect(near.warmth).toBeGreaterThan(90);
     expect(far.warmth).toBeLessThan(80);
@@ -185,24 +185,24 @@ describe('the campfire', () => {
     v.mind.current = 'gatherWood';
     startWork(world, v, 'gatherWood');
     expect(v.task.kind).toBe('gather');
-    for (let t = 0; t < 4 * TICKS_PER_DAY && world.campfire.brought === 0; t++) {
+    for (let t = 0; t < 4 * TICKS_PER_DAY && world.villages[0]!.campfire.brought === 0; t++) {
       v.hunger = 10;
       v.energy = 90;
       v.mind.lastChoice = null;
       step(world);
     }
-    expect(world.campfire.brought).toBe(Math.round(FIREWOOD_LOAD * v.traits.strength));
+    expect(world.villages[0]!.campfire.brought).toBe(Math.round(FIREWOOD_LOAD * v.traits.strength));
     expect(v.events.some((e) => e.kind === 'delivered' && e.to === 'campfire')).toBe(true);
     // Handling wood is one skill, whatever the wood is for; and it knows now what a trip of its own brings.
     expect(v.skills.building.loads).toBe(1);
-    expect(v.mind.beliefs.firewood.brings).toEqual({ mean: world.campfire.brought, count: 1 });
+    expect(v.mind.beliefs.firewood.brings).toEqual({ mean: world.villages[0]!.campfire.brought, count: 1 });
     expect(v.mind.beliefs.brings.building.count).toBe(0);
   });
 
   it('does not send everyone for the same wood', () => {
     const world = createWorld('riverbend');
     const [v, ...others] = world.villagers as [Villager, ...Villager[]];
-    world.campfire.wood = FIRE_WOOD_CAPACITY - 4;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY - 4;
     expect(validActivities(world, v)).toContain('gatherWood');
     for (const o of others.slice(0, 3)) o.mind.current = 'gatherWood';
     expect(validActivities(world, v)).not.toContain('gatherWood');
@@ -219,7 +219,7 @@ describe('the campfire', () => {
     const worth = planFor(world, v, 'gatherWood').later;
     expect(worth).toBeGreaterThan(0);
     // The fuller the pile, the less another armful matters.
-    world.campfire.wood = FIRE_WOOD_CAPACITY - 2;
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY - 2;
     expect(planFor(world, v, 'gatherWood').later).toBeLessThan(worth);
     // A fire that has made no difference is worth nothing.
     b.withFire.cold = { mean: 12, count: 2 };
@@ -231,21 +231,22 @@ describe('the campfire', () => {
       const world = createWorld('riverbend');
       const v = world.villagers[0]!;
       only(world, v);
-      world.campfire.wood = wood;
+      world.villages[0]!.campfire.wood = wood;
       world.sky.nextEventTick = 1e9;
       setSky(world, 'clear');
       step(world);
       world.sky.nextEventTick = world.tick;
-      hold(world, v, world.terrain.campfire.spots[0]!, 1);
+      hold(world, v, world.villages[0]!.places.campfire.spots[0]!, 1);
       // Whatever came, wait until it is over and learned from.
       for (let t = 0; t < 6 * TICKS_PER_DAY && (v.mind.spell === null || v.mind.spell.end === null); t++) {
         if (world.sky.kind === 'cold' || world.sky.kind === 'storm') {
-          world.campfire.wood = wood;
-          lightCampfire(world);
+          world.villages[0]!.campfire.wood = wood;
+          lightCampfire(world, world.villages[0]!);
         }
-        hold(world, v, world.terrain.campfire.spots[0]!, 1);
+        hold(world, v, world.villages[0]!.places.campfire.spots[0]!, 1);
       }
-      for (let t = 0; t < TICKS_PER_DAY && v.mind.spell; t++) hold(world, v, world.terrain.campfire.spots[0]!, 1);
+      for (let t = 0; t < TICKS_PER_DAY && v.mind.spell; t++)
+        hold(world, v, world.villages[0]!.places.campfire.spots[0]!, 1);
       const { withFire, withoutFire } = v.mind.beliefs;
       expect(withFire.cold.count + withFire.storm.count).toBe(wood ? 1 : 0);
       expect(withoutFire.cold.count + withoutFire.storm.count).toBe(wood ? 0 : 1);
@@ -256,13 +257,13 @@ describe('the campfire', () => {
     const world = createWorld('riverbend');
     const v = world.villagers[0]!;
     only(world, v);
-    world.campfire.wood = FIRE_WOOD_CAPACITY;
-    lightCampfire(world);
+    world.villages[0]!.campfire.wood = FIRE_WOOD_CAPACITY;
+    lightCampfire(world, world.villages[0]!);
     setSky(world, 'cold');
     step(world);
     startShelter(world, v);
     expect(v.task).toMatchObject({ kind: 'shelter', fire: true });
-    expect(world.terrain.campfire.spots).toContain((v.task as { destination: number }).destination);
+    expect(world.villages[0]!.places.campfire.spots).toContain((v.task as { destination: number }).destination);
     setSky(world, 'storm');
     startShelter(world, v);
     expect(v.task).toMatchObject({ kind: 'shelter', fire: false });
@@ -273,10 +274,10 @@ describe('the campfire', () => {
     const v = world.villagers[0]!;
     expect(validActivities(world, v)).not.toContain('gatherWood');
     expect(chooseActivity(world, v).chosen).not.toBe('gatherWood');
-    world.campfire.wood = 10;
-    lightCampfire(world);
+    world.villages[0]!.campfire.wood = 10;
+    lightCampfire(world, world.villages[0]!);
     setSky(world, 'cold');
     step(world);
-    expect(world.campfire.burning).toBe(false);
+    expect(world.villages[0]!.campfire.burning).toBe(false);
   });
 });

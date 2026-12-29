@@ -49,9 +49,9 @@ const lived = (f: Fact) => f.count > 0 && !f.told;
 /** Whether anybody has come upon it, as the villagers themselves and the world show, without the diaries. */
 const FOUND: Record<Discovery, (world: World, v: Villager) => boolean> = {
   berry: (_, v) => v.learning.eaten.amber.ill + v.learning.eaten.violet.ill > 0,
-  grain: (world) => world.granary.eaten > 0,
+  grain: (world) => world.villages[0]!.granary.eaten > 0,
   // Lit in this tick; it shows as burning from the next.
-  campfire: (world) => world.campfire.burnsUntil > 0,
+  campfire: (world) => world.villages[0]!.campfire.burnsUntil > 0,
   starving: (_, { mind }) => lived(mind.beliefs.starvingPerDay),
   collapse: (_, { mind }) => lived(mind.beliefs.collapseTicks),
   illness: (_, { mind }) => mind.beliefs.illnessCost.some(lived),
@@ -131,11 +131,13 @@ describe('the chronicle against the world it tells of', () => {
   });
 
   it('has every building, when it was finished and by someone who brought logs', () => {
-    const cottages = world.plots.flatMap(({ builtTick, builders }, plot) =>
+    const cottages = world.villages[0]!.plots.flatMap(({ builtTick, builders }, plot) =>
       builtTick === null ? [] : [{ tick: builtTick, plot, builders: builders.map((b) => b.id) }],
     );
     const built = only(world, 'built');
-    expect(built.filter((e) => e.what === 'granary').map((e) => e.tick)).toEqual([world.granary.builtTick]);
+    expect(built.filter((e) => e.what === 'granary').map((e) => e.tick)).toEqual([
+      world.villages[0]!.granary.builtTick,
+    ]);
     expect(cottages.length).toBeGreaterThan(0);
     expect(built.filter((e) => e.what === 'cottage')).toHaveLength(cottages.length);
     for (const { tick, plot, builders } of cottages) {
@@ -195,13 +197,14 @@ describe('the chronicle against the world it tells of', () => {
     expect(seasons.map((s) => s.tick / TICKS_PER_DAY)).toEqual([30, 60, 90, 120, 150, 180]);
     seasons.forEach((s, i) => {
       const then = seen.seasons[i]!;
+      const { plots, granary, campfire } = then.villages[0]!;
       expect(s).toMatchObject({
         alive: then.alive,
         inCottages: then.housed.cottage,
-        cottages: then.plots.filter((p) => p.built).length,
+        cottages: plots.filter((p) => p.built).length,
         berries: { amber: then.food.amber, violet: then.food.violet },
-        grain: then.granary.grain,
-        firewood: then.campfire.wood,
+        grain: granary.grain,
+        firewood: campfire.wood,
       });
       expect(s.knows.herbs).toBe(then.herbs.know);
       expect(s.fellIll!.food + s.fellIll!.cold + s.fellIll!.body).toBe(seen.fellIll[i]);

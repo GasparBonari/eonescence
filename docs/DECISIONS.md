@@ -2,6 +2,41 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · A village as a thing of its own (still engine version 47)
+
+Task 3.3 of the plan. Until now the world was the village: one granary, one campfire, one graveyard, and "everyone" meant everyone in it. Before a second village can be founded (3.4), each has to have its own, and everyone has to belong to one. Nothing is different for a village that is alone, and all are, for now.
+
+| Decision                                                                                                                                                                                                                                                            | Reason                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`World.villages` holds everything a village has:** its name, where its places are, its granary, fields, cottage plots and campfire. The land keeps what belongs to nobody: cells, regions, rivers, bridges, trees.                                                | What stands where was in the land, and its state in the world, side by side. Now a village is one thing that can be added.                       |
+| **People belong to the village their home is in.** The homes stay in one list for the whole world, and each says which village it is in. The buried belong to the village whose graveyard they lie in.                                                              | A second record of who belongs where could come to say something else. Moving away (3.5) will be moving into another home, as people do already. |
+| **Work, and word of it, is the village's own:** building, reaping, firewood, lighting the fire, burying, treating, feeding a baby. What a share in it is worth is reckoned with the people of the village.                                                          | "Word gets round the village" can't mean four days on foot.                                                                                      |
+| **What is a matter of where someone stands is for everyone:** a fire warms whoever is near it, bodies make anyone near them ill, neighbours talk and learn from whom they see, and people visit friends.                                                            | That is how these things work, and it is how villages will come to know of each other.                                                           |
+| **Whoever is hungry eats from the nearest granary it knows to have grain,** whosever it is.                                                                                                                                                                         | The granary has always been open to everyone, and no rule yet says otherwise. People find out for themselves whether the way is worth it.        |
+| **Nobody moves to another village by the rules for homes.** People look for a better home in their own village, a finished cottage takes in people of its own village, and a couple from two villages lives apart for now. An orphan goes with whoever takes it in. | Moving away is to be a choice of each (3.5), never a side effect.                                                                                |
+| **The name is made from the seed, as before, and a saved village's name is given to the world as well.** No rule reads it.                                                                                                                                          | Villages founded later need names from the engine, as the same world must always get the same ones.                                              |
+| **The engine version stays 47.** Older saves are put into the new shape when they are opened.                                                                                                                                                                       | No rule changes, so shared runs, reports and unfinished challenges stay good.                                                                    |
+
+**The goals, written down before the code**
+
+|                                                      | Goal                                                                                                                                                                  |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A village alone                                      | the same as before, tick for tick, in the sandbox and in both challenges                                                                                              |
+| Older saves                                          | every kept save lives on exactly as it does with the engine before this change                                                                                        |
+| Two villages in one world, placed by hand for a test | over 24 worlds and 60 days: everything built, reaped, fetched and buried is for the own village, everyone stays in their village, and both get a granary and cottages |
+| The picture                                          | a village looks the same as before, point for point, and two are both drawn                                                                                           |
+| Speed                                                | the engine is at most 5% slower, with 50 people and with 200                                                                                                          |
+
+**The results: every goal met but one, which is met in 40 of 48 villages**
+
+- **A village alone: the same.** Three seeds, each in the sandbox for a year and a half and in both challenges to their end: the whole world is identical every 600 ticks, births and burials included.
+- **Older saves: the same.** All 19 kept saves live on for 60 days exactly as with the engine before.
+- **Two villages in one world,** 25 people each, 24 worlds of 60 days; in half of them everybody starts in the first village, so that they mix as much as they can. Nothing was built, reaped, lit, treated or buried for the other village, and nobody moved. All 48 villages built their granary. **Only 40 had a cottage by then.** That is their size and not the change: 24 villages of 25 people alone, with the engine before, built 4.5 cottages on average and one of them none; of those living apart here it was 4.2, and none in 3 of 24. Where everybody began far from home it was none in 5 of 24.
+- **The picture: the same.** Two worlds from four sides: at most 2 of 255 levels apart, no more than the page before differs from itself. Two villages are both drawn whole.
+- **Speed:** 0.3% slower with 50 people, 0.9% with 200, and 4% in a village opened from an older save (6 pairs each, side by side).
+
+**Seen on the way, not changed:** the card shows the granary, campfire and cottages of the first village only, until every village has its own card (3.7). In one of the 24 worlds two people of different villages became a couple; they live apart, as decided.
+
 ## 2026-12-29 · Land that changes (still engine version 47)
 
 Task 3.2 of the plan. Until now a map stayed as it was made, and the page drew it once. For a village to rise where there was grass, cells have to become something else while the world runs. This builds the way for that. Nothing in the app changes the land yet: founding a village (3.4) will be the first.
