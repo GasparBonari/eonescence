@@ -158,7 +158,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   patches.push({
     id: granaryPatch,
     kind: 'granary',
-    cell: places.granary.door,
+    cell: places.granary!.door,
     portions: 0,
     capacity: GRANARY_CAPACITY,
     regrowth: 0,
@@ -233,8 +233,8 @@ function placePatches(terrain: Terrain, places: VillagePlaces, rng: RngState): F
   ];
   const cells: { cell: number; colour: BerryColour }[] = [];
   const doors = new Set([
-    places.mill.door,
-    places.granary.door,
+    places.mill!.door,
+    places.granary!.door,
     ...places.plots.map((c) => c.door),
     ...places.tents.map((t) => t.door),
   ]);

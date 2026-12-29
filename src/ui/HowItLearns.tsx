@@ -37,6 +37,7 @@ import {
   FAILED_TRIP_PENALTY,
   FIRE_RADIUS,
   FIRE_WOOD_PER_DAY,
+  FAR_AWAY,
   GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
   LIFE_YEARS_MAX,
@@ -208,9 +209,10 @@ export function HowItLearns() {
             and the listener&apos;s network takes one step toward that, as if it had seen a meal.
           </p>
           <p>
-            A food drop a villager knows about is always taken. Anyone may eat from the granary, once hungry (
-            {GRANARY_OPEN_HUNGER}+) and when they last saw or heard of grain in it; grain is learned from like any meal,
-            but neighbours do not watch it being eaten.
+            Food {FAR_AWAY} cells away or further is left out, as a villager can&apos;t tell such distances apart and
+            may starve on the way. A food drop it knows about nearer than that is always taken. Anyone may eat from the
+            granary, once hungry ({GRANARY_OPEN_HUNGER}+) and when they last saw or heard of grain in it; grain is
+            learned from like any meal, but neighbours do not watch it being eaten.
           </p>
           <p>
             Bad berries, and getting nearly frozen, make a villager ill. An illness lasts: it costs health every day and

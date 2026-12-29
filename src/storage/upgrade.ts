@@ -80,6 +80,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
     run: () => {},
   },
   46: { what: 'New villages stand in a valley four times as wide. This one keeps the valley it has.', run: () => {} },
+  47: { what: 'Hungry people no longer set out for food so far away that they may starve on the way.', run: () => {} },
 };
 
 /**

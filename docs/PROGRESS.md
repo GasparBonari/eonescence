@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 75: a village can be founded ✅
+
+Task 3.4 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 57, engine version 48).
+
+**Done**
+
+- `foundVillage` turns open land into a village: a square with a place for a fire, streets, up to ten cottage plots and a graveyard, with nothing built. `settle` gives a household a home there, in a tent it pitches if need be, as founders or later. There is room for one village in each part of the land.
+- A founded village has no mill, fields or granary: clearing fields is task 5.2.
+- Nobody sets out for food 48 cells away or further any more, grain included. Founders starved on the way to the granary they had left. This holds in every world, so the engine version is 48, with a kept save (`48-far-food`).
+- The page is sent the villages' places with the changed land, and draws a new village and new tents while the world runs. The diary and the chronicle have words for both.
+- In the app nobody founds a village yet. That comes with 3.5, and so far only tests do it (`foundByHand`).
+
+**Measured,** over 96 fresh worlds: 76% of 1,409 founders alive after a year (goal: 90%, missed), against 79% of the same people staying at home. All 96 villages had a fire, 85 a cottage (goal: 87, missed). The engine is 1% slower with 50 people and 4% with 200.
+
+**Verified**
+
+- Types, lint and the unit tests of the files this touches, 8 of them new.
+- With the rule about far food switched off, three seeds in the sandbox and both challenges and all 20 kept saves are the same as before, tick for tick.
+- In Chrome, with a copy of the app that founds villages when asked: a village rising while the world runs (one frame of 57 ms for the first, limit 50), the same land and buildings when it is opened again, compare worlds, and phone size.
+- **Not run,** as agreed: the whole test suite and the browser tests (end of the phase) and the reports (end of phase 10).
+
+**Next:** 3.5, leaving, if they want to.
+
 ## 2026-12-29 · Session 74: a village as a thing of its own ✅
 
 Task 3.3 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; the brief stays at revision 56 and the engine at version 47, as no rule changed).

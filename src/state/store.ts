@@ -26,6 +26,7 @@ import {
   type PatchInfo,
   type Speed,
   type Start,
+  type Ground,
   type StaticWorld,
   type AncestorDetail,
   type VillagerDetail,
@@ -50,13 +51,16 @@ export interface ExperimentState {
   history: { a: BranchSample; b: BranchSample }[];
 }
 
+/** What the scene draws the land and the villages from. */
+export type ShownGround = Pick<Ground, 'cells' | 'villages'>;
+
 /** UI state only. Per-frame positions live in simBridge's `frames`, outside React. */
 interface AppState {
   world: StaticWorld | null;
-  /** The land's cells as they are now: another array whenever any of them has changed. */
-  cells: Uint8Array;
+  /** The land's cells and the villages' places as they are now: another array whenever any of them has changed. */
+  ground: ShownGround | null;
   /** The same for the two branches of the running experiment, or null until they have been sent. */
-  branchCells: { a: Uint8Array; b: Uint8Array } | null;
+  branchGround: { a: ShownGround; b: ShownGround } | null;
   /** What is saved about the world's village. Null for a shared run, which isn't saved. */
   village: SavedVillage | null;
   /** What is different since the village was saved, if the rules changed, until the player has read it. */
@@ -166,8 +170,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   chronicle: null,
   chronicleOpen: false,
   setChronicleOpen: (chronicleOpen) => set({ chronicleOpen }),
-  cells: new Uint8Array(),
-  branchCells: null,
+  ground: null,
+  branchGround: null,
   patches: [],
   tick: 0,
   stats: null,
@@ -214,7 +218,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({
       view: 'experiment',
       experiment: null,
-      branchCells: null,
+      branchGround: null,
       tool: 'select',
       following: false,
       promptDismissed: true,

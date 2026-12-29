@@ -18,7 +18,8 @@ import {
 import { bushOptions, createBushSense, expectsBerries, learnFromTrip } from './bushes';
 import { followTrips, hardyColour, removeNourishing, runDays } from './experiments';
 import { beginChoice, chooseAction } from './learning';
-import { decide, knownColours, sense, startForaging } from './villager';
+import { FAR_AWAY } from './constants';
+import { decide, knownColours, sense, startForaging, validActions } from './villager';
 
 const DAY = TICKS_PER_DAY;
 
@@ -120,6 +121,21 @@ describe('learning which bush to walk to', () => {
     const [near, far] = bushesOf(world, v, 'amber') as [FoodPatch, FoodPatch];
     v.memory = [far, near].map((p) => ({ patchId: p.id, portionsSeen: 5, tickSeen: world.tick - DAY }));
     expect(bushOptions(world, v, 'amber')[0]!.memory.patchId).toBe(near.id);
+  });
+
+  it('leaves food out that is further than it can tell distances, grain too, until it is nearer', () => {
+    const { world, v } = alone();
+    v.hunger = 80;
+    const far = (p: FoodPatch) => cellDistance(world.terrain, p.cell, currentCell(world, v));
+    const bush = world.patches.filter((p) => p.kind === 'amber').sort((a, b) => far(b) - far(a))[0]!;
+    const granary = world.patches.find((p) => p.kind === 'granary')!;
+    Object.assign(granary, { active: true, portions: 50 });
+    v.memory = [bush, granary].map((p) => ({ patchId: p.id, portionsSeen: 5, tickSeen: world.tick }));
+    expect(far(bush)).toBeGreaterThan(FAR_AWAY);
+    expect(validActions(world, v)).toEqual(['explore', 'granary']);
+    Object.assign(v, { x: cellX(world.terrain, bush.cell), z: cellZ(world.terrain, bush.cell) });
+    expect(validActions(world, v)).toEqual(['amber', 'explore']);
+    expect(sense(world, v).slice(-2)).toEqual([0, 0]);
   });
 
   it('may set out for a bush last seen empty, but not for one it sees empty right now', () => {

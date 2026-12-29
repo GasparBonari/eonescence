@@ -354,6 +354,11 @@ export function eventText(
       if (e.why === 'partner') return `Moved in with ${nameOf(e.with!)}, in ${place}`;
       return e.why === 'cottage' ? `Moved from a tent into ${place}` : `Moved to ${place} with more room`;
     }
+    case 'settled': {
+      const { village, founded, others } = e;
+      if (!founded) return `Made its home in ${village}`;
+      return `Founded ${village}${others > 0 ? ` with ${plural(others, 'other', 'others')}` : ''}`;
+    }
     case 'becameCouple':
       return `Became a couple with ${nameOf(e.neighbourId)}`;
     case 'parted':

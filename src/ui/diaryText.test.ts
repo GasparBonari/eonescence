@@ -48,6 +48,17 @@ describe('the diary in words', () => {
     ]);
   });
 
+  it('tells which village it founded, and with how many, or that it joined one', () => {
+    const settled = { kind: 'settled', village: 'Oakford' } as const;
+    expect(
+      lines([
+        { ...settled, tick: 1, founded: true, others: 11 },
+        { ...settled, tick: 2, founded: true, others: 0 },
+        { ...settled, tick: 3, founded: false, others: 0 },
+      ]),
+    ).toEqual(['Founded Oakford with 11 others', 'Founded Oakford', 'Made its home in Oakford']);
+  });
+
   it('says whether it lived something or saw it, and how a close call ended', () => {
     const found = { kind: 'foundOut', herb: null } as const;
     expect(

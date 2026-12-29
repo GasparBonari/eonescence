@@ -210,6 +210,12 @@ export function chronicleSeasons(
 
     const dated: Dated[] = [
       ...(founded ? [{ tick: 0, label: 'Founded', tone: 'good' as const, text: foundingText(founded) }] : []),
+      ...only(inIt, 'newVillage').map((e) => ({
+        tick: e.tick,
+        label: 'Founded',
+        tone: 'good' as const,
+        text: `${e.name}, by ${plural(e.people, 'person', 'people')} on day ${dayOf(e.tick)}`,
+      })),
       ...only(inIt, 'discovery').map((e) => ({
         tick: e.tick,
         label: 'First',

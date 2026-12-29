@@ -85,7 +85,7 @@ describe('finding out what others do', () => {
     const world = createWorld('riverbend');
     const [farmer, watcher, far] = [world.villagers[3]!, world.villagers[4]!, world.villagers[5]!];
     withGranary(world, farmer);
-    const door = world.villages[0]!.places.granary.door;
+    const door = world.villages[0]!.places.granary!.door;
     at(world, farmer, door);
     at(world, watcher, door + 1);
     at(world, far, 0);
@@ -154,7 +154,7 @@ describe('finding out what others do', () => {
     const [farmer, other] = [world.villagers[3]!, world.villagers[4]!];
     const site = withGranary(world, farmer);
     noteLeft(world, other, ['harvest'], 'eat');
-    at(world, farmer, world.villages[0]!.places.granary.door);
+    at(world, farmer, world.villages[0]!.places.granary!.door);
     const deliver = () => {
       farmer.carrying = 'grain';
       farmer.carryCount = 4;

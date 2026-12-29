@@ -107,6 +107,7 @@ preloadCharacters();
  * The models load once; until then the world is empty sky. Someone who comes
  * changes neither the land nor the seed, so nothing here has to look again.
  * Where the land has changed, `cells` is new and `terrain` stays: only what is drawn from cells follows.
+ * `villages` is new when one is founded or gets another tent.
  */
 export const WorldContent = memo(function WorldContent({
   terrain,
@@ -131,9 +132,9 @@ export const WorldContent = memo(function WorldContent({
           <Fragment key={village}>
             <Tents {...at} />
             <Plots {...at} />
-            <Mill {...at} />
-            <Fields {...at} seed={seed} />
-            <Granary {...at} />
+            {places.mill && <Mill terrain={terrain} mill={places.mill} />}
+            {places.fields.length > 0 && <Fields {...at} seed={seed} />}
+            {places.granary && <Granary terrain={terrain} plot={places.granary} village={village} />}
             <Campfire {...at} />
             <Graveyard {...at} seed={seed} />
           </Fragment>
@@ -156,7 +157,7 @@ export function Scene() {
   const world = useAppStore((s) => s.world);
   const tool = useAppStore((s) => s.tool);
   const experiment = useAppStore((s) => s.view === 'experiment');
-  const cells = useAppStore((s) => (s.view === 'experiment' && s.branchCells?.a) || s.cells);
+  const ground = useAppStore((s) => (s.view === 'experiment' && s.branchGround?.a) || s.ground);
 
   return (
     <Canvas
@@ -173,9 +174,9 @@ export function Scene() {
       <color attach="background" args={[FOG]} />
       <fog attach="fog" args={[FOG, 60, 130]} />
       <Lights shadowMapSize={experiment ? 1024 : 2048} />
-      {world && (
+      {world && ground && (
         <FramesContext.Provider value={experiment ? experimentFrames.a : frames}>
-          <WorldContent terrain={world.terrain} villages={world.villages} cells={cells} seed={world.seed} />
+          <WorldContent terrain={world.terrain} villages={ground.villages} cells={ground.cells} seed={world.seed} />
           {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
           <GroundInput />

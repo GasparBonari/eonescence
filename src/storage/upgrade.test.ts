@@ -142,7 +142,7 @@ describe('a world from before it could hold more than one village', () => {
     const [before, after] = [await kept('47-wide-valley'), await kept('47-villages')];
     expect(before).not.toHaveProperty('villages');
     expect(everyDeath(before).some((d) => d.grave)).toBe(true);
-    expect(bringUpToDate(before)).toEqual([]);
+    expect(bringUpToDate(before, STEPS, 47)).toEqual([]);
     expect(inOrder(before)).toBe(inOrder(after));
   });
 });
@@ -334,11 +334,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('47-villages');
+    const world = await kept('48-far-food');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 48)).toThrow('No step from engine version 47 to 48');
+    expect(() => bringUpToDate(world, {}, 49)).toThrow('No step from engine version 48 to 49');
   });
 });
 

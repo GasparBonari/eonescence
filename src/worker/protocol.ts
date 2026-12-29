@@ -167,8 +167,8 @@ export interface VillagerDetail extends LifeDetail {
   };
 }
 
-/** The land's cells and what each of them is called, as they are now. */
-export type Ground = Pick<Terrain, 'cells' | 'regions'>;
+/** The land's cells and what each of them is called, and every village's places, as they are now. A village gets no place without a cell changing. */
+export type Ground = Pick<Terrain, 'cells' | 'regions'> & Pick<StaticWorld, 'villages'>;
 
 /** Per-frame data for one experiment branch. */
 export interface BranchFrame {

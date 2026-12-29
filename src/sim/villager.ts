@@ -91,7 +91,7 @@ import {
   isWalkableType,
 } from './grid';
 import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
-import { bushOptions, expectsBerries, expectsToEat, isBush, learnFromTrip, type BushOption } from './bushes';
+import { bushOptions, expectsBerries, expectsToEat, inReach, isBush, learnFromTrip, type BushOption } from './bushes';
 import { findPath } from './pathfinding';
 import { villagerById } from './people';
 import { nextInt } from './rng';
@@ -618,15 +618,20 @@ function startActivity(world: World, v: Villager, kind: ActivityKind): void {
 }
 
 /**
- * Worth walking to: seen with food, or a bush seen empty long enough ago that
+ * Food by all it knows: seen with food, or a bush seen empty long enough ago that
  * it may have regrown. An empty granary only fills when someone stocks it, so
  * it is not rechecked.
  */
-function worthVisiting(world: World, m: Memory): boolean {
+function stillFood(world: World, m: Memory): boolean {
   const patch = world.patches[m.patchId];
   if (!patch?.active) return false;
   if (m.portionsSeen > 0) return true;
   return patch.kind !== 'granary' && world.tick - m.tickSeen >= RECHECK_AFTER_TICKS;
+}
+
+/** The same, and near enough to set out for. */
+function worthVisiting(world: World, v: Villager, m: Memory): boolean {
+  return stillFood(world, m) && inReach(world, v, world.patches[m.patchId]!);
 }
 
 function forageTargetStillValid(world: World, v: Villager, patchId: number): boolean {
@@ -635,18 +640,18 @@ function forageTargetStillValid(world: World, v: Villager, patchId: number): boo
   // It may have set out hoping that an empty bush had grown some: until it sees or hears that it hasn't.
   if (world.judging && isBush(world.patches[patchId]) && v.task.kind === 'forage')
     return memory.portionsSeen > 0 || memory.tickSeen <= v.task.seen.tickSeen;
-  return worthVisiting(world, memory);
+  return stillFood(world, memory);
 }
 
 function knowsDrop(world: World, v: Villager): boolean {
-  return v.memory.some((m) => world.patches[m.patchId]?.kind === 'drop' && worthVisiting(world, m));
+  return v.memory.some((m) => world.patches[m.patchId]?.kind === 'drop' && worthVisiting(world, v, m));
 }
 
 /** Berry colours the villager knows a site worth visiting for: its valid berry actions. */
 export function knownColours(world: World, v: Villager): BerryColour[] {
   if (world.judging) return BERRIES.filter((colour) => bushOptions(world, v, colour).length > 0);
   return BERRIES.filter((colour) =>
-    v.memory.some((m) => world.patches[m.patchId]?.kind === colour && worthVisiting(world, m)),
+    v.memory.some((m) => world.patches[m.patchId]?.kind === colour && worthVisiting(world, v, m)),
   );
 }
 
@@ -669,7 +674,7 @@ export function sense(world: World, v: Villager): number[] {
     let distance = Infinity;
     for (const m of v.memory) {
       const patch = world.patches[m.patchId];
-      if (patch?.kind !== colour || !worthVisiting(world, m)) continue;
+      if (patch?.kind !== colour || !worthVisiting(world, v, m)) continue;
       const d = cellDistance(world.terrain, patch.cell, here);
       if (d < distance || (d === distance && m.patchId < (nearest?.patchId ?? Infinity))) {
         nearest = m;
@@ -699,13 +704,16 @@ export function sense(world: World, v: Villager): number[] {
   ];
 }
 
-/** Its memory of the nearest granary that had food when last seen, or else of the nearest it has seen built. Whose it is doesn't matter. */
+/** Its memory of the nearest granary in reach that had food when last seen, or else of the nearest it has seen built. Whose it is doesn't matter. */
 function granaryMemory(world: World, v: Villager): Memory | undefined {
-  const known = v.memory.filter((m) => world.patches[m.patchId]?.kind === 'granary');
+  const known = v.memory.filter((m) => {
+    const patch = world.patches[m.patchId];
+    return patch?.kind === 'granary' && inReach(world, v, patch);
+  });
   if (known.length < 2) return known[0];
   const here = currentCell(world, v);
   const far = (m: Memory) => cellDistance(world.terrain, world.patches[m.patchId]!.cell, here);
-  const stocked = known.filter((m) => worthVisiting(world, m));
+  const stocked = known.filter((m) => stillFood(world, m));
   return (stocked.length > 0 ? stocked : known).sort((a, b) => far(a) - far(b) || a.patchId - b.patchId)[0];
 }
 
@@ -715,14 +723,14 @@ function granaryMemory(world: World, v: Villager): Memory | undefined {
  */
 export function knowsGranaryFood(world: World, v: Villager): boolean {
   const m = granaryMemory(world, v);
-  return Boolean(m && worthVisiting(world, m));
+  return Boolean(m && stillFood(world, m));
 }
 
-/** It knows food worth walking to: a berry site, a drop, or grain in the granary. */
+/** It knows food worth walking to, and near enough: a berry site, a drop, or grain in the granary. */
 export function knowsFood(world: World, v: Villager): boolean {
   return v.memory.some((m) => {
     const patch = world.patches[m.patchId];
-    return world.judging && isBush(patch) ? expectsToEat(world, v, m, patch) : worthVisiting(world, m);
+    return world.judging && isBush(patch) ? expectsToEat(world, v, m, patch) : worthVisiting(world, v, m);
   });
 }
 
@@ -768,7 +776,7 @@ function setRoute(v: Villager, path: number[]): void {
 function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) => boolean): boolean {
   const here = currentCell(world, v);
   const candidates = v.memory
-    .filter((m) => worthVisiting(world, m) && accept(world.patches[m.patchId] as FoodPatch))
+    .filter((m) => worthVisiting(world, v, m) && accept(world.patches[m.patchId] as FoodPatch))
     .map((m) => ({ m, distance: cellDistance(world.terrain, world.patches[m.patchId]?.cell ?? here, here) }))
     .sort((a, b) => a.distance - b.distance || a.m.patchId - b.m.patchId);
   return goToFirst(
@@ -1182,7 +1190,7 @@ function startDelivery(world: World, v: Villager, to: DeliverTo): boolean {
     if (route.path.length === 0) deliver(world, v);
     return true;
   }
-  const door = to === 'granary' ? places.granary.door : places.plots[to]?.door;
+  const door = to === 'granary' ? places.granary?.door : places.plots[to]?.door;
   if (door === undefined) return false;
   const path = findPath(world.terrain, currentCell(world, v), door);
   if (!path) return false;

@@ -1,12 +1,19 @@
 /**
- * For tests only: a world with two villages, the second placed by hand. In the
- * app nobody is ever put anywhere: a village comes about where people settle.
+ * For tests only: a world with two villages, the second placed by hand, and
+ * people put on open land to found one. In the app nobody is ever put anywhere:
+ * a village comes about where people settle.
  */
 import { reachableFrom } from './pathfinding';
 import { everyDeath } from './burial';
 import { villagerById } from './people';
 import { findSpots, partOf } from './terrain';
-import { pitchedTents } from './homes';
+import { HOME_KNOWLEDGE_RADIUS, MEMORY_SIZE, SCOUTED_SITES } from './constants';
+import { bearerOf, letGo } from './babies';
+import { isChild } from './childhood';
+import { foundVillage, openSites } from './founding';
+import { cellDistance, cellX, cellZ } from './grid';
+import { householdOf, pitchedTents } from './homes';
+import { deriveRng, nextInt } from './rng';
 import type { Villager, World } from './types';
 import { createVillage, villageNumber } from './village';
 import { createWorld, type WorldOptions } from './world';
@@ -34,7 +41,7 @@ export function twoVillages(seed: string, options: Omit<WorldOptions, 'home' | '
     Object.assign(p, { cell, kind, active: terrain.cells[cell] === 0 });
   }
   const store = patches.find((p) => p.kind === 'granary')!;
-  patches.push({ ...store, id: patches.length, cell: places.granary.door });
+  patches.push({ ...store, id: patches.length, cell: places.granary!.door });
   villages.push(createVillage('Otherham', places, patches.length - 1));
   const firstTent = homes.length;
   homes.push(...pitchedTents(1, places));
@@ -51,11 +58,48 @@ export function twoVillages(seed: string, options: Omit<WorldOptions, 'home' | '
   return world;
 }
 
+/**
+ * About `size` people of the first village, whole households picked by the seed, are put at an open site and found a village. They know the
+ * bushes there as the first settlers knew theirs. Returns the village's number.
+ */
+export function foundByHand(world: World, size: number, site = openSites(world)[0]!): number {
+  const { terrain, patches, seed, tick } = world;
+  const rng = deriveRng(seed, 'test/founders');
+  const adults = world.villagers.filter((v) => v.alive && !isChild(world, v) && villageNumber(world, v) === 0);
+  const households: Villager[][] = [];
+  const count = () => households.flat().length;
+  while (count() < size && adults.length > 0) {
+    const [v] = adults.splice(nextInt(rng, adults.length), 1);
+    if (!households.flat().includes(v!)) households.push(householdOf(world, v!));
+  }
+  const bushes = patches.filter((p) => p.active && partOf(terrain, p.cell) === partOf(terrain, site));
+  const near = bushes.filter((p) => cellDistance(terrain, p.cell, site) <= HOME_KNOWLEDGE_RADIUS);
+  const further = bushes.filter((p) => !near.includes(p));
+  for (const v of households.flat()) {
+    const scouted = Array.from({ length: SCOUTED_SITES }, () => further[nextInt(rng, further.length)]!);
+    const seen = [...new Set([...near, ...scouted])].map((p) => ({
+      patchId: p.id,
+      portionsSeen: p.portions,
+      tickSeen: tick,
+    }));
+    if (bearerOf(world, v) && !households.flat().includes(bearerOf(world, v)!)) letGo(world, v);
+    Object.assign(v, {
+      x: cellX(terrain, site),
+      z: cellZ(terrain, site),
+      path: [],
+      pathIndex: 0,
+      memory: [...seen, ...v.memory].slice(0, MEMORY_SIZE),
+    });
+  }
+  return foundVillage(world, households, site)!;
+}
+
 /** Whatever is being done or has been done for a village by someone of another. `since` is where everyone lived before, by id. */
 export function strays(world: World, since: Map<number, number>): string[] {
   const { terrain, villages, tick } = world;
   const wrong: string[] = [];
-  const at = (cell: number) => PARTS.indexOf(partOf(terrain, cell) as (typeof PARTS)[number]);
+  const part = (cell: number) => partOf(terrain, cell);
+  const at = (cell: number) => villages.findIndex((v) => part(v.places.plaza) === part(cell));
   for (const v of world.villagers) {
     const own = villageNumber(world, v);
     if ((since.get(v.id) ?? own) !== own) wrong.push(`${tick}: ${v.id} moved to village ${own}`);

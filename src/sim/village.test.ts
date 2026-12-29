@@ -49,7 +49,7 @@ describe('two villages in one world', () => {
     Object.assign(store, { active: true, portions: 10 });
     for (const p of world.patches) if (p !== store) p.active = false;
     const guest = peopleOf(world, 1)[0]!;
-    placeAt(world, guest, here.places.granary.door);
+    placeAt(world, guest, here.places.granary!.door);
     Object.assign(guest, { hunger: 85, memory: [{ patchId: store.id, portionsSeen: 10, tickSeen: 0 }] });
     for (let t = 0; t < TICKS_PER_DAY && here.granary.eaten === 0; t++) step(world);
     expect([here.granary.eaten, there.granary.eaten]).toEqual([1, 0]);

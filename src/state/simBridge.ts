@@ -12,7 +12,7 @@ import { CHALLENGE_TEXT } from '../ui/challenges';
 import { dayOf } from '../ui/describe';
 import { encodeRun, type RunResult } from '../ui/runs';
 import type { BranchFrame, Command, Ground, Start, WorkerMessage, WorldMode } from '../worker/protocol';
-import { useAppStore } from './store';
+import { useAppStore, type ShownGround } from './store';
 
 /**
  * Records a game of a challenge as a result the moment it ends while being
@@ -92,13 +92,24 @@ function receive(target: FrameData, { tick, positions, portions, droughtLevel, s
 }
 
 /** The land changed. The land itself stays the same object, so only what is drawn from its cells is drawn again. */
-function changeGround({ cells, regions }: Ground): void {
-  const { terrain, villages } = useAppStore.getState().world ?? {};
-  if (!terrain || !villages) return;
-  terrain.cells.set(cells);
-  terrain.regions.set(regions);
-  frames.reachable = reachableFrom(terrain, villages[0]!.plaza);
-  useAppStore.setState({ cells });
+function changeGround(ground: Ground): void {
+  const { world, ground: shown } = useAppStore.getState();
+  if (!world || !shown) return;
+  world.terrain.cells.set(ground.cells);
+  world.terrain.regions.set(ground.regions);
+  frames.reachable = reachableFrom(world.terrain, world.villages[0]!.plaza);
+  useAppStore.setState({ ground: nextGround(ground, shown) });
+}
+
+/** What to draw from now on. A village that is there already only ever gets more tents, so nothing else of it is drawn again. */
+function nextGround(now: Ground | null, shown: ShownGround): ShownGround {
+  if (!now) return shown;
+  const villages = now.villages.map((v, k) => {
+    const before = shown.villages[k];
+    if (!before) return v;
+    return before.tents.length === v.tents.length ? before : { ...before, tents: v.tents };
+  });
+  return { cells: now.cells, villages };
 }
 
 let worker: Worker | null = null;
@@ -125,8 +136,8 @@ function handleMessage(message: WorkerMessage): void {
       frames.prev = frames.curr = null;
       useAppStore.setState({
         world: message.world,
-        cells: message.world.terrain.cells,
-        branchCells: null,
+        ground: { cells: message.world.terrain.cells, villages: message.world.villages },
+        branchGround: null,
         patches: message.world.patches,
         village: message.village,
         // The list may be shown again before a new one arrives.
@@ -171,12 +182,16 @@ function handleMessage(message: WorkerMessage): void {
       receive(experimentFrames.a, message.a);
       receive(experimentFrames.b, message.b);
       if (message.a.ground || message.b.ground)
-        useAppStore.setState(({ cells, branchCells }) => ({
-          branchCells: {
-            a: message.a.ground?.cells ?? branchCells?.a ?? cells,
-            b: message.b.ground?.cells ?? branchCells?.b ?? cells,
-          },
-        }));
+        useAppStore.setState(({ ground, branchGround }) =>
+          ground
+            ? {
+                branchGround: {
+                  a: nextGround(message.a.ground, branchGround?.a ?? ground),
+                  b: nextGround(message.b.ground, branchGround?.b ?? ground),
+                },
+              }
+            : {},
+        );
       useAppStore.setState({
         experiment: {
           scenario: message.scenario,

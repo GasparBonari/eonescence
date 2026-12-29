@@ -21,6 +21,18 @@ export interface CellChange {
 const isOpen = (type: number | undefined) =>
   type === Cell.Grass || type === Cell.Path || type === Cell.Tree || type === Cell.Rock;
 
+/** Which cells can become what, as things stand: not where there is a bush or a food drop, nor what nobody can walk on where somebody is. */
+export function whatFits({ terrain, patches, villagers }: World): (cell: number, type: number) => boolean {
+  const taken = new Set(patches.filter((p) => p.active).map((p) => p.cell));
+  const occupied = new Set(villagers.map((v) => cellAt(terrain, v.x, v.z)));
+  return (cell, type) =>
+    isOpen(terrain.cells[cell]) &&
+    type !== Cell.Water &&
+    type !== Cell.Bridge &&
+    !taken.has(cell) &&
+    (!occupied.has(cell) || isWalkableType(type));
+}
+
 /**
  * Makes all of these changes, or none and returns false: where the land isn't
  * open, where there is a bush or a food drop, where somebody stands or lies and
@@ -29,26 +41,18 @@ const isOpen = (type: number | undefined) =>
  */
 export function changeLand(world: World, changes: readonly CellChange[]): boolean {
   const { terrain, villages } = world;
-  const taken = new Set(world.patches.filter((p) => p.active).map((p) => p.cell));
+  const fits = whatFits(world);
+  if (!changes.every(({ cell, type }) => fits(cell, type))) return false;
+  const bushes = world.patches.filter((p) => p.active).map((p) => p.cell);
   // But not a body that is already in its grave.
   const people = world.villagers
     .map((v) => cellAt(terrain, v.x, v.z))
     .filter((c) => isWalkableType(terrain.cells[c] ?? Cell.Water));
-  const occupied = new Set(people);
-  for (const { cell, type } of changes)
-    if (
-      !isOpen(terrain.cells[cell]) ||
-      type === Cell.Water ||
-      type === Cell.Bridge ||
-      taken.has(cell) ||
-      (occupied.has(cell) && !isWalkableType(type))
-    )
-      return false;
 
   const before = changes.map(({ cell }) => terrain.cells[cell]!);
   for (const { cell, type } of changes) terrain.cells[cell] = type;
   const reachable = reachableFrom(terrain, villages[0]!.places.plaza);
-  if (![...placesToGo(world), ...taken, ...people].every((c) => reachable[c])) {
+  if (![...placesToGo(world), ...bushes, ...people].every((c) => reachable[c])) {
     changes.forEach(({ cell }, k) => (terrain.cells[cell] = before[k]!));
     return false;
   }
@@ -70,8 +74,7 @@ export function changeLand(world: World, changes: readonly CellChange[]): boolea
 function placesToGo({ terrain, villages }: World): number[] {
   return [
     ...villages.flatMap(({ places }) => [
-      places.mill.door,
-      places.granary.door,
+      ...[places.mill, places.granary].flatMap((b) => (b ? [b.door] : [])),
       ...places.plots.map((p) => p.door),
       ...places.tents.map((t) => t.door),
       ...places.graveyard.graves.map((g) => g.spot),

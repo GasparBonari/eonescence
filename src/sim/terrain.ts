@@ -1,6 +1,7 @@
 import { FIRE_SEAT_RADIUS, PART_SIZE, PLOT_COUNT, TENT_COUNT } from './constants';
 import {
   Cell,
+  cellAt,
   cellDistance,
   cellI,
   cellIndex,
@@ -111,7 +112,7 @@ export function generateTerrain(
     return { i, j, river, bridge, site: chooseSite(land, i, river, bridge, rng) };
   });
   const { site: plaza, bridge } = parts[home]!;
-  const at = ([east, south]: Site): number => cellIndex(land, cellI(land, plaza) + east, cellJ(land, plaza) + south);
+  const at = from(land, plaza);
   const fields = FIELDS.map((site) => ({ cell: at(site), width: FIELD_WIDTH, depth: FIELD_DEPTH }));
   for (const f of fields) fillRect(land, cellI(land, f.cell), cellJ(land, f.cell), f.width, f.depth, Cell.Field);
   const mill = build(land, at(MILL));
@@ -121,7 +122,7 @@ export function generateTerrain(
     // Nearest the plaza first: the order they are built in.
     .sort((a, b) => cellDistance(land, a.door, plaza) - cellDistance(land, b.door, plaza) || a.cell - b.cell);
   const campfire = at(FIRE);
-  layStreets(land, plaza, [mill, granary, ...plots], campfire);
+  layStreets(land, plaza, [mill, granary, ...plots], campfire, FARM_ROAD + FIELD_DEPTH + 1);
   layRoads(land, parts);
   const tents = pitchTents(land, campfire);
   const clusters = plantTrees(land, parts, rng);
@@ -148,6 +149,55 @@ export function generateTerrain(
   };
   findSpots(terrain, [places], reachableFrom(land, plaza));
   return { terrain, places };
+}
+
+const from =
+  (land: Land, plaza: number) =>
+  ([east, south]: Site): number =>
+    cellIndex(land, cellI(land, plaza) + east, cellJ(land, plaza) + south);
+
+/**
+ * Marks out a village round `plaza`, where wild land has room for one: the plan above without the farm, and no tents yet.
+ * It changes `land`. Trees and rocks make way as far as the first village has none. `fits` says what a cell can become:
+ * a plot or a grave that has no room is left out. No random draws.
+ */
+export function markOut(land: Land, plaza: number, fits: (cell: number, type: number) => boolean): VillagePlaces {
+  const { cells, size } = land;
+  const wild = cells.slice();
+  const at = from(land, plaza);
+  const clearing: number[] = [];
+  for (let south = GRAVEYARD[1] - 1; south <= FARM_ROAD + 2; south++)
+    for (let east = -12; east <= 12; east++) clearing.push(at([east, south]));
+  const stands = (c: number) => wild[c] === Cell.Tree || wild[c] === Cell.Rock;
+  for (const c of clearing) if (stands(c)) cells[c] = Cell.Grass;
+
+  const plots: Building[] = [];
+  for (const [east, south] of COTTAGE_SITES) {
+    const cell = [0, 1]
+      .map((along) => at([east + along, south]))
+      .find(
+        (c) => [c, c + 1, c + size, c + size + 1].every((k) => fits(k, Cell.Building)) && fits(c + 2 * size, Cell.Path),
+      );
+    if (cell !== undefined && plots.length < PLOT_COUNT) plots.push(build(land, cell));
+  }
+  plots.sort((a, b) => cellDistance(land, a.door, plaza) - cellDistance(land, b.door, plaza) || a.cell - b.cell);
+  const campfire = at(FIRE);
+  layStreets(land, plaza, plots, campfire, FARM_ROAD);
+  for (const c of clearing) if (stands(c) && cells[c] === Cell.Grass && !crowds(land, c)) cells[c] = wild[c]!;
+  const graveyard = layGraveyard(land, at);
+  // A bush stays where it is, and the street goes past it.
+  for (let c = 0; c < cells.length; c++) if (cells[c] !== wild[c] && !fits(c, cells[c]!)) cells[c] = wild[c]!;
+  const graves = graveyard.graves.filter(({ x, z }) => cells[cellAt(land, x, z)] === Cell.Grave);
+  return {
+    plaza,
+    tents: [],
+    plots,
+    mill: null,
+    fields: [],
+    granary: null,
+    campfire: { cell: campfire, spots: [] },
+    graveyard: { ...graveyard, graves },
+  };
 }
 
 /** Works out where wood is cut, and in each village where the fields are harvested and people sit by the fire: again whenever the land has changed (land.ts). */
@@ -285,22 +335,25 @@ function fillRect(land: Land, i0: number, j0: number, w: number, d: number, type
 }
 
 /**
- * The camp: TENT_COUNT one-cell pitches nearest the campfire, each with its
- * flap cell in front and open ground all round, so people pass between them.
- * No random draws.
+ * Where a tent can stand, nearest the campfire first: one cell, with its flap
+ * cell in front and open ground all round, so people pass between them. Each is
+ * looked at when it is asked for, so a tent pitched meanwhile counts. No random draws.
  */
-function pitchTents(land: Land, campfire: number): Pitch[] {
-  const { cells } = land;
+export function* pitches(land: Land, campfire: number): Generator<Pitch> {
   const candidates: number[] = [];
-  for (let c = 0; c < cells.length; c++) if (cellDistance(land, c, campfire) <= 12) candidates.push(c);
+  for (let c = 0; c < land.cells.length; c++) if (cellDistance(land, c, campfire) <= 12) candidates.push(c);
   candidates.sort((a, b) => cellDistance(land, a, campfire) - cellDistance(land, b, campfire) || a - b);
+  for (const cell of candidates)
+    if (canPitch(land, cellI(land, cell), cellJ(land, cell))) yield { cell, door: cell + land.size };
+}
+
+/** The camp of the first settlers: TENT_COUNT tents. */
+function pitchTents(land: Land, campfire: number): Pitch[] {
   const tents: Pitch[] = [];
-  for (const c of candidates) {
+  for (const tent of pitches(land, campfire)) {
+    land.cells[tent.cell] = Cell.Building;
+    tents.push(tent);
     if (tents.length >= TENT_COUNT) break;
-    if (!canPitch(land, cellI(land, c), cellJ(land, c))) continue;
-    const door = cellIndex(land, cellI(land, c), cellJ(land, c) + 1);
-    cells[c] = Cell.Building;
-    tents.push({ cell: c, door });
   }
   if (tents.length < TENT_COUNT) throw new Error('No room for the camp');
   return tents;
@@ -338,13 +391,13 @@ function street(land: Land, from: number, to: number): void {
   markPath(land, route);
 }
 
-/** The square, the lane, and the three streets along the doors. */
-function layStreets(land: Land, plaza: number, buildings: Building[], campfire: number): void {
+/** The square, the lane down to the row `south`, and the streets along the doors. */
+function layStreets(land: Land, plaza: number, buildings: Building[], campfire: number, south: number): void {
   const { cells, size } = land;
   const row = (south: number) => plaza + south * size;
   cells[campfire] = Cell.Building;
   for (let c = 0; c < cells.length; c++) if (cellDistance(land, c, campfire) <= SQUARE_RADIUS) markPath(land, [c]);
-  street(land, row(BACK_STREET), row(FARM_ROAD + FIELD_DEPTH + 1));
+  street(land, row(BACK_STREET), row(south));
   // Each door joins the lane along its own row.
   for (const { door } of buildings) street(land, door, row(cellJ(land, door) - cellJ(land, plaza)));
 }
@@ -364,6 +417,22 @@ interface Cluster {
   radius: number;
 }
 
+/** A tree or a rock here would stand too close to a building, a field or a path. */
+function crowds(land: Land, c: number): boolean {
+  const ci = cellI(land, c);
+  const cj = cellJ(land, c);
+  for (let dj = -2; dj <= 2; dj++) {
+    for (let di = -2; di <= 2; di++) {
+      if (!inBounds(land, ci + di, cj + dj)) continue;
+      const type = land.cells[cellIndex(land, ci + di, cj + dj)];
+      const near = di * di + dj * dj;
+      if ((type === Cell.Building || type === Cell.Field) && near <= 4) return true;
+      if (type === Cell.Path && near <= 1) return true;
+    }
+  }
+  return false;
+}
+
 /** Three woods in each part, trees along the edge of the map, and a few in between. */
 function plantTrees(land: Land, parts: Part[], rng: RngState): Cluster[] {
   const { cells } = land;
@@ -378,18 +447,7 @@ function plantTrees(land: Land, parts: Part[], rng: RngState): Cluster[] {
       if (cellDistance(land, c, site) < 5) return true;
       for (const b of bridge) if (cellDistance(land, c, b) < 3) return true;
     }
-    const ci = cellI(land, c);
-    const cj = cellJ(land, c);
-    for (let dj = -2; dj <= 2; dj++) {
-      for (let di = -2; di <= 2; di++) {
-        if (!inBounds(land, ci + di, cj + dj)) continue;
-        const type = cells[cellIndex(land, ci + di, cj + dj)];
-        const near = di * di + dj * dj;
-        if ((type === Cell.Building || type === Cell.Field) && near <= 4) return true;
-        if (type === Cell.Path && near <= 1) return true;
-      }
-    }
-    return false;
+    return crowds(land, c);
   };
 
   for (let c = 0; c < cells.length; c++) {

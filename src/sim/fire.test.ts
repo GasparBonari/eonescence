@@ -52,7 +52,7 @@ describe('the campfire', () => {
       expect(cellDistance(terrain, cell, plaza)).toBeLessThanOrEqual(6);
       expect(spots.length).toBeGreaterThanOrEqual(8);
       const reachable = reachableFrom(terrain, plaza);
-      for (const { door } of [granary, mill, ...tents, ...plots]) expect(reachable[door]).toBe(1);
+      for (const { door } of [granary!, mill!, ...tents, ...plots]) expect(reachable[door]).toBe(1);
     }
   });
 

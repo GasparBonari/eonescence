@@ -248,7 +248,7 @@ function packPortions(w: World): Float32Array {
 }
 
 /** The land the page last got of each world. */
-const sentGround = new WeakMap<World, Ground>();
+const sentGround = new WeakMap<World, Pick<Ground, 'cells' | 'regions'>>();
 
 /** The land, if the page hasn't got it as it is now. */
 function newGround(w: World): Ground | null {
@@ -258,7 +258,7 @@ function newGround(w: World): Ground | null {
   if (sent && same(cells, sent.cells) && same(regions, sent.regions)) return null;
   const ground = { cells: cells.slice(), regions: regions.slice() };
   sentGround.set(w, ground);
-  return ground;
+  return { ...ground, villages: w.villages.map((v) => v.places) };
 }
 
 function sendSnapshot(w: World): void {

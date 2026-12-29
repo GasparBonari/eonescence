@@ -69,7 +69,7 @@ export function Graveyard({ terrain, places, village, seed }: VillageProps & { s
       boxAt.push(placement(x, 0.25, z, 0, 0.46, 0.5, 0.95));
     }
     return { fences, stoneAt, moundAt, boxAt };
-  }, [terrain, places, graves, seed, fenceKit]);
+  }, [terrain, places.graveyard, graves, seed, fenceKit]);
 
   // None until the first frame says which are filled.
   useLayoutEffect(() => {

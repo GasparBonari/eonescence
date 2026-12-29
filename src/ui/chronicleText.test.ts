@@ -81,6 +81,14 @@ describe('the chronicle in words', () => {
     expect(seasonsOf(entries, 10)[0]!.about).toBe('Since day 1 · 3 people at its start, 5 now');
   });
 
+  it('tells of another village that was founded', () => {
+    const entries: ChronicleEntry[] = [founded, { tick: day(9), kind: 'newVillage', name: 'Oakford', people: 3 }];
+    expect(texts(entries, 10)[0]).toEqual([
+      'Founded: Oakford, by 3 people on day 9',
+      'Founded: by 5 people, 1 elder among them',
+    ]);
+  });
+
   it('names a baby that was taken in, and by whom', () => {
     const entries: ChronicleEntry[] = [founded, { tick: day(6), kind: 'takenIn', id: 3, by: 2 }];
     expect(texts(entries, 10)[0]![0]).toBe('Taken in: Di, whose parents had died, by Cy (day 6)');

@@ -23,6 +23,7 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   joined: 'life',
   movedIn: 'life',
   movedHome: 'life',
+  settled: 'life',
   becameCouple: 'life',
   parted: 'life',
   born: 'life',

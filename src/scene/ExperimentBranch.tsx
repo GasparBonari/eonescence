@@ -28,7 +28,7 @@ export function ExperimentBranch({ world }: { world: StaticWorld }) {
     scene.fog = new Fog(FOG, 60, 130);
     return scene;
   }, []);
-  const cells = useAppStore((s) => s.branchCells?.b ?? s.cells);
+  const ground = useAppStore((s) => s.branchGround?.b ?? s.ground);
   const get = useThree((s) => s.get);
   const fps = useRef({ frames: 0, elapsed: 0, windows: 0, slow: 0 });
 
@@ -93,7 +93,9 @@ export function ExperimentBranch({ world }: { world: StaticWorld }) {
   return createPortal(
     <FramesContext.Provider value={experimentFrames.b}>
       <Lights shadowMapSize={1024} turn={1} />
-      <WorldContent terrain={world.terrain} villages={world.villages} cells={cells} seed={world.seed} />
+      {ground && (
+        <WorldContent terrain={world.terrain} villages={ground.villages} cells={ground.cells} seed={world.seed} />
+      )}
     </FramesContext.Provider>,
     branchScene,
   );

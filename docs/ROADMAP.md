@@ -175,9 +175,10 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **3.3 A village as a thing of its own.** Granary, campfire, homes, plots and graveyard belong to a village with a name, and every villager belongs to one.
   _Done when_ a world with one village runs exactly as before, tick for tick.
   _Result:_ it does, in the sandbox and both challenges, and all 19 kept saves live on as before. With two villages placed by hand in a test, nobody worked for or moved to the other in 24 worlds of 60 days. All 48 villages built their granary, and 40 had a cottage by then. In the app every world still has one village: 3.4 will add the first.
-- **3.4 A village can be founded.** Whoever settles on empty land starts in a tent, as the first 50 did, and builds the rest. Others may join. Newcomers can be the first, as they have no home here yet. Groups are placed by hand only in test runs, never in the app.
+- ✅ **3.4 A village can be founded.** Whoever settles on empty land starts in a tent, as the first 50 did, and builds the rest. Others may join. Newcomers can be the first, as they have no home here yet. Groups are placed by hand only in test runs, never in the app.
   _Done when_, over 96 fresh worlds, at least 9 in 10 founders are alive after a year in groups of 8 to 20.
-- **3.5 Leaving, if they want to.** Moving away becomes one more thing a villager can choose, weighed about once a season. It compares how life has been here with what it knows of life elsewhere, from its own walks and from what others tell, and with who it would leave behind. Every adult decides for itself, partners and friends too; children go with their parents. Whoever left can come back.
+  _Result:_ built, but the goal is missed: 76% of 1,409 founders were alive after a year. The same people staying at home came to 79%, and old age alone takes 8%, so the goal was set too high. Groups of up to 11 do best (84%), and whoever starts in winter does worst (73%). All 96 villages had a fire and 85 a cottage, and every part of the land has room for one. Founders starved on the way to the granary they had left, so nobody sets out for food 48 cells away or further any more. In the app nobody founds a village yet: the first will be people who leave (3.5). A founded village has no field or granary until 5.2.
+- **3.5 Leaving, if they want to.** (3.4 left for this: a save to keep with a founded village in it, and whether people find out that winter is a bad time to go.) Moving away becomes one more thing a villager can choose, weighed about once a season. It compares how life has been here with what it knows of life elsewhere, from its own walks and from what others tell, and with who it would leave behind. Every adult decides for itself, partners and friends too; children go with their parents. Whoever left can come back.
   _Done when_ more people leave crowded, hungry villages than well-fed ones although no rule says so, and in worlds where the land elsewhere is secretly poor, they stop leaving or come back.
 - **3.6 Villages that end or join.** The last people of a failing village may move in with another, by the same choice. An empty village stays as ruins with its graves.
   _Done when_ both happen in the century test, and the log tells how it came about.
@@ -186,7 +187,7 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - **3.8 Where everyone comes from.** For each village: who founded it, and how many descend from the first 50 and how many from newcomers.
   _Done when_ the figures match the family trees.
 
-**The risk is 3.5.** Villagers plan one day ahead, and moving away pays off after weeks. So this choice has to look further ahead than the others. In some worlds nobody may ever leave, and that is fine. If it happens in none, the report says so, and new villages come only from newcomers (3.4). We don't push anyone to go.
+**The risk is 3.5.** Villagers plan one day ahead, and moving away pays off after weeks. So this choice has to look further ahead than the others. In some worlds nobody may ever leave, and that is fine. If it happens in none, the report says so, and there are no new villages, as strangers no longer arrive by themselves. We don't push anyone to go.
 
 ### Phase 4 · Chronicles
 
@@ -209,7 +210,7 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 
 - **5.1 Woods.** Felled trees are gone and grow back slowly.
   _Done when_ a village that builds a lot has to walk further for wood, and a felled wood is back within some years.
-- **5.2 Planting.** Clearing fields and planting bushes. What it is worth is learned.
+- **5.2 Planting.** Clearing fields and planting bushes. What it is worth is learned. A village that was founded gets its first field, and a granary, this way.
   _Done when_ villages that can plant grow clearly past today's 45 people within 20 years, over 96 worlds.
 - **5.3 Tired soil.** Fields used every year yield less, and rest restores them.
   _Done when_ some villages wear out their land and others don't, for reasons the chronicle can name.

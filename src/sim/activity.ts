@@ -733,7 +733,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
         ? places.plots[nextPlot(village) ?? -1]?.door
         : kind === 'gatherWood'
           ? places.campfire.cell
-          : places.granary.door;
+          : places.granary?.door;
     if (door !== undefined) return cellDistance(world.terrain, door, cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
   }
   // A meal or a work trip under way has only what is left of its usual length to go (at least a quarter of it).
@@ -1027,6 +1027,8 @@ export function nextPatient(world: World, v: Villager): Villager | null {
   return best;
 }
 
+const granaryToBuild = ({ places, granary }: Village) => places.granary !== null && !granary.built;
+
 /** The granary has room for grain. */
 function harvestPossible(world: World, { granary }: Village): boolean {
   const site = world.patches[granary.patchId];
@@ -1052,7 +1054,7 @@ function firewoodFits(world: World, { campfire }: Village): boolean {
 function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
   const village = villageOf(world, v);
   if (v.carrying === 'wood') {
-    if (kind === 'buildGranary') return !village.granary.built;
+    if (kind === 'buildGranary') return granaryToBuild(village);
     if (kind === 'buildCottage') return nextPlot(village) !== null;
   }
   if (v.carrying === 'firewood') return kind === 'gatherWood' && firewoodFits(world, village);
@@ -1090,7 +1092,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (world.building) {
     const canCut = v.carrying === 'wood' || world.terrain.woodcuts.length > 0;
     if (canCut && canDo(world, v, 'buildCottage') && nextPlot(village) !== null) valid.push('buildCottage');
-    if (canCut && canDo(world, v, 'buildGranary') && !village.granary.built) valid.push('buildGranary');
+    if (canCut && canDo(world, v, 'buildGranary') && granaryToBuild(village)) valid.push('buildGranary');
     if (
       canDo(world, v, 'harvest') &&
       harvestPossible(world, village) &&

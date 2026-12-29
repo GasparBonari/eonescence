@@ -77,15 +77,16 @@ export interface Terrain {
 export interface VillagePlaces {
   /** Cell where the village paths meet. */
   plaza: number;
-  /** Where the settlers' tents stand at the start, around the plaza. */
+  /** Where tents stand or stood, near the campfire. A founded village gets more as people come. */
   tents: Pitch[];
   /** Cottage plots near the plaza: marked from the start, built by villagers. */
   plots: Building[];
-  mill: Building;
+  /** Only the first village has one, with its fields and granary: they came with the land (task 5.2 will let others clear fields). */
+  mill: Building | null;
   /** Fenced field rectangles: top-left cell, width and depth in cells; `edges`: walkable cells beside it, where it is harvested. */
   fields: { cell: number; width: number; depth: number; edges: number[] }[];
-  /** The granary's plot near the plaza: marked from the start, built by villagers. */
-  granary: Building;
+  /** The granary's plot near the plaza: marked from the start, built by villagers. Null in a village without fields. */
+  granary: Building | null;
   /** The campfire, beside the plaza, and the walkable cells close round it to sit on. */
   campfire: { cell: number; spots: number[] };
   /** The graveyard: its top-left cell, width and depth in cells, and its graves in the order they are used. */
@@ -270,6 +271,8 @@ export type VillagerEvent =
       why: 'cottage' | 'partner' | 'room' | 'child';
       with: number | null;
     }
+  /** It made its home in another village, which it founded with `others` more, or joined. */
+  | { tick: number; kind: 'settled'; village: string; founded: boolean; others: number }
   | { tick: number; kind: 'becameCouple'; neighbourId: number }
   /** One of a couple came to be worth nothing to the other any more. */
   | { tick: number; kind: 'parted'; neighbourId: number }
@@ -321,6 +324,7 @@ export type DiaryEntry =
           | 'builtCottage'
           | 'movedIn'
           | 'movedHome'
+          | 'settled'
           | 'becameCouple'
           | 'parted'
           | 'born'
@@ -1162,7 +1166,7 @@ export interface ChallengeState {
 }
 
 export interface GranaryState {
-  /** Index into World.patches of the granary's food site (inactive until built). Its `portions` is the grain held. */
+  /** Index into World.patches of the granary's food site (inactive until built), or -1 without one. Its `portions` is the grain held. */
   patchId: number;
   wood: number;
   built: boolean;
@@ -1206,6 +1210,8 @@ export type Discovery = 'berry' | 'grain' | 'campfire' | 'starving' | 'collapse'
 /** One line of the village's chronicle (chronicle.ts). `by` and `id` are people; `over` is null while it lasts. */
 export type ChronicleEntry =
   | { tick: number; kind: 'founded'; people: number; elders: number }
+  /** Some of them founded another village. */
+  | { tick: number; kind: 'newVillage'; name: string; people: number }
   | { tick: number; kind: 'discovery'; what: Exclude<Discovery, 'berry' | 'herb'>; by: number }
   | { tick: number; kind: 'discovery'; what: 'berry'; by: number; food: BerryColour }
   | { tick: number; kind: 'discovery'; what: 'herb'; by: number; herb: HerbKind }

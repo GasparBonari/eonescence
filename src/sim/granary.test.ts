@@ -49,10 +49,10 @@ describe('wood and the granary', () => {
         [0, 1],
         [1, 1],
       ] as const)
-        expect(terrain.cells[cellIndex(terrain, cellI(terrain, g.cell) + di, cellJ(terrain, g.cell) + dj)]).toBe(
+        expect(terrain.cells[cellIndex(terrain, cellI(terrain, g!.cell) + di, cellJ(terrain, g!.cell) + dj)]).toBe(
           Cell.Building,
         );
-      expect(isWalkableType(terrain.cells[g.door]!)).toBe(true);
+      expect(isWalkableType(terrain.cells[g!.door]!)).toBe(true);
       expect(terrain.woodcuts.length).toBeGreaterThan(20);
       for (const c of terrain.woodcuts) expect(isWalkableType(terrain.cells[c]!)).toBe(true);
       for (const f of fields) expect(f.edges.length).toBeGreaterThan(0);

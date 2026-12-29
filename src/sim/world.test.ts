@@ -70,7 +70,7 @@ describe('world generation', () => {
       expect(count(Cell.Water) + 3 * across * across, seed).toBe(3 * terrain.size * across);
       expect(count(Cell.Bridge), seed).toBe(bridge.length * across * across);
       const reachable = reachableFrom(terrain, plaza);
-      for (const { door } of [mill, granary, ...plots]) {
+      for (const { door } of [mill!, granary!, ...plots]) {
         expect(cells[door], seed).toBe(Cell.Path);
         expect(reachable[door], seed).toBe(1);
       }
@@ -88,8 +88,8 @@ describe('world generation', () => {
           f.edges.some((c) => cells[c] === Cell.Path),
           seed,
         ).toBe(true);
-      expect(Math.min(...edges.map((c) => cellDistance(terrain, c, mill.door))), seed).toBeLessThanOrEqual(4);
-      expect(Math.min(...edges.map((c) => cellDistance(terrain, c, granary.door))), seed).toBeLessThanOrEqual(4);
+      expect(Math.min(...edges.map((c) => cellDistance(terrain, c, mill!.door))), seed).toBeLessThanOrEqual(4);
+      expect(Math.min(...edges.map((c) => cellDistance(terrain, c, granary!.door))), seed).toBeLessThanOrEqual(4);
     }
   });
 

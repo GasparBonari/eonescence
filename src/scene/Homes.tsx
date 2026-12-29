@@ -147,7 +147,7 @@ export function Plots({ terrain, places, village }: VillageProps) {
       (byModel[model] ??= []).push({ plot: i, matrix: placement(cx, 0, cz, 0, COTTAGE_SCALE) });
     });
     return { logMatrices, byModel, hiddenLogs: logMatrices.map(() => HIDDEN) };
-  }, [terrain, places, log]);
+  }, [terrain, places.plots, log]);
 
   const onLogMesh = useCallback((index: number, mesh: InstancedMesh) => {
     logs.current[index] = mesh;
