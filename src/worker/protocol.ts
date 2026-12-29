@@ -90,6 +90,8 @@ export interface StaticWorld {
   terrain: Terrain;
   /** Each village's places, in World.villages order. */
   villages: VillagePlaces[];
+  /** The village to open on: the first that anyone lives in, or the very first if nobody is left. */
+  opensOn: number;
   /** Everyone there has ever been, the buried included: someone's id is its place here. */
   villagers: Person[];
   patches: PatchInfo[];

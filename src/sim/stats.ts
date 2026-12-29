@@ -12,13 +12,16 @@ import { gravesNow } from './burial';
 import { housedShare } from './homes';
 import { headcount, survivors, villagerById } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
+import { partOf } from './terrain';
 import {
   HERBS,
   type DeathCause,
   type HerbKind,
+  type Home,
   type Sky,
   type Season,
   type Stage,
+  type Villager,
   type Weather,
   type World,
 } from './types';
@@ -27,8 +30,14 @@ import { isRuin } from './village';
 /** How one village's places stand. */
 export interface VillageStats {
   name: string;
-  /** How many live there. */
-  people: number;
+  /** Who lives there, by id, and of them: how many are ill and know the herb that heals, their ages, and what they live in. */
+  people: number[];
+  sick: number;
+  herbs: { know: number };
+  ages: Record<Stage, number>;
+  housed: { cottage: number; tent: number };
+  /** Edible portions in its part of the land. */
+  food: FoodCounts;
   /** The granary, open to everyone. */
   granary: { built: boolean; ruin: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
   /** The campfire: firewood on its pile, and whether it is burning. */
@@ -84,14 +93,21 @@ function villageStats(world: World): VillageStats[] {
   const residents = world.homes.map(() => 0);
   for (const v of world.villagers) if (v.alive) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const graves = gravesNow(world);
-  return world.villages.map(({ name, granary, campfire, fields, plots }, village) => {
+  return world.villages.map(({ name, places, granary, campfire, fields, plots }, village) => {
     const homes = world.homes.flatMap((h, index) =>
       h.village === village ? [{ ...h, residents: residents[index] ?? 0 }] : [],
     );
+    const people = world.villagers.filter((v) => v.alive && world.homes[v.home]?.village === village);
+    const living = (kind: Home['kind']) => homes.reduce((n, h) => n + (h.kind === kind ? h.residents : 0), 0);
     const site = world.patches[granary.patchId];
     return {
       name,
-      people: homes.reduce((n, h) => n + h.residents, 0),
+      people: people.map((v) => v.id),
+      sick: people.filter((v) => v.sick).length,
+      herbs: { know: knowHerb(world, people) },
+      ages: agesOf(world, people),
+      housed: { cottage: living('cottage'), tent: living('tent') },
+      food: edibleCounts(world, partOf(world.terrain, places.plaza)),
       granary: {
         built: granary.built,
         ruin: isRuin(granary),
@@ -118,12 +134,19 @@ function villageStats(world: World): VillageStats[] {
   });
 }
 
+function agesOf(world: World, people: readonly Villager[]): Record<Stage, number> {
+  const ages: Record<Stage, number> = { child: 0, adult: 0, old: 0 };
+  for (const v of people) ages[stageOf(yearsOld(v, world.tick) ?? ADULT_YEARS)] += 1;
+  return ages;
+}
+
+const knowHerb = ({ herbs }: World, people: readonly Villager[]) =>
+  people.filter((v) => v.mind.beliefs.herbRelief[herbs.heals].count > 0).length;
+
 export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
   const { herbs } = world;
   const losses: Record<DeathCause, number> = { starvation: 0, sickness: 0, cold: 0, 'old age': 0 };
-  const ages: Record<Stage, number> = { child: 0, adult: 0, old: 0 };
-  for (const v of living) ages[stageOf(yearsOld(v, world.tick) ?? ADULT_YEARS)] += 1;
   const inCottages = living.filter((v) => world.homes[v.home]?.kind === 'cottage').length;
   for (const { parents, death } of world.ancestors) if (!parents) losses[death.cause] += 1;
   for (const d of world.deaths) if (!villagerById(world, d.id)!.parents) losses[d.cause] += 1;
@@ -140,13 +163,13 @@ export function worldStats(world: World): WorldStats {
     thaw: thawLevel(world),
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
-    ages,
+    ages: agesOf(world, living),
     unburied: world.deaths.filter((d) => !d.grave).length,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
     sick: living.filter((v) => v.sick).length,
     herbs: {
       found: herbs.found && { herb: herbs.heals, ...herbs.found },
-      know: living.filter((v) => v.mind.beliefs.herbRelief[herbs.heals].count > 0).length,
+      know: knowHerb(world, living),
       useless: HERBS.filter((h) => h !== herbs.heals && herbs.doses[h] > 0),
     },
     villages: villageStats(world),

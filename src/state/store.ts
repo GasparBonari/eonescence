@@ -102,6 +102,12 @@ interface AppState {
   challenge: ChallengeState | null;
   interventions: LoggedCommand[];
   view: View;
+  /** The village on the card, by its number: the one the camera is on, or was on last. */
+  shownVillage: number;
+  /** Where the camera is flying: to a village, by its number, or up to see the whole valley. Null once it is there or the player moves it. */
+  flight: number | 'valley' | null;
+  /** The camera is so far off that villages are names. */
+  zoomedOut: boolean;
   experiment: ExperimentState | null;
   /** Which branch the single view shows (phones, or when the split view is too slow). */
   experimentSide: 'a' | 'b';
@@ -119,6 +125,8 @@ interface AppState {
   addVillager: (name: string, traits: Traits, looks: Looks) => Promise<CommandProblem | null>;
   /** Selects and follows a villager (Your villagers). */
   follow: (id: number) => void;
+  /** Shows a village, by its number, or the whole valley, for which it closes the panel. */
+  flyTo: (to: number | 'valley') => void;
 
   startExperiment: () => void;
   restartExperiment: () => void;
@@ -137,7 +145,7 @@ interface AppState {
   meetVillager: () => void;
   setFollowing: (following: boolean) => void;
   setTool: (tool: Tool) => void;
-  /** Moves the keyboard drop preview by whole cells, starting from the plaza. */
+  /** Moves the keyboard drop preview by whole cells, starting from the plaza of the village on the card. */
   movePlacement: (di: number, dj: number) => void;
   setPlacementCell: (cell: number | null) => void;
   placeFood: (cell: number) => void;
@@ -191,6 +199,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
   challenge: null,
   interventions: [],
   view: 'world',
+  shownVillage: 0,
+  flight: null,
+  zoomedOut: false,
   experiment: null,
   experimentSide: 'b',
   experimentScenario: 'drought',
@@ -222,6 +233,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
       tool: 'select',
       following: false,
       promptDismissed: true,
+      // Both halves show the same village: names would be out of place.
+      flight: get().zoomedOut ? get().shownVillage : null,
     });
     sendCommand({ type: 'startExperiment', scenario: get().experimentScenario });
     if (get().paused) get().setPaused(false);
@@ -311,11 +324,16 @@ export const useAppStore = create<AppState>()((set, get) => ({
     get().select(id);
     set({ following: true });
   },
+  flyTo: (flight) => {
+    if (flight === 'valley') get().select(null);
+    // The prompt would cover some of the names on phones.
+    set({ flight, following: false, promptDismissed: true, ...(flight !== 'valley' && { shownVillage: flight }) });
+  },
   setTool: (tool) => set({ tool, placementCell: null }),
   movePlacement: (di, dj) => {
-    const { world, placementCell } = get();
-    if (!world) return;
-    const from = placementCell ?? world.villages[0]!.plaza;
+    const { world, ground, shownVillage, placementCell } = get();
+    if (!world || !ground) return;
+    const from = placementCell ?? (ground.villages[shownVillage] ?? ground.villages[0]!).plaza;
     const i = cellI(world.terrain, from) + di;
     const j = cellJ(world.terrain, from) + dj;
     if (inBounds(world.terrain, i, j)) set({ placementCell: cellIndex(world.terrain, i, j) });

@@ -38,6 +38,7 @@ export { unmatched } from './diary';
 export { companyOf, createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
 export { babyHeldBy, bearerOf, feederOf, layBabyDown, mealSpares, nextToFeed } from './babies';
 export { isChild, leaderOf, rememberBabyhood, sizeOf, whomToFollow } from './childhood';
+export { partOf } from './terrain';
 export { createAge, isBaby, stageOf, strengthOf, vigour, yearsOld } from './ages';
 export { areRelated, mayHaveChild } from './families';
 export { GENE_KEYS, genesBehind, inherit, middle, settlerRange, shownBy, type Shown } from './genes';

@@ -139,6 +139,8 @@ function handleMessage(message: WorkerMessage): void {
         ground: { cells: message.world.terrain.cells, villages: message.world.villages },
         branchGround: null,
         patches: message.world.patches,
+        shownVillage: message.world.opensOn,
+        flight: null,
         village: message.village,
         // The list may be shown again before a new one arrives.
         openVillage: message.village?.id ?? null,

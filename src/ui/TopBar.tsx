@@ -1,7 +1,7 @@
 import { selectDay, useAppStore } from '../state/store';
 import { SPEEDS, type Speed } from '../worker/protocol';
 import { SEASON_NAMES } from './describe';
-import { LogoIcon, PauseIcon, PlayIcon } from './icons';
+import { LogoIcon, PauseIcon, PlayIcon, ValleyIcon } from './icons';
 
 export function TopBar() {
   const paused = useAppStore((s) => s.paused);
@@ -18,6 +18,7 @@ export function TopBar() {
       <Tabs />
       <div className="time-controls">
         <DayCounter />
+        <ValleyButton />
         <button
           type="button"
           className="icon-button"
@@ -80,6 +81,29 @@ function Tabs() {
         </button>
       ))}
     </nav>
+  );
+}
+
+/** Up to where every village is a name to click, and back. In the bar, because on phones an open panel covers the rest. */
+function ValleyButton() {
+  const several = useAppStore((s) => (s.world?.terrain.wilds.length ?? 0) > 0 && s.view === 'world');
+  const zoomedOut = useAppStore((s) => s.zoomedOut);
+  if (!several) return null;
+  const show = () => {
+    const { flyTo, shownVillage } = useAppStore.getState();
+    flyTo(zoomedOut ? shownVillage : 'valley');
+  };
+  return (
+    <button
+      type="button"
+      className="icon-button"
+      onClick={show}
+      aria-pressed={zoomedOut}
+      aria-label="The whole valley"
+      title="The whole valley"
+    >
+      <ValleyIcon />
+    </button>
   );
 }
 

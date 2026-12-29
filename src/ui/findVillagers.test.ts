@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Person } from '../sim';
-import { findVillagers } from './findVillagers';
+import { findVillagers, groupVillagers } from './findVillagers';
 
 const people = ['Mira', 'Tamsin', 'Samir', 'José', 'Amara', 'Mira II', 'Mira X', 'Mira IX'].map(
   (name, id) => ({ id, name }) as Person,
@@ -29,5 +29,30 @@ describe('finding a villager', () => {
   it('looks past case, accents and spaces around it', () => {
     expect(found(' JOSE ')).toEqual(['José']);
     expect(found('nobody')).toEqual([]);
+  });
+});
+
+describe('the list of people', () => {
+  const lists = (villages: { name: string; people: number[] }[], first = 0) =>
+    groupVillagers(findVillagers(people, ''), villages, first).map((g) => [g.label, ...g.people.map((p) => p.name)]);
+
+  it('is divided by village, the one on the card first, with the dead at the end', () => {
+    const villages = [
+      { name: 'Riverbend', people: [0, 1, 2] },
+      { name: 'Emberford', people: [] },
+      { name: 'Heronmere', people: [3, 4] },
+    ];
+    const [riverbend, heronmere] = [
+      ['In Riverbend', 'Mira', 'Samir', 'Tamsin'],
+      ['In Heronmere', 'Amara', 'José'],
+    ];
+    const dead = ['Dead', 'Mira II', 'Mira IX', 'Mira X'];
+    expect(lists(villages)).toEqual([riverbend, heronmere, dead]);
+    expect(lists(villages, 2)).toEqual([heronmere, riverbend, dead]);
+    expect(lists(villages, 1)).toEqual([riverbend, heronmere, dead]);
+  });
+
+  it('is the living and the dead where there is one village', () => {
+    expect(lists([{ name: 'Riverbend', people: [0, 1] }]).map(([label]) => label)).toEqual(['Living', 'Dead']);
   });
 });

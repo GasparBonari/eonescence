@@ -10,7 +10,7 @@ import { Bridges, Mill } from './Buildings';
 import { Campfire } from './Campfire';
 import { Granary } from './Granary';
 import { Plots, Tents } from './Homes';
-import { CameraRig, OPENING_VIEW } from './CameraRig';
+import { CameraRig } from './CameraRig';
 import { ExperimentBranch } from './ExperimentBranch';
 import { Fields } from './Fields';
 import { Food } from './Food';
@@ -24,7 +24,9 @@ import { RiverBanks } from './RiverBanks';
 import { Selection } from './Selection';
 import { Terrain } from './Terrain';
 import { Vegetation } from './Vegetation';
+import { VillageNames } from './VillageNames';
 import { Villagers } from './Villagers';
+import { FIELD_OF_VIEW, FOG_FROM, FOG_TO, NAMES_FROM, OPENING_VIEW } from './views';
 import { Water } from './Water';
 import { Weather } from './Weather';
 
@@ -150,7 +152,7 @@ export const WorldContent = memo(function WorldContent({
 
 /**
  * Elevated three-quarter view: drag to pan, scroll or pinch to zoom, right-drag
- * to rotate. In the experiment view the main scene shows branch A and a second
+ * to rotate. How far off the camera may go depends on the land and the screen (CameraRig). In the experiment view the main scene shows branch A and a second
  * scene shows branch B, both through the same camera.
  */
 export function Scene() {
@@ -163,7 +165,7 @@ export function Scene() {
     <Canvas
       shadows="soft"
       dpr={[1, 1.75]}
-      camera={{ position: OPENING_VIEW.camera, fov: 34, near: 0.5, far: 400 }}
+      camera={{ position: OPENING_VIEW.camera, fov: FIELD_OF_VIEW, near: 0.5, far: 1000 }}
       aria-label={
         experiment
           ? 'Two copies of the village side by side: normal rainfall on the left, drought on the right'
@@ -172,13 +174,14 @@ export function Scene() {
       style={{ cursor: tool === 'addFood' ? 'crosshair' : 'auto' }}
     >
       <color attach="background" args={[FOG]} />
-      <fog attach="fog" args={[FOG, 60, 130]} />
+      <fog attach="fog" args={[FOG, FOG_FROM, FOG_TO]} />
       <Lights shadowMapSize={experiment ? 1024 : 2048} />
       {world && ground && (
         <FramesContext.Provider value={experiment ? experimentFrames.a : frames}>
           <WorldContent terrain={world.terrain} villages={ground.villages} cells={ground.cells} seed={world.seed} />
           {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
+          <VillageNames />
           <GroundInput />
         </FramesContext.Provider>
       )}
@@ -190,7 +193,7 @@ export function Scene() {
         target={OPENING_VIEW.target}
         maxPolarAngle={1.2}
         minDistance={8}
-        maxDistance={75}
+        maxDistance={NAMES_FROM}
       />
       <CameraRig />
     </Canvas>

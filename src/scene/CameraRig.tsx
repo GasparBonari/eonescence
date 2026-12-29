@@ -1,50 +1,56 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Fog, PerspectiveCamera, Vector3 } from 'three';
 import type { MapControls } from 'three-stdlib';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { interpolatedPosition } from './positions';
 import { setScreenAxes } from './screenAxes';
-import { homeCentre } from './util';
+import { FOG_FROM, FOG_TO, furthest, NAMES_FROM, SHEET_MAX_WIDTH, valleyView, villageAt, villageView } from './views';
 
-/** Below this width the villager panel is a bottom sheet (styles.css). */
-const SHEET_MAX_WIDTH = 720;
-
-/** Where the camera stands and looks when a village opens, from the middle of the village's part of the land. */
-export const OPENING_VIEW = {
-  camera: [0, 34, 34] as [number, number, number],
-  target: [-4, 0, -1] as [number, number, number],
-};
+/** A flight is over this close to where it goes, in cells. */
+const ARRIVED = 0.1;
 
 /**
- * Opens a village with the camera on it, wherever in the land it stands.
+ * Opens a world with the camera on a village people live in, wherever in the
+ * land it stands. Flies to another, or up to where the whole valley is in view,
+ * when the page asks (`flight`), until the player takes hold of the map. Tells
+ * the page which village it is on, and when it is so far off that villages are names.
  * While following, glides the camera and its target along with the selected
- * villager (or jumps, with reduced motion). On phones the view is shifted up so
+ * villager. With reduced motion it jumps. On phones the view is shifted up so
  * the villager sits in the visible strip above the bottom sheet.
  */
 export function CameraRig() {
   const controls = useThree((s) => s.controls) as MapControls | null;
   const point = useMemo(() => ({ x: 0, z: 0 }), []);
   const shift = useMemo(() => new Vector3(), []);
+  const goal = useMemo(() => new Vector3(), []);
   const offsetKey = useRef('');
   const reducedMotion = usePrefersReducedMotion();
   const camera = useThree((s) => s.camera);
-  const world = useAppStore((s) => s.world);
-  const seed = world?.seed;
-  const { x, z } = world ? homeCentre(world.terrain, world.villages[0]!) : { x: 0, z: 0 };
+  const seed = useAppStore((s) => s.world?.seed);
+  const opensAt = useAppStore((s) => s.world?.villages[s.world.opensOn]?.plaza);
 
   useEffect(() => {
-    if (!controls || seed === undefined) return;
-    camera.position.fromArray(OPENING_VIEW.camera);
-    controls.target.fromArray(OPENING_VIEW.target);
-    for (const p of [camera.position, controls.target]) p.set(p.x + x, p.y, p.z + z);
+    const { world } = useAppStore.getState();
+    if (!controls || !world) return;
+    const view = villageView(world.terrain, world.villages[world.opensOn]!);
+    camera.position.fromArray(view.camera);
+    controls.target.fromArray(view.target);
     controls.update();
-  }, [controls, camera, seed, x, z]);
+  }, [controls, camera, seed, opensAt]);
+
+  useEffect(() => {
+    if (!controls) return;
+    const land = () => useAppStore.setState({ flight: null });
+    controls.addEventListener('start', land);
+    return () => controls.removeEventListener('start', land);
+  }, [controls]);
 
   useFrame((state, delta) => {
-    const { following, selectedId, view } = useAppStore.getState();
+    const { following, selectedId, view, world, ground, flight, zoomedOut, shownVillage } = useAppStore.getState();
     const camera = state.camera;
+    const controls = state.controls as MapControls | null;
     const active = following && selectedId !== null && view === 'world';
     if (controls) setScreenAxes(controls.target.x - camera.position.x, controls.target.z - camera.position.z);
 
@@ -64,13 +70,38 @@ export function CameraRig() {
       else camera.clearViewOffset();
     }
 
-    if (!active || !controls) return;
-    interpolatedPosition(selectedId, point);
+    if (!controls || !world || !ground) return;
+    const { terrain } = world;
     const t = reducedMotion ? 1 : 1 - Math.exp(-delta * 4);
-    shift.set((point.x - controls.target.x) * t, 0, (point.z - controls.target.z) * t);
-    controls.target.add(shift);
-    camera.position.add(shift);
-    controls.update();
+    if (flight !== null) {
+      const to = flight === 'valley' ? null : (ground.villages[flight] ?? ground.villages[0]!);
+      const { camera: from, target } = to
+        ? villageView(terrain, to)
+        : valleyView(terrain, ground.villages, width, height);
+      controls.target.lerp(goal.fromArray(target), t);
+      camera.position.lerp(goal.fromArray(from), t);
+      controls.update();
+      if (camera.position.distanceTo(goal) < ARRIVED) useAppStore.setState({ flight: null });
+    } else if (active) {
+      interpolatedPosition(selectedId, point);
+      shift.set((point.x - controls.target.x) * t, 0, (point.z - controls.target.z) * t);
+      controls.target.add(shift);
+      camera.position.add(shift);
+      controls.update();
+    }
+
+    // In the experiment view two worlds share the camera, and its names would be out of place.
+    controls.maxDistance =
+      view === 'world' || flight !== null ? furthest(terrain, ground.villages, width, height) : NAMES_FROM;
+    const distance = controls.getDistance();
+    const away = Math.max(1, distance / NAMES_FROM);
+    if (state.scene.fog instanceof Fog) Object.assign(state.scene.fog, { near: FOG_FROM * away, far: FOG_TO * away });
+    // On one part of land the furthest is just as far, and names would come and go there.
+    const far = distance > NAMES_FROM + ARRIVED;
+    const on =
+      far || flight !== null ? null : villageAt(terrain, ground.villages, controls.target.x, controls.target.z);
+    if (far !== zoomedOut || (on !== null && on !== shownVillage))
+      useAppStore.setState({ zoomedOut: far, shownVillage: on ?? shownVillage });
   });
   return null;
 }

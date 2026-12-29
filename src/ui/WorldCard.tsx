@@ -8,6 +8,7 @@ import {
   VILLAGER_COUNT,
   type Season,
   type Sky,
+  type VillageStats,
 } from '../sim';
 import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
@@ -120,6 +121,39 @@ function Progress({
   );
 }
 
+/** What a village has built and laid in. */
+function Stores({ granary, campfire, plots }: Pick<VillageStats, 'granary' | 'campfire' | 'plots'>) {
+  return (
+    <ul className="progress-list">
+      <Progress
+        name="Granary"
+        icon={<GranaryIcon />}
+        value={granary.built ? granary.grain : granary.wood}
+        max={granary.built ? granary.capacity : granary.woodNeeded}
+        unit={granary.built ? 'grain' : 'logs'}
+        testId="granary"
+      />
+      <Progress
+        name="Campfire"
+        icon={<FireIcon />}
+        note={campfire.burning ? 'burning' : ''}
+        value={Math.floor(campfire.wood)}
+        max={campfire.capacity}
+        unit="firewood"
+        testId="campfire"
+      />
+      <Progress
+        name="Cottages"
+        icon={<HouseIcon />}
+        value={plots.filter((p) => p.built).length}
+        max={plots.length}
+        unit="built"
+        testId="cottages"
+      />
+    </ul>
+  );
+}
+
 /** One item of a strip: an icon and a few words, set apart from the next by a line. */
 function Item({
   icon,
@@ -144,7 +178,7 @@ function percent(fraction: number): string {
   return `${Math.round(fraction * 100)}%`;
 }
 
-/** Upper left: place name, goal and real counts straight from the simulation. */
+/** Upper left: place name, goal and real counts straight from the simulation, of the village the camera is on. */
 export function WorldCard() {
   const stats = useAppStore((s) => s.stats);
   const world = useAppStore((s) => s.world);
@@ -161,12 +195,19 @@ export function WorldCard() {
   const setSavedVillagesOpen = useAppStore((s) => s.setSavedVillagesOpen);
   const setChronicleOpen = useAppStore((s) => s.setChronicleOpen);
   const bests = useAppStore((s) => s.bests);
+  const shownVillage = useAppStore((s) => s.shownVillage);
+  const zoomedOut = useAppStore((s) => s.zoomedOut);
   if (!stats || !world) return null;
+  // Of several villages, the one the camera is on; or, seen from far off, none of them but the whole valley.
+  const several = stats.villages.length > 1;
+  const shown = several && zoomedOut ? null : (stats.villages[several ? shownVillage : 0] ?? stats.villages[0]!);
+  const figures = several && shown ? { ...shown, alive: shown.people.length } : stats;
   const daily = dailyLabel(world.seed);
   const best = bests.find((b) => b.seed === world.seed && b.challenge === challenge?.kind);
   const rules = challenge && CHALLENGES[challenge.kind];
   const yours = world.villagers.filter((v) => v.created);
-  const { food, regrowth } = stats;
+  const { regrowth } = stats;
+  const { food, housed, ages } = figures;
   const lost = stats.total - stats.alive;
   const drought = stats.weather === 'drought';
   const regrowthText = `Regrowth: amber ${percent(regrowth.amber)}, violet ${percent(regrowth.violet)}.`;
@@ -175,15 +216,15 @@ export function WorldCard() {
   const seasonDay = Math.floor(stats.yearDay % SEASON_DAYS) + 1;
   // The Long Dry is played entirely in summer.
   const seasons = challenge?.kind !== 'longDry';
-  const { housed, herbs } = stats;
-  // shortcut: the places of the first village somebody lives in only, until every village has a card of its own (roadmap 3.7).
-  const shown = stats.villages.find((v) => v.people > 0) ?? stats.villages[0]!;
-  const { granary, campfire, fields, plots } = shown;
-  const name = challenge ? CHALLENGE_TEXT[challenge.kind].name : (village?.name ?? 'The village');
+  const { herbs } = stats;
+  const fields = (shown ? [shown] : stats.villages).flatMap((v) => v.fields);
+  const deserted = stats.villages.filter((v) => v.people.length === 0).length;
+  const title = challenge ? CHALLENGE_TEXT[challenge.kind].name : (village?.name ?? 'The village');
+  const name = several ? (shown?.name ?? 'The whole valley') : title;
   const rulesLived = village && rulesText(village.rules);
 
   return (
-    <section className="world-card panel" aria-label={`${name} status`}>
+    <section className={zoomedOut ? 'world-card panel far' : 'world-card panel'} aria-label={`${name} status`}>
       <div className="village-name">
         <VillageIcon />
         <h2>{name}</h2>
@@ -196,7 +237,7 @@ export function WorldCard() {
       {takenOver && village && (
         <div className="save-note" role="alert" data-testid="taken-over">
           <p>
-            <strong>No longer saved here.</strong> {name} was opened in another tab.
+            <strong>No longer saved here.</strong> {title} was opened in another tab.
           </p>
           <button type="button" className="link small" onClick={() => startWorld({ kind: 'saved', id: village.id })}>
             Go on from there
@@ -232,10 +273,15 @@ export function WorldCard() {
       )}
       <ul className="strip">
         <Item icon={<PeopleIcon />} testId="population">
-          {stats.alive} people
+          {plural(figures.alive, 'person', 'people')}
         </Item>
+        {!shown && (
+          <Item icon={<HouseIcon />} testId="villages">
+            {stats.villages.length} villages{deserted > 0 && `, ${deserted} empty`}
+          </Item>
+        )}
         <Item icon={<IllIcon />} testId="sick-count">
-          {stats.sick} ill
+          {figures.sick} ill
         </Item>
         <Item icon={<BerriesIcon />} kind="amber" testId="amber">
           {food.amber} amber
@@ -283,7 +329,7 @@ export function WorldCard() {
             {wintry ? 'Clear, but chilly' : 'Clear skies'}
           </Item>
         )}
-        {lost > 0 && (
+        {figures === stats && lost > 0 && (
           <Item icon={<GraveIcon />} testId="lost">
             {lost} lost{stats.unburied > 0 && `, ${stats.unburied} unburied`}
           </Item>
@@ -294,34 +340,8 @@ export function WorldCard() {
           </Item>
         )}
       </ul>
-      {stats.villages.length > 1 && <p className="village-shown">In {shown.name}:</p>}
-      <ul className="progress-list">
-        <Progress
-          name="Granary"
-          icon={<GranaryIcon />}
-          value={granary.built ? granary.grain : granary.wood}
-          max={granary.built ? granary.capacity : granary.woodNeeded}
-          unit={granary.built ? 'grain' : 'logs'}
-          testId="granary"
-        />
-        <Progress
-          name="Campfire"
-          icon={<FireIcon />}
-          note={campfire.burning ? 'burning' : ''}
-          value={Math.floor(campfire.wood)}
-          max={campfire.capacity}
-          unit="firewood"
-          testId="campfire"
-        />
-        <Progress
-          name="Cottages"
-          icon={<HouseIcon />}
-          value={plots.filter((p) => p.built).length}
-          max={plots.length}
-          unit="built"
-          testId="cottages"
-        />
-      </ul>
+      {several && shown?.people.length === 0 && <p className="village-shown">Nobody lives here any more.</p>}
+      {shown && <Stores {...shown} />}
       {yours.length > 0 && (
         <div className="your-villagers" role="group" aria-label="Your villagers">
           <span className="muted">Yours</span>
@@ -344,7 +364,7 @@ export function WorldCard() {
       )}
       <details className="more">
         <summary>
-          More about the village <ChevronIcon />
+          More about the {shown ? 'village' : 'valley'} <ChevronIcon />
         </summary>
         <dl>
           {seasons && (
@@ -368,7 +388,7 @@ export function WorldCard() {
           <dt>
             <PeopleIcon /> Ages
           </dt>
-          <dd data-testid="ages">{stats.alive > 0 ? agesText(stats.ages) : 'Nobody is left'}</dd>
+          <dd data-testid="ages">{figures.alive > 0 ? agesText(ages) : 'Nobody is left'}</dd>
           <dt>
             <FoodIcon /> Fields
           </dt>
@@ -385,7 +405,11 @@ export function WorldCard() {
                 <HerbIcon /> Herbs
               </dt>
               <dd data-testid="herbs">
-                {herbText(herbs, stats.alive, (id) => world.villagers[id]?.name ?? 'someone')}
+                {herbText(
+                  { ...herbs, know: figures.herbs.know },
+                  figures.alive,
+                  (id) => world.villagers[id]?.name ?? 'someone',
+                )}
               </dd>
             </>
           )}

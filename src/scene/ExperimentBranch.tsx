@@ -7,6 +7,7 @@ import type { StaticWorld } from '../worker/protocol';
 import { FramesContext } from './frameSource';
 import { FOG } from './palette';
 import { Lights, WorldContent } from './Scene';
+import { FOG_FROM, FOG_TO } from './views';
 
 /** Below this width the experiment shows one branch at a time. */
 export const SPLIT_MIN_WIDTH = 720;
@@ -25,7 +26,7 @@ export function ExperimentBranch({ world }: { world: StaticWorld }) {
   const branchScene = useMemo(() => {
     const scene = new Scene();
     scene.background = new Color(FOG);
-    scene.fog = new Fog(FOG, 60, 130);
+    scene.fog = new Fog(FOG, FOG_FROM, FOG_TO);
     return scene;
   }, []);
   const ground = useAppStore((s) => s.branchGround?.b ?? s.ground);

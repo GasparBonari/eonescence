@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { isAlive, useAppStore } from '../state/store';
+import { frames } from '../state/simBridge';
+import { useAppStore } from '../state/store';
 import { familiesOf } from './family';
-import { findVillagers } from './findVillagers';
+import { findVillagers, groupVillagers } from './findVillagers';
 import { ChevronIcon } from './icons';
 
 const LIST_ID = 'villager-list';
@@ -19,16 +20,14 @@ function VillagerList({ onClose }: { onClose: () => void }) {
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   // As they were when the list opened, so nobody moves while you look for them.
-  const [dead] = useState(() => new Set(villagers?.filter((v) => !isAlive(v.id)).map((v) => v.id)));
+  const [villages] = useState(() => frames.works?.villages ?? []);
+  const [here] = useState(() => useAppStore.getState().shownVillage);
 
   const familyNames = villagers ? familiesOf(villagers, seed).names : NOBODY;
-  const groups = useMemo(() => {
-    const found = findVillagers(villagers ?? [], typed, familyNames);
-    return [
-      { label: 'Living', people: found.filter((v) => !dead.has(v.id)) },
-      { label: 'Dead', people: found.filter((v) => dead.has(v.id)) },
-    ].filter((group) => group.people.length > 0);
-  }, [villagers, typed, dead, familyNames]);
+  const groups = useMemo(
+    () => groupVillagers(findVillagers(villagers ?? [], typed, familyNames), villages, here),
+    [villagers, typed, villages, here, familyNames],
+  );
   const shown = groups.flatMap((group) => group.people);
   // Where the arrow keys are: at first on whoever is in the panel, and after typing on the best match.
   const active = reached ?? (typed ? shown[0]?.id : selectedId) ?? null;

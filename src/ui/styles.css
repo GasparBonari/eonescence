@@ -1060,6 +1060,39 @@ button.link.small {
   border: 1px solid var(--mint);
   font-weight: 600;
 }
+/* A village seen from far off: large enough for a finger, and two fit side by side on a phone (VillageNames.tsx). */
+.village-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  max-width: 192px;
+  padding: 0 11px;
+  background: var(--surface-translucent);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.village-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.village-tag strong {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.village-tag:hover {
+  border-color: var(--mint);
+}
+.village-tag:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
 .place-hint {
   background: var(--surface-translucent);
   border: 1px solid var(--mint-muted);
@@ -1079,6 +1112,16 @@ button.link.small {
   .day .season {
     display: none;
   }
+  .day {
+    min-width: 0;
+  }
+  .top-bar {
+    padding: 0 10px;
+  }
+  .brand,
+  .time-controls {
+    gap: 6px;
+  }
   .brand h1 {
     font-size: 1.05rem;
   }
@@ -1089,6 +1132,10 @@ button.link.small {
     max-height: calc(100% - var(--bar-height) - 108px);
     padding: 10px 14px;
     gap: 8px;
+  }
+  /* Room for the names of the villages. */
+  .world-card.far .world-actions {
+    display: none;
   }
   .overlay:has(.opening-prompt) .world-card {
     max-height: calc(100% - var(--bar-height) - 204px);
@@ -1147,6 +1194,14 @@ button.link.small {
     height: 55%;
     border-radius: var(--radius) var(--radius) 0 0;
     z-index: 2;
+  }
+}
+
+/* The logo alone: the day and the controls need the room. */
+@media (max-width: 380px) {
+  .brand h1 {
+    width: 0;
+    overflow: hidden;
   }
 }
 

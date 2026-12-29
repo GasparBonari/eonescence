@@ -363,6 +363,10 @@ function sendReady(w: World, changes: string[] = []): void {
       firstYearDay: w.firstYearDay,
       terrain: w.terrain,
       villages: w.villages.map((v) => v.places),
+      opensOn: Math.max(
+        0,
+        w.villages.findIndex((v) => v.empty === null),
+      ),
       villagers: everyone(w).map(personOf),
       patches: w.patches.map((p) => patchInfo(w, p.id)),
     },

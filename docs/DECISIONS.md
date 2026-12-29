@@ -2,6 +2,50 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · The whole valley at a glance (brief revision 62, engine version 52)
+
+Task 3.7 of the plan. The page only: no rule of the engine changes, so its version stays. Until now the camera could see little more than one village, the card added up the people of all villages under the name of the first, and the list of people didn't say who lives where.
+
+**The goals, written down before the code**
+
+|                            | Goal                                                                                                                                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two clicks                 | from anywhere, also with somebody's panel open, one click shows the whole valley and one on a village's name goes there, at desktop size and on a phone (390 × 844), with a mouse, a finger or the keys          |
+| Names                      | zoomed out by hand they appear too, each with how many live there; an empty village says so; all of them are on the screen at once and none covers another                                                       |
+| The card works per village | it shows the village the camera is on: its name, people, ill, ages, homes, stores and the berries of its part of the land. Its figures add up to those of the valley, which it shows when zoomed out (unit test) |
+| So does the list           | whoever is alive is listed under the village they live in, the one on the card first (unit test)                                                                                                                 |
+| It opens where people are  | a saved village opens on the first village somebody lives in, not on an empty one                                                                                                                                |
+| Worlds with one village    | the card and the list are as before; both challenges and the smaller valley also zoom no further than before                                                                                                     |
+| Speed                      | 200 people in four villages at 60 FPS (median), zoomed out and in a village, at desktop size                                                                                                                     |
+
+| Decision                                                                                                                                                                                                            | Reason                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **A map button in the top bar** shows the whole valley, and pressed again goes back down to the village. It is there wherever the land has more than one part.                                                      | The bar is the only thing an open panel doesn't cover on a phone, so it is two clicks from anywhere. Finding it needs no zooming by hand. |
+| **It closes the open panel** and the opening prompt.                                                                                                                                                                | They would cover some of the names, on a phone half of them.                                                                              |
+| **The card shows the village the camera is on,** and doesn't change over land without one. From far off it shows the valley's totals instead: how many villages, how many of them empty, and everyone who was lost. | Nothing to choose or to keep in step: what is shown is what is looked at. Following somebody to another village shows that one.           |
+| **"Lost" and "unburied" are said of the valley only,** once there is more than one village.                                                                                                                         | A death isn't recorded as one village's, and people move.                                                                                 |
+| **With several villages, the berries on the card are those of the village's part of the land.** The berries of parts nobody lives in are in the valley's figure only.                                               | The figure of the whole land says little about one village.                                                                               |
+| **How far off the camera may go depends on the screen:** 144 cells on a wide one, 365 on a phone.                                                                                                                   | Upright, a phone shows a narrow strip, and all four villages have to be on it.                                                            |
+| **A name at the side of the screen is moved in** rather than cut off.                                                                                                                                               | On a phone two names side by side fill the screen.                                                                                        |
+| **Comparing worlds starts from the village again,** no further off than before.                                                                                                                                     | Two worlds share the screen there, and names would be out of place.                                                                       |
+
+**The results: every goal met**
+
+A crowd of 200 was spread by hand over the four parts of the land, 50 in each. Looked at in Chrome in a copy of the app.
+
+|                            | Result                                                                                                                                                                                                                                                  |     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Two clicks                 | with a finger on a phone and with the keys on a desktop, both with a panel open, and with the mouse                                                                                                                                                     | met |
+| Names                      | all four in the clear at 1280 × 800, 390 × 844 and 360 × 640, and there when zooming by hand. The longest of the 100 names the game makes fits with "empty" beside it. At 360 pixels two long names of empty villages side by side can overlap a little | met |
+| The card works per village | unit test: people, ill, ages, homes and who knows the herb add up to the valley's. The berries add up over the parts of the land                                                                                                                        | met |
+| So does the list           | unit test                                                                                                                                                                                                                                               | met |
+| It opens where people are  | a world of 410 days whose first village is empty opens on the second                                                                                                                                                                                    | met |
+| Worlds with one village    | the card says the same, word for word, in the sandbox and in The Long Dry; the list has the same groups; the challenge zooms no further                                                                                                                 | met |
+| Speed                      | 60 FPS (median) in a village and over the whole valley, in five fresh browsers, at 1280 × 800 and 1920 × 1080                                                                                                                                           | met |
+
+- **Not much to spare from far off.** Without the 60 Hz limit, at 1920 × 1080, a village runs at about 110 FPS as before and the whole valley at 79. Two of the measurements that used one browser for several pages in a row were slow at that size: 15 FPS in a village, a view this task didn't change, and 30 over the valley. Neither came back in a fresh browser, and why is not known.
+- **Tried and taken out:** redrawing shadows less often from far off. It gained nothing that could be measured.
+
 ## 2026-12-29 · Villages that end, and ruins (brief revision 61, engine version 52)
 
 Task 3.6 of the plan. The last people of a failing village may move in with another, by the same choice as everyone. An empty village stays where it is, with its graves, and falls into ruin.

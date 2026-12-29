@@ -102,8 +102,11 @@ export interface FoodCounts {
   drop: number;
 }
 
-export function edibleCounts(world: World): FoodCounts {
+/** What there is to eat out on the land, all of it or one part. */
+export function edibleCounts(world: World, part?: number): FoodCounts {
   const counts: FoodCounts = { amber: 0, violet: 0, drop: 0 };
-  for (const patch of world.patches) if (patch.active && patch.kind !== 'granary') counts[patch.kind] += patch.portions;
+  for (const patch of world.patches)
+    if (patch.active && patch.kind !== 'granary' && (part === undefined || partOf(world.terrain, patch.cell) === part))
+      counts[patch.kind] += patch.portions;
   return counts;
 }

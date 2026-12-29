@@ -32,6 +32,12 @@ export const VillageIcon = () => (
     <path d="M31 29l7.5-7 7.5 7M33 27.5V36h11v-8.5M37 36v-5h3v5M2 36h44" />
   </Icon>
 );
+/** A folded map. */
+export const ValleyIcon = () => (
+  <Icon>
+    <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20" />
+  </Icon>
+);
 export const PointerIcon = () => (
   <Icon>
     <path d="M5 3l13 8-6 1.5L9 19z" />
