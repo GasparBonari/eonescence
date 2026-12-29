@@ -136,6 +136,37 @@ function takenInLines(taken: readonly Entry<'takenIn'>[], nameOf: (id: number) =
   return [{ label: 'Taken in', tone: 'good', text: who.join('; ') }];
 }
 
+/** Who moved from where to where. Whoever came to a village that stood empty has a line of their own. */
+function movedLines(moved: readonly Entry<'moved'>[], nameOf: (id: number) => string): ChronicleLine[] {
+  const ways = new Map<string, string[]>();
+  for (const e of moved.filter((e) => !e.again)) {
+    const way = `from ${e.from} to ${e.to}`;
+    ways.set(way, [...(ways.get(way) ?? []), `${nameOf(e.id)} (day ${dayOf(e.tick)})`]);
+  }
+  return [...ways].map(([way, who]) => ({ label: 'Moved', tone: 'plain', text: `${way}: ${listText(who)}` }));
+}
+
+function returnLines(moved: readonly Entry<'moved'>[], nameOf: (id: number) => string): Dated[] {
+  const back = moved.filter((e) => e.again);
+  const together = (e: Entry<'moved'>) => back.filter((x) => x.tick === e.tick && x.to === e.to);
+  return back
+    .filter((e) => together(e)[0] === e)
+    .map((e) => ({
+      tick: e.tick,
+      label: 'Lived in again',
+      tone: 'good',
+      text: `${e.to}, by ${listText(together(e).map((x) => nameOf(x.id)))} from ${e.from}, on day ${dayOf(e.tick)}`,
+    }));
+}
+
+function emptiedText({ tick, village, last }: Entry<'emptied'>, nameOf: (id: number) => string): string {
+  const fates = last.map((l) => ('to' in l ? `moved to ${l.to}` : `died of ${l.cause}`));
+  const who = [...new Set(fates)].map(
+    (fate) => `${listText(last.filter((_, i) => fates[i] === fate).map((l) => nameOf(l.id)))} ${fate}`,
+  );
+  return `${village}, on day ${dayOf(tick)}${who.length > 0 ? `: ${listText(who)}, the last to live there` : ''}`;
+}
+
 function weatherText(weather: readonly Entry<'weather'>[]): string {
   const count = (what: string) => weather.filter((e) => e.what === what).length;
   const [cold, storms] = [count('cold'), count('storm')];
@@ -164,6 +195,15 @@ function figures(e: Entry<'season'>): ChronicleLine[] {
         `${e.inCottages} of ${e.alive} lived in cottages. Food left: ${e.berries.amber} amber and ` +
         `${e.berries.violet} violet berries, and ${e.grain} grain in the granary${heal}`,
     },
+    ...(e.people && e.people.length > 1
+      ? [
+          {
+            label: 'Lived',
+            tone: 'plain' as const,
+            text: listText(e.people.map(({ village, people }) => `${people} in ${village}`)),
+          },
+        ]
+      : []),
     ...(from.length > 0
       ? [
           {
@@ -216,6 +256,13 @@ export function chronicleSeasons(
         tone: 'good' as const,
         text: `${e.name}, by ${plural(e.people, 'person', 'people')} on day ${dayOf(e.tick)}`,
       })),
+      ...returnLines(only(inIt, 'moved'), nameOf),
+      ...only(inIt, 'emptied').map((e) => ({
+        tick: e.tick,
+        label: 'Left empty',
+        tone: 'bad' as const,
+        text: emptiedText(e, nameOf),
+      })),
       ...only(inIt, 'discovery').map((e) => ({
         tick: e.tick,
         label: 'First',
@@ -259,6 +306,7 @@ export function chronicleSeasons(
         ...birthLines(births, nameOf),
         ...takenInLines(only(inIt, 'takenIn'), nameOf),
         ...deathLines(deaths, nameOf),
+        ...movedLines(only(inIt, 'moved'), nameOf),
         ...(weather.length > 0 ? [{ label: 'Weather', tone: 'plain' as const, text: weatherText(weather) }] : []),
         ...dated.sort((a, b) => b.tick - a.tick).map(({ label, tone, text }) => ({ label, tone, text })),
       ],

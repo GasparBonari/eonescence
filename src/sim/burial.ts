@@ -2,7 +2,7 @@
  * The dead (docs/BRIEF.md §3, learning to survive). A body lies where its
  * villager fell until someone carries it to the graveyard and digs a grave.
  * Left lying for BODY_SAFE_TICKS it begins to make people near it ill, so
- * burying it spares the village that. The graveyard never fills up: once every
+ * burying it spares the village that. After a year nothing is left of a body nobody buried. The graveyard never fills up: once every
  * grave is taken, the oldest makes room. Anyone may do it, whatever their role;
  * how much illness a body brings is learned (learnFromBodies in activity.ts),
  * and with it what burying one is worth.
@@ -40,6 +40,7 @@ export function gravesNow(world: World): Map<number, Death>[] {
 
 export function bodyState(world: World, death: Death, graves = gravesNow(world)): BodyState {
   if (death.grave) return graves[death.grave.village]!.get(death.grave.plot) === death ? 'buried' : 'madeRoom';
+  if (death.gone) return 'gone';
   if (death.carrier === null) return 'lying';
   const task = villagerById(world, death.carrier)?.task;
   return task?.kind === 'bury' && task.untilTick !== null ? 'atGrave' : 'carried';
@@ -109,7 +110,7 @@ export function freePlot(world: World, v: Villager): { plot: number; at: GravePl
 /** Takes up a body, if it still lies there. */
 export function pickUp(world: World, v: Villager, bodyId: number): void {
   const death = deathOf(world, bodyId);
-  if (!death || death.grave || death.carrier !== null) return;
+  if (!death || death.grave || death.gone || death.carrier !== null) return;
   death.carrier = v.id;
   v.carrying = 'body';
   v.carryCount = 1;

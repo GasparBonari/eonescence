@@ -55,8 +55,14 @@ describe('the diary in words', () => {
         { ...settled, tick: 1, founded: true, others: 11 },
         { ...settled, tick: 2, founded: true, others: 0 },
         { ...settled, tick: 3, founded: false, others: 0 },
+        { ...settled, tick: 4, founded: false, others: 0, from: 'Ashby', again: true },
       ]),
-    ).toEqual(['Founded Oakford with 11 others', 'Founded Oakford', 'Made its home in Oakford']);
+    ).toEqual([
+      'Founded Oakford with 11 others',
+      'Founded Oakford',
+      'Made its home in Oakford',
+      'Made its home in Oakford, where nobody lived any more',
+    ]);
   });
 
   it('tells when it made up its mind to live elsewhere, and when it thought better of it', () => {

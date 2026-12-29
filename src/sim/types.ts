@@ -146,16 +146,17 @@ export const CARRY_CODES: Record<Carried, number> = {
 };
 export const CARRY_CODE_STEP = 8;
 /**
- * What has become of a body; 'madeRoom' once somebody else was buried in its grave. The dead carry nothing, so in a
+ * What has become of a body; 'madeRoom' once somebody else was buried in its grave, 'gone' if nobody ever buried it. The dead carry nothing, so in a
  * snapshot this takes the place of their carry code.
  */
-export type BodyState = 'lying' | 'carried' | 'atGrave' | 'buried' | 'madeRoom';
+export type BodyState = 'lying' | 'carried' | 'atGrave' | 'buried' | 'madeRoom' | 'gone';
 export const BODY_CODES: Record<BodyState, number> = {
   lying: 0,
   carried: 1,
   atGrave: 2,
   buried: 3,
   madeRoom: 4,
+  gone: 5,
 };
 /** Added to the snapshot activity code while the villager is ill. */
 export const SICK_CODE = 128;
@@ -273,8 +274,8 @@ export type VillagerEvent =
       why: 'cottage' | 'partner' | 'room' | 'child';
       with: number | null;
     }
-  /** It made its home in another village, which it founded with `others` more, or joined. */
-  | { tick: number; kind: 'settled'; village: string; founded: boolean; others: number }
+  /** It moved from one village (not kept before version 52) to another, which it founded with `others` more, or joined. `again`: nobody lived there any more. */
+  | { tick: number; kind: 'settled'; village: string; founded: boolean; others: number; from?: string; again?: boolean }
   /** It made up its mind to live in another village, or on open land (null), with so many other grown-ups who go there or live there; or to stay after all. */
   | { tick: number; kind: 'leaving'; village: string | null; others: number }
   | { tick: number; kind: 'staying'; village: string | null }
@@ -430,6 +431,8 @@ export interface Death {
   carrier: number | null;
   /** Its grave (a village's number, and an index into the graves there), who dug it and when; null until buried. */
   grave: { village: number; plot: number; by: number; tick: number } | null;
+  /** Where it lay, if nobody ever buried it and nothing is left of it. */
+  gone?: { x: number; z: number };
   /** The illness the body has brought on since the last day of it was learned from: points, and who caught it. */
   spread: { points: number; caught: number[] };
 }
@@ -1179,7 +1182,7 @@ export interface Home {
   site: number;
   /** 1 is whole. Storms tear tents; mending restores them. Cottages stay at 1. */
   condition: number;
-  /** A tent is taken down once everyone has moved out. */
+  /** A tent is taken down once everyone has moved out, and in an empty village a cottage falls (village.ts). */
   active: boolean;
 }
 
@@ -1197,6 +1200,7 @@ export interface CampfireState {
 export interface PlotState {
   wood: number;
   built: boolean;
+  /** When it was last finished. With one and not built, it is a ruin. */
   builtTick: number | null;
   /** Logs each villager brought, in order of first delivery. They move in first. */
   builders: { id: number; logs: number }[];
@@ -1257,6 +1261,8 @@ export interface Village {
   fields: FieldState[];
   plots: PlotState[];
   campfire: CampfireState;
+  /** The tick the last to live here died or moved away, or null while anybody does. */
+  empty: number | null;
 }
 
 /** A command and the tick it executed at, for replays and intervention history. */
@@ -1276,6 +1282,15 @@ export type ChronicleEntry =
   | { tick: number; kind: 'founded'; people: number; elders: number }
   /** Some of them founded another village. */
   | { tick: number; kind: 'newVillage'; name: string; people: number }
+  /** Someone made its home in another village. `again`: nobody lived there any more. */
+  | { tick: number; kind: 'moved'; id: number; from: string; to: string; again: boolean }
+  /** Nobody lives in a village any more: who did last, and where each went or what it died of. */
+  | {
+      tick: number;
+      kind: 'emptied';
+      village: string;
+      last: ({ id: number } & ({ to: string } | { cause: DeathCause }))[];
+    }
   | { tick: number; kind: 'discovery'; what: Exclude<Discovery, 'berry' | 'herb'>; by: number }
   | { tick: number; kind: 'discovery'; what: 'berry'; by: number; food: BerryColour }
   | { tick: number; kind: 'discovery'; what: 'herb'; by: number; herb: HerbKind }
@@ -1296,6 +1311,8 @@ export type ChronicleEntry =
       tick: number;
       kind: 'season';
       alive: number;
+      /** How many live in each village somebody lives in (not kept before version 52). */
+      people?: { village: string; people: number }[];
       cottages: number;
       inCottages: number;
       berries: Record<BerryColour, number>;

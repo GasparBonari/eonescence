@@ -41,6 +41,46 @@ const figures = (lastDay: number, alive: number): ChronicleEntry => ({
 });
 
 describe('the chronicle in words', () => {
+  it('tells who moved, who was the last to live in a village, and who came back to it', () => {
+    const moved = { kind: 'moved', from: 'Riverbend', to: 'Oakford', again: false } as const;
+    expect(
+      texts(
+        [
+          founded,
+          { ...moved, tick: day(5), id: 0 },
+          { ...moved, tick: day(5), id: 1 },
+          { ...moved, tick: day(8), id: 2 },
+          {
+            tick: day(8),
+            kind: 'emptied',
+            village: 'Riverbend',
+            last: [
+              { id: 2, to: 'Oakford' },
+              { id: 3, cause: 'cold' },
+            ],
+          },
+          { ...moved, tick: day(9), id: 0, from: 'Oakford', to: 'Riverbend', again: true },
+          { ...moved, tick: day(9), id: 1, from: 'Oakford', to: 'Riverbend', again: true },
+          { tick: day(10), kind: 'emptied', village: 'Oakford', last: [] },
+          {
+            ...(figures(30, 4) as object),
+            people: [
+              { village: 'Riverbend', people: 3 },
+              { village: 'Oakford', people: 1 },
+            ],
+          } as ChronicleEntry,
+        ],
+        30,
+      )[0]!.filter((l) => !/^(Founded|At its end|Ill)/.test(l)),
+    ).toEqual([
+      'Lived: 3 in Riverbend and 1 in Oakford',
+      'Moved: from Riverbend to Oakford: Ada (day 5), Bo (day 5) and Cy (day 8)',
+      'Left empty: Oakford, on day 10',
+      'Lived in again: Riverbend, by Ada and Bo from Oakford, on day 9',
+      'Left empty: Riverbend, on day 8: Cy moved to Oakford and Di died of cold, the last to live there',
+    ]);
+  });
+
   it('goes season by season, each with its people, its figures first and then the latest', () => {
     const entries: ChronicleEntry[] = [
       founded,

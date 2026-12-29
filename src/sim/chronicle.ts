@@ -1,6 +1,6 @@
 /**
  * The village's chronicle: its founding, first discoveries, buildings, bad
- * weather, outbreaks of illness, births, deaths, what the player did, and how it stands
+ * weather, outbreaks of illness, births, deaths, who moved to another village and which was left empty, what the player did, and how it stands
  * at the end of each season.
  *
  * It only watches. Once a tick has passed, it looks at what that tick left in
@@ -21,8 +21,10 @@ import {
   type Lasting,
   type Person,
   type Topic,
+  type Village,
   type World,
 } from './types';
+import { villageOf } from './village';
 
 const nobodyIll = () => ({ food: 0, cold: 0, body: 0 });
 
@@ -44,6 +46,11 @@ function fromDiary(world: World, id: number, e: DiaryEntry): ChronicleEntry | nu
       return { tick, kind: 'takenIn', id, by: e.neighbourId };
     case 'died':
       return { tick, kind: 'died', id, cause: e.cause };
+    case 'settled':
+      // Whoever founded it is counted in the line about that.
+      return e.founded || !e.from
+        ? null
+        : { tick, kind: 'moved', id, from: e.from, to: e.village, again: e.again === true };
     case 'builtGranary':
       return { tick, kind: 'built', what: 'granary', by: id };
     case 'builtCottage': {
@@ -93,6 +100,9 @@ export function writeChronicle(world: World): void {
     for (let i = firstAt(tick, v.diary); i < v.diary.length; i++) write(entries, fromDiary(world, v.id, v.diary[i]!));
     if (fellIll && v.sick?.since === tick) fellIll[v.sick.cause] += 1;
   }
+  for (const village of world.villages)
+    if (village.empty === tick)
+      entries.push({ tick, kind: 'emptied', village: village.name, last: whoWasLast(world, village) });
   for (const what of ['cold', 'storm'] as const)
     follow(world, what, world.sky.kind === what, tick, () => ({ tick, kind: 'weather', what, over: null }));
   follow(world, 'drought', world.weather === 'drought', tick, () => ({
@@ -103,6 +113,19 @@ export function writeChronicle(world: World): void {
   }));
   if (world.tick % TICKS_PER_DAY === 0) countTheIll(world);
   if ((world.firstYearDay * TICKS_PER_DAY + world.tick) % (SEASON_DAYS * TICKS_PER_DAY) === 0) closeSeason(world);
+}
+
+type Last = Extract<ChronicleEntry, { kind: 'emptied' }>['last'];
+
+/** Whoever died in a village or moved away from it in the tick that has just passed. */
+function whoWasLast(world: World, village: Village): Last {
+  const last: Last = [];
+  for (const v of world.villagers)
+    for (const e of v.diary.slice(firstAt(world.tick - 1, v.diary))) {
+      if (e.kind === 'settled' && e.from === village.name) last.push({ id: v.id, to: e.village });
+      if (e.kind === 'died' && villageOf(world, v) === village) last.push({ id: v.id, cause: e.cause });
+    }
+  return last;
 }
 
 /** Begins a line when something begins, and ends it when that is over. */
@@ -152,6 +175,10 @@ function closeSeason(world: World): void {
     tick: world.tick,
     kind: 'season',
     alive: living.length,
+    people: villages.flatMap((village) => {
+      const people = living.filter((v) => villageOf(world, v) === village).length;
+      return people > 0 ? [{ village: village.name, people }] : [];
+    }),
     cottages: sum(villages.map((v) => v.plots.filter((p) => p.built).length)),
     inCottages: living.filter((v) => homeOf(world, v)?.kind === 'cottage').length,
     berries: { amber, violet },

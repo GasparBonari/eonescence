@@ -226,7 +226,7 @@ function villagerDetail(w: World, v: Villager): VillagerDetail {
   };
 }
 
-/** Everyone's place by id. The buried are where their graves are. */
+/** Everyone's place by id. The buried are where their graves are, and those nobody buried where they lay. */
 function packPositions(w: World): Float32Array {
   const positions = new Float32Array(headcount(w) * SNAPSHOT_STRIDE);
   for (const v of w.villagers) {
@@ -242,7 +242,7 @@ function packPositions(w: World): Float32Array {
   const graves = gravesNow(w);
   for (const d of everyDeath(w)) {
     const o = d.id * SNAPSHOT_STRIDE;
-    const grave = d.grave && w.villages[d.grave.village]!.places.graveyard.graves[d.grave.plot];
+    const grave = d.gone ?? (d.grave && w.villages[d.grave.village]!.places.graveyard.graves[d.grave.plot]);
     if (grave) {
       positions[o] = grave.x;
       positions[o + 1] = grave.z;

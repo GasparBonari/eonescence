@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 51;
+export const ENGINE_VERSION = 52;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -372,6 +372,11 @@ export const HEAL_REACH = 1.5;
 // ── The dead ────────────────────────────────────────────────────────────────
 /** Digging a grave and filling it in. */
 export const DIG_GRAVE_TICKS = TICKS_PER_DAY / 2;
+/** A body nobody buries is gone after this long, and makes nobody ill any more. */
+export const BODY_GONE_TICKS = YEAR_DAYS * TICKS_PER_DAY;
+/** Where nobody has lived for this long, the buildings fall, and this share of their logs is still good. */
+export const RUIN_TICKS = YEAR_DAYS * TICKS_PER_DAY;
+export const RUIN_WOOD = 0.5;
 /** A body unburied this long begins to make people ill. Someone who sets out at once has it on the way to the graveyard by then. */
 export const BODY_SAFE_TICKS = 3 * TICKS_PER_DAY;
 /** It reaches people within this distance (cells), indoors too. */

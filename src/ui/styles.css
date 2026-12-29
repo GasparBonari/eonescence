@@ -471,7 +471,8 @@ button.link.small {
   font-size: 0.8rem;
   line-height: 1.4;
 }
-.notice {
+.notice,
+.village-shown {
   font-size: 0.8rem;
   color: var(--text-muted);
 }

@@ -410,8 +410,8 @@ export function Villagers() {
       // The dead carry nothing: there it says what has become of the body.
       const carrying = dead ? 0 : Math.floor(code / CARRY_CODE_STEP);
       const body = dead ? Math.floor(code / CARRY_CODE_STEP) : BODY_CODES.lying;
-      // Of the buried only the grave shows, which also takes the clicks (Graveyard.tsx).
-      if (body === BODY_CODES.buried || body === BODY_CODES.madeRoom) continue;
+      // Of the buried only the grave shows, which also takes the clicks (Graveyard.tsx), and of those left lying for a year nothing.
+      if (body === BODY_CODES.buried || body === BODY_CODES.madeRoom || body === BODY_CODES.gone) continue;
 
       const { x, z } = interpolatedPosition(id, point.current, frames);
       let m = motions.current.get(person);

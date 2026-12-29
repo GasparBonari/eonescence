@@ -176,8 +176,9 @@ export function WorldCard() {
   // The Long Dry is played entirely in summer.
   const seasons = challenge?.kind !== 'longDry';
   const { housed, herbs } = stats;
-  // shortcut: the first village's places only, until every village has a card of its own (roadmap 3.7).
-  const { granary, campfire, fields, plots } = stats.villages[0]!;
+  // shortcut: the places of the first village somebody lives in only, until every village has a card of its own (roadmap 3.7).
+  const shown = stats.villages.find((v) => v.people > 0) ?? stats.villages[0]!;
+  const { granary, campfire, fields, plots } = shown;
   const name = challenge ? CHALLENGE_TEXT[challenge.kind].name : (village?.name ?? 'The village');
   const rulesLived = village && rulesText(village.rules);
 
@@ -293,6 +294,7 @@ export function WorldCard() {
           </Item>
         )}
       </ul>
+      {stats.villages.length > 1 && <p className="village-shown">In {shown.name}:</p>}
       <ul className="progress-list">
         <Progress
           name="Granary"

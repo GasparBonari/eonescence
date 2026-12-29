@@ -6,9 +6,12 @@
  *
  * Work and word of it are the village's own. Whatever depends on where someone
  * stands (a fire's warmth, what they see and hear) is for everyone alike.
+ *
+ * A village nobody lives in any more stays, and whoever comes can live there
+ * again. After a year its buildings fall. Its graves are kept for good.
  */
-import { FIELD_CAPACITY } from './constants';
-import type { Village, VillagePlaces, Villager, World } from './types';
+import { COTTAGE_WOOD, FIELD_CAPACITY, GRANARY_WOOD, RUIN_TICKS, RUIN_WOOD } from './constants';
+import type { GranaryState, PlotState, Village, VillagePlaces, Villager, World } from './types';
 
 /** Nothing is built, the fields are ripe and the fire is out. `granaryPatch` is its granary's food site. */
 export function createVillage(name: string, places: VillagePlaces, granaryPatch: number): Village {
@@ -19,6 +22,7 @@ export function createVillage(name: string, places: VillagePlaces, granaryPatch:
     fields: places.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
     plots: places.plots.map(() => ({ wood: 0, built: false, builtTick: null, builders: [] })),
     campfire: { wood: 0, burning: false, burnsUntil: 0, burnt: 0, brought: 0 },
+    empty: null,
   };
 }
 
@@ -29,3 +33,27 @@ export const villageOf = (world: World, v: Villager): Village => world.villages[
 /** Of one village: word of either gets round to the other. */
 export const sameVillage = (world: World, a: Villager, b: Villager): boolean =>
   villageNumber(world, a) === villageNumber(world, b);
+
+/** Notes which villages stand empty. Runs once a tick, after everything that can end or begin a life there. */
+export function noteEmpty(world: World): void {
+  const livedIn = new Set(world.villagers.filter((v) => v.alive).map((v) => villageNumber(world, v)));
+  world.villages.forEach((village, n) => {
+    if (livedIn.has(n)) village.empty = null;
+    else if (village.empty === null) village.empty = world.tick;
+    else if (world.tick - village.empty === RUIN_TICKS) fall(world, n);
+  });
+}
+
+/** It was built once, and what is left of its wood lies there. */
+export const isRuin = ({ built, builtTick }: PlotState | GranaryState) => !built && builtTick !== null;
+
+/** The buildings of a village fall, and what the granary held is gone. */
+function fall(world: World, n: number): void {
+  const { granary, plots } = world.villages[n]!;
+  for (const home of world.homes) if (home.village === n) home.active = false;
+  for (const plot of plots)
+    if (plot.built) Object.assign(plot, { built: false, wood: COTTAGE_WOOD * RUIN_WOOD, builders: [] });
+  if (!granary.built) return;
+  Object.assign(granary, { built: false, wood: GRANARY_WOOD * RUIN_WOOD });
+  Object.assign(world.patches[granary.patchId]!, { active: false, portions: 0 });
+}

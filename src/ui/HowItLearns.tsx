@@ -16,6 +16,7 @@ import {
   COMPANY_WORST_PER_DAY,
   KNOWING_HALF_DAYS,
   KNOWING_MOST,
+  BODY_GONE_TICKS,
   BODY_ILLNESS_RADIUS,
   BODY_SAFE_TICKS,
   HERB_CURE,
@@ -55,6 +56,7 @@ import {
   SKILL_BONUS,
   SKILL_RATE,
   SENSES,
+  RUIN_TICKS,
   SEASON_DAYS,
   SILENT_GENES,
   TALENT_MAX,
@@ -236,7 +238,8 @@ export function HowItLearns() {
             villagers have to find out. Whoever sets out to heal takes {HERB_DOSES} doses along: a good healer makes
             several people better with them, a poor one hardly one. Whoever heals sees to the seriously ill first.
             Illness does not spread from one villager to another, but it does from the dead: a body left unburied for{' '}
-            {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS} cells ill.
+            {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS} cells ill, and
+            goes on doing so until, after {BODY_GONE_TICKS / TICKS_PER_DAY} days, nothing is left of it.
           </p>
         </section>
 
@@ -398,6 +401,12 @@ export function HowItLearns() {
             there: that everyone who goes shares the bushes, and that fewer people are less company. What they weigh,
             they have found out or been told; only who lives where is known to everyone. In some valleys nobody ever
             leaves. In the smaller valley of the challenges and of old villages there is nowhere else to live.
+          </p>
+          <p>
+            Whoever is left in a village the others have gone from weighs it in the same way: some join another village,
+            and some stay by themselves for the rest of their lives. An empty village stays where it is, with its
+            graves. After {RUIN_TICKS / TICKS_PER_DAY} days without anybody its buildings fall. Anyone can come and live
+            there again, and build with the half of the wood that is still good. The chronicle tells who was the last.
           </p>
         </section>
 

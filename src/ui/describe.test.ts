@@ -71,6 +71,11 @@ describe('what has become of the dead, in words', () => {
     expect(say('buried', 0)).toBe('Buried by Nico on day 18');
     expect(say('madeRoom', 2)).toBe('Buried by Nico on day 18, in the grave where Halle lies now');
   });
+
+  it('says so of someone nobody ever buried', () => {
+    const death = { id: 0, grave: null, carrier: null, state: 'gone', inGrave: null } as AncestorDetail['death'];
+    expect(taskText({ buried: true, death } as AncestorDetail, [], {} as Terrain, String)).toMatch(/^Never buried/);
+  });
 });
 
 describe('babies, in words', () => {

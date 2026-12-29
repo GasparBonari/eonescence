@@ -13,6 +13,7 @@ import { notePreference } from './learning';
 import { thinkOfLeaving } from './moving';
 import { layToRest } from './people';
 import type { World } from './types';
+import { noteEmpty } from './village';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 import { talk } from './talk';
 import { advanceSky } from './weather';
@@ -20,7 +21,7 @@ import { advanceSky } from './weather';
 /**
  * Advances the world by one fixed tick, in place. Phase order is part of the
  * rules: weather and sky, homes, couples and births, regrowth, needs, bodies,
- * company, talk, decisions, movement, interactions. Last, whoever was buried leaves the villagers, and the chronicle is written. A challenge that has ended doesn't advance.
+ * company, talk, decisions, movement, interactions. Last, whoever was buried leaves the villagers, villages left empty are noted, and the chronicle is written. A challenge that has ended doesn't advance.
  */
 export function step(world: World): void {
   if (isOver(world)) return;
@@ -45,6 +46,7 @@ export function step(world: World): void {
   resolveClaims(world);
   for (const v of world.villagers) if (isUp(v, world.tick)) finishTimedTasks(world, v);
   layToRest(world);
+  noteEmpty(world);
   world.tick += 1;
   writeChronicle(world);
   checkChallengeEnd(world);

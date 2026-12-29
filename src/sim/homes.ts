@@ -181,8 +181,10 @@ export function addLogs(world: World, v: Villager, plotIndex: number, count: num
 export function moveIn(world: World, village: number, plotIndex: number): { villager: Villager; built: boolean }[] {
   const plot = world.villages[village]?.plots[plotIndex];
   if (!plot) return [];
-  const homeIndex = world.homes.length;
-  world.homes.push({ village, kind: 'cottage', site: plotIndex, condition: 1, active: true });
+  // Where one fell before, it takes its place.
+  const fallen = world.homes.findIndex((h) => h.village === village && h.kind === 'cottage' && h.site === plotIndex);
+  const homeIndex = fallen >= 0 ? fallen : world.homes.length;
+  world.homes[homeIndex] = { village, kind: 'cottage', site: plotIndex, condition: 1, active: true };
   // Babies come with whoever looks after them.
   const inTent = (v: Villager | undefined): v is Villager =>
     v !== undefined && isUp(v, world.tick) && homeOf(world, v)?.kind === 'tent' && villageNumber(world, v) === village;
@@ -202,12 +204,15 @@ export function moveIn(world: World, village: number, plotIndex: number): { vill
   return residents.map((v) => ({ villager: v, built: builders.includes(v) }));
 }
 
-/** A home for a villager joining a running world: the active home with the most room, in any village. */
+/** A home for a villager joining a running world: the one with the most room where people live, or anywhere if nobody is left. */
 export function homeForNewcomer(world: World): number {
+  const deserted = world.villages.every((v) => v.empty !== null);
+  // With everything in ruins, the first tent is pitched again.
+  if (!world.homes.some((h) => h.active)) Object.assign(world.homes[0]!, { active: true, condition: 1 });
   let best = 0;
   let bestRoom = -Infinity;
   world.homes.forEach((home, index) => {
-    if (!home.active) return;
+    if (!home.active || (!deserted && world.villages[home.village]!.empty !== null)) return;
     const room = bedsFree(world, index);
     if (room > bestRoom) {
       best = index;

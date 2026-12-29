@@ -12,7 +12,7 @@ import { villageName } from './names';
 import { record } from './diary';
 import { markOut, pitches } from './terrain';
 import { Region, type Villager, type World } from './types';
-import { createVillage } from './village';
+import { createVillage, villageOf } from './village';
 import { emptyHands, leaveOldHome } from './villager';
 
 /** Where a village can be founded: one to each part of the land that has none, on the spot the land was made with room for. */
@@ -72,14 +72,23 @@ export function settle(
   const free = world.homes.findIndex((h, i) => h.village === village && bedsFree(world, i) >= household.length);
   const home = free >= 0 ? free : pitchTent(world, village);
   if (home === null) return false;
+  const { name, empty } = world.villages[village]!;
+  const from = new Map(household.map((v) => [v, villageOf(world, v).name]));
   // Their work was for the village they leave. A baby stays in the arms it is in.
   for (const v of household)
     if (v.carrying === 'baby') leaveOldHome(world, v);
     else if (!isBaby(v, world.tick)) emptyHands(world, v);
   moveTo(world, household, home);
-  const { name } = world.villages[village]!;
   for (const v of household)
-    record(v, { tick: world.tick, kind: 'settled', village: name, founded: others !== null, others: others ?? 0 });
+    record(v, {
+      tick: world.tick,
+      kind: 'settled',
+      village: name,
+      founded: others !== null,
+      others: others ?? 0,
+      from: from.get(v)!,
+      again: empty !== null,
+    });
   return true;
 }
 

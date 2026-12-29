@@ -1,13 +1,13 @@
 /**
  * Everyone who ever lived in the village. The living, and the dead who aren't
- * buried yet, are in World.villagers. Once buried, someone is an Ancestor: who it
+ * buried yet, are in World.villagers. Once buried, or gone without a grave, someone is an Ancestor: who it
  * was, how it died, and its life written down short (pack.ts). So the dead cost
  * next to nothing, however long a village lasts.
  *
  * A villager's id is its number for good: nobody else ever gets it. It isn't its
  * place in World.villagers, so look people up here.
  */
-import { KEPT_EVENTS } from './constants';
+import { BODY_GONE_TICKS, KEPT_EVENTS } from './constants';
 import { networkValues } from './learning';
 import { pack, unpack } from './pack';
 import { mainWork } from './skills';
@@ -83,14 +83,19 @@ export function lifeOfAncestor(world: World, a: Ancestor): Life {
   return { ...life, timeSpent: { ...life.timeSpent, visit, feed, follow, move } };
 }
 
-/** Whoever has been buried leaves the villagers, and its record takes its place. */
+/** Whoever has been buried leaves the villagers, and its record takes its place. So does whoever nobody buried, once nothing is left of the body. */
 export function layToRest(world: World): void {
-  const buried = world.deaths.filter((d) => d.grave);
+  for (const d of world.deaths)
+    if (!d.grave && d.carrier === null && world.tick - d.tick >= BODY_GONE_TICKS) {
+      const { x, z } = villagerById(world, d.id)!;
+      d.gone = { x, z };
+    }
+  const buried = world.deaths.filter((d) => d.grave || d.gone);
   if (buried.length === 0) return;
   for (const death of buried) {
     const v = villagerById(world, death.id)!;
     world.ancestors.push({ ...personOf(v), death, life: pack(lifeOf(world, v), world.shapes) });
   }
   world.villagers = world.villagers.filter((v) => !buried.some((d) => d.id === v.id));
-  world.deaths = world.deaths.filter((d) => !d.grave);
+  world.deaths = world.deaths.filter((d) => !buried.includes(d));
 }

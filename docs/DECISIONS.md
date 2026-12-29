@@ -2,6 +2,60 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · Villages that end, and ruins (brief revision 61, engine version 52)
+
+Task 3.6 of the plan. The last people of a failing village may move in with another, by the same choice as everyone. An empty village stays where it is, with its graves, and falls into ruin.
+
+**What version 51 does,** looked at first, on worlds the judging doesn't use (`en-t-0` …). In 40 worlds of 12 years villages were left empty 127 times, most of them camps of one or two people, and 22 times it was the first village. The last to live there left 95 times and died there 32 times. So the choice is there already. What is missing is the rest:
+
+- **Nothing tells of it.** The chronicle says neither who moves nor that a village is empty, and an empty village looks like any other for ever.
+- **The dead of an empty village lie there for good,** and make whoever comes by ill for ever. After seven years 16 of 22 worlds have some that have lain for more than a year.
+- **A villager the player adds may be put into an empty village,** as that is where most beds are free.
+
+**The goals, written down before the code,** judged on worlds not used for tuning, over 36 worlds of 8 years with each version. The century of the roadmap waits for the reports at the end of phase 10.
+
+|                         | Goal                                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Both happen             | in at least half of the worlds the last people of a village move in with another, and in at least half a village stands empty at some time                                           |
+| The log tells how       | for every village left empty the chronicle has one line, with who lived there last and where they went or what they died of, and it agrees with a count made straight from the world |
+| It stays, as ruins      | graves stay for good; after a year with nobody the buildings fall and part of their wood is left; whoever comes back can live there and build again (unit tests)                     |
+| It costs no lives       | as many people are alive after 8 years as with version 51, within what chance can do                                                                                                 |
+| Worlds with one village | both challenges and the smaller valley are the same as with version 51, tick for tick                                                                                                |
+| Speed                   | no more than 3% slower than version 51                                                                                                                                               |
+| The page                | ruins look like ruins, not like a building site or a village people live in, and the chronicle has words for all of it                                                               |
+
+**A goal that was dropped before the judging.** The first list also asked that the days people spend living with at most two others be halved. I had read the first figures as people forgetting what company is like once they are alone: what they saw in joining others fell from 239 points in the first ten days to 0 after four months. So I let them remember it. On the 11 tuning worlds that changed nothing (283 days counted against 284), and a closer look showed why: by then they know from their own days that living alone costs them about as much as a village does (some 22 points a day against 24, in one of them), and they stay because of it. Making them leave would have been a rule against what they had learned. The memory is out again, and nothing in how anybody weighs leaving has changed since version 51.
+
+That look showed one more thing, for later: company does not grow with the square root of how many people there are, which is the guess people start from. With one or two others there is hardly any, and from four or five on it is about full. The guess is on the brief's list, and it only counts until somebody has lived there.
+
+| Decision                                                                                                                                                                                                     | Reason                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The choice stays as it was in 3.5.**                                                                                                                                                                       | The last people already leave by it more often than they die there.                                                                         |
+| **After a year with nobody, the buildings fall:** cottages, tents and the granary, with the grain in it. Half of the logs are still good.                                                                    | Otherwise ten empty cottages wait for ever for whoever comes. Before that year is over, somebody who comes back finds everything as it was. |
+| **A ruin is built up like any plot,** and needs only the logs that are missing.                                                                                                                              | No new rule, and nobody is told that ruins are worth more: builders go on with the plot that has most wood, as they always have.            |
+| **A body nobody buries is gone after a year,** everywhere. It has no grave, and the panel says so.                                                                                                           | In version 51 it made people ill for ever. The one rule here that also holds in villages people live in. Neither challenge lasts that long. |
+| **The mill, the fields and the streets stay.**                                                                                                                                                               | They were there before the people came, or are land.                                                                                        |
+| **The chronicle has three new lines:** who moved from where to where, which village was left empty and by whom, and who lives in one again. At the end of each season it says how many live in each village. | So the log shows the decline over the seasons, and not just its end. A village's own sort of line for its end is task 4.7.                  |
+| **Someone the player adds comes to a village where people live.**                                                                                                                                            | Before, it went to where most beds were free, which was often an empty one.                                                                 |
+| **The card shows the figures of the first village somebody lives in,** and names it once there is more than one.                                                                                             | It showed the first village, even with nobody in it. Task 3.7 gives each village a card.                                                    |
+
+**The results: every goal met**
+
+36 fresh worlds of 8 years (`en-j-0` …), none of them used for tuning. ± is the 95% margin.
+
+|                         | Result                                                                                                                                                                                                                                                                               |     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| Both happen             | villages were left empty 96 times, in 30 of 36 worlds. In 26 worlds the last to live in one moved in with another village (63 times); 26 times they died there. Ten times it was the first village                                                                                   | met |
+| The log tells how       | one line for each of the 96, all with the same people, day and end as the count from the world                                                                                                                                                                                       | met |
+| It stays, as ruins      | unit tests; in 16 of the 36 worlds there are ruins after 8 years                                                                                                                                                                                                                     | met |
+| It costs no lives       | 30.8 alive after 8 years against 30.4 with version 51 (0.4 ± 1.6 more, better in 13 worlds and worse in 10). 0.4 ± 1.1 fewer starved                                                                                                                                                 | met |
+| Worlds with one village | 18 worlds of 120 to 180 days (both challenges and the smaller valley) are identical, and so are 17 of the 18 kept saves from before the wide valley. The other, and the saves with the wide valley, part ways at the tick at which somebody who was never buried has lain for a year | met |
+| Speed                   | 0.1 ± 1.1% faster, side by side over 16 worlds                                                                                                                                                                                                                                       | met |
+| The page                | looked at in Chrome at desktop and phone size, 60 FPS in a village in ruins; `52-ruins` has an empty village in it                                                                                                                                                                   | met |
+
+- **Bodies left lying** after 8 years, in all 36 worlds together: 43, against 166 with version 51.
+- **Not judged yet:** a whole century. It waits for the reports at the end of phase 10.
+
 ## 2026-12-29 · Whoever wants to can leave (brief revision 60, engine version 51)
 
 Task 3.5 of the plan. Everyone may move to another part of the valley, found a village there or join one, and come back. Nobody is sent, and staying is always an option.

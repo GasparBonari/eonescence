@@ -217,7 +217,7 @@ describe('the chronicle against the world it tells of', () => {
     const { entries } = world.chronicle;
     expect(entries.map((e) => e.tick)).toEqual(entries.map((e) => e.tick).sort((a, b) => a - b));
     const again = chronicleFromRecords(world);
-    const recorded = ['founded', 'discovery', 'built', 'born', 'died', 'you'];
+    const recorded = ['founded', 'discovery', 'built', 'born', 'died', 'moved', 'you'];
     expect(again.entries).toEqual(entries.filter((e) => recorded.includes(e.kind)));
     expect(again).toMatchObject({ since: world.tick, fellIll: null });
   });

@@ -10,11 +10,12 @@ import {
   type Mesh,
   type MeshLambertMaterial,
 } from 'three';
-import { cellX, cellZ, COTTAGE_WOOD, TORN_TENT, type Building, type Terrain } from '../sim';
+import { cellX, cellZ, COTTAGE_WOOD, RUIN_WOOD, TORN_TENT, type Building, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
 import { PLASTER, SOIL, THATCH, TIMBER, WOOD } from './palette';
+import { Ruin } from './Ruin';
 import { snowy } from './season';
 import { placement, type VillageProps } from './util';
 
@@ -111,7 +112,8 @@ const FRAME_STAGE = 0.5;
 
 /**
  * The cottage plots: a marked plot, then a woodpile as villagers bring logs,
- * corner posts from halfway, and the cottage once the last log is in. Reads
+ * corner posts from halfway, and the cottage once the last log is in. Of one
+ * that fell, what is left stands there until it is built again. Reads
  * each plot's logs from per-frame data.
  */
 export function Plots({ terrain, places, village }: VillageProps) {
@@ -120,6 +122,7 @@ export function Plots({ terrain, places, village }: VillageProps) {
   const logs = useRef<InstancedMesh[]>([]);
   const cottages = useRef<Record<string, InstancedMesh[]>>({});
   const posts = useRef<(Group | null)[]>([]);
+  const ruins = useRef<(Group | null)[]>([]);
   const shown = useRef('');
 
   const layout = useMemo(() => {
@@ -167,12 +170,15 @@ export function Plots({ terrain, places, village }: VillageProps) {
   useFrame(() => {
     const plots = frames.works?.villages[village]?.plots;
     if (!plots) return;
-    const key = plots.map((p) => (p.built ? 'b' : p.wood)).join(',');
+    const key = plots.map((p) => (p.built ? 'b' : `${p.ruin}${p.wood}`)).join(',');
     if (key === shown.current) return;
     shown.current = key;
     setInstances(logs.current, layout.logMatrices.length, (k) => {
       const plot = plots[Math.floor(k / COTTAGE_WOOD)];
-      return plot && !plot.built && k % COTTAGE_WOOD < plot.wood ? (layout.logMatrices[k] ?? HIDDEN) : HIDDEN;
+      if (!plot || plot.built) return HIDDEN;
+      // What fell lies in the ruin: the pile is what was brought since.
+      const pile = plot.ruin ? plot.wood - COTTAGE_WOOD * RUIN_WOOD : plot.wood;
+      return k % COTTAGE_WOOD < pile ? (layout.logMatrices[k] ?? HIDDEN) : HIDDEN;
     });
     for (const model of COTTAGE_MODELS) {
       const entries = layout.byModel[model] ?? [];
@@ -183,7 +189,9 @@ export function Plots({ terrain, places, village }: VillageProps) {
     }
     plots.forEach((p, i) => {
       const group = posts.current[i];
-      if (group) group.visible = !p.built && p.wood >= COTTAGE_WOOD * FRAME_STAGE;
+      if (group) group.visible = !p.built && !p.ruin && p.wood >= COTTAGE_WOOD * FRAME_STAGE;
+      const ruin = ruins.current[i];
+      if (ruin) ruin.visible = p.ruin;
     });
   });
 
@@ -204,6 +212,11 @@ export function Plots({ terrain, places, village }: VillageProps) {
               <boxGeometry args={[1.9, 0.02, 1.9]} />
               <meshLambertMaterial color={SOIL} onBeforeCompile={snowy} />
             </mesh>
+            <Ruin
+              ref={(g) => {
+                ruins.current[i] = g;
+              }}
+            />
             <group
               ref={(g) => {
                 posts.current[i] = g;

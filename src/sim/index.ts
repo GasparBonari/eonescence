@@ -75,7 +75,7 @@ export {
 } from './people';
 export { bedsFree, homeDoor, homeOf, isInside, nextPlot, housedShare, exposure, raises } from './homes';
 export { homePart, moveWorth, villageIn } from './moving';
-export { sameVillage, villageNumber, villageOf } from './village';
+export { isRuin, sameVillage, villageNumber, villageOf } from './village';
 export { SEED_WORDS, villageName } from './names';
 export { warmthLossPerDay } from './weather';
 export { firstDayOf, isThawing, seasonAt, seasonOf, yearDayAt } from './seasons';

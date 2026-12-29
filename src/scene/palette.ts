@@ -37,6 +37,9 @@ export const WHEAT_DRY = '#9c7a45';
 export const THATCH = '#d9a441';
 export const PLASTER = '#efe3c8';
 export const TIMBER = '#6b4a2e';
+/** Beams out in the weather for a year, and what grows over them. */
+export const WEATHERED = '#7d7264';
+export const MOSS = '#7f9a4a';
 export const STONE = '#9a9b97';
 export const WOOD = '#8f6a43';
 export const EMBER = '#d9501e';

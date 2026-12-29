@@ -181,14 +181,17 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **3.5 Leaving, if they want to.** Moving away is one more thing a villager can choose, weighed every morning. It compares how life has been here with what it knows of life elsewhere, from its own walks and from what others tell, and with who it would leave behind. Every adult decides for itself, partners and friends too; children go with their parents. Whoever left can come back.
   _Done when_ more people leave crowded, hungry villages than well-fed ones although no rule says so, and in worlds where the land elsewhere is secretly poor, they stop leaving or come back.
   _Result:_ both, over 48 fresh worlds each. In hungry villages 27 of 100 grown-ups leave in a year, and 3 where half as many people share the bushes. Where the land elsewhere is secretly poor, 48% of those who left come back, against 16% where it is as good as it looks. In ordinary worlds 5 of 100 leave in a year: after four years 36 of 48 worlds have had a second village, and in 12 nobody ever left. As many people are alive as before (34.8 against 35.7, within chance). The engine is 16% slower (goal: 3%, missed). People don't find out that winter is a bad time to go: they weigh whether to leave, never whether to wait.
-- **3.6 Villages that end or join.** The last people of a failing village may move in with another, by the same choice. An empty village stays as ruins with its graves.
+- ✅ **3.6 Villages that end or join.** The last people of a failing village may move in with another, by the same choice. An empty village stays as ruins with its graves.
   _Done when_ both happen in the century test, and the log tells how it came about.
+  _Result:_ both happen, by the choice of 3.5 as it was. In 36 fresh worlds of 8 years villages were left empty 96 times, in 30 worlds. 63 times the last people joined another village, and 26 times they died there. The chronicle tells each of them right. After a year with nobody the buildings fall and half their wood is left; whoever comes can build them up again. As many people are alive as before (30.8 against 30.4), at the same speed. Some stay alone for the rest of their lives, because they have found that it costs them no more than a village does. The century itself is still to be run.
 - **3.7 The whole world at a glance.** Zoom out until villages become names with their number of people, and click one to go there. The village card and the list of people work per village.
   _Done when_ any village is two clicks away, on phones too, with 200 people in four villages at 60 FPS (median).
 - **3.8 Where everyone comes from.** For each village: who founded it, and how many descend from the first 50 and how many from newcomers.
   _Done when_ the figures match the family trees.
 
 **The risk was 3.5.** Villagers plan one day ahead, and moving away pays off after weeks, so this choice looks further ahead than the others. In some worlds nobody ever leaves, and that is fine. We don't push anyone to go.
+
+**Still to be judged at the end of phase 10,** with the reports: whether villages end and join over a whole century too (3.6).
 
 ### Phase 4 · Chronicles
 

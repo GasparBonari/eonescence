@@ -8,7 +8,7 @@ import {
   TENT_CAPACITY,
 } from './constants';
 import { stageOf, yearsOld } from './ages';
-import { everyDeath, gravesNow } from './burial';
+import { gravesNow } from './burial';
 import { housedShare } from './homes';
 import { headcount, survivors, villagerById } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
@@ -22,11 +22,15 @@ import {
   type Weather,
   type World,
 } from './types';
+import { isRuin } from './village';
 
 /** How one village's places stand. */
 export interface VillageStats {
+  name: string;
+  /** How many live there. */
+  people: number;
   /** The granary, open to everyone. */
-  granary: { built: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
+  granary: { built: boolean; ruin: boolean; wood: number; woodNeeded: number; grain: number; capacity: number };
   /** The campfire: firewood on its pile, and whether it is burning. */
   campfire: { wood: number; capacity: number; burning: boolean };
   /** Ripe grain in each field (VillagePlaces.fields order). */
@@ -34,7 +38,7 @@ export interface VillageStats {
   /** Tents in VillagePlaces.tents order: standing or taken down, and how whole (0–1). */
   tents: { active: boolean; condition: number; residents: number; capacity: number }[];
   /** Cottage plots in VillagePlaces.plots order. */
-  plots: { wood: number; woodNeeded: number; built: boolean; residents: number; capacity: number }[];
+  plots: { wood: number; woodNeeded: number; built: boolean; ruin: boolean; residents: number; capacity: number }[];
   /** Graves filled (indices into VillagePlaces.graveyard.graves) and who lies in each (a villager's id). */
   graves: { plot: number; id: number }[];
 }
@@ -80,14 +84,17 @@ function villageStats(world: World): VillageStats[] {
   const residents = world.homes.map(() => 0);
   for (const v of world.villagers) if (v.alive) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const graves = gravesNow(world);
-  return world.villages.map(({ granary, campfire, fields, plots }, village) => {
+  return world.villages.map(({ name, granary, campfire, fields, plots }, village) => {
     const homes = world.homes.flatMap((h, index) =>
       h.village === village ? [{ ...h, residents: residents[index] ?? 0 }] : [],
     );
     const site = world.patches[granary.patchId];
     return {
+      name,
+      people: homes.reduce((n, h) => n + h.residents, 0),
       granary: {
         built: granary.built,
+        ruin: isRuin(granary),
         wood: granary.wood,
         woodNeeded: GRANARY_WOOD,
         grain: site?.portions ?? 0,
@@ -98,10 +105,11 @@ function villageStats(world: World): VillageStats[] {
       tents: homes
         .filter((h) => h.kind === 'tent')
         .map(({ active, condition, residents }) => ({ active, condition, residents, capacity: TENT_CAPACITY })),
-      plots: plots.map(({ wood, built }, index) => ({
-        wood,
+      plots: plots.map((plot, index) => ({
+        wood: plot.wood,
         woodNeeded: COTTAGE_WOOD,
-        built,
+        built: plot.built,
+        ruin: isRuin(plot),
         residents: homes.find((h) => h.kind === 'cottage' && h.site === index)?.residents ?? 0,
         capacity: COTTAGE_CAPACITY,
       })),
@@ -117,7 +125,6 @@ export function worldStats(world: World): WorldStats {
   const ages: Record<Stage, number> = { child: 0, adult: 0, old: 0 };
   for (const v of living) ages[stageOf(yearsOld(v, world.tick) ?? ADULT_YEARS)] += 1;
   const inCottages = living.filter((v) => world.homes[v.home]?.kind === 'cottage').length;
-  const deaths = everyDeath(world);
   for (const { parents, death } of world.ancestors) if (!parents) losses[death.cause] += 1;
   for (const d of world.deaths) if (!villagerById(world, d.id)!.parents) losses[d.cause] += 1;
   const yearDay = yearDayAt(world.tick, world.firstYearDay);
@@ -134,7 +141,7 @@ export function worldStats(world: World): WorldStats {
     regrowth: { amber: regrowthMultiplier(world, 'amber'), violet: regrowthMultiplier(world, 'violet') },
     losses,
     ages,
-    unburied: deaths.filter((d) => !d.grave).length,
+    unburied: world.deaths.filter((d) => !d.grave).length,
     meanHunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
     sick: living.filter((v) => v.sick).length,
     herbs: {

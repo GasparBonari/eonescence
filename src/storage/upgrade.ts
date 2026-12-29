@@ -26,6 +26,7 @@ import {
   TICKS_PER_DAY,
   unpack,
   villageName,
+  villageOf,
   YEAR_DAYS,
   type Ancestor,
   type Fact,
@@ -94,6 +95,10 @@ export const STEPS: Readonly<Record<number, Step>> = {
   50: {
     what: 'People may go and live elsewhere if they want to, where the valley has room for another village.',
     run: thinkOfElsewhere,
+  },
+  51: {
+    what: 'A village that everyone has left falls into ruin after a year, and a body that nobody buries is gone after one.',
+    run: noteWhoIsLeft,
   },
 };
 
@@ -209,6 +214,12 @@ function thinkOfElsewhere(world: World): void {
     v.mind.beliefs.lands = createLands(world.terrain);
     v.timeSpent.move = 0;
   }
+}
+
+/** Which villages stand empty is kept from now on: of one that does already, nobody knows since when. */
+function noteWhoIsLeft(world: World): void {
+  const livedIn = new Set(world.villagers.filter((v) => v.alive).map((v) => villageOf(world, v)));
+  for (const village of world.villages) village.empty = livedIn.has(village) ? null : world.tick - 1;
 }
 
 /**

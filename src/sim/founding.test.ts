@@ -60,7 +60,15 @@ describe('founding a village', () => {
     expect(places.tents.length).toBeGreaterThan(1);
     world.homes.forEach((h, k) => h.village === n && expect(bedsFree(world, k)).toBeGreaterThanOrEqual(0));
     for (const v of founders)
-      expect(v.events.at(-1)).toEqual({ tick: 0, kind: 'settled', village: name, founded: true, others: 8 });
+      expect(v.events.at(-1)).toEqual({
+        tick: 0,
+        kind: 'settled',
+        village: name,
+        founded: true,
+        others: 8,
+        from: 'Riverbend',
+        again: false,
+      });
     expect(world.chronicle.entries.at(-1)).toEqual({ tick: 0, kind: 'newVillage', name, people: 9 });
   });
 

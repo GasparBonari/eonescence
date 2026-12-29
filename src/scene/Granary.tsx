@@ -1,12 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useMemo, useRef } from 'react';
 import { Matrix4, type Group, type InstancedMesh } from 'three';
-import { cellX, cellZ, GRANARY_CAPACITY, GRANARY_WOOD, type Building, type Terrain } from '../sim';
+import { cellX, cellZ, GRANARY_CAPACITY, GRANARY_WOOD, RUIN_WOOD, type Building, type Terrain } from '../sim';
 import { useAppStore } from '../state/store';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { fitScale, KitInstances, setInstances } from './KitInstances';
 import { SOIL, STONE, TIMBER, WHEAT, WOOD } from './palette';
+import { Ruin } from './Ruin';
 import { snowy } from './season';
 import { placement } from './util';
 
@@ -19,7 +20,7 @@ const STAGES = { stilts: 0.3, floor: 0.6, frame: 0.85 } as const;
 /**
  * The granary on its plot near the plaza: a marked plot and a woodpile while
  * villagers bring logs, then stilts, floor and frame as the pile grows, and the
- * finished building (a model) with sacks of grain by the door. Reads the logs, whether it stands and the grain held from
+ * finished building (a model) with sacks of grain by the door; or what is left of one that fell. Reads the logs, whether it stands and the grain held from
  * per-frame data, so it changes without React renders.
  */
 export function Granary({ terrain, plot, village }: { terrain: Terrain; plot: Building; village: number }) {
@@ -34,6 +35,7 @@ export function Granary({ terrain, plot, village }: { terrain: Terrain; plot: Bu
   const floor = useRef<Group>(null);
   const frame = useRef<Group>(null);
   const body = useRef<Group>(null);
+  const ruin = useRef<Group>(null);
   const shown = useRef({ wood: -1, built: false, sacks: -1 });
 
   const cx = cellX(terrain, plot.cell) + 0.5;
@@ -90,14 +92,15 @@ export function Granary({ terrain, plot, village }: { terrain: Terrain; plot: Bu
     s.wood = works.wood;
     s.built = works.built;
     s.sacks = sackCount;
-    const share = works.wood / GRANARY_WOOD;
+    // What fell lies in the ruin: the pile is what was brought since.
+    const pile = works.built ? 0 : works.ruin ? works.wood - GRANARY_WOOD * RUIN_WOOD : works.wood;
+    const share = works.ruin ? 0 : works.wood / GRANARY_WOOD;
+    if (ruin.current) ruin.current.visible = works.ruin;
     if (stilts.current) stilts.current.visible = works.built || share >= STAGES.stilts;
     if (floor.current) floor.current.visible = works.built || share >= STAGES.floor;
     if (frame.current) frame.current.visible = !works.built && share >= STAGES.frame;
     if (body.current) body.current.visible = works.built;
-    setInstances(logs.current, logMatrices.length, (k) =>
-      !works.built && k < works.wood ? (logMatrices[k] ?? HIDDEN) : HIDDEN,
-    );
+    setInstances(logs.current, logMatrices.length, (k) => (k < pile ? (logMatrices[k] ?? HIDDEN) : HIDDEN));
     setInstances(sacks.current, sackMatrices.length, (k) => (k < sackCount ? (sackMatrices[k] ?? HIDDEN) : HIDDEN));
   });
 
@@ -116,6 +119,7 @@ export function Granary({ terrain, plot, village }: { terrain: Terrain; plot: Bu
           <boxGeometry args={[1.9, 0.03, 1.9]} />
           <meshLambertMaterial color={SOIL} onBeforeCompile={snowy} />
         </mesh>
+        <Ruin ref={ruin} />
         <group ref={stilts} visible={false}>
           {corners.map(([x, z]) => (
             <group key={`${x},${z}`}>

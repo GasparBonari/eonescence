@@ -2,6 +2,30 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 79: villages that end ✅
+
+Task 3.6 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 61, engine version 52).
+
+**Done**
+
+- The last people of a village join another by the choice of 3.5, which needed no change. Some prefer to stay alone.
+- A village nobody lives in stays, with its graves. After a year its buildings fall, and half their wood is left for whoever comes back (`noteEmpty` in `village.ts`, `Ruin.tsx`).
+- A body nobody buries is gone after a year. Before, it lay there and made people ill for good.
+- The chronicle tells who moved, which village was left empty and by whom, who lives in one again, and how many live in each at the end of a season.
+- Someone the player adds comes to a village where people live. The card shows the figures of a village that people live in, and says which.
+- Older saves: a village that is empty already counts as empty from the day it is opened (`noteWhoIsLeft` in `upgrade.ts`). `52-ruins` has an empty village in it.
+
+**Measured,** over 36 fresh worlds of 8 years: 96 villages left empty, in 30 worlds. 63 times the last people joined another village, 26 times they died there. The chronicle agrees with a count from the world every time. 30.8 are alive against 30.4 with version 51 (within chance), at the same speed.
+
+**Verified**
+
+- Types, lint, the unit tests of the page, the saves and the engine files this touches, 8 of them new.
+- Both challenges and the smaller valley: the same as with version 51, tick for tick. Older saves part ways only when somebody who was never buried has lain for a year.
+- In Chrome, with a copy of the app that plays ahead: a village in ruins, its chronicle and the card, at desktop and phone size.
+- **Not run,** as agreed: the rest of the engine's tests and the browser tests (end of the phase), the reports and the century (end of phase 10).
+
+**Next:** 3.7, the whole world at a glance. The page still opens on the first village, even if nobody lives there any more.
+
 ## 2026-12-29 · Session 78: leaving, if they want to ✅
 
 Task 3.5 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.md; brief revision 60, engine version 51).

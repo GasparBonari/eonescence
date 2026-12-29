@@ -189,6 +189,7 @@ function bodyText({ death }: LifeDetail, nameOf: (id: number) => string): string
       ? `${buried}, in the grave where ${nameOf(death.inGrave)} lies now`
       : buried;
   }
+  if (death.state === 'gone') return 'Never buried. After a year in the open nothing was left of the body';
   if (death.carrier === null) return 'Not buried yet';
   const carrier = nameOf(death.carrier);
   return death.state === 'atGrave'
@@ -367,8 +368,8 @@ export function eventText(
       return e.why === 'cottage' ? `Moved from a tent into ${place}` : `Moved to ${place} with more room`;
     }
     case 'settled': {
-      const { village, founded, others } = e;
-      if (!founded) return `Made its home in ${village}`;
+      const { village, founded, others, again } = e;
+      if (!founded) return `Made its home in ${village}${again ? ', where nobody lived any more' : ''}`;
       return `Founded ${village}${others > 0 ? ` with ${plural(others, 'other', 'others')}` : ''}`;
     }
     case 'leaving': {

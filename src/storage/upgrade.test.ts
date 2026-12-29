@@ -301,6 +301,25 @@ describe('living elsewhere in a village from before anybody could leave', () => 
   });
 });
 
+describe('villages from before it was kept which stand empty', () => {
+  it('are lived in, or empty from now on if nobody does, which falls apart a year later', async () => {
+    const world = await kept('51-leaving');
+    for (const v of world.villagers) if (world.homes[v.home]!.village === 1) v.home = 0;
+    bringUpToDate(world);
+    expect(world.villages.map((v) => v.empty)).toEqual([null, world.tick - 1]);
+    const told = world.chronicle.entries.length;
+    live(world, 1);
+    // Nobody knows when it was left, so the chronicle has nothing to tell of it.
+    expect(world.chronicle.entries.slice(told).filter((e) => e.kind === 'emptied')).toEqual([]);
+  });
+
+  it('has a kept save with an empty village in it', async () => {
+    const world = await kept('52-ruins');
+    expect(world.villages.slice(0, 3).map((v) => v.empty !== null)).toEqual([false, false, true]);
+    expect(world.chronicle.entries.filter((e) => e.kind === 'emptied')).toHaveLength(1);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -388,11 +407,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('51-leaving');
+    const world = await kept('52-ruins');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 52)).toThrow('No step from engine version 51 to 52');
+    expect(() => bringUpToDate(world, {}, 53)).toThrow('No step from engine version 52 to 53');
   });
 });
 
