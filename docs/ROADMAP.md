@@ -199,8 +199,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 
 ### Phase 4 · Chronicles
 
-- **4.1 History page.** A timeline by year and season, with filters for people, buildings, disasters, knowledge and you.
+- ✅ **4.1 History page.** A timeline by year and season, with filters for people, buildings, disasters, knowledge and you.
   _Done when_ 100 years stay readable (big events first, details on request) and every entry leads to its people and place.
+  _Result:_ both, in the Chronicle. All years are on one page, each with its figures and its big events, at most four lines in 99 of 100 years, and a click opens the seasons. On three villages of 100 years none of the entries about somebody or some place lacks a link. Entries from before this say in which village something happened only as long as there was one.
 - **4.2 Named events.** "The Winter of Year 12, when 9 died of cold": from the figures, never from a list of dramatic names.
   _Done when_ the thresholds are written down and tested.
 - **4.3 Graphs.** People, births, deaths by cause, food, homes and knowledge.

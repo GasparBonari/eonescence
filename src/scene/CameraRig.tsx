@@ -6,14 +6,31 @@ import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { interpolatedPosition } from './positions';
 import { setScreenAxes } from './screenAxes';
-import { FOG_FROM, FOG_TO, furthest, NAMES_FROM, SHEET_MAX_WIDTH, valleyView, villageAt, villageView } from './views';
+import {
+  FOG_FROM,
+  FOG_TO,
+  furthest,
+  NAMES_FROM,
+  SHEET_MAX_WIDTH,
+  spotView,
+  valleyView,
+  villageAt,
+  villageView,
+} from './views';
+
+/** On phones the card covers the middle: how far below it is the middle of what it leaves free, in pixels. */
+function belowMiddle(height: number): number {
+  const card = document.querySelector('.world-card')?.getBoundingClientRect().bottom ?? 0;
+  const tools = document.querySelector('.tool-bar')?.getBoundingClientRect().top ?? height;
+  return Math.max(0, (card + tools - height) / 2);
+}
 
 /** A flight is over this close to where it goes, in cells. */
 const ARRIVED = 0.1;
 
 /**
  * Opens a world with the camera on a village people live in, wherever in the
- * land it stands. Flies to another, or up to where the whole valley is in view,
+ * land it stands. Flies to another, to a spot or up to where the whole valley is in view,
  * when the page asks (`flight`), until the player takes hold of the map. Tells
  * the page which village it is on, and when it is so far off that villages are names.
  * While following, glides the camera and its target along with the selected
@@ -74,10 +91,12 @@ export function CameraRig() {
     const { terrain } = world;
     const t = reducedMotion ? 1 : 1 - Math.exp(-delta * 4);
     if (flight !== null) {
-      const to = flight === 'valley' ? null : (ground.villages[flight] ?? ground.villages[0]!);
-      const { camera: from, target } = to
-        ? villageView(terrain, to)
-        : valleyView(terrain, ground.villages, width, height);
+      const { camera: from, target } =
+        flight === 'valley'
+          ? valleyView(terrain, ground.villages, width, height)
+          : typeof flight === 'number'
+            ? villageView(terrain, ground.villages[flight] ?? ground.villages[0]!)
+            : spotView(terrain, flight.cell, width < SHEET_MAX_WIDTH ? belowMiddle(height) : 0, height);
       controls.target.lerp(goal.fromArray(target), t);
       camera.position.lerp(goal.fromArray(from), t);
       controls.update();

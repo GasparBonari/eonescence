@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { createWorld, TICKS_PER_DAY, type Chronicle, type ChronicleEntry, type World } from '../sim';
+import {
+  createWorld,
+  everyDeath,
+  everyone,
+  foundingsOf,
+  TICKS_PER_DAY,
+  type Chronicle,
+  type ChronicleEntry,
+  type World,
+} from '../sim';
 import { keptVillage } from '../storage/kept/recipe';
-import { chronicleSeasons, sinceText } from './chronicleText';
+import { chronicleYears, inWords, sinceText, type ChronicleLine, type Naming, type ToldOf } from './chronicleText';
 
 const NAMES = ['Ada', 'Bo', 'Cy', 'Di', 'Ed'];
 const nameOf = (id: number) => NAMES[id]!;
@@ -10,10 +19,26 @@ const { terrain, villages } = createWorld('riverbend');
 const day = (n: number) => (n - 1) * TICKS_PER_DAY;
 const log = (entries: ChronicleEntry[], since = 0): Chronicle => ({ since, entries, going: {}, fellIll: null });
 const founded = { tick: 0, kind: 'founded', people: 5, elders: 1 } as const;
-const seasonsOf = (entries: ChronicleEntry[], lastDay: number, player?: 'The player') =>
-  chronicleSeasons(log(entries), { tick: day(lastDay), firstYearDay: 0, terrain }, nameOf, player);
-const texts = (entries: ChronicleEntry[], lastDay: number) =>
-  seasonsOf(entries, lastDay).map((s) => s.lines.map((l) => `${l.label}: ${l.text}`));
+const [home] = villages;
+const people = NAMES.map((name, id) => ({ id, name, created: name === 'Ed' }));
+/** Two villages have been founded since, both of which look like the first. */
+const three = ['Riverbend', 'Oakford', 'Elmstead'].map((name) => ({ name, places: home!.places }));
+const told = (lastDay: number, more: Partial<ToldOf> = {}): ToldOf => ({
+  tick: day(lastDay),
+  firstYearDay: 0,
+  terrain,
+  villages: three.slice(0, 1),
+  people,
+  foundings: [],
+  ...more,
+});
+const yearsOf = (entries: ChronicleEntry[], lastDay: number, more?: Partial<ToldOf>, name = inWords(nameOf)) =>
+  chronicleYears(log(entries), told(lastDay, more), name);
+const seasonsOf = (entries: ChronicleEntry[], lastDay: number, more?: Partial<ToldOf>) =>
+  yearsOf(entries, lastDay, more).flatMap((y) => y.seasons);
+const inText = (lines: ChronicleLine[]) => lines.map((l) => `${l.label}: ${l.text}`);
+const texts = (entries: ChronicleEntry[], lastDay: number, more?: Partial<ToldOf>) =>
+  seasonsOf(entries, lastDay, more).map((s) => inText(s.lines));
 
 const figures = (lastDay: number, alive: number): ChronicleEntry => ({
   tick: day(lastDay + 1),
@@ -71,6 +96,7 @@ describe('the chronicle in words', () => {
           } as ChronicleEntry,
         ],
         30,
+        { villages: three },
       )[0]!.filter((l) => !/^(Founded|At its end|Ill)/.test(l)),
     ).toEqual([
       'Lived: 3 in Riverbend and 1 in Oakford',
@@ -94,7 +120,6 @@ describe('the chronicle in words', () => {
     expect(spring).toMatchObject({
       title: 'Spring, year 1',
       about: 'Days 1–30 · 5 people at its start, 4 at its end',
-      hard: null,
     });
     expect(summer).toMatchObject({ title: 'Summer, year 1', about: 'Since day 31 · 4 people at its start, 4 now' });
     expect(texts(entries, 35)).toEqual([
@@ -104,9 +129,9 @@ describe('the chronicle in words', () => {
         'Died: of cold: Ed (day 20)',
         'Built: the granary on day 9: Bo brought the last logs',
         'First: to fall ill from amber berries: Ada, on day 3',
-        'Founded: by 5 people, 1 elder among them',
+        'Founded: Riverbend, by 5 people, 1 elder among them',
       ],
-      ['Built: cottage 1 on day 31: Cy brought the last logs'],
+      ['Built: a cottage on day 31: Cy brought the last logs'],
     ]);
   });
 
@@ -122,11 +147,42 @@ describe('the chronicle in words', () => {
     expect(seasonsOf(entries, 10)[0]!.about).toBe('Since day 1 · 3 people at its start, 5 now');
   });
 
-  it('tells of another village that was founded', () => {
+  it('tells of another village that was founded, and by whom if their diaries tell', () => {
     const entries: ChronicleEntry[] = [founded, { tick: day(9), kind: 'newVillage', name: 'Oakford', people: 3 }];
-    expect(texts(entries, 10)[0]).toEqual([
+    const by = (ids: number[]) => ({ villages: three, foundings: [null, { tick: day(9), by: ids, coming: 0 }] });
+    expect(texts(entries, 10, by([]))[0]).toEqual([
       'Founded: Oakford, by 3 people on day 9',
-      'Founded: by 5 people, 1 elder among them',
+      'Founded: Riverbend, by 5 people, 1 elder among them',
+    ]);
+    expect(texts(entries, 10, by([0, 2, 3]))[0]![0]).toBe('Founded: Oakford, by Ada, Cy and Di on day 9');
+    expect(texts(entries, 10, by([0]))[0]![0]).toBe(
+      'Founded: Oakford, by Ada, with 2 more on their way there, on day 9',
+    );
+  });
+
+  it('says in which village something happened once there are several, and not where nobody wrote it down', () => {
+    const entries: ChronicleEntry[] = [
+      founded,
+      { tick: day(3), kind: 'discovery', what: 'grain', by: 0 },
+      { tick: day(9), kind: 'newVillage', name: 'Oakford', people: 1 },
+      { tick: day(10), kind: 'born', id: 3, parents: [0, 1], village: 'Riverbend' },
+      { tick: day(11), kind: 'born', id: 4, parents: [1, 2], village: 'Oakford' },
+      { tick: day(12), kind: 'built', what: 'cottage', by: 2, plot: 0, village: 'Oakford' },
+      { tick: day(13), kind: 'takenIn', id: 3, by: 2, village: 'Oakford' },
+      { tick: day(14), kind: 'died', id: 0, cause: 'cold', village: 'Riverbend' },
+      { tick: day(15), kind: 'died', id: 1, cause: 'cold' },
+    ];
+    expect(texts(entries, 20, { villages: three })[0]).toEqual([
+      'Born: in Riverbend: Di (day 10) to Ada and Bo',
+      'Born: in Oakford: Ed (day 11) to Bo and Cy',
+      'Taken in: Di, whose parents had died, by Cy in Oakford (day 13)',
+      'Died: of cold in Riverbend: Ada (day 14)',
+      'Died: of cold: Bo (day 15)',
+      'Built: a cottage in Oakford on day 12: Cy brought the last logs',
+      'Founded: Oakford, by 1 person on day 9',
+      // Before the second village there was only one it could have been in.
+      'First: to eat grain: Ada in Riverbend, on day 3',
+      'Founded: Riverbend, by 5 people, 1 elder among them',
     ]);
   });
 
@@ -138,13 +194,14 @@ describe('the chronicle in words', () => {
   it('calls a season hard when it killed at least three and a tenth of the village', () => {
     const deaths = (n: number) =>
       Array.from({ length: n }, (_, id): ChronicleEntry => ({ tick: day(4), kind: 'died', id, cause: 'starvation' }));
-    expect(seasonsOf([founded, ...deaths(2)], 5)[0]!.hard).toBeNull();
-    expect(seasonsOf([founded, ...deaths(3)], 5)[0]!.hard).toBe('A hard season: 3 of 5 died before their time');
+    const hard = (entries: ChronicleEntry[]) => texts(entries, 5)[0]!.filter((l) => l.startsWith('Hard'));
+    expect(hard([founded, ...deaths(2)])).toEqual([]);
+    expect(hard([founded, ...deaths(3)])).toEqual(['Hard: season: 3 of 5 died before their time']);
     // Dying of old age makes no season hard.
     const old: ChronicleEntry = { tick: day(4), kind: 'died', id: 4, cause: 'old age' };
-    expect(seasonsOf([founded, ...deaths(2), old], 5)[0]).toMatchObject({ hard: null });
+    expect(hard([founded, ...deaths(2), old])).toEqual([]);
     expect(texts([founded, old], 5)[0]).toContain('Died: of old age: Ed (day 4)');
-    expect(seasonsOf([{ ...founded, people: 31 }, ...deaths(3)], 5)[0]!.hard).toBeNull();
+    expect(hard([{ ...founded, people: 31 }, ...deaths(3)])).toEqual([]);
   });
 
   it('sums up the weather, and tells of a drought in every season it lasted into', () => {
@@ -183,15 +240,18 @@ describe('the chronicle in words', () => {
       kind: 'you',
       command,
     });
-    const cell = villages[0]!.places.plaza;
+    const cell = home!.places.plaza;
     const drops = [3, 5, 5].map((n) => you(n, { type: 'placeFood', cell }));
-    const entries = [founded, ...drops, you(8, { type: 'setWeather', weather: 'drought' })];
-    expect(texts(entries, 9)[0]!.slice(0, 2)).toEqual([
-      'You: brought on a drought on day 8',
-      'You: dropped food 3 times on days 3 and 5',
+    const rain = [8, 9].map((n) => you(n, { type: 'storm' }));
+    expect(texts([founded, ...drops, ...rain], 9)[0]!.slice(0, 2)).toEqual([
+      'You: called up a storm 2 times on days 8 and 9',
+      expect.stringMatching(/^You: dropped food (.+) \(day 3\), \1 \(day 5\) and \1 \(day 5\)$/),
     ]);
-    const [shared] = seasonsOf([founded, drops[0]!], 9, 'The player')[0]!.lines;
-    expect(shared).toMatchObject({ label: 'The player', text: expect.stringMatching(/^dropped food .+ on day 3$/) });
+    const [shared] = chronicleYears(log([founded, drops[0]!]), told(9), inWords(nameOf), 'The player')[0]!.seasons;
+    expect(shared!.lines[0]).toMatchObject({
+      label: 'The player',
+      text: expect.stringMatching(/^dropped food .+ \(day 3\)$/),
+    });
   });
 
   it('says from when on everything is written down, for a village from before there was a chronicle', () => {
@@ -200,17 +260,86 @@ describe('the chronicle in words', () => {
   });
 });
 
+describe('the years', () => {
+  const YEAR = 120;
+  const died = (n: number, id: number, cause: 'cold' | 'old age'): ChronicleEntry => ({
+    tick: day(n),
+    kind: 'died',
+    id,
+    cause,
+  });
+
+  it('sum up what happened, a line for each kind of big event', () => {
+    const entries: ChronicleEntry[] = [
+      founded,
+      { tick: day(2), kind: 'discovery', what: 'grain', by: 0 },
+      { tick: day(3), kind: 'discovery', what: 'campfire', by: 1 },
+      { tick: day(9), kind: 'built', what: 'granary', by: 1 },
+      { tick: day(10), kind: 'built', what: 'cottage', by: 1, plot: 0 },
+      { tick: day(11), kind: 'built', what: 'cottage', by: 1, plot: 1 },
+      { tick: day(20), kind: 'weather', what: 'cold', over: day(22) },
+      { tick: day(25), kind: 'you', command: { type: 'setWeather', weather: 'drought' } },
+      // Into the next season, and still told once.
+      { tick: day(25), kind: 'weather', what: 'drought', over: day(41) },
+      { tick: day(26), kind: 'you', command: { type: 'storm' } },
+      { tick: day(27), kind: 'you', command: { type: 'storm' } },
+      { tick: day(28), kind: 'outbreak', over: day(30), worst: { ill: 4, of: 5 } },
+      ...[0, 1, 2].map((id) => died(95, id, 'cold')),
+    ];
+    const [first, second] = yearsOf(entries, YEAR + 5);
+    expect(first).toMatchObject({
+      year: 1,
+      until: 1,
+      about: 'Days 1–120 · 5 people at its start, 2 at its end · 0 born, 3 died',
+    });
+    expect(inText(first!.big)).toEqual([
+      'Founded: Riverbend, by 5 people, 1 elder among them',
+      'Hard: winter: 3 of 5 died before their time',
+      'Drought: on days 25–40',
+      'Built: the granary and 2 cottages',
+      'First: to eat grain and light the campfire',
+      'You: brought on a drought and called up a storm 2 times',
+    ]);
+    expect(first!.seasons).toHaveLength(4);
+    expect(second).toMatchObject({ year: 2, about: 'Since day 121 · 2 people at its start, 2 now · 0 born, 0 died' });
+    expect(second!.big).toEqual([]);
+  });
+
+  it('in which nobody lived there any more are one, until something happens again', () => {
+    const last = [0, 1, 2, 3, 4].map((id) => died(5, id, 'old age'));
+    const storm: ChronicleEntry = { tick: day(5 * YEAR + 3), kind: 'weather', what: 'storm', over: day(5 * YEAR + 4) };
+    const drop: ChronicleEntry = {
+      tick: day(8 * YEAR + 3),
+      kind: 'you',
+      command: { type: 'placeFood', cell: home!.places.plaza },
+    };
+    const rows = yearsOf([founded, ...last, storm, drop], 10 * YEAR + 1);
+    expect(rows.map(({ year, until, about }) => `${year}–${until}: ${about}`)).toEqual([
+      '1–1: Days 1–120 · 5 people at its start, 0 at its end · 0 born, 5 died',
+      '2–8: Days 121–960 · Nobody lived here any more',
+      '9–9: Days 961–1080 · 0 people at its start, 0 at its end · 0 born, 0 died',
+      '10–11: Since day 1081 · Nobody lived here any more',
+    ]);
+    // Nothing that is written down gets lost.
+    expect(rows[1]!.seasons).toHaveLength(28);
+    expect(rows[1]!.seasons.flatMap((s) => inText(s.lines))).toEqual(['Weather: 1 storm']);
+  });
+});
+
 describe('the chronicle of a real village in words', () => {
   const world: World = keptVillage();
-  const people = [...world.ancestors, ...world.villagers];
-  const name = (id: number) => people.find((p) => p.id === id)!.name;
-  const seasons = chronicleSeasons(world.chronicle, world, name);
+  const people = everyone(world);
+  const name = (id: number) => people[id]!.name;
+  const about: ToldOf = { ...world, people, foundings: foundingsOf(world) };
+  const { entries } = world.chronicle;
+  const counted = entries.flatMap((e) => (e.kind === 'season' ? [e.alive] : []));
+  const [year] = chronicleYears(world.chronicle, about, inWords(name));
+  const { seasons } = year!;
 
   it('counts the same people as the village did, from who came and who died alone', () => {
-    const counted = world.chronicle.entries.flatMap((e) => (e.kind === 'season' ? [e.alive] : []));
     expect(counted).toHaveLength(3);
-    const uncounted = { ...world.chronicle, entries: world.chronicle.entries.filter((e) => e.kind !== 'season') };
-    for (const told of [seasons, chronicleSeasons(uncounted, world, name)]) {
+    const uncounted = { ...world.chronicle, entries: entries.filter((e) => e.kind !== 'season') };
+    for (const told of [seasons, chronicleYears(uncounted, about, inWords(name))[0]!.seasons]) {
       expect(told.map((s) => Number(/(\d+) (?:at its end|now)$/.exec(s.about)![1]))).toEqual([
         ...counted,
         world.villagers.filter((v) => v.alive).length,
@@ -218,11 +347,87 @@ describe('the chronicle of a real village in words', () => {
     }
   });
 
+  it('counts the births, the deaths and the people of a year as the world does', () => {
+    const settlers = people.filter((p) => !p.parents && !p.created).length;
+    const alive = world.villagers.filter((v) => v.alive).length;
+    const born = people.filter((p) => p.parents).length;
+    expect(born).toBeGreaterThan(0);
+    expect(year!.about).toBe(
+      `Since day 1 · ${settlers} people at its start, ${alive} now · ${born} born, ${everyDeath(world).length} died`,
+    );
+  });
+
   it('names everyone who died, once', () => {
     const died = seasons.flatMap((s) => s.lines.filter((l) => l.label === 'Died').map((l) => l.text)).join(' ');
-    const dead = world.chronicle.entries.flatMap((e) => (e.kind === 'died' ? [e.id] : []));
+    const dead = entries.flatMap((e) => (e.kind === 'died' ? [e.id] : []));
     expect(dead.length).toBeGreaterThan(0);
     for (const id of dead) expect(died.split(`${name(id)} (day`)).toHaveLength(2);
     expect(died.match(/\(day \d+\)/g)).toHaveLength(dead.length);
+  });
+
+  it('leads from every entry to its people, and to its place', () => {
+    const link: Naming = { person: (id) => `<p${id}>`, village: (v) => `<${v}>`, spot: (cell) => `<c${cell}>` };
+    /** The people and places an entry is about, as links. */
+    const partsOf = (e: ChronicleEntry): string[] => {
+      const { village } = e as { village?: string };
+      const at = village ? [link.village(village)] : [];
+      const plot = (n: number) => world.villages.find((v) => v.name === village)!.places.plots[n]!.cell;
+      switch (e.kind) {
+        case 'founded':
+          return [link.village(world.villages[0]!.name)];
+        case 'newVillage':
+          return [
+            link.village(e.name),
+            ...foundingsOf(world)
+              .find((f) => f?.tick === e.tick)!
+              .by.map(link.person),
+          ];
+        case 'moved':
+          return [link.person(e.id), link.village(e.from), link.village(e.to)];
+        case 'emptied':
+          return [link.village(e.village), ...e.last.map((l) => link.person(l.id))];
+        case 'born':
+          return [link.person(e.id), ...e.parents.map(link.person), ...at];
+        case 'takenIn':
+          return [link.person(e.id), link.person(e.by), ...at];
+        case 'died':
+          return [link.person(e.id), ...at];
+        case 'discovery':
+          return [link.person(e.by), ...at];
+        case 'built':
+          return [
+            link.person(e.by),
+            ...at,
+            link.spot(e.what === 'cottage' ? plot(e.plot) : world.villages[0]!.places.granary!.cell, ''),
+          ];
+        case 'you':
+          if (e.command.type === 'placeFood') return [link.spot(e.command.cell, '')];
+          if (e.command.type !== 'addVillager') return [];
+          return [link.person(people.find((p) => p.name === 'Keeper')!.id)];
+        default:
+          return [];
+      }
+    };
+    let placed = 0;
+    for (const e of entries) {
+      if (['born', 'takenIn', 'died', 'discovery', 'built'].includes(e.kind)) {
+        expect(e).toHaveProperty('village');
+        placed += 1;
+      }
+      // Told alone but for the second village, before which nobody needs to say where.
+      const second = entries.find((x) => x.kind === 'newVillage')!;
+      const alone = { ...world.chronicle, entries: e === second ? [e] : [e, second] };
+      const lines = chronicleYears(alone, about, link).flatMap((y) => y.seasons.flatMap((s) => s.lines));
+      for (const one of partsOf(e)) expect(lines.map((l) => l.text).join('\n')).toContain(one);
+    }
+    expect(placed).toBeGreaterThan(20);
+  });
+
+  it('can be sifted: every line but the figures of a season is of one kind', () => {
+    const lines = seasons.flatMap((s) => s.lines);
+    for (const l of lines) expect(l.subject === null).toBe(l.label === 'At its end');
+    expect(new Set(lines.map((l) => l.subject))).toEqual(
+      new Set([null, 'people', 'buildings', 'disasters', 'knowledge', 'you']),
+    );
   });
 });

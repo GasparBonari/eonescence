@@ -929,14 +929,79 @@ button.link.small {
 .diary-topic.bad {
   color: var(--bad);
 }
-.chronicle .hard-season {
-  margin-bottom: 4px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--warn);
+/* The head stays while a century scrolls by below it. */
+.chronicle-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+  margin: -18px -22px 0;
+  padding: 18px 22px 10px;
+  background: var(--surface-sheet);
 }
-.chronicle > .link {
-  justify-self: start;
+.subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.subjects button {
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+.years h3 {
+  margin: 0;
+}
+.years .timeline-day {
+  margin: 0;
+}
+.years ul {
+  margin-top: 5px;
+}
+.timeline.years > li {
+  padding-bottom: 10px;
+}
+.years h4 {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  color: var(--mint);
+}
+button.year {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+button.year::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+button.year[aria-expanded='true']::after {
+  transform: translateY(1px) rotate(225deg);
+}
+button.name-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: rgb(244 239 230 / 0.35);
+  text-underline-offset: 2px;
+}
+button.name-link:hover {
+  color: var(--mint);
 }
 .heading-actions {
   display: flex;

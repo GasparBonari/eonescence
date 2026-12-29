@@ -7,6 +7,7 @@ import {
   furthest,
   NAMES_FROM,
   SHEET_MAX_WIDTH,
+  spotView,
   valleyView,
   villageAt,
   villageView,
@@ -62,5 +63,15 @@ describe('the views of the valley', () => {
     // Nobody lives in the other two parts, and beyond the edge the nearest part counts.
     expect(villageAt(terrain, places, 24, -24)).toBeNull();
     expect(villageAt(terrain, places, -200, -200)).toBe(0);
+  });
+
+  it('have a spot in the middle, or so many pixels below it', () => {
+    const [width, height] = [390, 844];
+    for (const cell of [places[0]!.plaza, places[1]!.plots[3]!.cell])
+      for (const down of [0, 120, 250]) {
+        const { x, y } = onScreen(terrain, spotView(terrain, cell, down, height), [width, height], cell);
+        expect(x).toBeCloseTo(width / 2);
+        expect(y).toBeCloseTo(height / 2 + down);
+      }
   });
 });

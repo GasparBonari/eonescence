@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 83: a history that stays readable ✅
+
+Task 4.1 of [the plan](ROADMAP.md#phase-4--chronicles), the first of phase 4 (details in DECISIONS.md; brief revision 64). No rule changes: the engine stays at version 52. Entries of the chronicle now keep the village they happened in, so there is a new kept save (`52-places`).
+
+**Done**
+
+- The Chronicle has all years on one page, the latest first. A closed year has its figures and big events, a click opens its seasons. Years in which nobody lives there any more are one row.
+- Filters: people, buildings, disasters, knowledge and you.
+- Every name in it opens that person, and every village, building and food drop flies the camera there. The chronicle opens again as it was left.
+- "Yours" on the card and the links bring the camera down from the view of the whole valley.
+- The header of the brief still said revision 61, though 62 and 63 were in it. It says 64 now.
+
+**Measured** on six villages of 100 years, three of them for the judging: 99, 100 and 99 of 101 years have at most 4 lines, none of 440 years differs from the world, and a century opens in 63 ms.
+
+**Verified**
+
+- Types, lint and the unit tests of the files this touches, 7 of them new, and all 26 kept saves.
+- In Chrome with the mouse, a finger and the keys, at desktop and phone size, on a village of 100 years.
+- The browser test of the chronicle, which now follows a link too.
+- **Not run,** as agreed: the other browser tests, the rest of the unit tests and the reports.
+
+**Next:** 4.2, named events.
+
 ## 2026-12-29 · Session 82: the end of phase 3 ✅
 
 All tests, one comparison of the whole phase, and its goals judged ([goal by goal](DECISIONS.md)). Still engine version 52 and brief revision 63: no rule changed.

@@ -15,6 +15,7 @@ import {
   type Discovery,
   type Fact,
   type Villager,
+  villageOf,
   type World,
   type WorldCommand,
 } from '.';
@@ -67,7 +68,10 @@ function watched(seed: string) {
     ill: [] as { tick: number; ill: number; of: number }[],
     seasons: [] as ReturnType<typeof worldStats>[],
     fellIll: [] as number[],
+    /** The village everyone who died or was born lived in, at that tick. */
+    lived: new Map<string, string>(),
   };
+  let known = new Set<number>();
   const now: Partial<Record<string, (typeof seen.weather)[number]>> = {};
   let before = new Map<number, number | null>();
   let ill = 0;
@@ -86,6 +90,10 @@ function watched(seed: string) {
         delete now[what];
       }
     }
+    for (const v of w.villagers) {
+      if (known.has(v.id) !== v.alive) seen.lived.set(`${v.alive ? 'born' : 'died'} ${v.id}`, villageOf(w, v).name);
+    }
+    known = new Set(w.villagers.filter((v) => v.alive).map((v) => v.id));
     for (const v of w.villagers) if (v.sick && before.get(v.id) !== v.sick.since) ill += 1;
     before = new Map(w.villagers.map((v) => [v.id, v.sick?.since ?? null]));
     if (w.tick % TICKS_PER_DAY === 0) {
@@ -115,26 +123,34 @@ describe('the chronicle against the world it tells of', () => {
     expect(world.chronicle.since).toBe(0);
   });
 
-  it('has everyone who died, when and of what', () => {
-    const deaths = everyDeath(world).map(({ id, tick, cause }) => ({ tick, kind: 'died', id, cause }));
+  it('has everyone who died, when, of what and in which village', () => {
+    const deaths = everyDeath(world).map(({ id, tick, cause }) => {
+      return { tick, kind: 'died', id, cause, village: seen.lived.get(`died ${id}`) };
+    });
     expect(deaths.length).toBeGreaterThan(5);
     expect(only(world, 'died')).toHaveLength(deaths.length);
     expect(only(world, 'died')).toEqual(expect.arrayContaining(deaths));
   });
 
-  it('has everyone who was born here, when and to whom', () => {
+  it('has everyone who was born here, when, to whom and in which village', () => {
     const births = everyone(world)
       .filter((p) => p.parents)
-      .map(({ id, born, parents }) => ({ tick: born, kind: 'born', id, parents }));
+      .map(({ id, born, parents }) => ({
+        tick: born,
+        kind: 'born',
+        id,
+        parents,
+        village: seen.lived.get(`born ${id}`),
+      }));
     expect(births.length).toBeGreaterThan(0);
     expect(only(world, 'born')).toEqual(births);
   });
 
   it('has every building, when it was finished and by someone who brought logs', () => {
     // Some of its people have left by then, and built in a village of their own.
-    const cottages = world.villages.flatMap(({ plots }) =>
+    const cottages = world.villages.flatMap(({ plots, name }) =>
       plots.flatMap(({ builtTick, builders }, plot) =>
-        builtTick === null ? [] : [{ tick: builtTick, plot, builders: builders.map((b) => b.id) }],
+        builtTick === null ? [] : [{ tick: builtTick, plot, village: name, builders: builders.map((b) => b.id) }],
       ),
     );
     const built = only(world, 'built');
@@ -143,9 +159,10 @@ describe('the chronicle against the world it tells of', () => {
     ]);
     expect(cottages.length).toBeGreaterThan(0);
     expect(built.filter((e) => e.what === 'cottage')).toHaveLength(cottages.length);
-    for (const { tick, plot, builders } of cottages) {
+    for (const { tick, plot, village, builders } of cottages) {
       const line = built.find((e) => e.what === 'cottage' && e.plot === plot && e.tick === tick);
       expect(builders).toContain(line?.by);
+      expect(line).toHaveProperty('village', village);
     }
   });
 
@@ -218,7 +235,11 @@ describe('the chronicle against the world it tells of', () => {
     expect(entries.map((e) => e.tick)).toEqual(entries.map((e) => e.tick).sort((a, b) => a - b));
     const again = chronicleFromRecords(world);
     const recorded = ['founded', 'discovery', 'built', 'born', 'died', 'moved', 'you'];
-    expect(again.entries).toEqual(entries.filter((e) => recorded.includes(e.kind)));
+    // But for the village, which no diary says of the moment.
+    const unplaced = entries
+      .filter((e) => recorded.includes(e.kind))
+      .map((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== 'village')));
+    expect(again.entries).toEqual(unplaced);
     expect(again).toMatchObject({ since: world.tick, fellIll: null });
   });
 });

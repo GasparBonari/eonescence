@@ -36,8 +36,10 @@ export function createChronicle(settlers: readonly Person[]): Chronicle {
   return { since: 0, entries: [founding(settlers)], going: {}, fellIll: nobodyIll() };
 }
 
+type FromDiary = Extract<ChronicleEntry, { kind: 'born' | 'takenIn' | 'died' | 'moved' | 'built' | 'discovery' }>;
+
 /** What a line of someone's diary means to the whole village, or null. Of a discovery only the first counts (write). */
-function fromDiary(world: World, id: number, e: DiaryEntry): ChronicleEntry | null {
+function fromDiary(world: World, id: number, e: DiaryEntry): FromDiary | null {
   const { tick } = e;
   switch (e.kind) {
     case 'born':
@@ -97,7 +99,10 @@ export function writeChronicle(world: World): void {
   for (let i = firstAt(tick, commandLog); i < commandLog.length; i++)
     write(entries, { tick, kind: 'you', command: commandLog[i]!.command });
   for (const v of world.villagers) {
-    for (let i = firstAt(tick, v.diary); i < v.diary.length; i++) write(entries, fromDiary(world, v.id, v.diary[i]!));
+    for (let i = firstAt(tick, v.diary); i < v.diary.length; i++) {
+      const line = fromDiary(world, v.id, v.diary[i]!);
+      write(entries, line && line.kind !== 'moved' ? { ...line, village: villageOf(world, v).name } : line);
+    }
     if (fellIll && v.sick?.since === tick) fellIll[v.sick.cause] += 1;
   }
   for (const village of world.villages)

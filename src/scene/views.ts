@@ -40,6 +40,16 @@ export function villageView(terrain: Terrain, places: VillagePlaces): View {
   return { camera: from(OPENING_VIEW.camera), target: from(OPENING_VIEW.target) };
 }
 
+/** One spot from half as far as a village is seen when it opens, so many pixels below the middle of a screen that is so high. */
+export function spotView(terrain: Terrain, cell: number, down: number, height: number): View {
+  const away = 17 * Math.SQRT2;
+  const [x, z] = [cellX(terrain, cell), cellZ(terrain, cell)];
+  const pixel = Math.tan((FIELD_OF_VIEW * Math.PI) / 360) / (height / 2);
+  // Seen from 45 degrees above, what is nearer is larger too.
+  const north = z - (down * pixel * away * Math.SQRT2) / (1 + down * pixel);
+  return { camera: [x, 17, north + 17], target: [x, 0, north] };
+}
+
 /**
  * The whole land from the south, 45 degrees above it, in the middle of what is
  * free of a screen of so many pixels. On a narrow one from further off, so that

@@ -1277,6 +1277,11 @@ export interface LoggedCommand {
  */
 export type Discovery = 'berry' | 'grain' | 'campfire' | 'starving' | 'collapse' | 'illness' | 'bodies' | 'herb';
 
+/** The village something happened in: that of whoever it happened to or did it. Not kept at first, nor known of what is told from diaries. */
+interface InVillage {
+  village?: string;
+}
+
 /** One line of the village's chronicle (chronicle.ts). `by` and `id` are people; `over` is null while it lasts. */
 export type ChronicleEntry =
   | { tick: number; kind: 'founded'; people: number; elders: number }
@@ -1291,16 +1296,16 @@ export type ChronicleEntry =
       village: string;
       last: ({ id: number } & ({ to: string } | { cause: DeathCause }))[];
     }
-  | { tick: number; kind: 'discovery'; what: Exclude<Discovery, 'berry' | 'herb'>; by: number }
-  | { tick: number; kind: 'discovery'; what: 'berry'; by: number; food: BerryColour }
-  | { tick: number; kind: 'discovery'; what: 'herb'; by: number; herb: HerbKind }
+  | ({ tick: number; kind: 'discovery'; what: Exclude<Discovery, 'berry' | 'herb'>; by: number } & InVillage)
+  | ({ tick: number; kind: 'discovery'; what: 'berry'; by: number; food: BerryColour } & InVillage)
+  | ({ tick: number; kind: 'discovery'; what: 'herb'; by: number; herb: HerbKind } & InVillage)
   /** Finished, by whoever brought the last logs. */
-  | { tick: number; kind: 'built'; what: 'granary'; by: number }
-  | { tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number }
-  | { tick: number; kind: 'born'; id: number; parents: readonly [number, number] }
+  | ({ tick: number; kind: 'built'; what: 'granary'; by: number } & InVillage)
+  | ({ tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number } & InVillage)
+  | ({ tick: number; kind: 'born'; id: number; parents: readonly [number, number] } & InVillage)
   /** A baby with nobody left to look after it, and who took it in. */
-  | { tick: number; kind: 'takenIn'; id: number; by: number }
-  | { tick: number; kind: 'died'; id: number; cause: DeathCause }
+  | ({ tick: number; kind: 'takenIn'; id: number; by: number } & InVillage)
+  | ({ tick: number; kind: 'died'; id: number; cause: DeathCause } & InVillage)
   | { tick: number; kind: 'weather'; what: 'cold' | 'storm' | 'drought'; over: number | null }
   /** OUTBREAK_SHARE of the living or more were ill at once. `worst`: how many, of how many, on the worst day. */
   | { tick: number; kind: 'outbreak'; over: number | null; worst: { ill: number; of: number } }

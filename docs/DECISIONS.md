@@ -2,6 +2,46 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · A history that stays readable (brief revision 64, engine version 52)
+
+Task 4.1 of the plan. The chronicle showed one year at a time, so the first year of a century would have been 99 clicks away, and the names in it led nowhere.
+
+**The goals, written down before the code.** Tuned on three villages of 100 years (`h41-0` to `h41-2`) and judged on three others (`h41-3` to `h41-5`); in one of each three the player adds people and brings a drought every seventh year.
+
+|                  | Goal                                                                                                                                                                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 100 years        | the whole century is on one page, the latest year first. A closed year has its figures and at most 4 lines of big events in 95 of 100 years; one click opens everything that is written down of it                                                         |
+| Filters          | people, buildings, disasters, knowledge and you: each shows only lines of its kind, and every line but the figures at the end of a season is in at least one of them                                                                                       |
+| People and place | everyone an entry names is a link that opens them, the dead too. Everything that happened in one place leads there: a village, a building, where food was dropped. Weather, outbreaks and the figures of a season are of the whole valley and lead nowhere |
+| True             | how many were born and died in a year, and how many lived at its start and end, are the same as counted from the world                                                                                                                                     |
+| The same lives   | villages live as before, tick for tick; older saves open, and say no place where none was kept                                                                                                                                                             |
+| Speed            | a century opens within 200 ms in Chrome, and a new day while it is open costs no frame longer than 50 ms                                                                                                                                                   |
+| The page         | with the mouse, a finger and the keys, at desktop and phone size; whoever follows a link finds the chronicle as they left it                                                                                                                               |
+
+| Decision                                                                                                                                                                                                                            | Reason                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **A closed year has one line for each kind of big event:** villages founded, left empty or lived in again, hard seasons, droughts, what was built, first discoveries, what you did. What happened several times is counted.         | One line per event gave nine cottages nine lines in the first year.                                                             |
+| **Outbreaks of illness are no big events.** They are in the details, under Disasters.                                                                                                                                               | On the tuning villages there were 3 to 13 of them in nearly every year, so they said nothing about a year.                      |
+| **Years in which nobody lives there any more are one row,** as long as there was nothing but weather.                                                                                                                               | Four of the six villages died out, one after 29 years. Its other 72 years would have been 72 rows of nothing.                   |
+| **With a filter on, a year is only its name** and what the filter lets through, except under People.                                                                                                                                | Otherwise the figures of every year stand between the few lines one is looking for.                                             |
+| **What happened in one village keeps its name from now on,** `village` in the entry. It says "in Oakford" only once there are several villages. In older saves an entry says no place, unless it is from before the second village. | Where someone lived on a day can't be told for certain afterwards: orphans who are taken in move without a word in their diary. |
+| **A link closes the chronicle,** and it opens again as it was left: filter, open years, and how far one had read.                                                                                                                   | What a link shows is behind it.                                                                                                 |
+| **Whoever is followed from far off is flown down to.**                                                                                                                                                                              | In the view of the whole valley a link to a person showed nothing. The names under "Yours" on the card had the same flaw.       |
+
+**The results: every goal met**
+
+|                  | Measured                                                                                                                                                                                              |     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| 100 years        | on the three judging villages 99, 100 and 99 of 101 years have at most 4 lines; the fullest has 9, a year in which villages were founded and left again. All years are on one page                    | met |
+| Filters          | unit test on a real village: every line but "At its end" is of one kind                                                                                                                               | met |
+| People and place | unit test over every entry of a real village with three villages in it. In the six centuries none of 4,816 entries about somebody or some place lacks a link                                          | met |
+| True             | 440 years of the six villages compared with the world: none differs                                                                                                                                   | met |
+| The same lives   | the village of the kept saves is the same as before the change, the new field aside; all 26 kept saves open                                                                                           | met |
+| Speed            | a century opens in 63 ms the first time and about 30 ms after that; while 8 days passed at 4× no frame took longer than 17 ms (this laptop with its graphics card)                                    | met |
+| The page         | links to the living and the dead, a village, a cottage and a food drop followed with the mouse, a finger and the keys at 1280 × 800 and 390 × 844; each time the chronicle came back at the same line | met |
+
+**Seen on the way:** four of the six villages died out, in years 29, 39, 72 and 94, one of them although the player helped. The other two have 28 and 44 people after 100 years. Six villages say little; how many live on is measured at the end of phase 10.
+
 ## 2026-12-29 · The end of phase 3 (brief revision 63, engine version 52)
 
 All tests, and one measurement no single task could give. Each task compared itself with the version just before it, always "within chance". Six such steps can still add up.

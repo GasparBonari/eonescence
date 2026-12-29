@@ -1,64 +1,152 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand } from '../state/simBridge';
 import { selectDay, useAppStore } from '../state/store';
-import { chronicleSeasons, sinceText } from './chronicleText';
+import { chronicleYears, sinceText, type ChronicleLine, type Naming, type Subject } from './chronicleText';
 
-/** Seasons shown at first, and added each time: a year. */
-const A_YEAR = 4;
+const SUBJECTS: readonly [Subject | null, string][] = [
+  [null, 'Everything'],
+  ['people', 'People'],
+  ['buildings', 'Buildings'],
+  ['disasters', 'Disasters'],
+  ['knowledge', 'Knowledge'],
+  ['you', 'You'],
+];
+
+/** Stands on both sides of a name in a line's text. Nobody can type it, and no font has it. */
+const MARK = '\u{E000}';
+const mark = (kind: string, of: number | string, words = '') => `${MARK}${kind}${of} ${words}${MARK}`;
+const MARKED: Naming = {
+  person: (id) => mark('p', id),
+  village: (name) => mark('v', '', name),
+  spot: (cell, words) => mark('c', cell, words),
+};
+
+/** A line's text, in which every name opens that person, and every village, building or spot is where the camera flies. */
+function Linked({ text }: { text: string }) {
+  const people = useAppStore((s) => s.world!.villagers);
+  const go = (to: () => void) => () => {
+    useAppStore.getState().setChronicleOpen(false);
+    to();
+  };
+  return text.split(MARK).map((part, k) => {
+    if (k % 2 === 0) return part;
+    const space = part.indexOf(' ');
+    const [kind, of, words] = [part[0], Number(part.slice(1, space)), part.slice(space + 1)];
+    const { follow, flyTo, stats } = useAppStore.getState();
+    const open =
+      kind === 'p'
+        ? () => follow(of)
+        : () => flyTo(kind === 'c' ? { cell: of } : stats!.villages.findIndex((v) => v.name === words));
+    return (
+      <button key={k} type="button" className="name-link" onClick={go(open)}>
+        {kind === 'p' ? (people[of]?.name ?? 'Someone') : words}
+      </button>
+    );
+  });
+}
+
+function Lines({ lines }: { lines: readonly ChronicleLine[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul>
+      {lines.map((line, k) => (
+        // Something new comes first, so counted from the end the others keep their place.
+        <li key={lines.length - k}>
+          <span className={`diary-topic ${line.tone}`}>{line.label}</span> <Linked text={line.text} />.
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What the player has chosen to see. Stays while the chronicle is closed, so that a link can be followed and left again. */
+interface Shown {
+  subject: Subject | null;
+  /** The years that are open. Null for the latest alone. */
+  years: ReadonlySet<number> | null;
+}
 
 /** Asks for the chronicle on opening, and again each day while it is open. */
-function Seasons() {
+function Years({ shown, onShow }: { shown: Shown; onShow: (shown: Shown) => void }) {
   const world = useAppStore((s) => s.world);
+  const ground = useAppStore((s) => s.ground);
+  const foundings = useAppStore((s) => s.foundings);
   const chronicle = useAppStore((s) => s.chronicle);
-  const watching = useAppStore((s) => s.watching);
+  const watching = useAppStore((s) => s.watching !== null);
   const day = useAppStore(selectDay);
-  const [shown, setShown] = useState(A_YEAR);
   useEffect(() => sendCommand({ type: 'chronicle' }), [day]);
-  if (!world || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
+  const years = useMemo(() => {
+    const { stats } = useAppStore.getState();
+    if (!world || !ground || !chronicle || !stats) return null;
+    const villages = ground.villages.flatMap((places, k) => {
+      const name = stats.villages[k]?.name;
+      return name === undefined ? [] : [{ name, places }];
+    });
+    const told = { ...world, tick: chronicle.tick, villages, people: world.villagers, foundings };
+    return chronicleYears(chronicle.log, told, MARKED, watching ? 'The player' : 'You').reverse();
+  }, [world, ground, foundings, chronicle, watching]);
+  if (!years || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
 
-  const { log, tick } = chronicle;
-  const nameOf = (id: number) => world.villagers[id]?.name ?? 'Someone';
-  const seasons = chronicleSeasons(log, { ...world, tick }, nameOf, watching ? 'The player' : 'You').reverse();
-  const since = sinceText(log);
+  const { subject } = shown;
+  const open = shown.years ?? new Set([years[0]!.year]);
+  const toggle = (year: number) => {
+    const next = new Set(open);
+    if (!next.delete(year)) next.add(year);
+    onShow({ subject, years: next });
+  };
+  const sift = (lines: readonly ChronicleLine[]) => lines.filter((l) => subject === null || l.subject === subject);
+  const told = years
+    .map((y) => ({ ...y, big: sift(y.big), seasons: y.seasons.map((s) => ({ ...s, lines: sift(s.lines) })) }))
+    .filter((y) => subject === null || y.seasons.some((s) => s.lines.length > 0));
+  const since = sinceText(chronicle.log);
   return (
     <>
-      <p className="muted">What happened in the village, written down as it happened. The latest comes first.</p>
       {since && <p className="muted">{since}</p>}
-      <ol className="timeline">
-        {seasons.slice(0, shown).map((s) => (
-          <li key={s.index}>
-            <h3>{s.title}</h3>
-            <p className="timeline-day">{s.about}</p>
-            {s.hard && <p className="hard-season">{s.hard}</p>}
-            <ul>
-              {s.lines.map((line, i) => (
-                <li key={s.lines.length - i}>
-                  <span className={`diary-topic ${line.tone}`}>{line.label}</span> {line.text}.
-                </li>
-              ))}
-            </ul>
+      {told.length === 0 && <p className="muted">Nothing of this kind is written down yet.</p>}
+      <ol className="timeline years">
+        {told.map((y) => (
+          <li key={y.year}>
+            <h3>
+              <button type="button" className="year" aria-expanded={open.has(y.year)} onClick={() => toggle(y.year)}>
+                {y.until > y.year ? `Years ${y.year}–${y.until}` : `Year ${y.year}`}
+              </button>
+            </h3>
+            {(subject === null || subject === 'people') && <p className="timeline-day">{y.about}</p>}
+            {open.has(y.year) ? (
+              y.seasons
+                .filter((s) => subject === null || s.lines.length > 0)
+                .reverse()
+                .map((s) => (
+                  <section key={s.index}>
+                    <h4>{s.title}</h4>
+                    <p className="timeline-day">{s.about}</p>
+                    <Lines lines={s.lines} />
+                  </section>
+                ))
+            ) : (
+              <Lines lines={y.big} />
+            )}
           </li>
         ))}
       </ol>
-      {seasons.length > shown && (
-        <button type="button" className="link" onClick={() => setShown(shown + A_YEAR)}>
-          Show the year before
-        </button>
-      )}
     </>
   );
 }
 
-/** The village's story, season by season. */
-export function Chronicle() {
+function ChronicleDialog() {
   const open = useAppStore((s) => s.chronicleOpen);
   const setOpen = useAppStore((s) => s.setChronicleOpen);
   const ref = useRef<HTMLDialogElement>(null);
+  const [shown, setShown] = useState<Shown>({ subject: null, years: null });
+  const scrolled = useRef(0);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      dialog.scrollTop = scrolled.current;
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -68,21 +156,44 @@ export function Chronicle() {
       className="how-it-learns"
       aria-labelledby="chronicle-title"
       onClose={() => setOpen(false)}
+      onScroll={(event) => {
+        if (open) scrolled.current = event.currentTarget.scrollTop;
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) setOpen(false);
       }}
     >
       {open && (
         <div className="how-content chronicle">
-          <header className="how-head">
-            <h2 id="chronicle-title">Chronicle</h2>
-            <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
-              ✕
-            </button>
-          </header>
-          <Seasons />
+          <div className="chronicle-head">
+            <header className="how-head">
+              <h2 id="chronicle-title">Chronicle</h2>
+              <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
+                ✕
+              </button>
+            </header>
+            <div className="subjects" role="group" aria-label="What to show">
+              {SUBJECTS.map(([subject, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={shown.subject === subject}
+                  onClick={() => setShown({ ...shown, subject })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Years shown={shown} onShow={setShown} />
         </div>
       )}
     </dialog>
   );
+}
+
+/** What happened in the world, year by year, the latest first. Of another world nothing stays open. */
+export function Chronicle() {
+  const world = useAppStore((s) => s.village?.id ?? s.world?.seed);
+  return <ChronicleDialog key={world} />;
 }

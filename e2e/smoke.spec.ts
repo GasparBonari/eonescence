@@ -868,7 +868,7 @@ test('How it learns shows the measured comparison and closes with Escape', async
 test('the chronicle tells what happened here, goes on while it is open, and is kept with the village', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Drought', exact: true }).click();
   // Paused, so that a slow computer has all the time it needs: a day lasts six seconds.
@@ -877,7 +877,7 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Chronicle' });
   await expect(dialog.getByRole('heading', { name: 'Spring, year 1' })).toBeVisible();
-  await expect(dialog).toContainText('Founded by 50 people, 5 elders among them.');
+  await expect(dialog).toContainText('Founded Riverbend, by 50 people, 5 elders among them.');
   const drought = dialog.getByText(/^You brought on a drought on day [12]\.$/);
   await expect(drought).toBeVisible();
   const mine = await drought.innerText();
@@ -904,6 +904,22 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await open.click();
   await expect(dialog).toContainText(mine);
   await expect(dialog).toContainText(told);
+
+  // Only what somebody found out; then a name opens that person, and the chronicle is still as it was.
+  const kinds = dialog.getByRole('group', { name: 'What to show' });
+  await kinds.getByRole('button', { name: 'Knowledge' }).click();
+  await expect(dialog).not.toContainText(mine);
+  const who = dialog.getByRole('listitem').getByText(told).getByRole('button');
+  const name = await who.innerText();
+  await who.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('complementary')).toHaveAccessibleName(`Selected villager: ${name}`);
+  await open.click();
+  await expect(kinds.getByRole('button', { name: 'Knowledge' })).toHaveAttribute('aria-pressed', 'true');
+  // A year closes to its big events.
+  await dialog.getByRole('button', { name: 'Year 1', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Spring, year 1' })).toBeHidden();
+  await expect(dialog.getByText(/^First to .*fall ill from (amber|violet) berries/)).toBeVisible();
 });
 
 test('world of the day starts The Long Dry on today’s shared world', async ({ page }) => {

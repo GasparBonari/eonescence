@@ -3,6 +3,7 @@ import {
   ACTIVITY_CODES,
   CARRY_CODE_STEP,
   COMMAND_MESSAGES,
+  cellAt,
   cellI,
   cellIndex,
   cellJ,
@@ -54,6 +55,9 @@ export interface ExperimentState {
 
 /** What the scene draws the land and the villages from. */
 export type ShownGround = Pick<Ground, 'cells' | 'villages'>;
+
+/** A village, by its number, any cell of the land, or up to where the whole valley is in view. */
+export type Destination = number | { cell: number } | 'valley';
 
 /** UI state only. Per-frame positions live in simBridge's `frames`, outside React. */
 interface AppState {
@@ -107,8 +111,8 @@ interface AppState {
   view: View;
   /** The village on the card, by its number: the one the camera is on, or was on last. */
   shownVillage: number;
-  /** Where the camera is flying: to a village, by its number, or up to see the whole valley. Null once it is there or the player moves it. */
-  flight: number | 'valley' | null;
+  /** Where the camera is flying. Null once it is there or the player moves it. */
+  flight: Destination | null;
   /** The camera is so far off that villages are names. */
   zoomedOut: boolean;
   experiment: ExperimentState | null;
@@ -128,8 +132,8 @@ interface AppState {
   addVillager: (name: string, traits: Traits, looks: Looks) => Promise<CommandProblem | null>;
   /** Selects and follows a villager (Your villagers). */
   follow: (id: number) => void;
-  /** Shows a village, by its number, or the whole valley, for which it closes the panel. */
-  flyTo: (to: number | 'valley') => void;
+  /** Shows a village, or a spot or the whole valley, for which it closes the panel. */
+  flyTo: (to: Destination) => void;
 
   startExperiment: () => void;
   restartExperiment: () => void;
@@ -325,13 +329,22 @@ export const useAppStore = create<AppState>()((set, get) => ({
   },
   setFollowing: (following) => set({ following }),
   follow: (id) => {
-    get().select(id);
-    set({ following: true });
+    const { zoomedOut, world, select } = get();
+    select(id);
+    // From so far off that villages are names nobody can be seen: down to them first.
+    const [x, z] = [frames.curr?.[id * SNAPSHOT_STRIDE], frames.curr?.[id * SNAPSHOT_STRIDE + 1]];
+    const down = zoomedOut && world && x !== undefined && z !== undefined;
+    set({ following: true, flight: down ? { cell: cellAt(world.terrain, x, z) } : null });
   },
   flyTo: (flight) => {
-    if (flight === 'valley') get().select(null);
+    if (typeof flight !== 'number') get().select(null);
     // The prompt would cover some of the names on phones.
-    set({ flight, following: false, promptDismissed: true, ...(flight !== 'valley' && { shownVillage: flight }) });
+    set({
+      flight,
+      following: false,
+      promptDismissed: true,
+      ...(typeof flight === 'number' && { shownVillage: flight }),
+    });
   },
   setTool: (tool) => set({ tool, placementCell: null }),
   movePlacement: (di, dj) => {

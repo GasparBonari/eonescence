@@ -1,5 +1,5 @@
 /**
- * The village's chronicle in words, season by season. Every line is from what
+ * The village's chronicle in words, year by year and season by season. Every line is from what
  * the engine wrote down when it happened (src/sim/chronicle.ts), or a count of it.
  */
 import {
@@ -9,26 +9,61 @@ import {
   TICKS_PER_DAY,
   type Chronicle,
   type ChronicleEntry,
+  type Founding,
+  type Person,
   type Terrain,
-  type WorldCommand,
+  type VillagePlaces,
 } from '../sim';
 import { dayOf, foodName, listText, placePhrase, plural, SEASON_NAMES } from './describe';
+
+/** What the lines can be sifted by. */
+export type Subject = 'people' | 'buildings' | 'disasters' | 'knowledge' | 'you';
 
 /** The label begins the sentence that the text goes on with: "Died" "of cold: Ada (day 12)". */
 export interface ChronicleLine {
   label: string;
   tone: 'good' | 'bad' | 'plain';
   text: string;
+  /** Null for the figures at the end of a season. */
+  subject: Subject | null;
 }
 export interface ChronicleSeason {
   /** Seasons since the first spring of the village's calendar. */
   index: number;
   title: string;
   about: string;
-  /** Said of a season that killed many, or null. */
-  hard: string | null;
   /** How it stood at the end first, then the latest first. */
   lines: ChronicleLine[];
+}
+export interface ChronicleYear {
+  /** Counted from 1, and the last of them: years in which nobody lived here any more are one. */
+  year: number;
+  until: number;
+  about: string;
+  /** The big events in a few lines, one for each kind. Outbreaks of illness aren't: they come every year. */
+  big: ChronicleLine[];
+  /** Everything that is written down, oldest season first. */
+  seasons: ChronicleSeason[];
+}
+
+/** How a line names people and places. The page makes links of them. */
+export interface Naming {
+  person: (id: number) => string;
+  village: (name: string) => string;
+  /** A building or another spot, in words that say what is there. */
+  spot: (cell: number, words: string) => string;
+}
+export const inWords = (person: Naming['person']): Naming => ({ person, village: (v) => v, spot: (_, words) => words });
+
+/** What the page knows of the world the chronicle is of. */
+export interface ToldOf {
+  tick: number;
+  firstYearDay: number;
+  terrain: Terrain;
+  /** By number, as they are now. */
+  villages: readonly { name: string; places: VillagePlaces }[];
+  people: readonly Pick<Person, 'id' | 'name' | 'created'>[];
+  foundings: readonly (Founding | null)[];
 }
 
 /** A season is called hard if this many died in it before their time, and this share of those there at its start. */
@@ -47,9 +82,54 @@ function span(from: number, to: number | null): string {
   return to > from ? `on days ${from}–${to}` : `on day ${from}`;
 }
 
-function foundingText({ people, elders }: Entry<'founded'>): string {
+/** What every line needs besides its entry. */
+interface Telling extends ToldOf {
+  name: Naming;
+  /** Who did what the player did. */
+  player: 'You' | 'The player';
+  /** Where it happened, or null where it can't be told or there was only ever one village. */
+  villageOf: (e: { tick: number; village?: string }) => string | null;
+}
+
+/** Up to when there was one village, everything happened there, also where that isn't written down. */
+function whereabouts(entries: readonly ChronicleEntry[], villages: ToldOf['villages']): Telling['villageOf'] {
+  if (villages.length < 2) return () => null;
+  const second = only(entries, 'newVillage')[0]?.tick ?? Infinity;
+  return ({ tick, village }) => village ?? (tick < second ? villages[0]!.name : null);
+}
+
+/** " in Oakford", or nothing. */
+function inVillage(e: { tick: number; village?: string }, { villageOf, name }: Telling): string {
+  const village = villageOf(e);
+  return village === null ? '' : ` in ${name.village(village)}`;
+}
+
+const onDay = (e: { tick: number }) => `(day ${dayOf(e.tick)})`;
+
+/** Entries that share something, in the order the first of each came. */
+function together<E>(entries: readonly E[], by: (e: E) => string): E[][] {
+  const groups = new Map<string, E[]>();
+  for (const e of entries) {
+    const key = by(e);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(e);
+  }
+  return [...groups.values()];
+}
+
+function foundingText({ people, elders }: Entry<'founded'>, { villages, name }: Telling): string {
   const among = elders > 0 ? `, ${plural(elders, 'elder', 'elders')} among them` : '';
-  return `by ${people} people${among}`;
+  return `${name.village(villages[0]!.name)}, by ${people} people${among}`;
+}
+
+function newVillageText(e: Entry<'newVillage'>, { villages, foundings, name }: Telling): string {
+  const by = foundings[villages.findIndex((v) => v.name === e.name)]?.by ?? [];
+  const more = e.people - by.length;
+  const who =
+    by.length === 0
+      ? plural(e.people, 'person', 'people')
+      : `${listText(by.map(name.person))}${more > 0 ? `, with ${more} more on their way there,` : ''}`;
+  return `${name.village(e.name)}, by ${who} on day ${dayOf(e.tick)}`;
 }
 
 function outbreakText({ tick, over, worst: { ill, of } }: Entry<'outbreak'>): string {
@@ -82,7 +162,16 @@ function discoveryText(e: Entry<'discovery'>): string {
   }
 }
 
-function actionText(command: WorldCommand): string {
+function builtText(e: Entry<'built'>, telling: Telling): string {
+  const { villages, name } = telling;
+  const village = villages.length === 1 ? villages[0] : villages.find((v) => v.name === telling.villageOf(e));
+  const building = e.what === 'granary' ? village?.places.granary : village?.places.plots[e.plot];
+  const words = e.what === 'granary' ? 'the granary' : 'a cottage';
+  const what = building ? name.spot(building.cell, words) : words;
+  return `${what}${inVillage(e, telling)} on day ${dayOf(e.tick)}: ${name.person(e.by)} brought the last logs`;
+}
+
+function actionText({ command }: Entry<'you'>, { people, name }: Telling): string {
   switch (command.type) {
     case 'placeFood':
       return 'dropped food';
@@ -94,78 +183,96 @@ function actionText(command: WorldCommand): string {
       return 'used a thaw';
     case 'storm':
       return 'called up a storm';
-    case 'addVillager':
-      return `sent ${command.name.trim()} to live here`;
+    case 'addVillager': {
+      const who = people.find((p) => p.created && p.name === command.name.trim());
+      return `sent ${who ? name.person(who.id) : command.name.trim()} to live here`;
+    }
   }
 }
 
 /** What the player did, the same things together. */
-function actionLines(done: readonly Entry<'you'>[], player: string, terrain: Terrain): Dated[] {
-  const alike = new Map<string, Entry<'you'>[]>();
-  for (const e of done) {
-    const what = actionText(e.command);
-    alike.set(what, [...(alike.get(what) ?? []), e]);
-  }
-  return [...alike].map(([what, times]) => {
-    const { tick, command } = times.at(-1)!;
-    const days = [...new Set(times.map((e) => dayOf(e.tick)))];
-    const where = times.length === 1 && command.type === 'placeFood' ? ` ${placePhrase(terrain, command.cell)}` : '';
-    const often = times.length === 1 ? '' : ` ${times.length} times`;
-    const when = days.length === 1 ? `on day ${days[0]}` : `on days ${listText(days.map(String))}`;
-    return { tick, label: player, tone: 'plain', text: `${what}${where}${often} ${when}` };
+function actionLines(done: readonly Entry<'you'>[], telling: Telling): Dated[] {
+  const { name, terrain, player } = telling;
+  return together(done, (e) => actionText(e, telling)).map((times) => {
+    const last = times.at(-1)!;
+    const days = [...new Set(times.map((e) => dayOf(e.tick)))].map(String);
+    const drops = times.flatMap(({ tick, command }) =>
+      command.type === 'placeFood'
+        ? [`${name.spot(command.cell, placePhrase(terrain, command.cell))} ${onDay({ tick })}`]
+        : [],
+    );
+    const text =
+      drops.length > 0
+        ? `dropped food ${listText(drops)}`
+        : `${actionText(last, telling)}${times.length === 1 ? '' : ` ${times.length} times`} on ${days.length === 1 ? 'day' : 'days'} ${listText(days)}`;
+    return { tick: last.tick, label: player, tone: 'plain', text, subject: 'you' };
   });
 }
 
-function deathLines(deaths: readonly Entry<'died'>[], nameOf: (id: number) => string): ChronicleLine[] {
-  return DEATH_CAUSES.flatMap((cause) => {
-    const who = deaths.filter((e) => e.cause === cause).map((e) => `${nameOf(e.id)} (day ${dayOf(e.tick)})`);
-    return who.length === 0 ? [] : [{ label: 'Died', tone: 'bad', text: `of ${cause}: ${listText(who)}` }];
+function deathLines(deaths: readonly Entry<'died'>[], telling: Telling): ChronicleLine[] {
+  return DEATH_CAUSES.flatMap((cause) =>
+    together(
+      deaths.filter((e) => e.cause === cause),
+      (e) => inVillage(e, telling),
+    ).map((who): ChronicleLine => {
+      const names = who.map((e) => `${telling.name.person(e.id)} ${onDay(e)}`);
+      const text = `of ${cause}${inVillage(who[0]!, telling)}: ${listText(names)}`;
+      return { label: 'Died', tone: 'bad', text, subject: 'people' };
+    }),
+  );
+}
+
+function birthLines(births: readonly Entry<'born'>[], telling: Telling): ChronicleLine[] {
+  const { person } = telling.name;
+  return together(births, (e) => inVillage(e, telling)).map((born) => {
+    // Separated by semicolons: every birth names its parents, joined by "and".
+    const who = born.map((e) => `${person(e.id)} ${onDay(e)} to ${listText(e.parents.map(person))}`);
+    const where = inVillage(born[0]!, telling);
+    return { label: 'Born', tone: 'good', text: `${where && `${where.trim()}: `}${who.join('; ')}`, subject: 'people' };
   });
 }
 
-function birthLines(births: readonly Entry<'born'>[], nameOf: (id: number) => string): ChronicleLine[] {
-  if (births.length === 0) return [];
-  // Separated by semicolons: every birth names its parents, joined by "and".
-  const who = births.map((e) => `${nameOf(e.id)} (day ${dayOf(e.tick)}) to ${listText(e.parents.map(nameOf))}`);
-  return [{ label: 'Born', tone: 'good', text: who.join('; ') }];
-}
-
-function takenInLines(taken: readonly Entry<'takenIn'>[], nameOf: (id: number) => string): ChronicleLine[] {
+function takenInLines(taken: readonly Entry<'takenIn'>[], telling: Telling): ChronicleLine[] {
   if (taken.length === 0) return [];
-  const who = taken.map((e) => `${nameOf(e.id)}, whose parents had died, by ${nameOf(e.by)} (day ${dayOf(e.tick)})`);
-  return [{ label: 'Taken in', tone: 'good', text: who.join('; ') }];
+  const { person } = telling.name;
+  const who = taken.map(
+    (e) => `${person(e.id)}, whose parents had died, by ${person(e.by)}${inVillage(e, telling)} ${onDay(e)}`,
+  );
+  return [{ label: 'Taken in', tone: 'good', text: who.join('; '), subject: 'people' }];
 }
 
 /** Who moved from where to where. Whoever came to a village that stood empty has a line of their own. */
-function movedLines(moved: readonly Entry<'moved'>[], nameOf: (id: number) => string): ChronicleLine[] {
-  const ways = new Map<string, string[]>();
-  for (const e of moved.filter((e) => !e.again)) {
-    const way = `from ${e.from} to ${e.to}`;
-    ways.set(way, [...(ways.get(way) ?? []), `${nameOf(e.id)} (day ${dayOf(e.tick)})`]);
-  }
-  return [...ways].map(([way, who]) => ({ label: 'Moved', tone: 'plain', text: `${way}: ${listText(who)}` }));
+function movedLines(moved: readonly Entry<'moved'>[], { name }: Telling): ChronicleLine[] {
+  return together(
+    moved.filter((e) => !e.again),
+    (e) => `from ${name.village(e.from)} to ${name.village(e.to)}`,
+  ).map((who) => {
+    const { from, to } = who[0]!;
+    const names = listText(who.map((e) => `${name.person(e.id)} ${onDay(e)}`));
+    const text = `from ${name.village(from)} to ${name.village(to)}: ${names}`;
+    return { label: 'Moved', tone: 'plain', text, subject: 'people' };
+  });
 }
 
-function returnLines(moved: readonly Entry<'moved'>[], nameOf: (id: number) => string): Dated[] {
-  const back = moved.filter((e) => e.again);
-  const together = (e: Entry<'moved'>) => back.filter((x) => x.tick === e.tick && x.to === e.to);
-  return back
-    .filter((e) => together(e)[0] === e)
-    .map((e) => ({
-      tick: e.tick,
-      label: 'Lived in again',
-      tone: 'good',
-      text: `${e.to}, by ${listText(together(e).map((x) => nameOf(x.id)))} from ${e.from}, on day ${dayOf(e.tick)}`,
-    }));
+function returnLines(moved: readonly Entry<'moved'>[], { name }: Telling): Dated[] {
+  return together(
+    moved.filter((e) => e.again),
+    (e) => `${e.tick} ${e.to}`,
+  ).map((who) => {
+    const { tick, from, to } = who[0]!;
+    const names = listText(who.map((x) => name.person(x.id)));
+    const text = `${name.village(to)}, by ${names} from ${name.village(from)}, on day ${dayOf(tick)}`;
+    return { tick, label: 'Lived in again', tone: 'good', text, subject: 'people' };
+  });
 }
 
-function emptiedText({ tick, village, last }: Entry<'emptied'>, nameOf: (id: number) => string): string {
-  const fates = last.map((l) => ('to' in l ? `moved to ${l.to}` : `died of ${l.cause}`));
-  const who = [...new Set(fates)].map(
-    (fate) => `${listText(last.filter((_, i) => fates[i] === fate).map((l) => nameOf(l.id)))} ${fate}`,
-  );
-  return `${village}, on day ${dayOf(tick)}${who.length > 0 ? `: ${listText(who)}, the last to live there` : ''}`;
+function emptiedText({ tick, village, last }: Entry<'emptied'>, { name }: Telling): string {
+  const fate = (l: (typeof last)[number]) => ('to' in l ? `moved to ${name.village(l.to)}` : `died of ${l.cause}`);
+  const who = together(last, fate).map((same) => `${listText(same.map((l) => name.person(l.id)))} ${fate(same[0]!)}`);
+  return `${name.village(village)}, on day ${dayOf(tick)}${who.length > 0 ? `: ${listText(who)}, the last to live there` : ''}`;
 }
+
+const droughtText = (e: Entry<'weather'>) => span(dayOf(e.tick), e.over === null ? null : dayOf(e.over - 1));
 
 function weatherText(weather: readonly Entry<'weather'>[]): string {
   const count = (what: string) => weather.filter((e) => e.what === what).length;
@@ -173,13 +280,11 @@ function weatherText(weather: readonly Entry<'weather'>[]): string {
   return listText([
     ...(cold > 0 ? [plural(cold, 'cold spell', 'cold spells')] : []),
     ...(storms > 0 ? [plural(storms, 'storm', 'storms')] : []),
-    ...weather
-      .filter((e) => e.what === 'drought')
-      .map((e) => `a drought ${span(dayOf(e.tick), e.over === null ? null : dayOf(e.over - 1))}`),
+    ...weather.filter((e) => e.what === 'drought').map((e) => `a drought ${droughtText(e)}`),
   ]);
 }
 
-function figures(e: Entry<'season'>): ChronicleLine[] {
+function figures(e: Entry<'season'>, { name }: Telling): ChronicleLine[] {
   const { food, cold, body } = e.fellIll ?? { food: 0, cold: 0, body: 0 };
   const from = [
     food > 0 && `${food} from food`,
@@ -187,132 +292,211 @@ function figures(e: Entry<'season'>): ChronicleLine[] {
     body > 0 && `${body} from an unburied body`,
   ].filter((x) => x !== false);
   const heal = e.knows.herbs > 0 ? `. ${e.knows.herbs} of ${e.alive} knew which herb heals` : '';
-  return [
+  const lines: ChronicleLine[] = [
     {
       label: 'At its end',
       tone: 'plain',
       text:
         `${e.inCottages} of ${e.alive} lived in cottages. Food left: ${e.berries.amber} amber and ` +
         `${e.berries.violet} violet berries, and ${e.grain} grain in the granary${heal}`,
+      subject: null,
     },
-    ...(e.people && e.people.length > 1
-      ? [
-          {
-            label: 'Lived',
-            tone: 'plain' as const,
-            text: listText(e.people.map(({ village, people }) => `${people} in ${village}`)),
-          },
-        ]
-      : []),
-    ...(from.length > 0
-      ? [
-          {
-            label: 'Ill',
-            tone: 'bad' as const,
-            text: `${plural(food + cold + body, 'time', 'times')}: ${listText(from)}`,
-          },
-        ]
-      : []),
   ];
+  if (e.people && e.people.length > 1) {
+    const lived = listText(e.people.map(({ village, people }) => `${people} in ${name.village(village)}`));
+    lines.push({ label: 'Lived', tone: 'plain', text: lived, subject: 'people' });
+  }
+  if (from.length > 0) {
+    const text = `${plural(food + cold + body, 'time', 'times')}: ${listText(from)}`;
+    lines.push({ label: 'Ill', tone: 'bad', text, subject: 'disasters' });
+  }
+  return lines;
 }
 
 type Dated = ChronicleLine & { tick: number };
 
-/** The whole chronicle, season by season, oldest first. `player` is who did what the player did. */
-export function chronicleSeasons(
+/** What happened to whole villages: that they began, stood empty, or were lived in again. */
+function villageLines(entries: readonly ChronicleEntry[], telling: Telling): Dated[] {
+  return [
+    ...only(entries, 'founded').map((e): Dated => {
+      return { tick: 0, label: 'Founded', tone: 'good', text: foundingText(e, telling), subject: 'people' };
+    }),
+    ...only(entries, 'newVillage').map((e): Dated => {
+      return { tick: e.tick, label: 'Founded', tone: 'good', text: newVillageText(e, telling), subject: 'people' };
+    }),
+    ...returnLines(only(entries, 'moved'), telling),
+    ...only(entries, 'emptied').map((e): Dated => {
+      return { tick: e.tick, label: 'Left empty', tone: 'bad', text: emptiedText(e, telling), subject: 'people' };
+    }),
+  ];
+}
+
+const latestFirst = (lines: Dated[]): ChronicleLine[] =>
+  lines.sort((a, b) => b.tick - a.tick).map(({ label, tone, text, subject }) => ({ label, tone, text, subject }));
+
+interface Season extends ChronicleSeason {
+  entries: ChronicleEntry[];
+  /** How many lived there at its start, and at its end or now. */
+  people: [number, number];
+  /** How many died before their time, if that was enough to call it hard. */
+  hard: number | null;
+}
+
+function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling: Telling): Season {
+  const { tick, firstYearDay } = telling;
+  const now = index === seasonThen(tick, firstYearDay);
+  const deaths = only(inIt, 'died');
+  const births = only(inIt, 'born');
+  const early = deaths.filter((e) => e.cause !== 'old age').length;
+  const atStart = before + (only(inIt, 'founded')[0]?.people ?? 0);
+  const joined = only(inIt, 'you').filter((e) => e.command.type === 'addVillager').length;
+  // As it was counted at the end of the season, if it was.
+  const people = only(inIt, 'season')[0]?.alive ?? atStart + joined + births.length - deaths.length;
+  const hard = early >= HARD_DEATHS && early >= atStart * HARD_SHARE ? early : null;
+  const weather = only(inIt, 'weather');
+
+  const dated: Dated[] = [
+    ...villageLines(inIt, telling),
+    ...only(inIt, 'discovery').map((e): Dated => {
+      const text = `to ${discoveryText(e)}: ${telling.name.person(e.by)}${inVillage(e, telling)}, on day ${dayOf(e.tick)}`;
+      return { tick: e.tick, label: 'First', tone: 'good', text, subject: 'knowledge' };
+    }),
+    ...only(inIt, 'built').map((e): Dated => {
+      return { tick: e.tick, label: 'Built', tone: 'good', text: builtText(e, telling), subject: 'buildings' };
+    }),
+    ...only(inIt, 'outbreak').map((e): Dated => {
+      return { tick: e.tick, label: 'Ill', tone: 'bad', text: outbreakText(e), subject: 'disasters' };
+    }),
+    ...actionLines(only(inIt, 'you'), telling),
+  ];
+  const lines: ChronicleLine[] = [
+    ...(hard === null ? [] : [hardLine(`season: ${hard} of ${atStart} died before their time`)]),
+    ...only(inIt, 'season').flatMap((e) => figures(e, telling)),
+    ...birthLines(births, telling),
+    ...takenInLines(only(inIt, 'takenIn'), telling),
+    ...deathLines(deaths, telling),
+    ...movedLines(only(inIt, 'moved'), telling),
+  ];
+  if (weather.length > 0)
+    lines.push({ label: 'Weather', tone: 'plain', text: weatherText(weather), subject: 'disasters' });
+
+  const from = Math.max(0, index * SEASON_DAYS - firstYearDay) + 1;
+  const to = (index + 1) * SEASON_DAYS - firstYearDay;
+  return {
+    index,
+    title: `${seasonName(index)}, year ${yearOf(index)}`,
+    about: now
+      ? `Since day ${from} · ${plural(atStart, 'person', 'people')} at its start, ${people} now`
+      : `Days ${from}–${to} · ${plural(atStart, 'person', 'people')} at its start, ${people} at its end`,
+    lines: [...lines, ...latestFirst(dated)],
+    entries: inIt,
+    people: [atStart, people],
+    hard,
+  };
+}
+
+const hardLine = (text: string): ChronicleLine => ({ label: 'Hard', tone: 'bad', text, subject: 'disasters' });
+
+const seasonThen = (tick: number, firstYearDay: number) =>
+  Math.floor((firstYearDay + tick / TICKS_PER_DAY) / SEASON_DAYS);
+const seasonName = (index: number) => SEASON_NAMES[SEASONS[index % SEASONS.length]!];
+const yearOf = (index: number) => Math.floor(index / SEASONS.length) + 1;
+
+/** Nobody lived there, and there was nothing but weather. */
+const isDeserted = ({ people, entries }: Season) =>
+  people[0] === 0 && people[1] === 0 && entries.every((e) => e.kind === 'season' || e.kind === 'weather');
+
+/** The big events of a year, a line for each kind. What happened several times is counted. */
+function bigLines(seasons: readonly Season[], telling: Telling): ChronicleLine[] {
+  const entries = seasons.flatMap((s) => s.entries);
+  const lines = latestFirst(villageLines(entries, telling));
+  const add = (subject: Subject, label: string, tone: ChronicleLine['tone'], text: string) =>
+    lines.push({ label, tone, text, subject });
+
+  const hard = seasons.filter((s) => s.hard !== null);
+  if (hard.length > 0) {
+    const names = listText(hard.map((s) => seasonName(s.index).toLowerCase()));
+    lines.push(
+      hardLine(`${names}: ${listText(hard.map((s) => `${s.hard} of ${s.people[0]}`))} died before their time`),
+    );
+  }
+  // It is told in every season it lasted into, so more than once in a year.
+  const droughts = [...new Set(only(entries, 'weather').filter((e) => e.what === 'drought'))];
+  if (droughts.length > 0) add('disasters', 'Drought', 'bad', listText(droughts.map(droughtText)));
+  const built = only(entries, 'built');
+  const cottages = built.filter((e) => e.what === 'cottage').length;
+  if (built.length === 1) add('buildings', 'Built', 'good', builtText(built[0]!, telling));
+  if (built.length > 1)
+    add(
+      'buildings',
+      'Built',
+      'good',
+      listText([
+        ...built.filter((e) => e.what === 'granary').map((e) => `the granary${inVillage(e, telling)}`),
+        ...(cottages > 0 ? [plural(cottages, 'cottage', 'cottages')] : []),
+      ]),
+    );
+  const found = only(entries, 'discovery');
+  if (found.length > 0) add('knowledge', 'First', 'good', `to ${listText(found.map(discoveryText))}`);
+  const done = together(only(entries, 'you'), (e) => actionText(e, telling));
+  if (done.length > 0)
+    add(
+      'you',
+      telling.player,
+      'plain',
+      listText(
+        done.map((times) => `${actionText(times[0]!, telling)}${times.length > 1 ? ` ${times.length} times` : ''}`),
+      ),
+    );
+  return lines;
+}
+
+/** The whole chronicle, year by year, oldest first. `player` is who did what the player did. */
+export function chronicleYears(
   { entries }: Chronicle,
-  { tick, firstYearDay, terrain }: { tick: number; firstYearDay: number; terrain: Terrain },
-  nameOf: (id: number) => string,
-  player: 'You' | 'The player' = 'You',
-): ChronicleSeason[] {
-  const seasonThen = (t: number) => Math.floor((firstYearDay + t / TICKS_PER_DAY) / SEASON_DAYS);
-  const bySeason = new Map<number, ChronicleEntry[]>();
+  world: ToldOf,
+  name: Naming,
+  player: Telling['player'] = 'You',
+): ChronicleYear[] {
+  const { tick, firstYearDay } = world;
+  const telling: Telling = { ...world, name, player, villageOf: whereabouts(entries, world.villages) };
+  const last = seasonThen(tick, firstYearDay);
+  const first = seasonThen(0, firstYearDay);
+  const bySeason: ChronicleEntry[][] = Array.from({ length: last - first + 1 }, () => []);
   for (const e of entries) {
-    const index = seasonThen(at(e));
-    if (!bySeason.has(index)) bySeason.set(index, []);
-    bySeason.get(index)!.push(e);
-  }
-  const droughts = only(entries, 'weather').filter((e) => e.what === 'drought');
-  const seasons: ChronicleSeason[] = [];
-  let people = 0;
-  let cottages = 0;
-  for (let index = seasonThen(0); index <= seasonThen(tick); index++) {
-    const inIt = bySeason.get(index) ?? [];
-    const now = index === seasonThen(tick);
-    const deaths = only(inIt, 'died');
-    const births = only(inIt, 'born');
-    const early = deaths.filter((e) => e.cause !== 'old age').length;
-    const [founded] = only(inIt, 'founded');
-    const atStart = people + (founded?.people ?? 0);
-    const joined = only(inIt, 'you').filter((e) => e.command.type === 'addVillager').length;
-    // As it was counted at the end of the season, if it was.
-    people = only(inIt, 'season')[0]?.alive ?? atStart + joined + births.length - deaths.length;
-
-    const dated: Dated[] = [
-      ...(founded ? [{ tick: 0, label: 'Founded', tone: 'good' as const, text: foundingText(founded) }] : []),
-      ...only(inIt, 'newVillage').map((e) => ({
-        tick: e.tick,
-        label: 'Founded',
-        tone: 'good' as const,
-        text: `${e.name}, by ${plural(e.people, 'person', 'people')} on day ${dayOf(e.tick)}`,
-      })),
-      ...returnLines(only(inIt, 'moved'), nameOf),
-      ...only(inIt, 'emptied').map((e) => ({
-        tick: e.tick,
-        label: 'Left empty',
-        tone: 'bad' as const,
-        text: emptiedText(e, nameOf),
-      })),
-      ...only(inIt, 'discovery').map((e) => ({
-        tick: e.tick,
-        label: 'First',
-        tone: 'good' as const,
-        text: `to ${discoveryText(e)}: ${nameOf(e.by)}, on day ${dayOf(e.tick)}`,
-      })),
-      ...only(inIt, 'built').map((e) => ({
-        tick: e.tick,
-        label: 'Built',
-        tone: 'good' as const,
-        text: `${e.what === 'granary' ? 'the granary' : `cottage ${++cottages}`} on day ${dayOf(e.tick)}: ${nameOf(e.by)} brought the last logs`,
-      })),
-      ...only(inIt, 'outbreak').map((e) => ({
-        tick: e.tick,
-        label: 'Ill',
-        tone: 'bad' as const,
-        text: outbreakText(e),
-      })),
-      ...actionLines(only(inIt, 'you'), player, terrain),
-    ];
+    const from = seasonThen(at(e), firstYearDay);
     // A drought is told in every season it lasted into.
-    const weather = [
-      ...only(inIt, 'weather').filter((e) => e.what !== 'drought'),
-      ...droughts.filter((e) => seasonThen(e.tick) <= index && seasonThen((e.over ?? tick + 1) - 1) >= index),
-    ];
-
-    const from = Math.max(0, index * SEASON_DAYS - firstYearDay) + 1;
-    const to = (index + 1) * SEASON_DAYS - firstYearDay;
-    seasons.push({
-      index,
-      title: `${SEASON_NAMES[SEASONS[index % SEASONS.length]!]}, year ${Math.floor(index / SEASONS.length) + 1}`,
-      about: now
-        ? `Since day ${from} · ${plural(atStart, 'person', 'people')} at its start, ${people} now`
-        : `Days ${from}–${to} · ${plural(atStart, 'person', 'people')} at its start, ${people} at its end`,
-      hard:
-        early >= HARD_DEATHS && early >= atStart * HARD_SHARE
-          ? `A hard season: ${early} of ${atStart} died before their time`
-          : null,
-      lines: [
-        ...only(inIt, 'season').flatMap(figures),
-        ...birthLines(births, nameOf),
-        ...takenInLines(only(inIt, 'takenIn'), nameOf),
-        ...deathLines(deaths, nameOf),
-        ...movedLines(only(inIt, 'moved'), nameOf),
-        ...(weather.length > 0 ? [{ label: 'Weather', tone: 'plain' as const, text: weatherText(weather) }] : []),
-        ...dated.sort((a, b) => b.tick - a.tick).map(({ label, tone, text }) => ({ label, tone, text })),
-      ],
-    });
+    const to = e.kind === 'weather' && e.what === 'drought' ? seasonThen((e.over ?? tick + 1) - 1, firstYearDay) : from;
+    for (let index = from; index <= to; index++) bySeason[index - first]!.push(e);
   }
-  return seasons;
+  const seasons: Season[] = [];
+  for (const [k, inIt] of bySeason.entries())
+    seasons.push(seasonOf(first + k, inIt, seasons.at(-1)?.people[1] ?? 0, telling));
+
+  const rows: Season[][] = [];
+  for (const inYear of together(seasons, (s) => String(yearOf(s.index)))) {
+    const before = rows.at(-1);
+    if (before?.every(isDeserted) && inYear.every(isDeserted)) before.push(...inYear);
+    else rows.push(inYear);
+  }
+  return rows.map((inIt) => {
+    const [begins, ends] = [inIt[0]!, inIt.at(-1)!];
+    const [year, until] = [yearOf(begins.index), yearOf(ends.index)];
+    const now = until === yearOf(last);
+    const from = Math.max(0, (year - 1) * SEASONS.length * SEASON_DAYS - firstYearDay) + 1;
+    const to = until * SEASONS.length * SEASON_DAYS - firstYearDay;
+    const of = (kind: 'born' | 'died') => inIt.reduce((n, s) => n + only(s.entries, kind).length, 0);
+    const lived =
+      `${plural(begins.people[0], 'person', 'people')} at its start, ${ends.people[1]} ${now ? 'now' : 'at its end'} · ` +
+      `${of('born')} born, ${of('died')} died`;
+    return {
+      year,
+      until,
+      about: `${now ? `Since day ${from}` : `Days ${from}–${to}`} · ${inIt.every(isDeserted) ? 'Nobody lived here any more' : lived}`,
+      big: bigLines(inIt, telling),
+      seasons: inIt.map(({ index, title, about, lines }) => ({ index, title, about, lines })),
+    };
+  });
 }
 
 /** For a village from before there was a chronicle: from when on everything is in it. */
