@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 49;
+export const ENGINE_VERSION = 50;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -241,8 +241,6 @@ export const TALENT_MAX = 1.8;
 export const SKILL_BONUS = 0.5;
 /** Each load delivered closes this much of the way left to a full skill, times intelligence. */
 export const SKILL_RATE = 0.5;
-/** The granary is a reserve: villagers take from it only at this hunger or above. */
-export const GRANARY_OPEN_HUNGER = 60;
 /** Rules baseline: score of work when there is work to do; wandering scores WANDER_UTILITY. */
 export const WORK_UTILITY = 40;
 /** Rules baseline: score of going inside in a cold spell, under storm clouds or in a storm. */

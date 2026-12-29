@@ -33,6 +33,7 @@ import {
   type PortionChoice,
   type ForageAction,
   type ForageDecision,
+  type GrainChoice,
   type LearningUpdate,
   type LoggedCommand,
   type Person,
@@ -478,6 +479,7 @@ export const ACTION_LABELS: Record<ForageAction, string> = {
   violet: 'Violet',
   explore: 'Explore',
   granary: 'Granary',
+  drop: 'Food drop',
 };
 /** What each of the network's inputs is, in words. */
 export const SENSE_LABELS: Record<Sense, string> = {
@@ -493,6 +495,7 @@ export const SENSE_LABELS: Record<Sense, string> = {
   sitesKnown: 'food sites known',
   granaryNear: 'how near the granary is',
   granaryHadFood: 'granary had grain',
+  dropNear: 'how near a food drop is',
 };
 /** Parts smaller than this are not named. */
 const NOTABLE_PART = 0.05;
@@ -501,12 +504,14 @@ const OPTION_NAMES: Record<ForageAction, string> = {
   violet: 'violet berries',
   explore: 'searching for new food',
   granary: 'grain from the granary',
+  drop: 'the food drop',
 };
 const CHOICE_NAMES: Record<ForageAction, string> = {
   amber: 'amber berries',
   violet: 'violet berries',
   explore: 'to search for new food',
   granary: 'grain from the granary',
+  drop: 'the food drop',
 };
 
 /** A value in reward points with an explicit sign, e.g. +0.8 or −2.1. */
@@ -526,10 +531,16 @@ export function plural(n: number, one: string, many: string): string {
 
 function knownText(valid: readonly ForageAction[]): string {
   const colours = valid.filter((a) => a === 'amber' || a === 'violet');
-  const granary = valid.includes('granary') ? '; the granary had grain' : '';
-  if (colours.length === 0) return `knew of no bush to try${granary}`;
-  if (colours.length === 1) return `knew of ${colours[0]} bushes only${granary}`;
-  return `knew of amber and violet bushes${granary}`;
+  const others = `${valid.includes('granary') ? '; the granary had grain' : ''}${valid.includes('drop') ? '; there was a food drop' : ''}`;
+  if (colours.length === 0) return `knew of no bush to try${others}`;
+  if (colours.length === 1) return `knew of ${colours[0]} bushes only${others}`;
+  return `knew of amber and violet bushes${others}`;
+}
+
+/** Why it leaves the grain it knows of in the store, or null if it doesn't. */
+export function leftGrainText(name: string, grain: GrainChoice | null | undefined, now = false): string | null {
+  if (!grain || grain.takes) return null;
+  return `${name} ${now ? 'leaves' : 'left'} the grain in the store: a portion may spare someone ${Math.round(grain.worth)} points of starving there, and ${now ? 'is' : 'was'} worth ${Math.round(grain.gain)} to it.`;
 }
 
 type Lessons = Pick<LifeDetail['learning'], 'tries' | 'seen' | 'seenFailed' | 'heard'>;
@@ -539,14 +550,9 @@ export function timesTold(heard: Lessons['heard'], a: ForageAction): number {
   return a === 'amber' || a === 'violet' ? heard[a].times : 0;
 }
 
-/** Neighbours' trips to a bush of this berry, or searches, it saw come to nothing. */
-export function failuresSeen(seenFailed: Lessons['seenFailed'], a: ForageAction): number {
-  return a === 'granary' ? 0 : seenFailed[a];
-}
-
 /** Own trips, neighbours' meals, searches and failed trips seen, and what neighbours told it: all that taught the network about an option. */
 export function lessons({ tries, seen, seenFailed, heard }: Lessons, a: ForageAction): number {
-  return HUNGER_BANDS.reduce((n, b) => n + tries[b][a] + seen[b][a], timesTold(heard, a) + failuresSeen(seenFailed, a));
+  return HUNGER_BANDS.reduce((n, b) => n + tries[b][a] + seen[b][a], timesTold(heard, a) + seenFailed[a]);
 }
 
 /**
@@ -604,6 +610,12 @@ export function berryRecord(eaten: { portions: number; ill: number }, mealsSeen 
   return `So far: ill after ${eaten.ill} of ${plural(eaten.portions, 'portion', 'portions')}`;
 }
 
+/** What it knows of food in the granary or a food drop: the meals it had there, or those it saw. */
+export function mealRecord(own: number, mealsSeen: number, failedSeen: number): string {
+  if (own > 0) return `Went there ${own === 1 ? 'once' : `${own} times`}`;
+  return berryRecord({ portions: 0, ill: 0 }, mealsSeen, 0, failedSeen).replace('Not eaten', 'Not tried');
+}
+
 /** What it knows searching from: its own searches, or else those it saw neighbours make. */
 export function searchRecord(own: number, found: number, failed: number): string {
   if (own > 0) return `Tried ${own} ${own === 1 ? 'time' : 'times'}`;
@@ -618,7 +630,8 @@ export function tollText(toll = 0): string {
 
 /** The last food choice, from the values it was made with: what was chosen and why, then the context. */
 export function choiceText(name: string, d: ForageDecision): { main: string; context: string } {
-  const hunger = `Hunger ${Math.round(d.hunger)}, ${knownText(d.valid)}.`;
+  const left = leftGrainText(name, d.grain);
+  const hunger = `Hunger ${Math.round(d.hunger)}, ${knownText(d.valid)}.${left ? ` ${left}` : ''}`;
   if (d.valid.length === 1) {
     return {
       main: `Searched for new food: ${name} knew of no bush to try, so there was nothing to choose between and nothing to learn.`,

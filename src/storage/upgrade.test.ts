@@ -16,6 +16,7 @@ import {
   lifeOf,
   lifeOfAncestor,
   middle,
+  networkValues,
   step,
   TICKS_PER_DAY,
   TRAIT_KEYS,
@@ -247,6 +248,26 @@ describe('caring in a village from before it followed the tie', () => {
   });
 });
 
+describe('food choices in a village from before drops were one', () => {
+  it('leaves what everyone has learned as it was, and nobody knows a thing about food drops', async () => {
+    const world = await kept('49-own-choice');
+    const senses = Array.from({ length: 12 }, (_, i) => (i + 1) / 13);
+    const expects = (extra: number[]) =>
+      world.villagers.map((v) => {
+        const { amber, violet, explore, granary } = networkValues(v.learning, [...senses, ...extra]);
+        return [amber, violet, explore, granary];
+      });
+    const before = expects([]);
+    expect(before.flat().some((value) => value !== 0)).toBe(true);
+    bringUpToDate(world);
+    expect(expects([0.7])).toEqual(before);
+    for (const v of world.villagers) expect(networkValues(v.learning, [...senses, 0.7]).drop).toBe(0);
+    const buried = world.ancestors.map((a) => lifeOfAncestor(world, a).learning);
+    expect(buried.length).toBeGreaterThan(0);
+    for (const l of buried) expect([l.tries.low.drop, l.seen.high.drop, l.seenFailed.granary]).toEqual([0, 0, 0]);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -334,11 +355,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('49-own-choice');
+    const world = await kept('50-own-food');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 50)).toThrow('No step from engine version 49 to 50');
+    expect(() => bringUpToDate(world, {}, 51)).toThrow('No step from engine version 50 to 51');
   });
 });
 

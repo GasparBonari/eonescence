@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  FIELD_CAPACITY,
-  GRAIN_HUNGER_RELIEF,
-  GRANARY_CAPACITY,
-  GRANARY_OPEN_HUNGER,
-  GRANARY_WOOD,
-  TICKS_PER_DAY,
-} from './constants';
-import { loadOf } from './activity';
+import { FIELD_CAPACITY, GRAIN_HUNGER_RELIEF, GRANARY_CAPACITY, GRANARY_WOOD, TICKS_PER_DAY } from './constants';
+import { loadOf, weighGrain } from './activity';
 import { applyCommand } from './commands';
 import { Cell, cellI, cellIndex, cellJ, cellX, cellZ, isWalkableType } from './grid';
 import { step } from './step';
@@ -116,22 +109,46 @@ describe('wood and the granary', () => {
     expect(world.villages[0]!.granary.stored + carried).toBe(harvested);
   });
 
-  it('is a choice for anyone very hungry who saw it with grain, and is not rechecked when empty', () => {
+  it('is a choice at any hunger for whoever saw it with grain, and is not rechecked when empty', () => {
     const world = createWorld('riverbend');
     builtAndStocked(world, 10);
-    const v = world.villagers[3]!;
+    const v = world.villagers.find((x) => !x.elder)!;
     seesGranary(world, v);
-    v.hunger = GRANARY_OPEN_HUNGER;
-    // Anyone may eat from it, whatever their role.
-    expect(validActions(world, v)).toContain('granary');
-    v.hunger = GRANARY_OPEN_HUNGER - 1;
-    expect(validActions(world, v)).not.toContain('granary');
-    v.hunger = GRANARY_OPEN_HUNGER;
-    expect(validActions(world, v)).toContain('granary');
+    // It knows nothing yet of starving or of leaner seasons.
+    for (v.hunger = 10; v.hunger < 100; v.hunger += 10) expect(validActions(world, v)).toContain('granary');
     granarySite(world).portions = 0;
     seesGranary(world, v);
     world.tick += 3 * TICKS_PER_DAY;
     expect(validActions(world, v)).not.toContain('granary');
+  });
+
+  it('is left for later by whoever has learned what starving costs and that leaner times come, until it needs it more', () => {
+    const world = createWorld('riverbend');
+    builtAndStocked(world, 40);
+    const v = world.villagers.find((x) => !x.elder)!;
+    seesGranary(world, v);
+    const b = v.mind.beliefs;
+    b.hungerPerTick = { mean: 8 / TICKS_PER_DAY, count: 10 };
+    b.grainRelief = { mean: 30, count: 3 };
+    b.seasonGrowth.spring = { mean: 24, count: 10 };
+    v.hunger = 40;
+    const leaves = () => !validActions(world, v).includes('granary');
+    // Either alone is no reason to leave it.
+    b.seasonGrowth.winter = { mean: 9, count: 1 };
+    expect(leaves()).toBe(false);
+    b.starvingAt = { mean: 90, count: 1 };
+    b.starvingPerDay = { mean: 25, count: 1 };
+    expect(leaves()).toBe(true);
+    b.seasonGrowth.winter = { mean: 0, count: 0 };
+    expect(leaves()).toBe(false);
+    b.seasonGrowth.winter = { mean: 9, count: 1 };
+    v.hunger = 85;
+    expect(leaves()).toBe(false);
+
+    // The fuller the store, the less a portion of it may be missed.
+    const worth = [10, 60, 120].map((stored) => weighGrain(world, v, stored).worth);
+    expect(worth).toEqual([...worth].sort((x, y) => y - x));
+    expect(new Set(worth).size).toBe(3);
   });
 
   it('feeds a hungry villager grain, counted against the stock', () => {

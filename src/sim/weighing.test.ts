@@ -200,7 +200,7 @@ describe('finding out what an illness costs', () => {
         hunger: 60,
         valid: [food, 'explore'],
         expected: [],
-        values: { amber: 0, violet: 0, explore: 0, granary: 0 },
+        values: { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 },
         senses: new Array<number>(12).fill(0),
         parts: null,
         action: food,

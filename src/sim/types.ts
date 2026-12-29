@@ -634,10 +634,9 @@ export interface Ancestor extends Person {
 // ── Learning (a value for each food choice; one that fails leads on to the next) ─
 
 /** What a villager can choose to do when it looks for food. */
-export type ForageAction = BerryColour | 'explore' | 'granary';
-/** Those neighbours can see the end of: nobody watches who goes to the granary. */
-export type SeenTrip = Exclude<ForageAction, 'granary'>;
-export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore', 'granary'];
+export type ForageAction = BerryColour | 'explore' | 'granary' | 'drop';
+/** In the order of the network's outputs: a new one goes last. */
+export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore', 'granary', 'drop'];
 /** The learning state: below or at/above HIGH_HUNGER. */
 export type HungerBand = 'low' | 'high';
 export const HUNGER_BANDS: readonly HungerBand[] = ['low', 'high'];
@@ -664,6 +663,7 @@ export const SENSES = [
   'sitesKnown',
   'granaryNear',
   'granaryHadFood',
+  'dropNear',
 ] as const;
 export type Sense = (typeof SENSES)[number];
 /** A network value split exactly into a part per sense (SENSES order) plus a baseline, in reward points. */
@@ -677,13 +677,24 @@ export type Learner = 'table' | 'network';
 /** What a villager reckons starving on the way would cost it, for food further away than its network can tell apart. */
 export type WalkTolls = Partial<Record<ForageAction, number>>;
 
+/** How a villager weighs taking grain (activity.ts): in points, one portion. */
+export interface GrainChoice {
+  /** The hunger and the starving it would spare itself now. */
+  gain: number;
+  /** The starving it may spare somebody later, if it stays in the store. */
+  worth: number;
+  takes: boolean;
+}
+
 /** One foraging choice exactly as it was made. */
 export interface ForageDecision {
   tick: number;
   band: HungerBand;
   hunger: number;
-  /** Valid actions: the berry colours the villager knew a site for, and explore. */
+  /** Valid actions: explore, and what the villager knew a site for; grain only if it didn't leave it in the store. */
   valid: ForageAction[];
+  /** How it weighed the grain it knew of, if it did. */
+  grain?: GrainChoice;
   /** The berry colours it thought it knew food of. A search doesn't count finding those. */
   expected: BerryColour[];
   /** The villager's values for this hunger band at the moment of choosing, less what it reckoned a long walk would cost it. */
@@ -753,8 +764,8 @@ export interface Learning {
   tries: ValueTable;
   /** How many updates each value has had from seeing neighbours' meals, and for explore their searches that turned up food. */
   seen: ValueTable;
-  /** How many times it has learned from seeing a neighbour's trip to a bush of each berry, or its search, come to nothing. */
-  seenFailed: Record<SeenTrip, number>;
+  /** How many times it has learned from seeing a neighbour's trip to food of each kind, or its search, come to nothing. */
+  seenFailed: Record<ForageAction, number>;
   pending: PendingChoice | null;
   lastDecision: ForageDecision | null;
   /** Updates from the villager's own trips, most recent last. */

@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 77: food drops and grain are theirs to choose ✅
+
+The user's choice: the last two fixed rules about food are replaced by choices villagers learn (details in DECISIONS.md; brief revision 59, engine version 50).
+
+**Done**
+
+- A food drop is one more choice next to the berries, the granary and searching. It starts at 0 and is learned from trying it and from seeing neighbours eat there. Whoever is near when one lands thinks again about what to do, but nobody has to go.
+- Grain is an option at any hunger. A villager weighs what a portion would spare it now against the starving it may spare somebody later, by what it has learned of starving, of lean seasons and of its neighbours, and leaves the grain if that is worth more.
+- Neighbours learn from seeing grain eaten, and from trips to the granary or a drop that come to nothing.
+- The panel shows the drop among the choices and says why somebody left the grain. How it learns explains both.
+- The brief's list of what is built in was missing two older rules, and has them now: a search for new food never ends at the granary, and nobody goes back to an empty granary before seeing or hearing of grain in it.
+- Older saves get wider networks with nothing learned about drops (`chooseFood` in `upgrade.ts`), and a save of this version is kept (`50-own-food`).
+
+**Measured,** over 96 fresh worlds: as many alive after a year (36.7 of 50 against 36.5) and as many starved. The Long Dry is won 83 times against 82. The Long Winter is won 54 times against 61, with 1.2 ± 0.8 fewer alive at its end (goal: no worse, missed). Of 12 dropped portions 11.8 to 11.9 are eaten, but more slowly. The engine is 2.9 ± 5.8% slower with 50 people.
+
+**Verified**
+
+- Types, lint and the unit tests of the files this touches.
+- In Chrome, with a copy of the app that drops food when asked: the panel of someone who chose a drop and of someone who left the grain, at desktop and phone size.
+- **Not run,** as agreed: the whole test suite and the browser tests (end of the phase) and the reports (end of phase 10).
+
+**Next:** 3.5, leaving, if they want to.
+
 ## 2026-12-29 · Session 76: long walks are theirs to weigh ✅
 
 The user asked whether anything tells villagers what to do. The rule of session 75 about far food did, so it is replaced (details in DECISIONS.md; brief revision 58, engine version 49).

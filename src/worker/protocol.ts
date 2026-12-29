@@ -2,7 +2,6 @@
 import type {
   HerbKind,
   Illness,
-  BerryColour,
   BranchSample,
   ChallengeKind,
   ChallengeState,
@@ -12,6 +11,7 @@ import type {
   CommandResult,
   ForageAction,
   ForageDecision,
+  GrainChoice,
   Learning,
   Life,
   LearningUpdate,
@@ -152,8 +152,10 @@ export interface VillagerDetail extends LifeDetail {
   carryCount: number;
   /** The doses of herbs it carries. */
   herbs: HerbKind[];
-  /** Berry colours it knows a site worth visiting for right now: its valid berry choices. */
-  known: BerryColour[];
+  /** What it could choose between if it went for food right now. */
+  options: ForageAction[];
+  /** How it would weigh the grain it knows of right now, or null if it knows of none. */
+  grain: GrainChoice | null;
   learning: Life['learning'] & {
     /**
      * What its network expects of each option right now, from what it senses now, and what each value is made of.

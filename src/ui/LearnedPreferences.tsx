@@ -1,4 +1,4 @@
-import { FORAGE_ACTIONS, GRANARY_OPEN_HUNGER, type ForageAction } from '../sim';
+import { FORAGE_ACTIONS, type ForageAction } from '../sim';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import {
   ACTION_LABELS,
@@ -7,8 +7,9 @@ import {
   bushText,
   choiceText,
   dayOf,
-  failuresSeen,
+  leftGrainText,
   lessons,
+  mealRecord,
   partsText,
   portionText,
   preferenceSummary,
@@ -42,7 +43,7 @@ export function LearnedPreferences({
   const { learning, alive } = detail;
   const { now, tries, seen, seenFailed, heard, lastSeen, eaten } = learning;
   // The dead have no options now: all they ever had count.
-  const options: readonly ForageAction[] = detail.buried || !alive ? FORAGE_ACTIONS : [...detail.known, 'explore'];
+  const options: readonly ForageAction[] = detail.buried || !alive ? FORAGE_ACTIONS : detail.options;
 
   const scale = Math.max(
     MIN_SCALE,
@@ -50,13 +51,16 @@ export function LearnedPreferences({
   );
   const sum = (t: typeof tries, a: ForageAction) => t.low[a] + t.high[a];
   const ownTrips = FORAGE_ACTIONS.reduce((n, a) => n + sum(tries, a), 0);
-  const mealsSeen = sum(seen, 'amber') + sum(seen, 'violet');
-  const failedSeen = seenFailed.amber + seenFailed.violet;
+  const foods = FORAGE_ACTIONS.filter((a) => a !== 'explore');
+  const mealsSeen = foods.reduce((n, a) => n + sum(seen, a), 0);
+  const failedSeen = foods.reduce((n, a) => n + seenFailed[a], 0);
   const searchesSeen = sum(seen, 'explore') + seenFailed.explore;
   const timesHeard = FORAGE_ACTIONS.reduce((n, a) => n + timesTold(heard, a), 0);
   const tried = options.filter((a) => lessons(learning, a) > 0);
   const best = tried.length ? tried.reduce((a, b) => (now.values[b] > now.values[a] ? b : a)) : null;
 
+  const grain = 'grain' in detail ? detail.grain : null;
+  const leftGrain = alive ? leftGrainText(name, grain, true) : null;
   const fromNeighbour = lastSeen ? updateText(lastSeen, nameOf) : null;
 
   return (
@@ -72,7 +76,7 @@ export function LearnedPreferences({
           const own = sum(tries, a);
           const watched = sum(seen, a);
           const told = timesTold(heard, a);
-          const failed = failuresSeen(seenFailed, a);
+          const failed = seenFailed[a];
           const taught = lessons(learning, a) > 0;
           const v = now.values[a];
           const width = taught ? (Math.min(Math.abs(v), scale) / scale) * 50 : 0;
@@ -80,8 +84,8 @@ export function LearnedPreferences({
           const note =
             a === 'explore'
               ? searchRecord(own, watched, failed)
-              : a === 'granary'
-                ? `${own > 0 ? `Ate there ${own} ${own === 1 ? 'time' : 'times'}` : 'Not tried yet'}${available ? '' : ` · open at hunger ${GRANARY_OPEN_HUNGER}+ when it has grain`}`
+              : a === 'granary' || a === 'drop'
+                ? `${mealRecord(own, watched, failed)}${available ? '' : a === 'granary' && grain ? ' · leaves the grain there now' : ' · knows of none now'}`
                 : `${berryRecord(eaten[a], watched, told, failed)}${available ? '' : ' · no bush to try now'}`;
           return (
             <li
@@ -89,7 +93,7 @@ export function LearnedPreferences({
               className={available ? 'pref' : 'pref unavailable'}
               title={
                 taught
-                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'granary' ? '' : a === 'explore' ? ` and ${watched + failed} neighbours' searches seen` : `, ${watched} neighbours' meals and ${failed} of their failed trips seen, and being told ${told} times`}`
+                  ? `Learned from ${own} own ${own === 1 ? 'trip' : 'trips'}${a === 'explore' ? ` and ${watched + failed} neighbours' searches seen` : a === 'granary' || a === 'drop' ? `, ${watched} neighbours' meals and ${failed} of their failed trips seen` : `, ${watched} neighbours' meals and ${failed} of their failed trips seen, and being told ${told} times`}`
                   : 'Not tried yet: counts as 0'
               }
             >
@@ -117,6 +121,7 @@ export function LearnedPreferences({
           {partsText(detail.learning.now.parts[best], detail.learning.now.tolls[best])}.
         </p>
       )}
+      {leftGrain && <p data-testid="left-grain">{leftGrain}</p>}
       <p className="fine-print">
         Learned from {count(ownTrips, 'trip')} of its own, from {count(mealsSeen, 'meal')},{' '}
         {count(failedSeen, 'failed trip')} and {count(searchesSeen, 'search', 'searches')} it saw neighbours make, and
@@ -127,8 +132,8 @@ export function LearnedPreferences({
         <p className="fine-print">
           They show what {name}&apos;s network {alive ? 'expects' : 'expected'} each choice to bring{' '}
           {alive ? 'right now' : 'in the end'}, from what it {alive ? 'senses' : 'sensed'}: hunger, health, energy, the
-          food sites and granary it {alive ? 'knows' : 'knew'} and whether the land {alive ? 'is' : 'was'} dry. Right is
-          better, left is worse. For food too far away for the network to tell how far, {name}{' '}
+          food sites, granary and food drop it {alive ? 'knows' : 'knew'} and whether the land {alive ? 'is' : 'was'}{' '}
+          dry. Right is better, left is worse. For food too far away for the network to tell how far, {name}{' '}
           {alive ? 'takes' : 'took'} off what it {alive ? 'reckons' : 'reckoned'} starving on the way would cost, from
           what it {alive ? 'has' : 'had'} learned of starving.
         </p>

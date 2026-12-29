@@ -29,6 +29,7 @@ import {
   type Ancestor,
   type Fact,
   type Home,
+  type Life,
   type Village,
   type VillagePlaces,
   type Villager,
@@ -84,6 +85,10 @@ export const STEPS: Readonly<Record<number, Step>> = {
   48: {
     what: 'How far to walk for food is up to each villager again: it weighs a long walk by what it has learned of starving.',
     run: () => {},
+  },
+  49: {
+    what: 'When to eat from the granary, and whether to go to a food drop, is up to each villager now.',
+    run: chooseFood,
   },
 };
 
@@ -159,6 +164,34 @@ function bringUpChildren(world: World): void {
     if (!isBaby(v, world.tick)) rememberBabyhood(v);
     if (v.carrying === 'baby') layBabyDown(world, v);
     if (v.task.kind === 'feed') v.task = { kind: 'idle', untilTick: world.tick };
+  }
+}
+
+/** A food drop is a choice of its own, which nobody has learned anything about, and trips to the granary can be seen to fail. */
+function chooseFood(world: World): void {
+  const add = ({ tries, seen, seenFailed }: Pick<Villager['learning'], 'tries' | 'seen' | 'seenFailed'>) => {
+    for (const table of [tries.low, tries.high, seen.low, seen.high]) table.drop = 0;
+    Object.assign(seenFailed, { granary: 0, drop: 0 });
+  };
+  for (const { learning } of world.villagers) {
+    add(learning);
+    learning.values.low.drop = learning.values.high.drop = 0;
+    const net = learning.network;
+    const w1: number[] = [];
+    for (let h = 0; h < net.hidden; h++) w1.push(...net.w1.slice(h * net.inputs, (h + 1) * net.inputs), 0);
+    Object.assign(net, {
+      inputs: net.inputs + 1,
+      outputs: net.outputs + 1,
+      w1,
+      w2: [...net.w2, ...new Array<number>(net.hidden).fill(0)],
+      b2: [...net.b2, 0],
+    });
+  }
+  for (const a of world.ancestors) {
+    const life = unpack(a.life, world.shapes) as Life;
+    add(life.learning);
+    life.learning.now.values.drop = 0;
+    (a as { life: string }).life = pack(life, world.shapes);
   }
 }
 

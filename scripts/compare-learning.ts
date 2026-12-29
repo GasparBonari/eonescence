@@ -22,7 +22,6 @@ import {
   FIRE_WOOD_CAPACITY,
   FIRE_WOOD_PER_DAY,
   GRANARY_CAPACITY,
-  GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
   HIDDEN_UNITS,
   HIGH_HUNGER,
@@ -1170,7 +1169,7 @@ const granaryCompare = (key: GranaryWeather) => {
 out('## 7. What the granary adds');
 out();
 out(
-  `The same game with villagers building nothing (no wood cut, no granary, no cottages, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; anyone may eat there, from hunger ${GRANARY_OPEN_HUNGER}. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
+  `The same game with villagers building nothing (no wood cut, no granary, no cottages, no grain harvested) against the game as played. ${GRANARY_WOOD} logs build the granary; it holds ${GRANARY_CAPACITY} grain; the fields ripen ${FIELD_GRAIN_PER_DAY} grain a day each up to ${FIELD_CAPACITY}, none in a drought; anyone may eat there, and each weighs whether to. 30 days, no interventions. "Drought from day ${LATE_DROUGHT_DAY}" is a drought started later in the sandbox and never ended.`,
 );
 out();
 out(

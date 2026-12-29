@@ -47,12 +47,12 @@ import type {
   FoodKind,
   ForageAction,
   ForageDecision,
+  GrainChoice,
   HungerBand,
   Learning,
   LearningUpdate,
   PortionChoice,
   RegionId,
-  SeenTrip,
   Sense,
   StillLooking,
   ValueParts,
@@ -62,11 +62,10 @@ import type {
   World,
 } from './types';
 
+const zeros = (): Record<ForageAction, number> => ({ amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 });
+
 function zeroTable(): ValueTable {
-  return {
-    low: { amber: 0, violet: 0, explore: 0, granary: 0 },
-    high: { amber: 0, violet: 0, explore: 0, granary: 0 },
-  };
+  return { low: zeros(), high: zeros() };
 }
 
 export function createLearning(seed: string, id: number): Learning {
@@ -74,7 +73,7 @@ export function createLearning(seed: string, id: number): Learning {
     values: zeroTable(),
     tries: zeroTable(),
     seen: zeroTable(),
-    seenFailed: { amber: 0, violet: 0, explore: 0 },
+    seenFailed: zeros(),
     pending: null,
     lastDecision: null,
     updates: [],
@@ -120,7 +119,7 @@ export function choiceReward(startHunger: number, endHunger: number, healthLost:
 /** The network's value of each action, in reward points, for what the villager senses. */
 export function networkValues(learning: Learning, senses: readonly number[]): Record<ForageAction, number> {
   const out = forward(learning.network, senses).out;
-  const values = { amber: 0, violet: 0, explore: 0, granary: 0 };
+  const values = zeros();
   FORAGE_ACTIONS.forEach((a, i) => (values[a] = (out[i] ?? 0) * NETWORK_VALUE_SCALE));
   return values;
 }
@@ -162,6 +161,7 @@ const PREFERENCE_PROBE: Readonly<Record<Sense, number>> = {
   sitesKnown: 0.5,
   granaryNear: 0,
   granaryHadFood: 0,
+  dropNear: 0,
 };
 
 /** What it expects of either berry at that moment. */
@@ -189,6 +189,7 @@ export function chooseAction(
   senses: readonly number[],
   expected: readonly BerryColour[],
   tolls: WalkTolls = {},
+  grain: GrainChoice | null = null,
 ): ForageDecision {
   const learning = v.learning;
   const band = hungerBand(v.hunger);
@@ -215,6 +216,7 @@ export function chooseAction(
     band,
     hunger: v.hunger,
     valid: [...valid],
+    ...(grain ? { grain } : {}),
     expected: [...expected],
     values,
     ...(Object.keys(tolls).length > 0 ? { tolls } : {}),
@@ -319,15 +321,14 @@ export function resolveChoice(
     reward,
   };
 
-  // A berry meal, and whether it made the villager ill, is visible to neighbours.
+  // A meal, and whether it made the villager ill, is visible to neighbours.
   const food = pending.food;
-  if (outcome !== 'failed' && food !== null && food !== 'drop' && food !== 'grain')
-    witnessMeal(world, v, food, seen, pending.decision.senses);
+  if (outcome !== 'failed' && food !== null)
+    witnessMeal(world, v, food === 'grain' ? 'granary' : food, seen, pending.decision.senses);
   if (!world.aftermath) next = null;
-  // So is a trip that comes to nothing, and what a search turns up. Nobody watches the granary.
+  // So is a trip that comes to nothing, and what a search turns up.
   const found = action === 'explore' && outcome === 'ate' && food !== null;
-  if (world.aftermath && action !== 'granary' && (next || found))
-    witnessTrip(world, v, action, seen, pending.decision.senses, next);
+  if (world.aftermath && (next || found)) witnessTrip(world, v, action, seen, pending.decision.senses, next);
 
   // With nothing else known, searching was the only option: there was no choice to learn from.
   if (pending.decision.valid.length === 1) return null;
@@ -378,8 +379,8 @@ function pushUpdate(learning: Learning, update: LearningUpdate): void {
 }
 
 /**
- * Social learning: awake villagers near a neighbour who has just eaten berries
- * update their own value for that berry towards the neighbour's measured
+ * Social learning: awake villagers near a neighbour who has just eaten
+ * update their own value for that food towards the neighbour's measured
  * reward, at the social rate. Good meals and illness alike, so what they learn
  * is not biased towards either (docs/DECISIONS.md). Once per meal; no
  * randomness, villagers in id order. Only illness is recorded as an event.
@@ -392,7 +393,7 @@ type SeenMeal = Pick<
 function witnessMeal(
   world: World,
   eater: Villager,
-  food: BerryColour,
+  food: Exclude<ForageAction, 'explore'>,
   seen: SeenMeal,
   senses: readonly number[],
 ): void {
@@ -429,13 +430,13 @@ function witnessMeal(
       before,
       after,
     };
-    if (seen.sickness <= 0) continue;
+    if (seen.sickness <= 0 || food === 'granary' || food === 'drop') continue;
     record(w, { tick: world.tick, kind: 'sawIll', neighbourId: eater.id, food, region });
   }
 }
 
 /**
- * A neighbour's trip to a bush or its search for food came to nothing, or its
+ * A neighbour's trip to food or its search for some came to nothing, or its
  * search turned something up: whoever sees it learns what such a choice brings,
  * as from a meal. Seeing only the trips to a bush that end with food would make
  * a berry look easier to get than it is, and seeing none of the searches fail
@@ -446,7 +447,7 @@ function witnessMeal(
 function witnessTrip(
   world: World,
   v: Villager,
-  action: SeenTrip,
+  action: ForageAction,
   seen: SeenMeal,
   senses: readonly number[],
   next: StillLooking | null,
@@ -473,8 +474,8 @@ function witnessTrip(
 }
 
 /**
- * The villager gave up on its choice for another reason (tiredness, a food
- * drop). A meal already started still counts; otherwise nothing is learned.
+ * The villager gave up on its choice for another reason (tiredness, or to choose
+ * again). A meal already started still counts; otherwise nothing is learned.
  */
 export function endChoice(world: World, v: Villager): void {
   if (v.learning.pending && v.learning.pending.portions > 0) resolveChoice(world, v, 'ate');

@@ -2,6 +2,72 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · Food drops and grain are theirs to choose (brief revision 59, engine version 50)
+
+The user's choice: the last two fixed rules about food go, and villagers learn instead. They were: a known food drop is always taken, and grain is an option only from hunger 60.
+
+**What was tried first,** on 30 to 60 worlds the reports don't use (`own-t-0` …), a year in the sandbox and both challenges with the sensible plan:
+
+| Grain                                                                                       | Alive after a year | Starved        | Long Winter won                            |
+| ------------------------------------------------------------------------------------------- | ------------------ | -------------- | ------------------------------------------ |
+| Rule: from hunger 60 (version 49)                                                           | 35.8               | 0.4            | 75%                                        |
+| No rule                                                                                     | 2.1 ± 2.1 fewer    | 1.9 ± 0.7 more | 45%                                        |
+| Whoever eats takes off what a portion is worth to the village when it is harvested          | 0.3 ± 1.1 more     | 0.1 ± 0.3 more | 57%                                        |
+| The same for every portion of the meal, and neighbours watch                                | 0.5 ± 2.6 fewer    | 0.6 ± 0.7 more | 67%                                        |
+| A portion now against keeping someone from starving later, stopping when that is worth more | 8.7 ± 1.3 fewer    | 1.3 ± 0.4 more | 47%                                        |
+| **The same, but they eat their fill, and an emptier store counts for more**                 | 1.0 ± 1.6 more     | 0.1 ± 0.5 more | 60% (70% with the rule on the same worlds) |
+
+Without the rule the barely hungry empty the store by the end of summer, and people starve at the end of winter. What they lacked was the point of a store. They had the facts for it already.
+
+| Decision                                                                                                                                                                                                                                                                                                                                           | Reason                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Grain is an option at any hunger. Before it goes there, a villager weighs a portion:** the hunger and the starving it would spare itself now, against the starving it may spare somebody later if it stays in the store.                                                                                                                         | It is the weighing it does with another portion of berries. At hunger 30 a portion is worth 6 points to it, at 80 it is worth 30. |
+| **All it reckons with is learned:** what a day of starving costs, how fast hunger grows, how filling grain is, how much grows in each season it has lived through or been told of, what it last saw in the store, and how much it cares for its neighbours. Knowing nothing of starving or of a lean season, it sees no reason to leave the grain. | "Whatever a villager can find out for itself, it finds out."                                                                      |
+| **The chance that the store runs out** is the lack it expects ÷ (that lack + what is in the store).                                                                                                                                                                                                                                                | All or nothing made them hoard a full store and die hungry in the cold.                                                           |
+| **Neighbours learn from seeing grain eaten,** and from trips there that come to nothing, as with berries.                                                                                                                                                                                                                                          | Nobody knew what grain is worth: only their own few meals taught them. Without watching, 1.4 ± 1.1 fewer were alive after a year. |
+| **A food drop is a choice of its own,** next to amber, violet, the granary and searching. It starts at 0 like the others and is learned from trying it and from seeing neighbours eat there. The network gets one more sense: how near the nearest one is.                                                                                         | A villager can't know what is in a crate that fell from the sky.                                                                  |
+| **Noticing a drop still makes them stop and think,** and whoever is on the way to food chooses again when it learns of one. What they choose is up to them.                                                                                                                                                                                        | Seeing something new is a moment to choose, not a choice.                                                                         |
+| **A search can end at a drop as at a bush:** if it came across it since it set out, and doesn't expect less of it than of searching on.                                                                                                                                                                                                            | Until now it always did, by rule.                                                                                                 |
+| **A search still never ends at the granary.** The first plan was to let it.                                                                                                                                                                                                                                                                        | Tried on 60 tuning worlds: people out looking for food walked back to the store, and 30 Long Winters were won instead of 39.      |
+| **Two older rules about grain are on the brief's list now:** the one above, and that nobody goes back to an empty granary before seeing or hearing of grain in it.                                                                                                                                                                                 | Found while looking through this change for rules. Neither is new. Whether they should be learned is the user's to say.           |
+
+**The goals, written down before the code,** judged on 96 other worlds (`choose-0` … `choose-95`) against version 49
+
+|                 | Goal                                                                                                                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nobody is told  | the choice reads learned facts only: whoever knows nothing of starving or of lean seasons takes grain at any hunger, and a drop nobody has tried counts 0 |
+| The year        | no fewer alive and no more starved after a year than with the rules, within what chance can do                                                            |
+| The challenges  | The Long Dry and The Long Winter are won as often with the sensible plan, within what chance can do                                                       |
+| Drops get eaten | in the challenges, of the food the plan drops at least 9 in 10 portions are eaten that were eaten with the rule                                           |
+| They learn it   | after a drop has been eaten in the sandbox, at least half of those who were near expect something of the next one, without having been told by a rule     |
+| Speed           | no more than 3% slower                                                                                                                                    |
+| The page        | the panel shows the drop among the choices and says why somebody left the grain; saves from version 35 on still open                                      |
+
+**The results: one of seven goals missed**
+
+A year in the sandbox and both challenges with the sensible plan, on the 96 worlds, each played with both versions. ± is the 95% margin of the difference per world.
+
+|                            | With the rules (version 49) | Their choice (version 50) | Difference   |
+| -------------------------- | --------------------------- | ------------------------- | ------------ |
+| Alive after a year, of 50  | 36.5                        | 36.7                      | +0.2 ± 0.9   |
+| Starved in the year        | 0.78                        | 0.77                      | −0.01 ± 0.30 |
+| Trips to eat grain         | 91                          | 135                       | +44 ± 6      |
+| … below hunger 60          | 0                           | 44                        |              |
+| Grain stored               | 244                         | 276                       | +32 ± 7      |
+| The Long Dry won           | 82 of 96                    | 83 of 96                  | +1 ± 6       |
+| The Long Winter won        | 61 of 96                    | 54 of 96                  | −7 ± 11      |
+| Alive at the end of winter | 33.0                        | 31.8                      | −1.2 ± 0.8   |
+
+- **Nobody is told: met** (unit tests). Someone who knows nothing of starving or of a lean season takes grain at any hunger. After learning of both, the same person leaves it when barely hungry. A drop nobody has tried counts 0.
+- **The year: met.** They eat a third of their grain meals below hunger 60, and store more.
+- **The challenges: missed in The Long Winter.** The Long Dry is won as often. The seven Long Winters fewer can be chance, but the 1.2 fewer who live through it are more than that, and the 60 tuning worlds showed the same (39 won against 45). The store runs low sooner: in the 40 worlds where it was followed it held 13 portions after 40 days instead of 30, and 5.2 starved instead of 3.8.
+- **Drops get eaten: met.** Of 12 portions 11.8 are eaten in The Long Dry and 11.9 in The Long Winter, against 12.0 with the rule (40 of the worlds). It takes longer: 5 to 6 on the first day instead of 10.
+- **They learn it: met.** Ten days after the first drop in 48 of the worlds, 72% of those who were near when it landed expect something of the next, 70% something good, and in 41 worlds it is at least half. After a second drop it is 88%. They ate 9.6 of the first 12 portions in those ten days, and 10.9 of the second.
+- **Speed: met by the estimate, but not proven.** 2.9 ± 5.8% fewer ticks a second over 24 seeds with 50 people; the two versions run on differently, which is where the wide margin comes from. A first measurement found 5% more work per person. A search now checks whether the food was an option before it asks the network, with the same worlds as before, tick for tick.
+- **The page: met.** Seen in Chrome at desktop and phone size: "Halle left the grain in the store: a portion may spare someone 10 points of starving there, and was worth 4 to it. Values then: amber −0.5, violet −0.6, explore −2.3, food drop +0.8". All kept saves from version 35 on open.
+
+What is built in is how a villager adds this up, and that at the store it eats its fill. What it adds up, it has found out or been told.
+
 ## 2026-12-29 · Long walks for food are weighed, not forbidden (brief revision 58, engine version 49)
 
 The user asked whether we are telling the villagers what to do. In one place we were: since version 48 nobody set out for food 48 cells away or further, because a rule said so. The brief says that when something costs lives we improve how they learn, and that telling them the answer is not the fix. The user: "we want the AI (villagers) to make their own decisions".

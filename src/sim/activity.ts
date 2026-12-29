@@ -100,7 +100,7 @@ import { hungerCost } from './learning';
 import { added, createLeft, createOthers, noteLeft } from './others';
 import { villagerById } from './people';
 import { deriveRng, nextFloat, nextInt } from './rng';
-import { comingSeason, seasonOf } from './seasons';
+import { comingSeason, seasonOf, seasonTicksLeft } from './seasons';
 import { strengthOf } from './ages';
 import { abilityFor, canDo, herbCure } from './skills';
 import { careFor, usualCare } from './ties';
@@ -118,6 +118,7 @@ import {
   type Fact,
   type HerbKind,
   type FoodKind,
+  type GrainChoice,
   type Mind,
   type BerryColour,
   type PortionFacts,
@@ -662,6 +663,34 @@ function grainWorth(world: World, v: Villager): number {
   const { grainRelief, mealRelief } = v.mind.beliefs;
   const relief = world.told.includes('grain') ? GRAIN_HUNGER_RELIEF : known(grainRelief, known(mealRelief));
   return relief * 0.5 * shortage * villageShare(world, v);
+}
+
+/**
+ * Portions fewer that grow in the leanest season it knows of than in the best one: over all of that season, or over what
+ * is left of it if it is this one. 0 as long as it knows of only one.
+ */
+function leanTimes(world: World, v: Villager): number {
+  const growth = v.mind.beliefs.seasonGrowth;
+  const lived = SEASONS.filter((s) => growth[s].count > 0);
+  const best = Math.max(...lived.map((s) => growth[s].mean));
+  const left = seasonTicksLeft(world) / TICKS_PER_DAY;
+  return Math.max(0, ...lived.map((s) => (best - growth[s].mean) * (s === seasonOf(world) ? left : SEASON_DAYS)));
+}
+
+/**
+ * Weighs a portion of the grain it last saw in the store: what it would spare the villager now, against the starving it
+ * may spare somebody later. The leaner the times it knows of and the emptier the store, the likelier it is to run out.
+ * Everything here is learned: knowing nothing of starving, or of a leaner season, it sees no reason to leave the grain.
+ */
+export function weighGrain(world: World, v: Villager, stored: number): GrainChoice {
+  const { grainRelief, mealRelief, hungerPerTick } = v.mind.beliefs;
+  const relief = known(grainRelief, known(mealRelief, v.hunger));
+  const cost = (hunger: number) => hungerCost(hunger) + starvingToll(world, v, hunger, mealTicks(v.mind.beliefs));
+  const gain = cost(v.hunger) - cost(Math.max(0, v.hunger - relief));
+  const lack = leanTimes(world, v);
+  const lasts = known(hungerPerTick) > 0 ? relief / known(hungerPerTick) : 0;
+  const worth = lack > 0 ? (lack / (lack + stored)) * starvingToll(world, v, 100, lasts) * villageShare(world, v) : 0;
+  return { gain, worth, takes: gain > worth };
 }
 
 /**

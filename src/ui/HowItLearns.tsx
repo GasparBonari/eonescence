@@ -38,7 +38,6 @@ import {
   FIRE_RADIUS,
   FIRE_WOOD_PER_DAY,
   FAR_AWAY,
-  GRANARY_OPEN_HUNGER,
   GRANARY_WOOD,
   LIFE_YEARS_MAX,
   LIFE_YEARS_MIN,
@@ -190,23 +189,23 @@ export function HowItLearns() {
             Every villager has its own small neural network. When it goes for food, the network takes {SENSES.length}{' '}
             things it senses: its hunger (and how far above 50), health and energy; how near the amber and violet bushes
             it would go to are, and how likely it thinks it is to eat there; how near the granary is, and whether it
-            last had grain; how many food sites it knows; and whether the land is dry. It passes them through{' '}
-            {HIDDEN_UNITS} hidden units and gives a value for seeking amber berries, violet berries, grain from the
-            granary, or exploring for something new. Every value starts at 0.
+            last had grain; how near a food drop is; how many food sites it knows; and whether the land is dry. It
+            passes them through {HIDDEN_UNITS} hidden units and gives a value for seeking amber berries, violet berries,
+            grain from the granary, a food drop, or exploring for something new. Every value starts at 0.
           </p>
           <p>
             One berry is nourishing; the other is hardy (it keeps growing in a drought) but makes villagers ill. Which
             is which changes from world to world, and nobody is told: it is never one of the senses.
           </p>
           <p>
-            Villagers also learn from each other. When a villager eats berries, awake villagers within{' '}
+            Villagers also learn from each other. When a villager has eaten, awake villagers within{' '}
             {SOCIAL_NOTICE_RADIUS} cells train their own network on the eater&apos;s situation and reward, at{' '}
             {NETWORK_SOCIAL_LEARNING_RATE} instead of {NETWORK_LEARNING_RATE}. They notice good meals and illness alike.
-            They learn the same way from a neighbour who walks to a bush and finds nothing, and from how its searches
-            end: seeing only the trips that end with food would make a berry look easier to get than it is. Both rates
-            are multiplied by the villager&apos;s intelligence. And they tell each other: a villager who has learned
-            from at least {LISTEN_TO_EXPERIENCE}× as many meals of a berry passes on what its own network expects of it,
-            and the listener&apos;s network takes one step toward that, as if it had seen a meal.
+            They learn the same way from a neighbour who walks to food and finds nothing, and from how its searches end:
+            seeing only the trips that end with food would make a berry look easier to get than it is. Both rates are
+            multiplied by the villager&apos;s intelligence. And they tell each other: a villager who has learned from at
+            least {LISTEN_TO_EXPERIENCE}× as many meals of a berry passes on what its own network expects of it, and the
+            listener&apos;s network takes one step toward that, as if it had seen a meal.
           </p>
           <p>
             To the network everything {FAR_AWAY} cells away or further looks equally far. For such a walk a villager
@@ -215,9 +214,18 @@ export function HowItLearns() {
             nothing of starving yet sees nothing against going.
           </p>
           <p>
-            A food drop a villager knows about is always taken: that is built in. Anyone may eat from the granary, once
-            hungry ({GRANARY_OPEN_HUNGER}+) and when they last saw or heard of grain in it; grain is learned from like
-            any meal, but neighbours do not watch it being eaten.
+            A food drop is learned about like the rest. When one lands, whoever is near notices and thinks again about
+            what to do. Nobody is told what is in it or that they should go.
+          </p>
+          <p>
+            Anyone may eat from the granary, at any hunger, when they last saw or heard of grain in it. Before a
+            villager chooses, it weighs a portion: the hunger and the starving it would spare itself now, against the
+            starving it may spare somebody later if it stays in the store. That counts for more the leaner the leanest
+            season it knows of, the emptier the store and the more it cares for the others. If the store comes out
+            ahead, it leaves the grain. What starving costs, how filling grain is and how much grows in each season it
+            has all found out or been told. Someone who knows nothing of starving, or of a lean season, sees no reason
+            to leave any. Two things about grain are built in: a search for new food never ends at the granary, and
+            nobody goes back to an empty one before they see or hear of grain in it.
           </p>
           <p>
             Bad berries, and getting nearly frozen, make a villager ill. An illness lasts: it costs health every day and

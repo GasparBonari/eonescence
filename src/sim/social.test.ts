@@ -10,7 +10,7 @@ import { hardyColour, runDays, setUpEqualAccess } from './experiments';
 import { cellAt, cellI, cellIndex, cellJ, cellX, cellZ } from './grid';
 import { beginChoice, choiceReward, noteHealthLost, noteMeal, resolveChoice } from './learning';
 import { step } from './step';
-import type { BerryColour, ForageAction, Villager, World } from './types';
+import type { BerryColour, ForageAction, FoodKind, Villager, World } from './types';
 import { createWorld, type WorldOptions } from './world';
 
 function placeAt(world: World, v: Villager, cell: number): void {
@@ -39,7 +39,7 @@ function scene(options: WorldOptions = {}) {
 function meal(
   world: World,
   eater: Villager,
-  food: BerryColour,
+  food: FoodKind,
   {
     action = food as ForageAction,
     portions = 2,
@@ -55,7 +55,7 @@ function meal(
     hunger: 50,
     valid,
     expected: [],
-    values: { amber: 0, violet: 0, explore: 0, granary: 0 },
+    values: { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 },
     senses: [],
     parts: null,
     action,
@@ -78,7 +78,7 @@ function failedTrip(world: World, v: Villager, action: ForageAction) {
     hunger: 40,
     valid: ['amber', 'violet', 'explore'],
     expected: [],
-    values: { amber: 0, violet: 0, explore: 0, granary: 0 },
+    values: { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 },
     senses: [],
     parts: null,
     action,
@@ -89,6 +89,20 @@ function failedTrip(world: World, v: Villager, action: ForageAction) {
 }
 
 describe('social learning', () => {
+  it('learns what grain and a food drop are worth from seeing neighbours eat them', () => {
+    for (const [food, action] of [
+      ['grain', 'granary'],
+      ['drop', 'drop'],
+    ] as const) {
+      const { world, eater, near, far } = scene();
+      meal(world, eater, food, { action, sickness: 0 });
+      expect(near.learning.values.low[action], food).toBeGreaterThan(0);
+      expect(near.learning.seen.low[action], food).toBe(1);
+      expect(far.learning.values.low[action], food).toBe(0);
+      expect(near.events.some((e) => e.kind === 'sawIll')).toBe(false);
+    }
+  });
+
   it('learns from a neighbour’s failed trip in sight, by its own idea of what lies ahead', () => {
     const { world, eater, near, far, hardy } = scene();
     eater.learning.values.low.explore = -8;
@@ -124,11 +138,12 @@ describe('social learning', () => {
     expect(far.learning.values.low.explore).toBe(0);
   });
 
-  it('nobody watches who finds the granary empty', () => {
-    const { world, eater, near } = scene();
-    expect(failedTrip(world, eater, 'granary').ahead).toBe(0);
-    expect(near.learning.values.low).toEqual({ amber: 0, violet: 0, explore: 0, granary: 0 });
-    expect(near.learning.seenFailed).toEqual({ amber: 0, violet: 0, explore: 0 });
+  it('learns from seeing a neighbour find the granary empty', () => {
+    const { world, eater, near, far } = scene();
+    failedTrip(world, eater, 'granary');
+    expect(near.learning.values.low.granary).toBeLessThan(0);
+    expect(near.learning.seenFailed.granary).toBe(1);
+    expect(far.learning.seenFailed.granary).toBe(0);
   });
 
   it('nobody learns from a neighbour’s failed trip with that switched off for a comparison', () => {

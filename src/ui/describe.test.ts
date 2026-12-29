@@ -14,6 +14,8 @@ import {
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import {
   choiceText,
+  leftGrainText,
+  mealRecord,
   partsText,
   agesText,
   ageText,
@@ -193,11 +195,11 @@ describe('what a child has in common with its parents, in words', () => {
 });
 
 describe('what a villager expects of food, in words', () => {
-  const none = { amber: 0, violet: 0, explore: 0, granary: 0 };
+  const none = { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 };
   const learned = (values: Partial<typeof none>, tries = { ...none, amber: 2, violet: 1 }) => ({
     tries: { low: tries, high: none },
     seen: { low: none, high: none },
-    seenFailed: { amber: 0, violet: 0, explore: 0 },
+    seenFailed: { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 },
     heard: { amber: { times: 0, by: null }, violet: { times: 0, by: null } },
     now: { values: { ...none, ...values } },
   });
@@ -215,7 +217,7 @@ describe('what a villager expects of food, in words', () => {
 });
 
 describe('a long walk for food, in words', () => {
-  const values = { amber: -31.5, violet: 0, explore: 1.2, granary: 0 };
+  const values = { amber: -31.5, violet: 0, explore: 1.2, granary: 0, drop: 0 };
   const choice = { hunger: 65, valid: ['amber', 'explore'], values, action: 'explore', random: false } as const;
 
   it('says what starving on the way was reckoned to cost, behind the value it was taken off', () => {
@@ -234,6 +236,35 @@ describe('a long walk for food, in words', () => {
     expect(partsText(parts, 40)).toBe(
       'starving on the way there −40.0, hunger +3.0 and +1.0 from its baseline and other senses',
     );
+  });
+});
+
+describe('grain and food drops, in words', () => {
+  const values = { amber: 1, violet: 0, explore: -1, granary: 0, drop: 0 };
+  const choice = {
+    hunger: 42,
+    valid: ['amber', 'explore', 'drop'],
+    values,
+    action: 'amber',
+    random: false,
+    parts: null,
+  };
+
+  it('says why it left the grain, and nothing when it had no reason to', () => {
+    const left = { ...choice, grain: { gain: 6.4, worth: 14.7, takes: false } } as unknown as ForageDecision;
+    expect(choiceText('Ada', left).context).toBe(
+      'Hunger 42, knew of amber bushes only; there was a food drop. Ada left the grain in the store: a portion may spare someone 15 points of starving there, and was worth 6 to it. Values then: amber +1.0, explore −1.0, food drop +0.0.',
+    );
+    expect(leftGrainText('Ada', { gain: 20, worth: 14.7, takes: true })).toBeNull();
+    expect(leftGrainText('Ada', null)).toBeNull();
+  });
+
+  it('says what it knows of either: its own meals, or else those it saw', () => {
+    expect(mealRecord(0, 0, 0)).toBe('Not tried yet');
+    expect(mealRecord(0, 3, 1)).toBe(
+      'Not tried yet; learned from 3 neighbours’ meals and saw 1 trip fail'.replace('’', "'"),
+    );
+    expect(mealRecord(1, 3, 1)).toBe('Went there once');
   });
 });
 

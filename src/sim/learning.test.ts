@@ -70,9 +70,9 @@ describe('learning', () => {
 
   it('never chooses a masked action, and otherwise takes the highest value except on random tries', () => {
     const { world, v } = soloWorld();
-    v.learning.values.low = { amber: 5, violet: 50, explore: -1, granary: 0 };
+    v.learning.values.low = { amber: 5, violet: 50, explore: -1, granary: 0, drop: 0 };
     v.hunger = 30;
-    const picks = { amber: 0, violet: 0, explore: 0, granary: 0 };
+    const picks = { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 };
     let random = 0;
     for (let k = 0; k < 2000; k++) {
       const d = chooseAction(world, v, ['amber', 'explore'], [], []);
@@ -87,7 +87,7 @@ describe('learning', () => {
 
   it('under the random policy ignores values and picks uniformly among valid actions', () => {
     const { world, v } = soloWorld('riverbend', 3, { policy: 'random' });
-    v.learning.values.low = { amber: 100, violet: 0, explore: -100, granary: 0 };
+    v.learning.values.low = { amber: 100, violet: 0, explore: -100, granary: 0, drop: 0 };
     v.hunger = 30;
     let amber = 0;
     for (let k = 0; k < 2000; k++)
@@ -104,8 +104,8 @@ describe('learning', () => {
     placeAt(world, v, bush.cell);
     knowOnly(world, v, [bush]);
     v.hunger = 80;
-    v.learning.values.low = { amber: 0, violet: 0, explore: -5, granary: 0 };
-    v.learning.values.high = { amber: 0, violet: 0, explore: -5, granary: 0 };
+    v.learning.values.low = { amber: 0, violet: 0, explore: -5, granary: 0, drop: 0 };
+    v.learning.values.high = { amber: 0, violet: 0, explore: -5, granary: 0, drop: 0 };
     stepUntil(world, () => v.learning.updates.length > 0);
     // Let it stand by the bush for a while: no further reward without a new choice.
     for (let t = 0; t < 30; t++) step(world);
@@ -134,7 +134,7 @@ describe('learning', () => {
     amber.portions = 0; // ...but eaten meanwhile, and it won't regrow in time
     (amber as { capacity: number }).capacity = 0;
     v.hunger = 50;
-    v.learning.values.low = { amber: 1, violet: 0, explore: -5, granary: 0 };
+    v.learning.values.low = { amber: 1, violet: 0, explore: -5, granary: 0, drop: 0 };
     stepUntil(world, () => v.learning.updates.length > 0);
     const u = v.learning.updates[0]!;
     expect(u.action).toBe('amber');
@@ -154,7 +154,7 @@ describe('learning', () => {
     bush.portions = 0;
     (bush as { capacity: number }).capacity = 0;
     v.hunger = 50;
-    const values = { amber: 1, violet: 0, explore: -5, granary: 0 };
+    const values = { amber: 1, violet: 0, explore: -5, granary: 0, drop: 0 };
     v.learning.values = { low: { ...values }, high: { ...values } };
     stepUntil(world, () => v.learning.updates.length > 0);
     // It sees that the bush is bare, so all it can still do is search.
@@ -170,7 +170,7 @@ describe('learning', () => {
       const valid = ['amber', 'violet', 'explore'] as const;
       v.hunger = 40;
       // Violet berries make it ill: worth −3 to it. Amber bushes are always bare.
-      v.learning.values.low = { amber: 0, violet: -3, explore: -9, granary: 0 };
+      v.learning.values.low = { amber: 0, violet: -3, explore: -9, granary: 0, drop: 0 };
       for (let k = 0; k < 60; k++) {
         beginChoice(v, { ...chooseAction(world, v, valid, [], []), band: 'low', action: 'amber' });
         resolveChoice(world, v, 'failed', { valid, senses: [], band: 'low' });
@@ -197,7 +197,7 @@ describe('learning', () => {
       }
     knowOnly(world, v, [violet]);
     v.hunger = 50;
-    v.learning.values.low = { amber: 0, violet: 3, explore: -5, granary: 0 };
+    v.learning.values.low = { amber: 0, violet: 3, explore: -5, granary: 0, drop: 0 };
     stepUntil(world, () => v.learning.updates.length > 0, 10);
     const u = v.learning.updates[0]!;
     expect(u.action).toBe('violet');
@@ -214,7 +214,7 @@ describe('learning', () => {
     knowOnly(world, v, [far]);
     v.hunger = 100;
     v.health = 3;
-    v.learning.values.high = { amber: 2, violet: 2, explore: -5, granary: 0 };
+    v.learning.values.high = { amber: 2, violet: 2, explore: -5, granary: 0, drop: 0 };
     stepUntil(world, () => !v.alive);
     expect(v.alive).toBe(false);
     const u = v.learning.updates.at(-1)!;

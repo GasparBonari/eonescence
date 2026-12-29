@@ -5,6 +5,7 @@ import { reachableFrom } from './pathfinding';
 import { FOOD_DROP_NOTICE_RADIUS, FOOD_DROP_PORTIONS, TICKS_PER_DAY } from './constants';
 import { Cell, cellAt, cellDistance, cellX, cellZ } from './grid';
 import { step } from './step';
+import { decide, remember, startForaging } from './villager';
 import { createWorld } from './world';
 
 function findCell(world: ReturnType<typeof createWorld>, type: number): number {
@@ -64,6 +65,57 @@ describe('commands', () => {
     const drop = world.patches.at(-1)!;
     for (let t = 0; t < TICKS_PER_DAY; t++) step(world);
     expect(drop.portions).toBeLessThan(FOOD_DROP_PORTIONS);
+  });
+
+  it('leaves it to each villager whether to go to a drop, which starts out worth nothing to it', () => {
+    const world = createWorld('riverbend', { learner: 'table' });
+    applyCommand(world, { type: 'placeFood', cell: nearPlaza(world) });
+    const drop = world.patches.at(-1)!;
+    const v = world.villagers.find((x) => x.memory.some((m) => m.patchId === drop.id))!;
+    v.hunger = 70;
+    expect(v.learning.values.high.drop).toBe(0);
+    // Its own choice, not one of its random tries.
+    const goesFor = (amber: number, value: number) => {
+      Object.assign(v.learning.values.high, { amber, violet: -5, explore: -5, drop: value });
+      do startForaging(world, v);
+      while (v.learning.lastDecision!.random);
+      expect(v.learning.lastDecision!.valid).toEqual(expect.arrayContaining(['amber', 'drop']));
+      return v.learning.lastDecision!.action;
+    };
+    expect(goesFor(5, 0)).toBe('amber');
+    expect(goesFor(-3, 0)).toBe('drop');
+    expect(goesFor(5, 8)).toBe('drop');
+    expect(v.task).toMatchObject({ kind: 'forage', patchId: drop.id });
+  });
+
+  it('makes whoever is on the way to food choose again, not go', () => {
+    const world = createWorld('riverbend', { learner: 'table' });
+    const v = world.villagers.find((x) => x.memory.length > 0)!;
+    v.hunger = 88;
+    Object.assign(v.learning.values.high, { amber: 5, violet: 5, explore: -5 });
+    const chooses = () => {
+      decide(world, v);
+      return v.learning.lastDecision!;
+    };
+    let before = chooses();
+    while (before.random) {
+      startForaging(world, v);
+      before = v.learning.lastDecision!;
+    }
+    expect(before.valid).not.toContain('drop');
+    applyCommand(world, { type: 'placeFood', cell: nearPlaza(world) });
+    const drop = world.patches.at(-1)!;
+    remember(world, v, drop);
+    let after = chooses();
+    expect(after).not.toBe(before);
+    expect(after.valid).toContain('drop');
+    while (after.random) {
+      startForaging(world, v);
+      after = v.learning.lastDecision!;
+    }
+    // It keeps to the berries it expects more of, and doesn't ask itself again.
+    expect(v.task.kind === 'forage' && v.task.patchId !== drop.id).toBe(true);
+    expect(chooses()).toBe(after);
   });
 
   it('replays a command log to an identical world', () => {

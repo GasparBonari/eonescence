@@ -2,7 +2,6 @@ import {
   CUT_WOOD_TICKS,
   DIG_GRAVE_TICKS,
   DECISION_INTERVAL_TICKS,
-  GRANARY_OPEN_HUNGER,
   HARVEST_TICKS,
   COTTAGE_WOOD,
   GRANARY_WOOD,
@@ -51,6 +50,7 @@ import {
   isDecisionPoint,
   known,
   starvingToll,
+  weighGrain,
   WALK_PER_TICK,
   learnFromIllness,
   learnFromPortion,
@@ -125,6 +125,7 @@ import {
   type ForageAction,
   type HerbKind,
   type FoodPatch,
+  type GrainChoice,
   type Memory,
   type RegionId,
   type Skill,
@@ -542,9 +543,9 @@ export function decide(world: World, v: Villager): void {
       if (v.task.secondHelping) return;
       const onDrop = world.patches[v.task.patchId]?.kind === 'drop';
       const valid = forageTargetStillValid(world, v, v.task.patchId);
-      if (valid && (onDrop || !knowsDrop(world, v))) return;
-      // The food turned out to be gone before arrival: a failed trip. Otherwise a drop
-      // appeared, and the villager drops its plan for it.
+      if (valid && (onDrop || !learnedOfDrop(world, v))) return;
+      // The food turned out to be gone before arrival: a failed trip. Otherwise it has learned
+      // of a drop, and chooses again now that there is one more thing to choose from.
       if (valid) endChoice(world, v);
       else {
         learnFromTrip(world, v, false);
@@ -642,8 +643,19 @@ function forageTargetStillValid(world: World, v: Villager, patchId: number): boo
   return worthVisiting(world, memory);
 }
 
-function knowsDrop(world: World, v: Villager): boolean {
-  return v.memory.some((m) => world.patches[m.patchId]?.kind === 'drop' && worthVisiting(world, m));
+/** Its memory of the nearest food drop it knows to have food left. */
+function dropMemory(world: World, v: Villager): Memory | undefined {
+  const here = currentCell(world, v);
+  const far = (m: Memory) => cellDistance(world.terrain, world.patches[m.patchId]!.cell, here);
+  return v.memory
+    .filter((m) => world.patches[m.patchId]?.kind === 'drop' && worthVisiting(world, m))
+    .sort((a, b) => far(a) - far(b) || a.patchId - b.patchId)[0];
+}
+
+/** It knows of a food drop, and didn't when it chose where to go. */
+function learnedOfDrop(world: World, v: Villager): boolean {
+  const { pending } = v.learning;
+  return pending !== null && !pending.decision.valid.includes('drop') && dropMemory(world, v) !== undefined;
 }
 
 /** Berry colours the villager knows a site worth visiting for: its valid berry actions. */
@@ -685,8 +697,9 @@ export function sense(world: World, v: Villager): number[] {
   };
   const amber = site('amber');
   const violet = site('violet');
+  const near = (m: Memory | undefined) =>
+    m ? 1 - Math.min(cellDistance(world.terrain, world.patches[m.patchId]!.cell, here), FAR_AWAY) / FAR_AWAY : 0;
   const granaryKnown = granaryMemory(world, v);
-  const granary = granaryKnown && world.patches[granaryKnown.patchId];
   return [
     v.hunger / 100,
     Math.max(0, v.hunger - RECOVERY_MAX_HUNGER) / (100 - RECOVERY_MAX_HUNGER),
@@ -698,8 +711,9 @@ export function sense(world: World, v: Villager): number[] {
     violet.likely,
     world.droughtLevel,
     v.memory.length / MEMORY_SIZE,
-    granaryKnown && granary ? 1 - Math.min(cellDistance(world.terrain, granary.cell, here), FAR_AWAY) / FAR_AWAY : 0,
+    near(granaryKnown),
     granaryKnown && granaryKnown.portionsSeen > 0 ? 1 : 0,
+    near(dropMemory(world, v)),
   ];
 }
 
@@ -714,12 +728,14 @@ function granaryMemory(world: World, v: Villager): Memory | undefined {
 }
 
 /**
- * It last saw a granary with food. Unlike a bush, an empty granary is not
+ * How it weighs the grain it knows of, or null if it knows of none. Unlike a bush, an empty granary is not
  * worth checking again after a while: it fills only when someone stocks it.
  */
-export function knowsGranaryFood(world: World, v: Villager): boolean {
+export function storedGrain(world: World, v: Villager): GrainChoice | null {
   const m = granaryMemory(world, v);
-  return Boolean(m && worthVisiting(world, m));
+  if (!m || !worthVisiting(world, m)) return null;
+  const choice = weighGrain(world, v, m.portionsSeen);
+  return world.weighing && world.policy === 'learning' ? choice : { ...choice, takes: true };
 }
 
 /** It knows food worth walking to: a berry site, a drop, or grain in the granary. */
@@ -731,7 +747,7 @@ export function knowsFood(world: World, v: Villager): boolean {
 }
 
 /** What it chooses between that is somewhere it knows. */
-const WALKED_TO = ['amber', 'violet', 'granary'] as const;
+const WALKED_TO = ['amber', 'violet', 'granary', 'drop'] as const;
 
 /**
  * What it reckons starving on the way would cost it, in health, for food so far away that its network can't tell how
@@ -743,7 +759,12 @@ export function walkTolls(world: World, v: Villager, senses: readonly number[]):
   for (const action of WALKED_TO) {
     // As near as the network can tell apart, or not known at all.
     if (senses[SENSES.indexOf(`${action}Near`)] !== 0) continue;
-    const memory = action === 'granary' ? granaryMemory(world, v) : bushOptions(world, v, action)[0]?.memory;
+    const memory =
+      action === 'granary'
+        ? granaryMemory(world, v)
+        : action === 'drop'
+          ? dropMemory(world, v)
+          : bushOptions(world, v, action)[0]?.memory;
     const patch = memory && world.patches[memory.patchId];
     if (!patch) continue;
     const toll = starvingToll(world, v, v.hunger, cellDistance(world.terrain, patch.cell, here) / WALK_PER_TICK);
@@ -752,9 +773,12 @@ export function walkTolls(world: World, v: Villager, senses: readonly number[]):
   return tolls;
 }
 
-export function validActions(world: World, v: Villager): ForageAction[] {
-  const granary = v.hunger >= GRANARY_OPEN_HUNGER && knowsGranaryFood(world, v);
-  return [...knownColours(world, v), 'explore', ...(granary ? (['granary'] as const) : [])];
+/** What it can choose between: searching, and the food it knows of, but for grain it would rather leave in the store. */
+export function validActions(world: World, v: Villager, grain = storedGrain(world, v)): ForageAction[] {
+  const valid: ForageAction[] = [...knownColours(world, v), 'explore'];
+  if (grain?.takes) valid.push('granary');
+  if (dropMemory(world, v)) valid.push('drop');
+  return valid;
 }
 
 /** Where a failed trip leaves it. */
@@ -762,24 +786,24 @@ function stillLooking(world: World, v: Villager): StillLooking {
   return { valid: validActions(world, v), senses: sense(world, v), band: hungerBand(v.hunger) };
 }
 
-/** Food a search was looking for: a drop, or a berry colour the villager had no site for when it chose. */
+/** Food a search was looking for: of a kind that was no option when the villager chose. */
 function isNewFind(world: World, v: Villager, patch: FoodPatch): boolean {
-  if (patch.kind === 'drop') return true;
-  // The granary is not something a search turns up: it is chosen, by the hungry, or not at all.
+  // The granary is not something a search turns up: whoever looks for new food would only walk back to it (docs/DECISIONS.md).
   if (patch.kind === 'granary') return false;
   const decision = v.learning.pending?.decision;
+  const had: readonly ForageAction[] = (isBush(patch) ? decision?.expected : decision?.valid) ?? [];
+  if (had.includes(patch.kind)) return false;
   // Food it has come across, or heard of, since it set out searching.
   if (world.judging) {
     const since = decision?.tick ?? 0;
     if (!v.memory.some((m) => m.patchId === patch.id && m.portionsSeen > 0 && m.tickSeen >= since)) return false;
   }
-  const expected: readonly BerryColour[] = decision?.expected ?? [];
-  // One of a berry it has learned to think less of than of searching on isn't what it was looking for.
-  if (world.judging && isBush(patch) && world.policy === 'learning') {
+  // One it has learned to think less of than of searching on isn't what it was looking for.
+  if (world.judging && world.policy === 'learning') {
     const now = valuesNow(world, v, sense(world, v));
     if (now[patch.kind] < now.explore) return false;
   }
-  return !expected.includes(patch.kind);
+  return true;
 }
 
 function setRoute(v: Villager, path: number[]): void {
@@ -830,24 +854,23 @@ function goToFirst(world: World, v: Villager, sites: readonly Memory[]): boolean
 }
 
 /**
- * Goes looking for food. A known food drop is always taken (a rule, not
- * learned). Otherwise the villager's learning picks amber, violet, the granary or
- * explore among what it knows a site for; of the bushes of that berry it goes to
- * the one where it expects to eat soonest (bushes.ts).
+ * Goes looking for food. The villager's learning picks amber, violet, the granary,
+ * a food drop or explore among what it knows a site for; of the bushes of that berry
+ * it goes to the one where it expects to eat soonest (bushes.ts).
  */
 export function startForaging(world: World, v: Villager): void {
-  if (goToNearestSite(world, v, (p) => p.kind === 'drop')) return;
-
   const senses = sense(world, v);
   const tolls = walkTolls(world, v, senses);
-  const decision = chooseAction(world, v, validActions(world, v), senses, expectedColours(world, v), tolls);
+  const grain = storedGrain(world, v);
+  const valid = validActions(world, v, grain);
+  const decision = chooseAction(world, v, valid, senses, expectedColours(world, v), tolls, grain);
   beginChoice(v, decision);
   if (decision.action === 'explore') {
     startExplore(world, v, world.tick + SEARCH_TICKS);
     return;
   }
   const target = decision.action;
-  if (target === 'granary') {
+  if (target === 'granary' || target === 'drop') {
     if (goToNearestSite(world, v, (p) => p.kind === target)) return;
   } else {
     const options = bushOptions(world, v, target);

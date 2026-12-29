@@ -394,6 +394,10 @@ button.link.small {
   background: #e8b23a;
   border-radius: 2px;
 }
+.dot.drop {
+  background: #b98a5a;
+  border-radius: 2px;
+}
 .progress-list {
   list-style: none;
   margin: 0;
