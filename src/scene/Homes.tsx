@@ -72,7 +72,7 @@ export function Tents({ terrain }: { terrain: Terrain }) {
   return (
     <group>
       {terrain.tents.map((pitch, k) => (
-        <group key={pitch.cell} position={[cellX(pitch.cell), 0, cellZ(pitch.cell)]}>
+        <group key={pitch.cell} position={[cellX(terrain, pitch.cell), 0, cellZ(terrain, pitch.cell)]}>
           <mesh
             ref={(m) => {
               tents.current[k] = m;
@@ -96,8 +96,8 @@ export function Tents({ terrain }: { terrain: Terrain }) {
 }
 
 /** Centre of a 2×2 footprint whose top-left cell is `cell`. */
-function footprintCentre(b: Building): [number, number] {
-  return [cellX(b.cell) + 0.5, cellZ(b.cell) + 0.5];
+function footprintCentre(terrain: Terrain, b: Building): [number, number] {
+  return [cellX(terrain, b.cell) + 0.5, cellZ(terrain, b.cell) + 0.5];
 }
 
 /** Cottage models, all from one pack and drawn at one scale. Doors face +z (south). */
@@ -126,7 +126,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
     const logMatrices: Matrix4[] = [];
     const byModel: Record<string, { plot: number; matrix: Matrix4 }[]> = {};
     terrain.plots.forEach((b, i) => {
-      const [cx, cz] = footprintCentre(b);
+      const [cx, cz] = footprintCentre(terrain, b);
       // The woodpile beside the plot, four logs to a layer; logs 0.7 cells long and 0.12 thick.
       for (let k = 0; k < COTTAGE_WOOD; k++) {
         const layer = Math.floor(k / 4);
@@ -197,7 +197,7 @@ export function Plots({ terrain }: { terrain: Terrain }) {
   return (
     <group>
       {terrain.plots.map((b, i) => {
-        const [cx, cz] = footprintCentre(b);
+        const [cx, cz] = footprintCentre(terrain, b);
         return (
           <group key={b.cell} position={[cx, 0, cz]}>
             <mesh position-y={0.015} receiveShadow>

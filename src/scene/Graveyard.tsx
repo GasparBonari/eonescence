@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { ExtrudeGeometry, IcosahedronGeometry, Matrix4, Shape, type InstancedMesh } from 'three';
-import { Cell, cellX, cellZ, GRID_SIZE, nextFloat, type Terrain, type WorldStats } from '../sim';
+import { Cell, cellX, cellZ, nextFloat, type Terrain, type WorldStats } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
@@ -44,7 +44,7 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
     const { cell, width, depth } = terrain.graveyard;
     const fx = 1 / fenceKit.size.x;
     const fy = 0.5 / fenceKit.size.y;
-    const [x0, z0] = [cellX(cell) - 0.5, cellZ(cell) - 0.5];
+    const [x0, z0] = [cellX(terrain, cell) - 0.5, cellZ(terrain, cell) - 0.5];
     const fences: Matrix4[] = [];
     for (let i = 0; i < width; i++)
       for (const z of [z0, z0 + depth]) fences.push(placement(x0 + i + 0.5, 0, z, 0, fx, fy, 0.5));
@@ -52,7 +52,8 @@ export function Graveyard({ terrain, seed }: { terrain: Terrain; seed: string })
       const z = z0 + j + 0.5;
       fences.push(placement(x0 + width, 0, z, Math.PI / 2, fx, fy, 0.5));
       // The paths come in from the west.
-      if (terrain.cells[cell + j * GRID_SIZE] !== Cell.Path) fences.push(placement(x0, 0, z, Math.PI / 2, fx, fy, 0.5));
+      if (terrain.cells[cell + j * terrain.size] !== Cell.Path)
+        fences.push(placement(x0, 0, z, Math.PI / 2, fx, fy, 0.5));
     }
     const rng = decorRng(seed, 'graves');
     const stoneAt: Matrix4[] = [];

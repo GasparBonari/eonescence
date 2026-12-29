@@ -14,7 +14,8 @@ export function createCampfire(): CampfireState {
   return { wood: 0, burning: false, burnsUntil: 0, burnt: 0, brought: 0 };
 }
 
-const toFire = (world: World, v: Villager) => cellDistance(cellAt(v.x, v.z), world.terrain.campfire.cell);
+const toFire = (world: World, v: Villager) =>
+  cellDistance(world.terrain, cellAt(world.terrain, v.x, v.z), world.terrain.campfire.cell);
 
 /** Burns the pile down, and goes out in time or without wood. Runs once a tick, after the sky has moved. */
 export function advanceCampfire(world: World): void {

@@ -57,9 +57,13 @@ export function isInside(world: World, v: Villager): boolean {
   if (v.task.kind === 'shelter') return v.task.inside && !v.task.fire;
   if (v.task.kind === 'follow') {
     const leader = leaderOf(world, v);
-    return !!leader && cellAt(v.x, v.z) === cellAt(leader.x, leader.z) && isInside(world, leader);
+    return (
+      !!leader &&
+      cellAt(world.terrain, v.x, v.z) === cellAt(world.terrain, leader.x, leader.z) &&
+      isInside(world, leader)
+    );
   }
-  if (v.task.kind === 'rest') return v.task.resting && cellAt(v.x, v.z) === homeDoor(world, v);
+  if (v.task.kind === 'rest') return v.task.resting && cellAt(world.terrain, v.x, v.z) === homeDoor(world, v);
   return false;
 }
 
@@ -118,8 +122,8 @@ export function moveTo(world: World, movers: readonly Villager[], index: number)
     v.home = index;
     if (!asleep) continue;
     const door = homeDoor(world, v);
-    v.x = cellX(door);
-    v.z = cellZ(door);
+    v.x = cellX(world.terrain, door);
+    v.z = cellZ(world.terrain, door);
     v.task = { kind: 'rest', destination: door, resting: true };
   }
   for (const i of left) {

@@ -55,9 +55,14 @@ export function spreadFromBodies(world: World): void {
     if (!isSpreading(world, death)) continue;
     const body = villagerById(world, death.id);
     if (!body) continue;
-    const here = cellAt(body.x, body.z);
+    const here = cellAt(world.terrain, body.x, body.z);
     for (const v of world.villagers) {
-      if (!v.alive || v.sick || cellDistance(cellAt(v.x, v.z), here) > BODY_ILLNESS_RADIUS) continue;
+      if (
+        !v.alive ||
+        v.sick ||
+        cellDistance(world.terrain, cellAt(world.terrain, v.x, v.z), here) > BODY_ILLNESS_RADIUS
+      )
+        continue;
       if (nextFloat(world.streams.bodies) >= BODY_ILLNESS_CHANCE_PER_DAY / TICKS_PER_DAY) continue;
       death.spread.points += catchIllness(world, v, ILLNESS_PER_BODY, 'body');
       death.spread.caught.push(v.id);
@@ -71,14 +76,14 @@ export function nextBody(world: World, v: Villager): Villager | null {
   const taken = new Set<number>();
   for (const o of world.villagers)
     if (o.alive && o.id !== v.id && o.task.kind === 'fetchBody') taken.add(o.task.bodyId);
-  const here = cellAt(v.x, v.z);
+  const here = cellAt(world.terrain, v.x, v.z);
   let best: Villager | null = null;
   let distance = Infinity;
   for (const { id, grave, carrier } of world.deaths) {
     if (grave || carrier !== null || taken.has(id)) continue;
     const body = villagerById(world, id);
     if (!body) continue;
-    const d = cellDistance(cellAt(body.x, body.z), here);
+    const d = cellDistance(world.terrain, cellAt(world.terrain, body.x, body.z), here);
     if (d >= distance) continue;
     best = body;
     distance = d;

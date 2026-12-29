@@ -10,7 +10,8 @@ import {
   type LineSegments,
   type Points,
 } from 'three';
-import { MAP_HALF_SIZE, type Sky } from '../sim';
+import type { MapControls } from 'three-stdlib';
+import type { Sky } from '../sim';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { useFrames } from './frameSource';
@@ -25,9 +26,12 @@ const MOODS: Record<Sky, { light: number; fog: string; rain: number }> = {
   storm: { light: 0.45, fog: '#8e949a', rain: 1 },
   cold: { light: 0.8, fog: '#c9d6df', rain: 0 },
 };
-/** Raindrops drawn in a storm, as short streaks over the map. */
+/** Raindrops drawn in a storm, as short streaks round where the camera looks. */
 const DROPS = 900;
 const RAIN_TOP = 18;
+/** They fall this many cells each way from there, and over more land from further off: this share of the camera's distance. */
+const RAIN_REACH = 24;
+const RAIN_REACH_SHARE = 0.6;
 const FALL_PER_SECOND = 22;
 const SNOW_FALL_PER_SECOND = 2.6;
 /** Snow falls lightly in a winter cold spell, in full in a snowstorm. */
@@ -56,25 +60,25 @@ export function Weather({ seed }: { seed: string }) {
   });
   const target = useMemo(() => new Color(), []);
 
-  const { geometry, flakes } = useMemo(() => {
+  const { geometry, flakes, places } = useMemo(() => {
     const rng = decorRng(seed, 'rain');
     const positions = new Float32Array(DROPS * 6);
     const flakePositions = new Float32Array(DROPS * 3);
+    const places = new Float32Array(DROPS * 2);
     for (let k = 0; k < DROPS; k++) {
-      const x = (nextFloat(rng) * 2 - 1) * MAP_HALF_SIZE;
-      const z = (nextFloat(rng) * 2 - 1) * MAP_HALF_SIZE;
+      places.set([nextFloat(rng), nextFloat(rng)], k * 2);
       const y = nextFloat(rng) * RAIN_TOP;
-      positions.set([x, y, z, x + 0.08, y + 0.6, z], k * 6);
-      flakePositions.set([x, y, z], k * 3);
+      positions[k * 6 + 1] = y;
+      flakePositions[k * 3 + 1] = y;
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(positions, 3));
     const flakes = new BufferGeometry();
     flakes.setAttribute('position', new BufferAttribute(flakePositions, 3));
-    return { geometry: g, flakes };
+    return { geometry: g, flakes, places };
   }, [seed]);
 
-  useFrame(({ scene }, delta) => {
+  useFrame(({ scene, camera, controls }, delta) => {
     const sky = frames.works?.sky ?? 'clear';
     const mood = MOODS[sky];
     const s = state.current;
@@ -104,10 +108,11 @@ export function Weather({ seed }: { seed: string }) {
     points.visible = s.snowfall > 0.02;
     (lines.material as { opacity: number }).opacity = 0.45 * s.rain;
     (points.material as { opacity: number }).opacity = 0.9 * s.snowfall;
-    if (reducedMotion || useAppStore.getState().paused) return;
-    const seconds = Math.min(delta, 0.1);
-    if (lines.visible) fall(geometry, seconds * FALL_PER_SECOND, 6, 0.6);
-    if (points.visible) fall(flakes, seconds * SNOW_FALL_PER_SECOND, 3);
+    const looksAt = (controls as MapControls | null)?.target ?? scene.position;
+    const reach = Math.max(RAIN_REACH, camera.position.distanceTo(looksAt) * RAIN_REACH_SHARE);
+    const seconds = reducedMotion || useAppStore.getState().paused ? 0 : Math.min(delta, 0.1);
+    if (lines.visible) fall(geometry, places, looksAt, reach, seconds * FALL_PER_SECOND, true);
+    if (points.visible) fall(flakes, places, looksAt, reach, seconds * SNOW_FALL_PER_SECOND, false);
   });
 
   return (
@@ -122,15 +127,42 @@ export function Weather({ seed }: { seed: string }) {
   );
 }
 
-/** Moves every drop down, back to the top once it lands. `tail`: height of the streak's second point, if it has one. */
-function fall(geometry: BufferGeometry, distance: number, stride: number, tail?: number): void {
+/**
+ * Moves every drop down, back to the top once it lands. `places`: where each
+ * falls, as shares of a square of twice `reach`, which covers the land again
+ * and again: each drop is drawn where that square lies round `centre`, so drops
+ * stay where they are over the land while the camera moves. A streak has a
+ * second point, a little higher and to the side.
+ */
+function fall(
+  geometry: BufferGeometry,
+  places: Float32Array,
+  centre: { x: number; z: number },
+  reach: number,
+  distance: number,
+  streaks: boolean,
+): void {
   const positions = geometry.getAttribute('position') as BufferAttribute;
   const array = positions.array as Float32Array;
-  for (let o = 0; o < array.length; o += stride) {
+  const stride = streaks ? 6 : 3;
+  const width = 2 * reach;
+  const near = (share: number, middle: number) => {
+    const from = share * width - middle + reach;
+    return middle - reach + from - Math.floor(from / width) * width;
+  };
+  for (let k = 0; k * stride < array.length; k++) {
+    const o = k * stride;
+    const x = near(places[k * 2] ?? 0, centre.x);
+    const z = near(places[k * 2 + 1] ?? 0, centre.z);
     let y = (array[o + 1] ?? 0) - distance;
     if (y < 0) y += RAIN_TOP;
+    array[o] = x;
     array[o + 1] = y;
-    if (tail !== undefined) array[o + 4] = y + tail;
+    array[o + 2] = z;
+    if (!streaks) continue;
+    array[o + 3] = x + 0.08;
+    array[o + 4] = y + 0.6;
+    array[o + 5] = z;
   }
   positions.needsUpdate = true;
 }

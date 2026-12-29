@@ -10,9 +10,9 @@ const WAIT = LONG_HORIZON_DAYS * TICKS_PER_DAY;
 const knows = (v: Villager, job: Job, brings: number, stepIn: number) => {
   v.mind.beliefs.others[job] = { brings: { mean: brings, count: 5 }, stepIn: { mean: stepIn, count: 5 } };
 };
-const at = (v: Villager, cell: number) => {
-  v.x = cellX(cell);
-  v.z = cellZ(cell);
+const at = (world: World, v: Villager, cell: number) => {
+  v.x = cellX(world.terrain, cell);
+  v.z = cellZ(world.terrain, cell);
 };
 /** The granary stands, empty, and `v` knows what stored grain is worth. */
 function withGranary(world: World, v: Villager) {
@@ -86,9 +86,9 @@ describe('finding out what others do', () => {
     const [farmer, watcher, far] = [world.villagers[3]!, world.villagers[4]!, world.villagers[5]!];
     withGranary(world, farmer);
     const door = world.terrain.granary.door;
-    at(farmer, door);
-    at(watcher, door + 1);
-    at(far, 0);
+    at(world, farmer, door);
+    at(world, watcher, door + 1);
+    at(world, far, 0);
     farmer.carrying = 'grain';
     farmer.carryCount = 6;
     startWork(world, farmer, 'harvest');
@@ -154,7 +154,7 @@ describe('finding out what others do', () => {
     const [farmer, other] = [world.villagers[3]!, world.villagers[4]!];
     const site = withGranary(world, farmer);
     noteLeft(world, other, ['harvest'], 'eat');
-    at(farmer, world.terrain.granary.door);
+    at(world, farmer, world.terrain.granary.door);
     const deliver = () => {
       farmer.carrying = 'grain';
       farmer.carryCount = 4;

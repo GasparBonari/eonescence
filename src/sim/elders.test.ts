@@ -19,8 +19,8 @@ function pair(startSeason: Season): { world: World; elder: Villager; neighbour: 
   const neighbour = others(world)[0]!;
   for (const v of world.villagers) if (v !== elder && v !== neighbour) v.alive = false;
   for (const v of [elder, neighbour]) {
-    v.x = cellX(world.terrain.plaza);
-    v.z = cellZ(world.terrain.plaza);
+    v.x = cellX(world.terrain, world.terrain.plaza);
+    v.z = cellZ(world.terrain, world.terrain.plaza);
     v.task = { kind: 'idle', untilTick: 0 };
   }
   return { world, elder, neighbour };

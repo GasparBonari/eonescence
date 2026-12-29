@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-29 · Session 72: a wider valley ✅
+
+Task 3.1 of [the plan](ROADMAP.md#phase-3--new-villages), the first of phase 3 (details in DECISIONS.md; brief revision 56, engine version 47).
+
+**Done**
+
+- New villages in the sandbox stand on four times the land: four parts, each with a river, a bridge, woods, herbs and 14 bushes of its own. The seed decides which part the village is in, and its settlers know only that one.
+- Challenges and older villages keep the map they had. Opening an older village says so.
+- The camera opens on the village, and shadows, rain and snow go where it looks.
+- The size of a map belongs to its world: every function about cells takes the map first.
+
+**Measured** on 24 fresh worlds: 41.7 to 44.9 people after a year in the four parts, against 44.6 on the old map (goal: within 10%). 60 FPS (median) in every scene of a short speed check.
+
+**Verified**
+
+- Types, lint and all 517 unit tests.
+- Both challenges to their end, a sandbox on the old map and a village saved with engine 46: the same as before, tick for tick.
+- In Chrome: both rivers, a storm, compare worlds, The Long Winter, food dropped in another part of the land, and phone size.
+- **Not run,** as agreed: the browser tests (end of the phase; the point in the river that one of them clicks has moved, and the new one was tried by hand) and the reports (end of phase 10).
+
+**Next:** 3.2, land that changes.
+
 ## 2026-12-29 · Session 71: villages that don't shrink ✅
 
 Task 2.12 of [the plan](ROADMAP.md#phase-2--generations), which ends phase 2 (details in DECISIONS.md; brief revisions 54 and 55, engine versions 45 and 46).
@@ -23,7 +45,7 @@ Task 2.12 of [the plan](ROADMAP.md#phase-2--generations), which ends phase 2 (de
 
 - Types, lint and all 509 unit tests.
 - The world in which that couple came about, followed for six years: it no longer does.
-- The browser tests that close the phase were still running when this was written.
+- **Not verified:** the browser tests that close the phase. They were stopped before they finished, so they haven't run with engine 46.
 
 **Next:** phase 3, new villages, with 3.1 (a wider valley).
 

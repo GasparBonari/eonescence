@@ -12,6 +12,7 @@ import { record } from './diary';
 import { seasonOf } from './seasons';
 import { startStorm } from './weather';
 import { Cell, cellDistance } from './grid';
+import type { Land } from './grid';
 import { reachableFrom } from './pathfinding';
 import { everyone } from './people';
 import { TRAIT_KEYS } from './types';
@@ -106,13 +107,13 @@ export function newVillagerProblem(
  * preview placement with the same rule the simulation enforces.
  */
 export function placementProblem(
-  cells: Uint8Array,
+  land: Land,
   activeFoodCells: readonly number[],
   reachable: Uint8Array,
   cell: number,
 ): PlacementProblem | null {
-  if (cell < 0 || cell >= cells.length) return 'outOfBounds';
-  switch (cells[cell]) {
+  if (cell < 0 || cell >= land.cells.length) return 'outOfBounds';
+  switch (land.cells[cell]) {
     case Cell.Water:
       return 'water';
     case Cell.Bridge:
@@ -128,14 +129,14 @@ export function placementProblem(
     case Cell.Grave:
       return 'grave';
   }
-  if (activeFoodCells.some((c) => cellDistance(c, cell) < 1.5)) return 'occupied';
+  if (activeFoodCells.some((c) => cellDistance(land, c, cell) < 1.5)) return 'occupied';
   if (!reachable[cell]) return 'unreachable';
   return null;
 }
 
 export function checkFoodPlacement(world: World, cell: number): PlacementProblem | null {
   const food = world.patches.filter((p) => p.active).map((p) => p.cell);
-  return placementProblem(world.terrain.cells, food, reachableFrom(world.terrain.cells, world.terrain.plaza), cell);
+  return placementProblem(world.terrain, food, reachableFrom(world.terrain, world.terrain.plaza), cell);
 }
 
 export type CommandResult = { ok: true } | { ok: false; problem: CommandProblem };
@@ -198,7 +199,11 @@ export function applyCommand(world: World, command: WorldCommand): CommandResult
       if (world.challenge) world.challenge.dropsLeft -= 1;
       // Villagers nearby notice it at once and reconsider this tick.
       for (const v of world.villagers) {
-        if (!isUp(v, world.tick) || cellDistance(currentCell(v), command.cell) > FOOD_DROP_NOTICE_RADIUS) continue;
+        if (
+          !isUp(v, world.tick) ||
+          cellDistance(world.terrain, currentCell(world, v), command.cell) > FOOD_DROP_NOTICE_RADIUS
+        )
+          continue;
         remember(world, v, patch);
         record(v, { tick: world.tick, kind: 'noticedDrop', region: regionAt(world, command.cell) });
         v.mind.interrupted = true;

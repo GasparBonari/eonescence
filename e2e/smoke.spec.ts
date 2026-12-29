@@ -70,7 +70,7 @@ const VIEW_WIDTH = 1440;
  * Screen point over the river for seed "riverbend" with the default camera at
  * 1440×900. Update it if the camera framing or terrain generation changes.
  */
-const RIVER_POINT = { x: 1040, y: 700 };
+const RIVER_POINT = { x: 1235, y: 690 };
 
 test('opens straight into a moving village without errors', async ({ page }) => {
   const errors: string[] = [];

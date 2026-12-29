@@ -84,13 +84,13 @@ export interface BushOption {
 
 /** The bushes of a colour it remembers, the one where it expects to eat soonest first. One it sees empty right now is no option. */
 export function bushOptions(world: World, v: Villager, colour: BerryColour): BushOption[] {
-  const here = cellAt(v.x, v.z);
+  const here = cellAt(world.terrain, v.x, v.z);
   const again = mealTicks(v.mind.beliefs);
   const options: BushOption[] = [];
   for (const memory of v.memory) {
     const patch = world.patches[memory.patchId];
     if (patch?.kind !== colour || seesEmpty(world, memory)) continue;
-    const distance = cellDistance(patch.cell, here);
+    const distance = cellDistance(world.terrain, patch.cell, here);
     const chance = chanceThere(world, v, colour, memory, distance);
     options.push({ memory, distance, chance, wait: distance / WALK_PER_TICK + (1 - chance) * again });
   }
@@ -113,7 +113,15 @@ export function expectsToEat(
   patch: FoodPatch & { kind: BerryColour },
 ): boolean {
   if (seesEmpty(world, memory)) return false;
-  return chanceThere(world, v, patch.kind, memory, cellDistance(patch.cell, cellAt(v.x, v.z))) >= 0.5;
+  return (
+    chanceThere(
+      world,
+      v,
+      patch.kind,
+      memory,
+      cellDistance(world.terrain, patch.cell, cellAt(world.terrain, v.x, v.z)),
+    ) >= 0.5
+  );
 }
 
 /** It sees right now that the bush is empty. */

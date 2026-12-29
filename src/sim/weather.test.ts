@@ -27,8 +27,8 @@ function stepTicks(world: World, ticks: number): void {
 /** Puts a villager inside its home for the weather, as a sheltering villager is. */
 function inside(world: World, v: Villager): void {
   const door = homeDoor(world, v);
-  v.x = cellX(door);
-  v.z = cellZ(door);
+  v.x = cellX(world.terrain, door);
+  v.z = cellZ(world.terrain, door);
   v.task = { kind: 'shelter', destination: door, inside: true, since: world.tick, fire: false };
   v.path = [];
   v.pathIndex = 0;
@@ -160,8 +160,8 @@ describe('learning what the weather costs', () => {
     // Kept outside, by its door, for the whole storm.
     const door = homeDoor(world, v);
     while (world.sky.kind === 'storm') {
-      v.x = cellX(door) + 3;
-      v.z = cellZ(door);
+      v.x = cellX(world.terrain, door) + 3;
+      v.z = cellZ(world.terrain, door);
       v.task = { kind: 'idle', untilTick: world.tick + 10 };
       v.nextDecisionTick = world.tick + 10;
       v.hunger = 10;
@@ -179,8 +179,8 @@ describe('learning what the weather costs', () => {
     stepTicks(world, CLOUDS_TICKS + 1);
     v.health = 100;
     v.warmth = 100;
-    v.x = cellX(door) + 3;
-    v.z = cellZ(door);
+    v.x = cellX(world.terrain, door) + 3;
+    v.z = cellZ(world.terrain, door);
     const plan = (kind: 'shelter' | 'wander') => {
       const p = planFor(world, v, kind);
       return p.needs + p.later;

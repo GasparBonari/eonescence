@@ -43,8 +43,8 @@ describe('food', () => {
     patch.portions = 2;
     const diners = world.villagers.slice(1, 4);
     for (const v of diners) {
-      v.x = cellX(patch.cell);
-      v.z = cellZ(patch.cell);
+      v.x = cellX(world.terrain, patch.cell);
+      v.z = cellZ(world.terrain, patch.cell);
       v.hunger = 60;
       v.task = {
         kind: 'forage',
@@ -74,8 +74,8 @@ describe('food', () => {
         v.sick = null;
         v.hunger = 80;
         patch.portions = 1;
-        v.x = cellX(patch.cell);
-        v.z = cellZ(patch.cell);
+        v.x = cellX(world.terrain, patch.cell);
+        v.z = cellZ(world.terrain, patch.cell);
         v.task = {
           kind: 'forage',
           patchId: patch.id,

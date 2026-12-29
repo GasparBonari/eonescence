@@ -49,7 +49,9 @@ describe('wood and the granary', () => {
         [0, 1],
         [1, 1],
       ] as const)
-        expect(terrain.cells[cellIndex(cellI(g.cell) + di, cellJ(g.cell) + dj)]).toBe(Cell.Building);
+        expect(terrain.cells[cellIndex(terrain, cellI(terrain, g.cell) + di, cellJ(terrain, g.cell) + dj)]).toBe(
+          Cell.Building,
+        );
       expect(isWalkableType(terrain.cells[g.door]!)).toBe(true);
       expect(terrain.woodcuts.length).toBeGreaterThan(20);
       for (const c of terrain.woodcuts) expect(isWalkableType(terrain.cells[c]!)).toBe(true);
@@ -60,7 +62,7 @@ describe('wood and the granary', () => {
   // The mechanics of building and filling, with rule-following villagers (a headless baseline) so the test
   // doesn't hang on when learners judge it worth their time.
   it('is built from logs villagers bring, then filled with grain from the fields', () => {
-    const world = createWorld('riverbend', { activityPolicy: 'rules' });
+    const world = createWorld('riverbend', { activityPolicy: 'rules', land: 'part' });
     expect(world.granary.built).toBe(false);
     expect(granarySite(world).active).toBe(false);
     for (let day = 0; day < 21 && !world.granary.built; day++) stepDays(world, 1);
@@ -137,8 +139,8 @@ describe('wood and the granary', () => {
     const site = granarySite(world);
     for (const other of world.villagers) if (other.id !== 3) other.alive = false;
     const v = world.villagers[3]!;
-    v.x = cellX(site.cell);
-    v.z = cellZ(site.cell);
+    v.x = cellX(world.terrain, site.cell);
+    v.z = cellZ(world.terrain, site.cell);
     v.hunger = 80;
     v.task = {
       kind: 'forage',

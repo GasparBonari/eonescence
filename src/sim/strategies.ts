@@ -25,23 +25,23 @@ export interface StrategyInfo {
 
 /** Cells where food may be dropped right now. */
 function validDropCells(world: World): number[] {
-  const reachable = reachableFrom(world.terrain.cells, world.terrain.plaza);
+  const reachable = reachableFrom(world.terrain, world.terrain.plaza);
   const food = world.patches.filter((p) => p.active).map((p) => p.cell);
   const cells: number[] = [];
   for (let c = 0; c < world.terrain.cells.length; c++) {
-    if (placementProblem(world.terrain.cells, food, reachable, c) === null) cells.push(c);
+    if (placementProblem(world.terrain, food, reachable, c) === null) cells.push(c);
   }
   return cells;
 }
 
 /** The valid cell that the most hungry villagers (hunger ≥ `hunger`) would notice. Ties: lowest cell index. */
 export function busiestHungryCell(world: World, hunger = 50): number | null {
-  const hungry = world.villagers.filter((v) => v.alive && v.hunger >= hunger).map(currentCell);
+  const hungry = world.villagers.filter((v) => v.alive && v.hunger >= hunger).map((v) => currentCell(world, v));
   let best: number | null = null;
   let bestCount = 0;
   for (const c of validDropCells(world)) {
     let count = 0;
-    for (const h of hungry) if (cellDistance(c, h) <= FOOD_DROP_NOTICE_RADIUS) count += 1;
+    for (const h of hungry) if (cellDistance(world.terrain, c, h) <= FOOD_DROP_NOTICE_RADIUS) count += 1;
     if (count > bestCount) {
       best = c;
       bestCount = count;

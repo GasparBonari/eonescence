@@ -106,7 +106,7 @@ describe('what others turn out to be worth', () => {
   it('owes nobody for food it has seen for itself', () => {
     const { world, a, bush } = goesByWord();
     expect(a.memory[0]).toMatchObject({ patchId: bush.id, by: expect.any(Number) as number });
-    Object.assign(a, { x: cellX(bush.cell), z: cellZ(bush.cell) });
+    Object.assign(a, { x: cellX(world.terrain, bush.cell), z: cellZ(world.terrain, bush.cell) });
     perceive(world, a);
     expect(a.memory.find((m) => m.patchId === bush.id)).not.toHaveProperty('by');
     startForaging(world, a);

@@ -126,7 +126,7 @@ export function sendWorldCommand(command: WorldCommand): Promise<CommandResult> 
 function handleMessage(message: WorkerMessage): void {
   switch (message.type) {
     case 'ready':
-      frames.reachable = reachableFrom(message.world.terrain.cells, message.world.terrain.plaza);
+      frames.reachable = reachableFrom(message.world.terrain, message.world.terrain.plaza);
       frames.prev = frames.curr = null;
       useAppStore.setState({
         world: message.world,

@@ -57,7 +57,7 @@ export function whomToFollow(world: World, v: Villager): Villager | null {
   for (const tie of v.mind.beliefs.ties) {
     const other = villagerById(world, tie.id);
     if (!other?.alive || isChild(world, other)) continue;
-    const worth = worthSoFar(tie) / (PLAN_HORIZON_TICKS + walkTo(v, other));
+    const worth = worthSoFar(tie) / (PLAN_HORIZON_TICKS + walkTo(world, v, other));
     if (worth <= most) continue;
     best = other;
     most = worth;

@@ -8,11 +8,11 @@ import { Instanced } from './Instanced';
 import { bake, useModel, type KitPart } from './kit';
 import { PLASTER, THATCH, TIMBER } from './palette';
 import { snowy } from './season';
-import { placement } from './util';
+import { bridgesOf, placement } from './util';
 
 /** Centre of a 2×2 footprint whose top-left cell is `cell`. */
-function footprintCentre(b: Building): [number, number] {
-  return [cellX(b.cell) + 0.5, cellZ(b.cell) + 0.5];
+function footprintCentre(terrain: Terrain, b: Building): [number, number] {
+  return [cellX(terrain, b.cell) + 0.5, cellZ(terrain, b.cell) + 0.5];
 }
 
 /** Model units to cells for the mill: about 3 cells across with its sails, 4.3 tall. */
@@ -45,7 +45,7 @@ function Parts({ parts }: { parts: KitPart[] }) {
 export function Mill({ terrain }: { terrain: Terrain }) {
   const sails = useRef<Group>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const [cx, cz] = footprintCentre(terrain.mill);
+  const [cx, cz] = footprintCentre(terrain, terrain.mill);
   const parts = useMillParts();
 
   useFrame((_, delta) => {
@@ -63,12 +63,17 @@ export function Mill({ terrain }: { terrain: Terrain }) {
   );
 }
 
-export function Bridge({ terrain }: { terrain: Terrain }) {
-  const first = terrain.bridge[0] ?? 0;
-  const last = terrain.bridge[terrain.bridge.length - 1] ?? 0;
-  const x0 = cellX(first) - 0.5;
-  const x1 = cellX(last) + 0.5;
-  const z = cellZ(first);
+/** The bridge of every part of the land. */
+export function Bridges({ terrain }: { terrain: Terrain }) {
+  return bridgesOf(terrain).map((cells) => <Bridge key={cells[0]} terrain={terrain} cells={cells} />);
+}
+
+function Bridge({ terrain, cells }: { terrain: Terrain; cells: number[] }) {
+  const first = cells[0] ?? 0;
+  const last = cells[cells.length - 1] ?? 0;
+  const x0 = cellX(terrain, first) - 0.5;
+  const x1 = cellX(terrain, last) + 0.5;
+  const z = cellZ(terrain, first);
   const length = x1 - x0;
   const posts = useMemo(() => {
     const m: Matrix4[] = [];

@@ -5,7 +5,6 @@ import {
   ENERGY_IDLE_COST_PER_DAY,
   GENERATED_TRAIT_MAX,
   GENERATED_TRAIT_MIN,
-  GRID_SIZE,
   MAX_CREATED_VILLAGERS,
   SEARCH_MAX_DISTANCE,
   SOCIAL_LEARNING_RATE,
@@ -50,7 +49,7 @@ describe('creating a villager', () => {
       strength: 1,
       intelligence: 1,
     });
-    expect(cellAt(v.x, v.z)).toBe(world.terrain.plaza);
+    expect(cellAt(world.terrain, v.x, v.z)).toBe(world.terrain.plaza);
     expect(v.events).toEqual([{ tick: 30, kind: 'joined', region: world.terrain.regions[world.terrain.plaza] }]);
     expect(v.memory.length).toBeGreaterThan(0);
     expect(v.nextDecisionTick).toBe(world.tick);
@@ -135,8 +134,8 @@ describe('traits change real rules', () => {
     const advantage = (v: Villager) => {
       // Both at their own door, so neither has further to walk home to rest.
       const door = homeDoor(world, v);
-      v.x = cellX(door);
-      v.z = cellZ(door);
+      v.x = cellX(world.terrain, door);
+      v.z = cellZ(world.terrain, door);
       v.energy = 50;
       v.hunger = 10;
       const b = v.mind.beliefs;
@@ -160,7 +159,8 @@ describe('traits change real rules', () => {
       let max = 0;
       for (let k = 0; k < 60; k++) {
         startExplore(world, v, world.tick + 100);
-        if (v.task.kind === 'explore') max = Math.max(max, cellDistance(v.task.destination, world.terrain.plaza));
+        if (v.task.kind === 'explore')
+          max = Math.max(max, cellDistance(world.terrain, v.task.destination, world.terrain.plaza));
       }
       return max;
     };
@@ -173,8 +173,8 @@ describe('traits change real rules', () => {
       const world = createWorld('riverbend', { sameTalents: true });
       const v = add(world, 'Cutter', { strength });
       const spot = world.terrain.woodcuts[0]!;
-      v.x = cellX(spot);
-      v.z = cellZ(spot);
+      v.x = cellX(world.terrain, spot);
+      v.z = cellZ(world.terrain, spot);
       v.task = { kind: 'chop', destination: spot, untilTick: null };
       // Standing on the spot: one step along a path that is already there starts the cutting.
       v.path = [spot];
@@ -197,8 +197,8 @@ describe('traits change real rules', () => {
     const v = add(world, 'Strong', { strength: 1.5 });
     world.plots[0]!.wood = COTTAGE_WOOD - 1;
     const door = world.terrain.plots[0]!.door;
-    v.x = cellX(door);
-    v.z = cellZ(door);
+    v.x = cellX(world.terrain, door);
+    v.z = cellZ(world.terrain, door);
     v.carrying = 'wood';
     v.carryCount = 2;
     startWork(world, v, 'buildCottage');
@@ -244,12 +244,15 @@ describe('traits change real rules', () => {
     const sociable = add(world, 'Sociable', { sociability: 1.5 });
     for (const v of world.villagers) if (![eater.id, plain.id, sociable.id].includes(v.id)) v.alive = false;
     // Both stand just outside the normal notice radius, inside the sociable one.
-    const here = cellAt(eater.x, eater.z);
+    const here = cellAt(world.terrain, eater.x, eater.z);
     const offset = SOCIAL_NOTICE_RADIUS + 1;
-    const i = cellI(here) + offset < GRID_SIZE ? cellI(here) + offset : cellI(here) - offset;
+    const i =
+      cellI(world.terrain, here) + offset < world.terrain.size
+        ? cellI(world.terrain, here) + offset
+        : cellI(world.terrain, here) - offset;
     for (const v of [plain, sociable]) {
-      v.x = cellX(cellIndex(i, cellJ(here)));
-      v.z = cellZ(cellIndex(i, cellJ(here)));
+      v.x = cellX(world.terrain, cellIndex(world.terrain, i, cellJ(world.terrain, here)));
+      v.z = cellZ(world.terrain, cellIndex(world.terrain, i, cellJ(world.terrain, here)));
       v.task = { kind: 'idle', untilTick: 0 };
     }
     const hardy = hardyColour(world);

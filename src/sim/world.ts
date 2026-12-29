@@ -14,16 +14,18 @@ import {
   SCOUTED_SITES,
   MEMORY_SIZE,
   NEWCOMER_YEARS,
+  PART_SIZE,
   PATCH_CAPACITY,
   PERCEPTION_RADIUS,
   SETTLER_YEARS,
   VILLAGER_COUNT,
+  WIDE_ACROSS,
 } from './constants';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { freshName, VILLAGER_NAMES } from './names';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
-import { generateTerrain } from './terrain';
+import { generateTerrain, partOf } from './terrain';
 import { createAge } from './ages';
 import { letGo } from './babies';
 import { rememberBabyhood } from './childhood';
@@ -118,6 +120,10 @@ export interface WorldOptions {
   challenge?: ChallengeKind;
   /** The season day 1 begins. Spring in the sandbox, the challenge's own in a challenge; headless comparisons of The Long Dry's weather start in summer. */
   startSeason?: Season;
+  /** How wide the land is: 'wide' in the sandbox, four parts of which one has the village, and 'part', that one alone, in challenges. */
+  land?: 'part' | 'wide';
+  /** Which part of a wide land has the village, counted along the rows. The seed decides in the app; set only in headless comparisons. */
+  home?: number;
 }
 
 /** Which herb heals in this world. Its own stream, so it changes nothing else about a seed. */
@@ -135,7 +141,10 @@ function createHerbs(seed: string): World['herbs'] {
 export function createWorld(seed: string, options: WorldOptions = {}): World {
   const gen = deriveRng(seed, 'world-gen');
   const sky = deriveRng(seed, 'sky');
-  const terrain = generateTerrain(gen);
+  const wide = (options.land ?? (options.challenge ? 'part' : 'wide')) === 'wide';
+  // Its own stream, so that which part it is changes nothing else about a seed.
+  const home = wide ? (options.home ?? nextInt(deriveRng(seed, 'home'), WIDE_ACROSS * WIDE_ACROSS)) : 0;
+  const terrain = generateTerrain(gen, { across: wide ? WIDE_ACROSS : 1, home });
   const amberNourishes = nextFloat(gen) < 0.5;
   const roles = {
     amber: amberNourishes ? 'nourishing' : 'hardy',
@@ -217,17 +226,17 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   };
 }
 
-/** Cells reachable from the plaza without crossing the bridge. */
-function westSide(terrain: Terrain): Uint8Array {
-  const cells = terrain.cells.slice();
-  for (const b of terrain.bridge) cells[b] = Cell.Water;
-  return reachableFrom(cells, terrain.plaza);
+/** Whether a cell lies west of its part's river. */
+function isWestOfRiver(terrain: Terrain, cell: number): boolean {
+  const start = cell - (cellI(terrain, cell) % PART_SIZE);
+  for (let c = start; c < cell; c++)
+    if (terrain.cells[c] === Cell.Water || terrain.cells[c] === Cell.Bridge) return false;
+  return true;
 }
 
-/** Berry patches on both banks, more of them across the bridge, colours alternating. */
+/** Berry patches in every part, the village's first: on both banks, more of them across the bridge, colours alternating. */
 function placePatches(terrain: Terrain, rng: RngState): FoodPatch[] {
-  const reachable = reachableFrom(terrain.cells, terrain.plaza);
-  const west = westSide(terrain);
+  const reachable = reachableFrom(terrain, terrain.plaza);
   const eastCount = Math.ceil(BERRY_PATCH_COUNT * 0.55);
   const targets = [
     { onWest: false, count: eastCount },
@@ -241,17 +250,22 @@ function placePatches(terrain: Terrain, rng: RngState): FoodPatch[] {
     ...terrain.tents.map((t) => t.door),
   ]);
 
-  for (const { onWest, count } of targets) {
-    let colour: BerryColour = nextFloat(rng) < 0.5 ? 'amber' : 'violet';
-    let placed = 0;
-    for (let attempt = 0; attempt < 4000 && placed < count; attempt++) {
-      const c = nextInt(rng, terrain.cells.length);
-      if (terrain.cells[c] !== Cell.Grass || !reachable[c] || Boolean(west[c]) !== onWest || doors.has(c)) continue;
-      if (cellDistance(c, terrain.plaza) < 7) continue;
-      if (cells.some((p) => cellDistance(p.cell, c) < 4.5)) continue;
-      cells.push({ cell: c, colour });
-      colour = colour === 'amber' ? 'violet' : 'amber';
-      placed++;
+  for (const site of [terrain.plaza, ...terrain.wilds.map((w) => w.site)]) {
+    const corner = site - (cellI(terrain, site) % PART_SIZE) - (cellJ(terrain, site) % PART_SIZE) * terrain.size;
+    for (const { onWest, count } of targets) {
+      let colour: BerryColour = nextFloat(rng) < 0.5 ? 'amber' : 'violet';
+      let placed = 0;
+      for (let attempt = 0; attempt < 4000 && placed < count; attempt++) {
+        const k = nextInt(rng, PART_SIZE * PART_SIZE);
+        const c = corner + Math.floor(k / PART_SIZE) * terrain.size + (k % PART_SIZE);
+        if (terrain.cells[c] !== Cell.Grass || !reachable[c] || isWestOfRiver(terrain, c) !== onWest || doors.has(c))
+          continue;
+        if (cellDistance(terrain, c, site) < 7) continue;
+        if (cells.some((p) => cellDistance(terrain, p.cell, c) < 4.5)) continue;
+        cells.push({ cell: c, colour });
+        colour = colour === 'amber' ? 'violet' : 'amber';
+        placed++;
+      }
     }
   }
 
@@ -268,9 +282,10 @@ function placePatches(terrain: Terrain, rng: RngState): FoodPatch[] {
 
 function randomWalkableNear(terrain: Terrain, centre: number, radius: number, rng: RngState): number {
   for (let attempt = 0; attempt < 50; attempt++) {
-    const i = cellI(centre) + nextInt(rng, radius * 2 + 1) - radius;
-    const j = cellJ(centre) + nextInt(rng, radius * 2 + 1) - radius;
-    if (inBounds(i, j) && isWalkableType(terrain.cells[cellIndex(i, j)] ?? Cell.Water)) return cellIndex(i, j);
+    const i = cellI(terrain, centre) + nextInt(rng, radius * 2 + 1) - radius;
+    const j = cellJ(terrain, centre) + nextInt(rng, radius * 2 + 1) - radius;
+    if (inBounds(terrain, i, j) && isWalkableType(terrain.cells[cellIndex(terrain, i, j)] ?? Cell.Water))
+      return cellIndex(terrain, i, j);
   }
   return centre;
 }
@@ -278,12 +293,15 @@ function randomWalkableNear(terrain: Terrain, centre: number, radius: number, rn
 function createVillagers(
   seed: string,
   terrain: Terrain,
-  patches: FoodPatch[],
+  allPatches: FoodPatch[],
   gen: RngState,
   elders: number,
   sameTalents: boolean,
 ): Villager[] {
   const villagers: Villager[] = [];
+  // They came in through this part of the land, and know nothing of the others.
+  const here = partOf(terrain, terrain.plaza);
+  const patches = allPatches.filter((p) => partOf(terrain, p.cell) === here);
   // Stamina, sociability and restfulness have their own stream, so adding them left the world's layout as it was.
   const traits = deriveRng(seed, 'traits');
   // So do strength and intelligence, added later.
@@ -302,7 +320,9 @@ function createVillagers(
     const start = randomWalkableNear(terrain, door, 3, gen);
     // Settlers know the sites near the camp, one further afield, and SCOUTED_SITES more seen on the way in.
     const known = patches.filter(
-      (p) => cellDistance(p.cell, door) <= HOME_KNOWLEDGE_RADIUS || cellDistance(p.cell, start) <= PERCEPTION_RADIUS,
+      (p) =>
+        cellDistance(terrain, p.cell, door) <= HOME_KNOWLEDGE_RADIUS ||
+        cellDistance(terrain, p.cell, start) <= PERCEPTION_RADIUS,
     );
     const extra = patches[nextInt(gen, patches.length)];
     if (extra && !known.includes(extra)) known.push(extra);
@@ -335,8 +355,8 @@ function createVillagers(
         ...createAge(seed, id, 0, oldIds.has(id) ? ELDER_YEARS : SETTLER_YEARS),
         parents: null,
         home,
-        x: cellX(start),
-        z: cellZ(start),
+        x: cellX(terrain, start),
+        z: cellZ(terrain, start),
         hunger: nextRange(gen, 5, 45),
         energy: nextRange(gen, 60, 100),
         task: { kind: 'idle', untilTick: nextInt(gen, 20) },
@@ -443,11 +463,12 @@ function shuffledIds(rng: RngState): number[] {
 }
 
 /** Sites a resident knows on arrival: near its home door, or within sight of where it starts. */
-function knownSites(patches: FoodPatch[], door: number, start: number): FoodPatch[] {
+function knownSites({ terrain, patches }: World, door: number, start: number): FoodPatch[] {
   return patches.filter(
     (p) =>
       (p.kind === 'amber' || p.kind === 'violet') &&
-      (cellDistance(p.cell, door) <= HOME_KNOWLEDGE_RADIUS || cellDistance(p.cell, start) <= PERCEPTION_RADIUS),
+      (cellDistance(terrain, p.cell, door) <= HOME_KNOWLEDGE_RADIUS ||
+        cellDistance(terrain, p.cell, start) <= PERCEPTION_RADIUS),
   );
 }
 
@@ -499,9 +520,9 @@ export function addCreatedVillager(world: World, name: string, traits: Traits, l
       created: true,
       parents: null,
       home,
-      x: cellX(start),
-      z: cellZ(start),
-      memory: knownSites(world.patches, doorOf(world, world.homes[home]), start)
+      x: cellX(world.terrain, start),
+      z: cellZ(world.terrain, start),
+      memory: knownSites(world, doorOf(world, world.homes[home]), start)
         .slice(0, MEMORY_SIZE)
         .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: world.tick })),
       task: { kind: 'idle', untilTick: world.tick },
@@ -536,8 +557,8 @@ export function addNewborn(world: World, parents: readonly [Villager, Villager])
       created: false,
       parents: [parents[0].id, parents[1].id],
       home: parents[0].home,
-      x: cellX(door),
-      z: cellZ(door),
+      x: cellX(world.terrain, door),
+      z: cellZ(world.terrain, door),
       memory: [],
       task: { kind: 'rest', destination: door, resting: true },
     },

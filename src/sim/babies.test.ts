@@ -48,7 +48,11 @@ function family(hunger = 50): { world: World; people: [Villager, Villager, Villa
     const { traits, talents } = structuredClone(first);
     Object.assign(v, { traits, talents, born: -4 * YEAR_DAYS * TICKS_PER_DAY, hunger: 20, home: i < 2 ? 0 : 1 });
     const door = homeDoor(world, first);
-    Object.assign(v, { x: cellX(door), z: cellZ(door), task: { kind: 'idle', untilTick: 0 } });
+    Object.assign(v, {
+      x: cellX(world.terrain, door),
+      z: cellZ(world.terrain, door),
+      task: { kind: 'idle', untilTick: 0 },
+    });
   });
   const baby = addNewborn(world, [people[0], people[1]]);
   record(baby, { tick: world.tick, kind: 'born', parents: [people[0].id, people[1].id] });
@@ -121,9 +125,9 @@ describe('someone with a baby in their arms who means to work', () => {
     const { world, people, baby } = family(0);
     const [a] = people;
     takeUp(world, a, baby);
-    const path = findPath(world.terrain.cells, homeDoor(world, a), world.terrain.woodcuts[0]!)!;
+    const path = findPath(world.terrain, homeDoor(world, a), world.terrain.woodcuts[0]!)!;
     const cell = path[Math.min(20, path.length - 1)]!;
-    Object.assign(a, { x: cellX(cell), z: cellZ(cell) });
+    Object.assign(a, { x: cellX(world.terrain, cell), z: cellZ(world.terrain, cell) });
     carryAlong(world, a);
     a.mind.current = 'gatherWood';
     a.mind.skySeen = world.sky.kind;
@@ -156,7 +160,7 @@ describe('feeding a baby', () => {
     const { world, people, baby } = family();
     const [a, b, c, d] = people;
     // One is asleep, one far away.
-    c.task = { kind: 'rest', destination: cellAt(c.x, c.z), resting: true };
+    c.task = { kind: 'rest', destination: cellAt(world.terrain, c.x, c.z), resting: true };
     d.x += 25;
     takeUp(world, a, baby);
     feedBaby(world, a, baby.id);

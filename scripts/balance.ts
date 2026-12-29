@@ -119,7 +119,7 @@ out('</details>');
 
 // Example seeds with the actions taken.
 function describe(seed: string, log: LoggedCommand[]): string[] {
-  const terrain = createWorld(seed).terrain;
+  const { terrain } = createWorld(seed, { challenge: KIND });
   return log.map(({ tick, command }) => {
     const when = `Day ${Math.floor(tick / TICKS_PER_DAY) + 1}`;
     if (command.type === 'placeFood') {

@@ -1,4 +1,4 @@
-import { Cell, GRID_SIZE, MAP_HALF_SIZE, cellIndex, nextFloat, type Terrain } from '../sim';
+import { Cell, PART_SIZE, cellIndex, nextFloat, type RngState, type Terrain } from '../sim';
 import { decorRng } from './util';
 
 /** How far the land and the river go on beyond the map, in cells. */
@@ -11,7 +11,6 @@ const SHELF = 1;
 /** Distance over which the bank rises from the water to the ground. */
 const BANK = 0.7;
 
-const REACH = MAP_HALF_SIZE + OUTER;
 /** The curve is smoothed this many times, but never moves further than this from the middle of the river's cells. */
 const SMOOTHING_PASSES = 40;
 const MAX_SHIFT = 0.32;
@@ -19,6 +18,7 @@ const MAX_SHIFT = 0.32;
 const HALF_WIDTH = 1.38;
 const WIDTH_VARIES = 0.05;
 
+/** One river from north to south, all through the map and beyond. */
 export interface River {
   /** x of the middle of the river at a z. */
   centre(z: number): number;
@@ -27,35 +27,52 @@ export interface River {
   distance(x: number, z: number): number;
 }
 
-const rivers = new WeakMap<Terrain, River>();
+/** A land's rivers, west to east. */
+export interface Rivers {
+  courses: River[];
+  /** Distance to the nearest bank of any of them. */
+  distance(x: number, z: number): number;
+}
+
+const known = new WeakMap<Terrain, Rivers>();
 
 /**
- * The river as it is drawn: a smooth curve through the simulation's river
+ * The rivers as they are drawn: smooth curves through the simulation's river
  * cells, going on beyond the map. Drawing only: where villagers can walk is
- * decided by the cells, and the curve keeps off those (river.test.ts).
+ * decided by the cells, and the curves keep off those (river.test.ts).
  */
-export function riverOf(terrain: Terrain, seed: string): River {
-  const known = rivers.get(terrain);
-  if (known) return known;
+export function riversOf(terrain: Terrain, seed: string): Rivers {
+  const drawn = known.get(terrain);
+  if (drawn) return drawn;
+  const rng = decorRng(seed, 'river');
+  const courses = Array.from({ length: terrain.size / PART_SIZE }, (_, k) => course(terrain, k * PART_SIZE, rng));
+  const rivers = { courses, distance: (x: number, z: number) => Math.min(...courses.map((r) => r.distance(x, z))) };
+  known.set(terrain, rivers);
+  return rivers;
+}
+
+/** The river through the parts of the land that begin at column `i0`. */
+function course(terrain: Terrain, i0: number, rng: RngState): River {
+  const { size } = terrain;
+  const reach = size / 2 + OUTER;
   /** Middle of the river's cells in a row of the map. */
   const cellsMiddle = (j: number): number => {
     let sum = 0;
     let count = 0;
-    for (let i = 0; i < GRID_SIZE; i++) {
-      const type = terrain.cells[cellIndex(i, j)];
+    for (let i = i0; i < i0 + PART_SIZE; i++) {
+      const type = terrain.cells[cellIndex(terrain, i, j)];
       if (type !== Cell.Water && type !== Cell.Bridge) continue;
       sum += i;
       count++;
     }
-    return sum / Math.max(count, 1) - MAP_HALF_SIZE + 0.5;
+    return sum / Math.max(count, 1) - size / 2 + 0.5;
   };
-  const rng = decorRng(seed, 'river');
   const phases = [nextFloat(rng) * 6.28, nextFloat(rng) * 6.28, nextFloat(rng) * 6.28] as const;
 
   // One x per row, map rows from OUTER on. Beyond the map the river winds on from the last row.
-  const target = Array.from({ length: 2 * REACH }, (_, k) => {
+  const target = Array.from({ length: 2 * reach }, (_, k) => {
     const j = k - OUTER;
-    const inside = Math.min(Math.max(j, 0), GRID_SIZE - 1);
+    const inside = Math.min(Math.max(j, 0), size - 1);
     const phase = j < 0 ? phases[0] : phases[1];
     return cellsMiddle(inside) + 6 * (Math.sin(Math.abs(j - inside) / 13 + phase) - Math.sin(phase));
   });
@@ -64,7 +81,7 @@ export function riverOf(terrain: Terrain, seed: string): River {
     const last = rows;
     rows = last.map((x, k) => {
       const smooth = ((last[k - 1] ?? x) + 2 * x + (last[k + 1] ?? x)) / 4;
-      if (k < OUTER || k >= OUTER + GRID_SIZE) return smooth;
+      if (k < OUTER || k >= OUTER + size) return smooth;
       const middle = target[k] ?? x;
       return Math.min(Math.max(smooth, middle - MAX_SHIFT), middle + MAX_SHIFT);
     });
@@ -72,7 +89,7 @@ export function riverOf(terrain: Terrain, seed: string): River {
 
   /** The curve through the rows (Catmull-Rom), and how much it leans. */
   const at = (z: number) => {
-    const k = Math.min(Math.max(z + REACH - 0.5, 0), rows.length - 1);
+    const k = Math.min(Math.max(z + reach - 0.5, 0), rows.length - 1);
     const n = Math.floor(k);
     const t = k - n;
     const b = rows[n] ?? 0;
@@ -84,7 +101,7 @@ export function riverOf(terrain: Terrain, seed: string): River {
   };
   const halfWidth = (z: number) =>
     HALF_WIDTH + WIDTH_VARIES * (Math.sin(z * 0.9 + phases[2]) + Math.sin(z * 0.37 + phases[0]));
-  const river: River = {
+  return {
     centre: (z) => at(z).x,
     halfWidth,
     distance: (x, z) => {
@@ -92,8 +109,6 @@ export function riverOf(terrain: Terrain, seed: string): River {
       return (Math.abs(x - middle) - halfWidth(z)) / Math.sqrt(1 + slope * slope);
     },
   };
-  rivers.set(terrain, river);
-  return river;
 }
 
 /** Height of the land at a distance from the bank (see `River.distance`), where the ground around is at `ground`. */

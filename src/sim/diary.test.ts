@@ -164,7 +164,7 @@ describe('a life with a diary', () => {
   it('is the same life as without: nothing decides by it', () => {
     const [kept, wiped] = [createWorld('riverbend'), createWorld('riverbend')];
     // Until somebody has been buried, and a few days on.
-    for (let day = 0; day < 25; day++) {
+    for (let day = 0; day < 25 || (kept.ancestors.length === 0 && day < 60); day++) {
       live(kept, 1);
       live(wiped, 1);
       for (const v of wiped.villagers) v.diary = [];

@@ -299,9 +299,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const { world, placementCell } = get();
     if (!world) return;
     const from = placementCell ?? world.terrain.plaza;
-    const i = cellI(from) + di;
-    const j = cellJ(from) + dj;
-    if (inBounds(i, j)) set({ placementCell: cellIndex(i, j) });
+    const i = cellI(world.terrain, from) + di;
+    const j = cellJ(world.terrain, from) + dj;
+    if (inBounds(world.terrain, i, j)) set({ placementCell: cellIndex(world.terrain, i, j) });
   },
   setPlacementCell: (placementCell) => set({ placementCell }),
   placeFood: (cell) => {
@@ -342,5 +342,5 @@ export function placementProblemAt(cell: number): PlacementProblem | null {
   if (!world) return 'outOfBounds';
   const portions = frames.portions;
   const food = patches.filter((p) => (portions?.[p.id] ?? 0) >= 0).map((p) => p.cell);
-  return placementProblem(world.terrain.cells, food, frames.reachable ?? new Uint8Array(0), cell);
+  return placementProblem(world.terrain, food, frames.reachable ?? new Uint8Array(0), cell);
 }

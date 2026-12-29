@@ -13,7 +13,7 @@ import { createWorld, type WorldOptions } from './world';
  * table, whose numbers these tests set and check directly (network.test.ts covers the network).
  */
 function soloWorld(seed = 'riverbend', id = 3, options: WorldOptions = {}): { world: World; v: Villager } {
-  const world = createWorld(seed, { learner: 'table', ...options });
+  const world = createWorld(seed, { learner: 'table', land: 'part', ...options });
   for (const other of world.villagers) if (other.id !== id) other.alive = false;
   const v = world.villagers[id]!;
   v.task = { kind: 'idle', untilTick: 0 };
@@ -22,9 +22,9 @@ function soloWorld(seed = 'riverbend', id = 3, options: WorldOptions = {}): { wo
   return { world, v };
 }
 
-function placeAt(v: Villager, cell: number): void {
-  v.x = cellX(cell);
-  v.z = cellZ(cell);
+function placeAt(world: World, v: Villager, cell: number): void {
+  v.x = cellX(world.terrain, cell);
+  v.z = cellZ(world.terrain, cell);
 }
 
 /** Remember only the given patches, as freshly seen. */
@@ -101,7 +101,7 @@ describe('learning', () => {
     const berry = hardyColour(world) === 'amber' ? 'violet' : 'amber';
     const bush = firstOf(world, berry);
     bush.portions = bush.capacity;
-    placeAt(v, bush.cell);
+    placeAt(world, v, bush.cell);
     knowOnly(world, v, [bush]);
     v.hunger = 80;
     v.learning.values.low = { amber: 0, violet: 0, explore: -5, granary: 0 };
@@ -124,8 +124,12 @@ describe('learning', () => {
     const { world, v } = soloWorld();
     const amber = [...world.patches]
       .filter((p) => p.kind === 'amber')
-      .sort((a, b) => cellDistance(b.cell, world.terrain.plaza) - cellDistance(a.cell, world.terrain.plaza))[0]!;
-    placeAt(v, world.terrain.plaza);
+      .sort(
+        (a, b) =>
+          cellDistance(world.terrain, b.cell, world.terrain.plaza) -
+          cellDistance(world.terrain, a.cell, world.terrain.plaza),
+      )[0]!;
+    placeAt(world, v, world.terrain.plaza);
     knowOnly(world, v, [amber]); // remembered full...
     amber.portions = 0; // ...but eaten meanwhile, and it won't regrow in time
     (amber as { capacity: number }).capacity = 0;
@@ -186,9 +190,10 @@ describe('learning', () => {
     // Wall the patch in with rocks.
     for (let di = -1; di <= 1; di++)
       for (let dj = -1; dj <= 1; dj++) {
-        const i = cellI(violet.cell) + di;
-        const j = cellJ(violet.cell) + dj;
-        if ((di || dj) && inBounds(i, j)) world.terrain.cells[cellIndex(i, j)] = Cell.Rock;
+        const i = cellI(world.terrain, violet.cell) + di;
+        const j = cellJ(world.terrain, violet.cell) + dj;
+        if ((di || dj) && inBounds(world.terrain, i, j))
+          world.terrain.cells[cellIndex(world.terrain, i, j)] = Cell.Rock;
       }
     knowOnly(world, v, [violet]);
     v.hunger = 50;
@@ -203,7 +208,9 @@ describe('learning', () => {
 
   it('resolves the choice in progress on death with the health lost so far, then stops learning', () => {
     const { world, v } = soloWorld();
-    const far = [...world.patches].sort((a, b) => Math.abs(cellX(b.cell) - v.x) - Math.abs(cellX(a.cell) - v.x))[0]!;
+    const far = [...world.patches].sort(
+      (a, b) => Math.abs(cellX(world.terrain, b.cell) - v.x) - Math.abs(cellX(world.terrain, a.cell) - v.x),
+    )[0]!;
     knowOnly(world, v, [far]);
     v.hunger = 100;
     v.health = 3;

@@ -31,8 +31,8 @@ function mourners(count: number, options: WorldOptions = {}) {
     v.energy = 100;
     v.task = { kind: 'idle', untilTick: 0 };
   }
-  dead.x = cellX(world.terrain.plaza);
-  dead.z = cellZ(world.terrain.plaza);
+  dead.x = cellX(world.terrain, world.terrain.plaza);
+  dead.z = cellZ(world.terrain, world.terrain.plaza);
   die(world, dead);
   return { world, living, dead, death: deathOf(world, dead.id)! };
 }
@@ -100,7 +100,9 @@ describe('a burial', () => {
     step(world);
     expect(v.carrying).toBeNull();
     expect(bodyState(world, death)).toBe('lying');
-    expect(cellDistance(cellAt(dead.x, dead.z), cellAt(v.x, v.z))).toBeLessThanOrEqual(1.5);
+    expect(
+      cellDistance(world.terrain, cellAt(world.terrain, dead.x, dead.z), cellAt(world.terrain, v.x, v.z)),
+    ).toBeLessThanOrEqual(1.5);
     expect(nextBody(world, other)?.id).toBe(dead.id);
   });
 

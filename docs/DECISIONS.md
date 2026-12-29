@@ -2,6 +2,49 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-29 · A wider valley (brief revision 56, engine version 47)
+
+Task 3.1 of the plan. New villages need land to stand on, far enough away that they don't live off the same bushes.
+
+| Decision                                                                                                                                                                                                                                                        | Reason                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The size of its map belongs to a world.** Every function that turns a cell into a place, or measures between cells, is told which map it is on.                                                                                                               | A fixed size was built into every cell number. Older villages and challenge links keep their numbers this way, so nothing in a save has to be converted. |
+| **The sandbox's land is 96 × 96 cells: four parts of 48 × 48**, each made by today's recipe: a stretch of river with a bridge, open ground for a village, woods, rocks, wood and herbs, and 14 bushes. The seed decides in which part the first village stands. | Whatever feeds a village today is there four times. Every part is as good a home as any, so a later village can stand in each.                           |
+| **Two rivers run north to south**, one through each half, and an old road crosses both in the north and in the south, over a bridge in each part.                                                                                                               | A river of its own in every part, and all land can be reached on foot.                                                                                   |
+| **Settlers know the bushes of their own part only.**                                                                                                                                                                                                            | They walked in there. What lies beyond is theirs to find.                                                                                                |
+| **Both challenges keep the map they had**, and so do older villages.                                                                                                                                                                                            | The plan says so: a challenge must stay the same game.                                                                                                   |
+
+**The goals, written down before the code**
+
+|                                                                                                                                | Goal                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Challenges, and villages from before on their own map                                                                          | the same as with engine 46, tick for tick                                                                     |
+| Every part                                                                                                                     | 14 bushes, half of them of each kind; wood and herbs; a river and a bridge; reachable on foot from everywhere |
+| People alive after a year, for a village in each of the four parts, over 24 worlds nobody has looked at (`wide-1` … `wide-24`) | within 10% of the same seeds on today's map, for every part                                                   |
+| Speed                                                                                                                          | a median of 60 FPS in the scenes of the speed check, measured for a shorter time                              |
+
+**The results**
+
+|                                      | Result                                                                                                                                                                                                                                                      |                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Challenges, and villages from before | The whole world is the same as with engine 46, compared every ten days: both challenges to their end and a sandbox on its old map for a year and a half, over 4 seeds each, and a village saved with engine 46 for 180 days.                                | met                 |
+| Every part                           | Over 150 worlds all of it holds, but for 3 parts of 600 that have 13 bushes because there was no room for the last. That happens on the old map just as often (9 worlds of 1,000).                                                                          | met but for those 3 |
+| People alive after a year            | 44.6 on the old map. In the four parts 43.3 (−3.1%), 44.9 (+0.6%), 41.7 (−6.6%) and 44.5 (−0.2%). On 16 other worlds, looked at before: −0.7%, +1.7%, +0.7% and +3.0%.                                                                                      | met                 |
+| Speed                                | A median of 60 FPS in all six scenes, compare worlds and a crowd of 400 among them, and also from furthest out over the whole land. Windows of 10 seconds; the full check is at the end of phase 10. The engine takes as long for a tick as on the old map. | met                 |
+
+Within that year a third of the villagers in the western parts and half in the eastern ones have come to know a bush in another part, and they spend 3 to 10% of their time there. Nobody told them to. The eastern villages stand nearer to the next part: 18 cells from it, the western ones 30, with a river between.
+
+**Decided on the way**
+
+| Decision                                                                                                                                               | Reason                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How much food people see growing each day, from which they learn what a season brings (`foodGrowth`), counts the bushes of the village's own part only | That is the land it lives off, and what the settlers' elders remember a year of. With all 56 bushes every season would have looked far richer than what they remember. |
+| How near something is, as the network senses it, still ends at 48 cells                                                                                | On a scale of 96 everything learned about distances would mean something else.                                                                                         |
+| "Food on the map" counts all four parts                                                                                                                | It says so, and it is true. It is no measure of what the village can reach.                                                                                            |
+| Reports measure villages of the sandbox on the wide land from now on; their runs in The Long Dry's weather keep the challenge's map                    | Each stands for what a player sees.                                                                                                                                    |
+| An older map gets its size before the first step that brings a village up to date                                                                      | The steps use today's engine, which asks a map for its size. In the first version a baby laid down in such a step would have ended up nowhere; a test caught it.       |
+| A village opens with the camera on it, whatever its part. The sun's shadows and the rain go where the camera looks                                     | Both were fixed to the middle of the map.                                                                                                                              |
+
 ## 2026-12-29 · Winter's cold ends with winter (brief revision 55, engine version 46)
 
 The second half of task 2.12. The first half (next entry) gave villages their couples back, but still only 7 of 24 lived for 30 generations.

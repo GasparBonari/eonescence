@@ -26,8 +26,8 @@ function setSky(world: World, kind: Sky): void {
 /** Keeps a villager standing on a cell for `ticks`. */
 function hold(world: World, v: Villager, cell: number, ticks: number): void {
   for (let t = 0; t < ticks; t++) {
-    v.x = cellX(cell);
-    v.z = cellZ(cell);
+    v.x = cellX(world.terrain, cell);
+    v.z = cellZ(world.terrain, cell);
     v.path = [];
     v.pathIndex = 0;
     v.task = { kind: 'idle', untilTick: world.tick + 10 };
@@ -48,9 +48,9 @@ describe('the campfire', () => {
       const { cell, spots } = terrain.campfire;
       expect(cell).not.toBe(terrain.plaza);
       expect(isWalkableType(terrain.cells[cell]!)).toBe(false);
-      expect(cellDistance(cell, terrain.plaza)).toBeLessThanOrEqual(6);
+      expect(cellDistance(terrain, cell, terrain.plaza)).toBeLessThanOrEqual(6);
       expect(spots.length).toBeGreaterThanOrEqual(8);
-      const reachable = reachableFrom(terrain.cells, terrain.plaza);
+      const reachable = reachableFrom(terrain, terrain.plaza);
       for (const { door } of [terrain.granary, terrain.mill, ...terrain.tents, ...terrain.plots])
         expect(reachable[door]).toBe(1);
     }
@@ -84,8 +84,13 @@ describe('the campfire', () => {
     const [near, far] = [world.villagers[0]!, world.villagers[1]!];
     only(world, near, far);
     const { cell, spots } = world.terrain.campfire;
-    const farCell = world.terrain.woodcuts.find((c) => cellDistance(c, cell) > FIRE_RADIUS + 1)!;
-    [near.x, near.z, far.x, far.z] = [cellX(spots[0]!), cellZ(spots[0]!), cellX(farCell), cellZ(farCell)];
+    const farCell = world.terrain.woodcuts.find((c) => cellDistance(world.terrain, c, cell) > FIRE_RADIUS + 1)!;
+    [near.x, near.z, far.x, far.z] = [
+      cellX(world.terrain, spots[0]!),
+      cellZ(world.terrain, spots[0]!),
+      cellX(world.terrain, farCell),
+      cellZ(world.terrain, farCell),
+    ];
     const can = (v: Villager) => validActivities(world, v).includes('lightFire');
     world.campfire.wood = FIRE_WOOD_CAPACITY;
     expect(can(near)).toBe(false);
@@ -109,7 +114,7 @@ describe('the campfire', () => {
     const v = world.villagers[0]!;
     only(world, v);
     const seat = world.terrain.campfire.spots[0]!;
-    [v.x, v.z] = [cellX(seat), cellZ(seat)];
+    [v.x, v.z] = [cellX(world.terrain, seat), cellZ(world.terrain, seat)];
     world.campfire.wood = FIRE_WOOD_CAPACITY;
     setSky(world, 'cold');
     expect(planFor(world, v, 'lightFire').later).toBe(0);
@@ -156,10 +161,12 @@ describe('the campfire', () => {
     lightCampfire(world);
     setSky(world, 'storm');
     near.warmth = 50;
-    const farCell = world.terrain.woodcuts.find((c) => cellDistance(c, world.terrain.campfire.cell) > FIRE_RADIUS + 1)!;
+    const farCell = world.terrain.woodcuts.find(
+      (c) => cellDistance(world.terrain, c, world.terrain.campfire.cell) > FIRE_RADIUS + 1,
+    )!;
     for (let t = 0; t < TICKS_PER_DAY / 4; t++) {
-      far.x = cellX(farCell);
-      far.z = cellZ(farCell);
+      far.x = cellX(world.terrain, farCell);
+      far.z = cellZ(world.terrain, farCell);
       far.task = { kind: 'idle', untilTick: world.tick + 10 };
       far.nextDecisionTick = world.tick + 10;
       hold(world, near, world.terrain.campfire.spots[0]!, 1);

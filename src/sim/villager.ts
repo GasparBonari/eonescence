@@ -18,7 +18,7 @@ import {
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_REST_GAIN_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
-  GRID_SIZE,
+  FAR_AWAY,
   HEALTH_RECOVERY_PER_DAY,
   HUNGER_PER_DAY,
   LEAN_SEASON,
@@ -142,8 +142,8 @@ export function regionAt(world: World, cell: number): RegionId {
   return (world.terrain.regions[cell] ?? Region.None) as RegionId;
 }
 
-export function currentCell(v: Villager): number {
-  return cellAt(v.x, v.z);
+export function currentCell(world: World, v: Villager): number {
+  return cellAt(world.terrain, v.x, v.z);
 }
 
 export function isWalking(v: Villager): boolean {
@@ -219,7 +219,7 @@ export function die(world: World, v: Villager, cause: DeathCause = v.lastHarm ??
     id: v.id,
     tick: world.tick,
     cause,
-    region: regionAt(world, currentCell(v)),
+    region: regionAt(world, currentCell(world, v)),
     carrier: null,
     grave: null,
     spread: { points: 0, caught: [] },
@@ -230,11 +230,11 @@ export function die(world: World, v: Villager, cause: DeathCause = v.lastHarm ??
 
 /** Updates memory with every active food site within sight. On a scouting trip that takes a talent. */
 export function perceive(world: World, v: Villager): void {
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   const scouting = v.task.kind === 'scout';
   const sight = PERCEPTION_RADIUS * (scouting ? v.talents.foraging : 1);
   for (const patch of world.patches) {
-    if (!patch.active || cellDistance(patch.cell, here) > sight) continue;
+    if (!patch.active || cellDistance(world.terrain, patch.cell, here) > sight) continue;
     const knew = scouting && v.memory.some((m) => m.patchId === patch.id && m.portionsSeen > 0);
     if (scouting && !knew && patch.portions > 0) v.mind.foundScouting += 1;
     const isNew = remember(world, v, patch, { portionsSeen: patch.portions, tickSeen: world.tick }, scouting);
@@ -302,7 +302,7 @@ export function tellNeighbours(world: World, v: Villager): void {
   };
   sites.forEach((m, i) => (news.siteAt[m.patchId] = i));
   for (const n of world.villagers) {
-    if (n.id === v.id || !inEarshot(v, n, reach)) continue;
+    if (n.id === v.id || !inEarshot(world, v, n, reach)) continue;
     compare(news, n);
     // Whether the neighbour knows of food is only asked where the answer matters.
     const lost = (news.changed || news.isNew) && !knowsFood(world, n);
@@ -410,10 +410,10 @@ function compare(news: News, n: Villager): void {
 }
 
 /** Whether `n` is awake and at most `reach` cells from `v`. */
-export function inEarshot(v: Villager, n: Villager, reach: number): boolean {
+export function inEarshot(world: World, v: Villager, n: Villager, reach: number): boolean {
   // Most are far away: a quick look first.
   if (Math.abs(n.x - v.x) > reach + 1 || Math.abs(n.z - v.z) > reach + 1) return false;
-  return n.alive && !isAsleep(n) && cellsApart(v, n) <= reach;
+  return n.alive && !isAsleep(n) && cellsApart(world.terrain, v, n) <= reach;
 }
 
 /** Whose word it has that there is food at a site: nobody's once it has seen for itself, or heard that it is empty. */
@@ -441,12 +441,13 @@ export function tellOfSeason(world: World, v: Villager): void {
   const season = comingSeason(world);
   const remembered = v.mind.beliefs.seasonGrowth;
   if (known(remembered[season]) >= known(remembered[now]) * LEAN_SEASON) return;
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   for (const n of world.villagers) {
     if (n.id === v.id || !n.alive || isAsleep(n)) continue;
     const growth = n.mind.beliefs.seasonGrowth;
     if (growth[season].count > 0) continue;
-    if (cellDistance(currentCell(n), here) > SOCIAL_NOTICE_RADIUS * v.traits.sociability) continue;
+    if (cellDistance(world.terrain, currentCell(world, n), here) > SOCIAL_NOTICE_RADIUS * v.traits.sociability)
+      continue;
     const seen = known(growth[now], known(remembered[now]));
     observe(growth[season], seen + ELDER_TRUST * (known(remembered[season]) - seen), SEEN_WEIGHT);
     record(n, { tick: world.tick, kind: 'toldSeason', neighbourId: v.id, season });
@@ -655,12 +656,12 @@ function expectedColours(world: World, v: Villager): BerryColour[] {
 
 /** What the villager senses when it chooses (SENSES order), each 0–1. */
 export function sense(world: World, v: Villager): number[] {
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   const site = (colour: BerryColour) => {
     if (world.judging) {
       const best = bushOptions(world, v, colour)[0];
       return best
-        ? { near: 1 - Math.min(best.distance, GRID_SIZE) / GRID_SIZE, likely: best.chance }
+        ? { near: 1 - Math.min(best.distance, FAR_AWAY) / FAR_AWAY, likely: best.chance }
         : { near: 0, likely: 0 };
     }
     let nearest: Memory | null = null;
@@ -668,14 +669,14 @@ export function sense(world: World, v: Villager): number[] {
     for (const m of v.memory) {
       const patch = world.patches[m.patchId];
       if (patch?.kind !== colour || !worthVisiting(world, m)) continue;
-      const d = cellDistance(patch.cell, here);
+      const d = cellDistance(world.terrain, patch.cell, here);
       if (d < distance || (d === distance && m.patchId < (nearest?.patchId ?? Infinity))) {
         nearest = m;
         distance = d;
       }
     }
     if (!nearest) return { near: 0, likely: 0 };
-    return { near: 1 - Math.min(distance, GRID_SIZE) / GRID_SIZE, likely: nearest.portionsSeen > 0 ? 1 : 0 };
+    return { near: 1 - Math.min(distance, FAR_AWAY) / FAR_AWAY, likely: nearest.portionsSeen > 0 ? 1 : 0 };
   };
   const amber = site('amber');
   const violet = site('violet');
@@ -692,7 +693,7 @@ export function sense(world: World, v: Villager): number[] {
     violet.likely,
     world.droughtLevel,
     v.memory.length / MEMORY_SIZE,
-    granaryKnown && granary ? 1 - Math.min(cellDistance(granary.cell, here), GRID_SIZE) / GRID_SIZE : 0,
+    granaryKnown && granary ? 1 - Math.min(cellDistance(world.terrain, granary.cell, here), FAR_AWAY) / FAR_AWAY : 0,
     granaryKnown && granaryKnown.portionsSeen > 0 ? 1 : 0,
   ];
 }
@@ -759,10 +760,10 @@ function setRoute(v: Villager, path: number[]): void {
  * sites if a route can't be found. Returns false if none could be reached.
  */
 function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) => boolean): boolean {
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   const candidates = v.memory
     .filter((m) => worthVisiting(world, m) && accept(world.patches[m.patchId] as FoodPatch))
-    .map((m) => ({ m, distance: cellDistance(world.patches[m.patchId]?.cell ?? here, here) }))
+    .map((m) => ({ m, distance: cellDistance(world.terrain, world.patches[m.patchId]?.cell ?? here, here) }))
     .sort((a, b) => a.distance - b.distance || a.m.patchId - b.m.patchId);
   return goToFirst(
     world,
@@ -773,11 +774,11 @@ function goToNearestSite(world: World, v: Villager, accept: (patch: FoodPatch) =
 
 /** Walks to the first of these sites a route can be found to. Returns false if there is none. */
 function goToFirst(world: World, v: Villager, sites: readonly Memory[]): boolean {
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   for (const m of sites) {
     const patch = world.patches[m.patchId];
     if (!patch) continue;
-    const path = findPath(world.terrain.cells, here, patch.cell);
+    const path = findPath(world.terrain, here, patch.cell);
     if (path) {
       v.task = {
         kind: 'forage',
@@ -855,17 +856,17 @@ function noteBush(world: World, v: Villager, food: BerryColour, options: readonl
 }
 
 function randomReachableCell(world: World, v: Villager, minDistance: number, maxDistance: number): number[] | null {
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   for (let attempt = 0; attempt < 12; attempt++) {
     const range = Math.round(maxDistance);
-    const i = cellI(here) + nextInt(v.rng, range * 2 + 1) - range;
-    const j = cellJ(here) + nextInt(v.rng, range * 2 + 1) - range;
-    if (!inBounds(i, j)) continue;
-    const target = cellIndex(i, j);
-    const distance = cellDistance(target, here);
+    const i = cellI(world.terrain, here) + nextInt(v.rng, range * 2 + 1) - range;
+    const j = cellJ(world.terrain, here) + nextInt(v.rng, range * 2 + 1) - range;
+    if (!inBounds(world.terrain, i, j)) continue;
+    const target = cellIndex(world.terrain, i, j);
+    const distance = cellDistance(world.terrain, target, here);
     if (distance < minDistance || distance > maxDistance) continue;
     if (!isWalkableType(world.terrain.cells[target] ?? 2)) continue;
-    const path = findPath(world.terrain.cells, here, target);
+    const path = findPath(world.terrain, here, target);
     if (path) return path;
   }
   return null;
@@ -880,7 +881,7 @@ export function startExplore(world: World, v: Villager, giveUpTick: number): voi
     setRoute(v, []);
     return;
   }
-  const destination = path[path.length - 1] ?? currentCell(v);
+  const destination = path[path.length - 1] ?? currentCell(world, v);
   const knewFood = (v.learning.pending?.decision.valid.length ?? 1) > 1;
   const last = v.events[v.events.length - 1];
   if (last?.kind !== 'exploring' || last.knewFood !== knewFood)
@@ -892,9 +893,9 @@ export function startExplore(world: World, v: Villager, giveUpTick: number): voi
 /** Rests at home if it's close, otherwise where they stand. */
 export function startRest(world: World, v: Villager): void {
   endChoice(world, v);
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   const door = homeDoor(world, v);
-  const path = findPath(world.terrain.cells, here, door);
+  const path = findPath(world.terrain, here, door);
   if (!path || path.length > REST_AT_HOME_MAX_STEPS) {
     v.task = { kind: 'rest', destination: here, resting: true };
     setRoute(v, []);
@@ -912,7 +913,7 @@ export function startWander(world: World, v: Villager): void {
     setRoute(v, []);
     return;
   }
-  v.task = { kind: 'wander', destination: path[path.length - 1] ?? currentCell(v) };
+  v.task = { kind: 'wander', destination: path[path.length - 1] ?? currentCell(world, v) };
   setRoute(v, path);
 }
 
@@ -941,9 +942,9 @@ export function startShelter(world: World, v: Villager): void {
     }
   }
   const door = homeDoor(world, v);
-  const path = findPath(world.terrain.cells, currentCell(v), door);
+  const path = findPath(world.terrain, currentCell(world, v), door);
   if (!path) {
-    v.task = { kind: 'rest', destination: currentCell(v), resting: true };
+    v.task = { kind: 'rest', destination: currentCell(world, v), resting: true };
     setRoute(v, []);
     return;
   }
@@ -959,7 +960,7 @@ export function startScout(world: World, v: Villager): void {
     setRoute(v, []);
     return;
   }
-  v.task = { kind: 'scout', destination: path[path.length - 1] ?? currentCell(v) };
+  v.task = { kind: 'scout', destination: path[path.length - 1] ?? currentCell(world, v) };
   setRoute(v, path);
 }
 
@@ -971,7 +972,7 @@ function startVisit(world: World, v: Villager): void {
     setRoute(v, []);
     return;
   }
-  v.task = { kind: 'visit', hostId: host.id, destination: currentCell(v), untilTick: null };
+  v.task = { kind: 'visit', hostId: host.id, destination: currentCell(world, v), untilTick: null };
   setRoute(v, []);
   followHost(world, v);
 }
@@ -984,8 +985,8 @@ function followHost(world: World, v: Villager): void {
     takeBreak(world, v);
     return;
   }
-  const there = currentCell(host);
-  if (cellDistance(there, currentCell(v)) <= VISIT_REACH) {
+  const there = currentCell(world, host);
+  if (cellDistance(world.terrain, there, currentCell(world, v)) <= VISIT_REACH) {
     setRoute(v, []);
     if (v.task.untilTick !== null) return;
     v.task.untilTick = world.tick + VISIT_TICKS;
@@ -993,7 +994,7 @@ function followHost(world: World, v: Villager): void {
     return;
   }
   if (there === v.task.destination && isWalking(v)) return;
-  const path = findPath(world.terrain.cells, currentCell(v), there);
+  const path = findPath(world.terrain, currentCell(world, v), there);
   if (!path) {
     takeBreak(world, v);
     return;
@@ -1005,7 +1006,7 @@ function followHost(world: World, v: Villager): void {
 /** Whoever this child stays with is asleep, and it is right beside them. */
 function liesBeside(world: World, v: Villager): boolean {
   const leader = leaderOf(world, v);
-  return !!leader && isAsleep(leader) && currentCell(leader) === currentCell(v);
+  return !!leader && isAsleep(leader) && currentCell(world, leader) === currentCell(world, v);
 }
 
 /** A child goes to whoever it wants to stay with. */
@@ -1017,7 +1018,7 @@ function startFollow(world: World, v: Villager): void {
     return;
   }
   dropCarried(v);
-  v.task = { kind: 'follow', leaderId: leader.id, destination: currentCell(v), resting: false };
+  v.task = { kind: 'follow', leaderId: leader.id, destination: currentCell(world, v), resting: false };
   setRoute(v, []);
   keepUp(world, v);
 }
@@ -1030,16 +1031,16 @@ function keepUp(world: World, v: Villager): void {
     takeBreak(world, v);
     return;
   }
-  const there = currentCell(leader);
-  const apart = cellDistance(there, currentCell(v));
+  const there = currentCell(world, leader);
+  const apart = cellDistance(world.terrain, there, currentCell(world, v));
   // It lies down right beside them, or goes in with them.
   if (apart <= (isAsleep(leader) ? 0 : VISIT_REACH)) {
     setRoute(v, []);
     return;
   }
   // From afar it needn't look for a new way at every step they take.
-  if (isWalking(v) && cellDistance(there, v.task.destination) <= apart / 4) return;
-  const path = findPath(world.terrain.cells, currentCell(v), there);
+  if (isWalking(v) && cellDistance(world.terrain, there, v.task.destination) <= apart / 4) return;
+  const path = findPath(world.terrain, currentCell(world, v), there);
   if (!path) {
     takeBreak(world, v);
     return;
@@ -1057,7 +1058,7 @@ function startFeed(world: World, v: Villager): void {
     return;
   }
   if (v.carrying !== 'baby') dropCarried(v);
-  v.task = { kind: 'feed', babyId: baby.id, destination: currentCell(v), untilTick: null };
+  v.task = { kind: 'feed', babyId: baby.id, destination: currentCell(world, v), untilTick: null };
   setRoute(v, []);
   followBaby(world, v);
 }
@@ -1070,8 +1071,8 @@ function followBaby(world: World, v: Villager): void {
     takeBreak(world, v);
     return;
   }
-  const there = currentCell(baby);
-  if (cellDistance(there, currentCell(v)) <= VISIT_REACH) {
+  const there = currentCell(world, baby);
+  if (cellDistance(world.terrain, there, currentCell(world, v)) <= VISIT_REACH) {
     setRoute(v, []);
     if (isBaby(baby, world.tick)) takeUp(world, v, baby);
     else waitToBeFed(world, v, baby);
@@ -1079,7 +1080,7 @@ function followBaby(world: World, v: Villager): void {
     return;
   }
   if (there === v.task.destination && isWalking(v)) return;
-  const path = findPath(world.terrain.cells, currentCell(v), there);
+  const path = findPath(world.terrain, currentCell(world, v), there);
   if (!path) {
     takeBreak(world, v);
     return;
@@ -1102,7 +1103,7 @@ function waitToBeFed(world: World, v: Villager, child: Villager): void {
 function startBringHome(world: World, v: Villager, kind: ActivityKind): void {
   const baby = babyHeldBy(world, v);
   const door = homeDoor(world, baby ?? v);
-  const path = baby ? findPath(world.terrain.cells, currentCell(v), door) : null;
+  const path = baby ? findPath(world.terrain, currentCell(world, v), door) : null;
   if (path && path.length > 0) {
     v.task = { kind: 'bringHome', destination: door };
     setRoute(v, path);
@@ -1117,7 +1118,7 @@ function startBringHome(world: World, v: Villager, kind: ActivityKind): void {
 /** Goes home and mends its torn tent. */
 export function startMend(world: World, v: Villager): void {
   const door = homeDoor(world, v);
-  const path = findPath(world.terrain.cells, currentCell(v), door);
+  const path = findPath(world.terrain, currentCell(world, v), door);
   if (!path) {
     v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
     setRoute(v, []);
@@ -1134,17 +1135,28 @@ function workTicks(world: World, v: Villager, skill: Skill, ticks: number): numb
   return Math.max(1, Math.round(ticks / abilityFor(v, skill, world.tick)));
 }
 
+/** The `count` spots with the least `distance`, nearest first, and the lower cell first where it is the same. */
+function nearestFew(spots: readonly number[], count: number, distance: (spot: number) => number): number[] {
+  const few: { spot: number; distance: number }[] = [];
+  for (const spot of spots) {
+    const d = distance(spot);
+    let k = few.length;
+    while (k > 0 && (d < few[k - 1]!.distance || (d === few[k - 1]!.distance && spot < few[k - 1]!.spot))) k--;
+    if (k >= count) continue;
+    few.splice(k, 0, { spot, distance: d });
+    if (few.length > count) few.pop();
+  }
+  return few.map((f) => f.spot);
+}
+
 /** One of the `count` spots nearest `here`, chosen with the villager's stream so workers spread out, and a route to it. */
 function routeToNearby(world: World, v: Villager, spots: readonly number[], count: number) {
-  const here = currentCell(v);
-  const nearest = spots
-    .map((spot) => ({ spot, distance: cellDistance(spot, here) }))
-    .sort((a, b) => a.distance - b.distance || a.spot - b.spot)
-    .slice(0, count);
+  const here = currentCell(world, v);
+  const nearest = nearestFew(spots, count, (spot) => cellDistance(world.terrain, spot, here));
   const first = nextInt(v.rng, nearest.length);
   for (let k = 0; k < nearest.length; k++) {
-    const { spot } = nearest[(first + k) % nearest.length]!;
-    const path = findPath(world.terrain.cells, here, spot);
+    const spot = nearest[(first + k) % nearest.length]!;
+    const path = findPath(world.terrain, here, spot);
     if (path) return { spot, path };
   }
   return null;
@@ -1164,7 +1176,7 @@ function startDelivery(world: World, v: Villager, to: DeliverTo): boolean {
   }
   const door = to === 'granary' ? world.terrain.granary.door : world.terrain.plots[to]?.door;
   if (door === undefined) return false;
-  const path = findPath(world.terrain.cells, currentCell(v), door);
+  const path = findPath(world.terrain, currentCell(world, v), door);
   if (!path) return false;
   v.task = { kind: 'deliver', destination: door, to };
   setRoute(v, path);
@@ -1183,10 +1195,10 @@ function startChop(world: World, v: Villager): boolean {
 
 /** Fallen branches lie by the trees: it goes to a spot that makes a short way round to the fire. */
 function startGather(world: World, v: Villager): boolean {
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   const fire = world.terrain.campfire.cell;
-  const way = (c: number) => cellDistance(c, here) + cellDistance(c, fire);
-  const nearest = [...world.terrain.woodcuts].sort((a, b) => way(a) - way(b) || a - b).slice(0, 4);
+  const way = (c: number) => cellDistance(world.terrain, c, here) + cellDistance(world.terrain, c, fire);
+  const nearest = nearestFew(world.terrain.woodcuts, 4, way);
   const route = routeToNearby(world, v, nearest, 4);
   if (!route) return false;
   const untilTick = route.path.length === 0 ? world.tick + workTicks(world, v, 'building', FIREWOOD_TICKS) : null;
@@ -1226,12 +1238,12 @@ function startPickHerbs(world: World, v: Villager): boolean {
 function startTreat(world: World, v: Villager): boolean {
   const patient = nextPatient(world, v);
   if (!patient) return false;
-  const destination = currentCell(patient);
-  const path = findPath(world.terrain.cells, currentCell(v), destination);
+  const destination = currentCell(world, patient);
+  const path = findPath(world.terrain, currentCell(world, v), destination);
   if (!path) return false;
   v.task = { kind: 'treat', patientId: patient.id, destination };
   setRoute(v, path);
-  if (cellDistance(destination, currentCell(v)) <= HEAL_REACH) treat(world, v, patient);
+  if (cellDistance(world.terrain, destination, currentCell(world, v)) <= HEAL_REACH) treat(world, v, patient);
   return true;
 }
 
@@ -1248,13 +1260,13 @@ function followPatient(world: World, v: Villager): void {
     takeBreak(world, v);
     return;
   }
-  const there = currentCell(patient);
-  if (cellDistance(there, currentCell(v)) <= HEAL_REACH) {
+  const there = currentCell(world, patient);
+  if (cellDistance(world.terrain, there, currentCell(world, v)) <= HEAL_REACH) {
     treat(world, v, patient);
     return;
   }
   if (there === v.task.destination && isWalking(v)) return;
-  const path = findPath(world.terrain.cells, currentCell(v), there);
+  const path = findPath(world.terrain, currentCell(world, v), there);
   if (!path) {
     takeBreak(world, v);
     return;
@@ -1267,8 +1279,8 @@ function followPatient(world: World, v: Villager): void {
 function startFetchBody(world: World, v: Villager): boolean {
   const body = nextBody(world, v);
   if (!body) return false;
-  const destination = currentCell(body);
-  const path = findPath(world.terrain.cells, currentCell(v), destination);
+  const destination = currentCell(world, body);
+  const path = findPath(world.terrain, currentCell(world, v), destination);
   if (!path) return false;
   v.task = { kind: 'fetchBody', bodyId: body.id, destination };
   setRoute(v, path);
@@ -1280,7 +1292,7 @@ function startFetchBody(world: World, v: Villager): boolean {
 function startBurial(world: World, v: Villager): boolean {
   const grave = freePlot(world, v);
   if (!grave) return false;
-  const path = findPath(world.terrain.cells, currentCell(v), grave.at.spot);
+  const path = findPath(world.terrain, currentCell(world, v), grave.at.spot);
   if (!path) return false;
   v.task = { kind: 'bury', plot: grave.plot, destination: grave.at.spot, untilTick: null };
   setRoute(v, path);
@@ -1290,9 +1302,9 @@ function startBurial(world: World, v: Villager): boolean {
 
 /** The nearest field with ripe grain. */
 function startHarvest(world: World, v: Villager): boolean {
-  const here = currentCell(v);
+  const here = currentCell(world, v);
   const fields = world.terrain.fields
-    .map((f, index) => ({ index, f, distance: cellDistance(f.cell, here) }))
+    .map((f, index) => ({ index, f, distance: cellDistance(world.terrain, f.cell, here) }))
     .filter(({ index }) => freeGrain(world, index, v) >= 1)
     .sort((a, b) => a.distance - b.distance || a.index - b.index);
   for (const { index, f } of fields) {
@@ -1458,9 +1470,9 @@ function recordDelivery(
 
 export function move(world: World, v: Villager): void {
   if (!isWalking(v)) return;
-  const target = v.path[v.pathIndex] ?? currentCell(v);
-  const tx = cellX(target);
-  const tz = cellZ(target);
+  const target = v.path[v.pathIndex] ?? currentCell(world, v);
+  const tx = cellX(world.terrain, target);
+  const tz = cellZ(world.terrain, target);
   const dx = tx - v.x;
   const dz = tz - v.z;
   const distance = Math.sqrt(dx * dx + dz * dz);

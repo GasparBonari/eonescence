@@ -1,16 +1,24 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { MapControls } from 'three-stdlib';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { interpolatedPosition } from './positions';
 import { setScreenAxes } from './screenAxes';
+import { homeCentre } from './util';
 
 /** Below this width the villager panel is a bottom sheet (styles.css). */
 const SHEET_MAX_WIDTH = 720;
 
+/** Where the camera stands and looks when a village opens, from the middle of the village's part of the land. */
+export const OPENING_VIEW = {
+  camera: [0, 34, 34] as [number, number, number],
+  target: [-4, 0, -1] as [number, number, number],
+};
+
 /**
+ * Opens a village with the camera on it, wherever in the land it stands.
  * While following, glides the camera and its target along with the selected
  * villager (or jumps, with reduced motion). On phones the view is shifted up so
  * the villager sits in the visible strip above the bottom sheet.
@@ -21,6 +29,18 @@ export function CameraRig() {
   const shift = useMemo(() => new Vector3(), []);
   const offsetKey = useRef('');
   const reducedMotion = usePrefersReducedMotion();
+  const camera = useThree((s) => s.camera);
+  const world = useAppStore((s) => s.world);
+  const seed = world?.seed;
+  const { x, z } = world ? homeCentre(world.terrain) : { x: 0, z: 0 };
+
+  useEffect(() => {
+    if (!controls || seed === undefined) return;
+    camera.position.fromArray(OPENING_VIEW.camera);
+    controls.target.fromArray(OPENING_VIEW.target);
+    for (const p of [camera.position, controls.target]) p.set(p.x + x, p.y, p.z + z);
+    controls.update();
+  }, [controls, camera, seed, x, z]);
 
   useFrame((state, delta) => {
     const { following, selectedId, view } = useAppStore.getState();

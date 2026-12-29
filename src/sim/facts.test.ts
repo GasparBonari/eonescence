@@ -35,8 +35,8 @@ function quietWorld(told: readonly FactOfLife[] = [], awake = 1): World {
   world.sky.nextEventTick = 1e9;
   const spot = world.terrain.plaza;
   for (const v of world.villagers) {
-    v.x = cellX(spot);
-    v.z = cellZ(spot);
+    v.x = cellX(world.terrain, spot);
+    v.z = cellZ(world.terrain, spot);
     v.path = [];
     v.task = v.id < awake ? { kind: 'idle', untilTick: 1e9 } : { kind: 'rest', destination: spot, resting: true };
     v.nextDecisionTick = 1e9;

@@ -1,5 +1,4 @@
-import { GRID_SIZE } from './constants';
-import { Cell, cellI, cellIndex, cellJ, inBounds, isWalkableType } from './grid';
+import { Cell, cellI, cellIndex, cellJ, inBounds, isWalkableType, type Land } from './grid';
 
 const DIAGONAL = 1.4142135623730951;
 /** Paths are cheaper to walk, so routes follow them where sensible. */
@@ -17,9 +16,10 @@ const NEIGHBOURS: readonly (readonly [number, number, number])[] = [
 ];
 
 // Working space for findPath, used again for every route: making it anew each time cost more than the search.
-const g = new Float64Array(GRID_SIZE * GRID_SIZE);
-const parent = new Int32Array(GRID_SIZE * GRID_SIZE);
-const closed = new Uint8Array(GRID_SIZE * GRID_SIZE);
+// It grows to the largest map it has seen.
+let g = new Float64Array(0);
+let parent = new Int32Array(0);
+let closed = new Uint8Array(0);
 let heap: MinHeap | null = null;
 
 /**
@@ -27,20 +27,27 @@ let heap: MinHeap | null = null;
  * Returns the cells after `from` up to and including `to`, [] if already there,
  * or null if `to` can't be reached. Deterministic: ties break by insertion order.
  */
-export function findPath(cells: Uint8Array, from: number, to: number): number[] | null {
+export function findPath(land: Land, from: number, to: number): number[] | null {
+  const { cells } = land;
+  const count = cells.length;
   if (from === to) return [];
   if (!isWalkableType(cells[to] ?? Cell.Water)) return null;
 
-  g.fill(Infinity);
-  parent.fill(-1);
-  closed.fill(0);
+  if (g.length < count) {
+    g = new Float64Array(count);
+    parent = new Int32Array(count);
+    closed = new Uint8Array(count);
+  }
+  g.fill(Infinity, 0, count);
+  parent.fill(-1, 0, count);
+  closed.fill(0, 0, count);
   heap ??= new MinHeap();
   heap.clear();
-  const ti = cellI(to);
-  const tj = cellJ(to);
+  const ti = cellI(land, to);
+  const tj = cellJ(land, to);
   const heuristic = (c: number): number => {
-    const di = Math.abs(cellI(c) - ti);
-    const dj = Math.abs(cellJ(c) - tj);
+    const di = Math.abs(cellI(land, c) - ti);
+    const dj = Math.abs(cellJ(land, c) - tj);
     // Octile distance scaled by the cheapest step cost, so it never overestimates.
     return PATH_COST * (Math.max(di, dj) + (DIAGONAL - 1) * Math.min(di, dj));
   };
@@ -52,20 +59,23 @@ export function findPath(cells: Uint8Array, from: number, to: number): number[] 
     if (current === to) break;
     if (closed[current]) continue;
     closed[current] = 1;
-    const ci = cellI(current);
-    const cj = cellJ(current);
+    const ci = cellI(land, current);
+    const cj = cellJ(land, current);
     for (let k = 0; k < NEIGHBOURS.length; k++) {
       const [di, dj, length] = NEIGHBOURS[k]!;
       const ni = ci + di;
       const nj = cj + dj;
-      if (!inBounds(ni, nj)) continue;
-      const next = cellIndex(ni, nj);
+      if (!inBounds(land, ni, nj)) continue;
+      const next = cellIndex(land, ni, nj);
       if (closed[next]) continue;
       const type = cells[next] ?? Cell.Water;
       if (!isWalkableType(type)) continue;
       // No squeezing diagonally between two blocked cells.
       if (di !== 0 && dj !== 0) {
-        if (!isWalkableType(cells[cellIndex(ci + di, cj)] ?? 0) || !isWalkableType(cells[cellIndex(ci, cj + dj)] ?? 0))
+        if (
+          !isWalkableType(cells[cellIndex(land, ci + di, cj)] ?? 0) ||
+          !isWalkableType(cells[cellIndex(land, ci, cj + dj)] ?? 0)
+        )
           continue;
       }
       const cost = (g[current] ?? 0) + length * (type === Cell.Path || type === Cell.Bridge ? PATH_COST : 1);
@@ -146,22 +156,26 @@ class MinHeap {
 }
 
 /** Cells reachable on foot from `start` (flood fill). */
-export function reachableFrom(cells: Uint8Array, start: number): Uint8Array {
+export function reachableFrom(land: Land, start: number): Uint8Array {
+  const { cells } = land;
   const seen = new Uint8Array(cells.length);
   const stack = [start];
   seen[start] = 1;
   while (stack.length > 0) {
     const c = stack.pop() ?? 0;
-    const ci = cellI(c);
-    const cj = cellJ(c);
+    const ci = cellI(land, c);
+    const cj = cellJ(land, c);
     for (const [di, dj] of NEIGHBOURS) {
       const ni = ci + di;
       const nj = cj + dj;
-      if (!inBounds(ni, nj)) continue;
-      const n = cellIndex(ni, nj);
+      if (!inBounds(land, ni, nj)) continue;
+      const n = cellIndex(land, ni, nj);
       if (seen[n] || !isWalkableType(cells[n] ?? Cell.Water)) continue;
       if (di !== 0 && dj !== 0) {
-        if (!isWalkableType(cells[cellIndex(ci + di, cj)] ?? 0) || !isWalkableType(cells[cellIndex(ci, cj + dj)] ?? 0))
+        if (
+          !isWalkableType(cells[cellIndex(land, ci + di, cj)] ?? 0) ||
+          !isWalkableType(cells[cellIndex(land, ci, cj + dj)] ?? 0)
+        )
           continue;
       }
       seen[n] = 1;

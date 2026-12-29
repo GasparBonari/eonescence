@@ -32,8 +32,8 @@ function atHarmfulBush(options: WorldOptions = {}) {
   const [eater, neighbour] = world.villagers as [Villager, Villager];
   for (const v of world.villagers) if (v.id > 1) v.alive = false;
   for (const v of [eater, neighbour]) {
-    v.x = cellX(bush.cell);
-    v.z = cellZ(bush.cell);
+    v.x = cellX(world.terrain, bush.cell);
+    v.z = cellZ(world.terrain, bush.cell);
     v.path = [];
     v.energy = 100;
     v.task = { kind: 'idle', untilTick: 1e9 };

@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Matrix4, type InstancedMesh } from 'three';
-import { cellX, cellZ } from '../sim';
+import { cellX, cellZ, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { useAppStore } from '../state/store';
 import type { PatchInfo } from '../worker/protocol';
@@ -22,13 +22,13 @@ interface Slot {
 }
 
 /** Where each portion sits: berries spiral over the bush; bread is stacked on the crate. */
-function slotsFor(patches: PatchInfo[]): Slot[] {
+function slotsFor(terrain: Terrain, patches: PatchInfo[]): Slot[] {
   const slots: Slot[] = [];
   for (const p of patches) {
     // The granary's grain is drawn with the granary (Granary.tsx).
     if (p.kind === 'granary') continue;
-    const x = cellX(p.cell);
-    const z = cellZ(p.cell);
+    const x = cellX(terrain, p.cell);
+    const z = cellZ(terrain, p.cell);
     for (let k = 0; k < p.capacity; k++) {
       if (p.kind === 'drop') {
         const row = Math.floor(k / 4);
@@ -64,7 +64,7 @@ function slotsFor(patches: PatchInfo[]): Slot[] {
   return slots.slice(0, MAX_SLOTS);
 }
 
-export function Food() {
+export function Food({ terrain }: { terrain: Terrain }) {
   const frames = useFrames();
   const patches = useAppStore((s) => s.patches);
   const portionsMesh = useRef<InstancedMesh>(null);
@@ -73,22 +73,30 @@ export function Food() {
   const crate = useKit('crate');
   const lastPortions = useRef<Float32Array | null>(null);
 
-  const slots = useMemo(() => slotsFor(patches), [patches]);
+  const slots = useMemo(() => slotsFor(terrain, patches), [terrain, patches]);
   const bushes = useMemo(
     () =>
       patches
         .filter((p) => p.kind === 'amber' || p.kind === 'violet')
-        .map((p) => placement(cellX(p.cell), 0, cellZ(p.cell), p.id, fitScale(bush.size, 1.05))),
-    [patches, bush],
+        .map((p) => placement(cellX(terrain, p.cell), 0, cellZ(terrain, p.cell), p.id, fitScale(bush.size, 1.05))),
+    [terrain, patches, bush],
   );
   const drops = useMemo(() => patches.filter((p) => p.kind === 'drop'), [patches]);
   // A crate 0.7 × 0.36 × 0.55 cells, hidden until its drop is active.
   const crates = useMemo(
     () =>
       drops.map((p) =>
-        placement(cellX(p.cell), 0, cellZ(p.cell), 0.3, 0.7 / crate.size.x, 0.36 / crate.size.y, 0.55 / crate.size.z),
+        placement(
+          cellX(terrain, p.cell),
+          0,
+          cellZ(terrain, p.cell),
+          0.3,
+          0.7 / crate.size.x,
+          0.36 / crate.size.y,
+          0.55 / crate.size.z,
+        ),
       ),
-    [drops, crate],
+    [terrain, drops, crate],
   );
   const hiddenCrates = useMemo(() => crates.map(() => HIDDEN), [crates]);
   const onCrateMesh = useCallback((index: number, mesh: InstancedMesh) => {
@@ -127,12 +135,7 @@ export function Food() {
         <icosahedronGeometry args={[1, 0]} />
         <meshLambertMaterial flatShading />
       </instancedMesh>
-      <KitInstances
-        model="crate"
-        matrices={hiddenCrates}
-        recolour={{ Wood: CRATE }}
-        onMesh={onCrateMesh}
-      />
+      <KitInstances model="crate" matrices={hiddenCrates} recolour={{ Wood: CRATE }} onMesh={onCrateMesh} />
     </group>
   );
 }

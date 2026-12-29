@@ -131,7 +131,8 @@ export function keepCompany(world: World, v: Villager): void {
     world.villagers.filter(
       (n) =>
         n.id !== v.id &&
-        (inEarshot(v, n, COMPANY_RADIUS) || (n.task.kind === 'held' && cellsApart(v, n) <= COMPANY_RADIUS)),
+        (inEarshot(world, v, n, COMPANY_RADIUS) ||
+          (n.task.kind === 'held' && cellsApart(world.terrain, v, n) <= COMPANY_RADIUS)),
     ),
   );
   v.companion = other?.id ?? null;
@@ -166,8 +167,8 @@ export function lonelinessCost(company: number): number {
 }
 
 /** Someone it could go and see: awake and about, and not too far. */
-export function canVisit(v: Villager, host: Villager): boolean {
-  return host.id !== v.id && inEarshot(v, host, VISIT_MAX_DISTANCE);
+export function canVisit(world: World, v: Villager, host: Villager): boolean {
+  return host.id !== v.id && inEarshot(world, v, host, VISIT_MAX_DISTANCE);
 }
 
 export interface Visit {
@@ -183,8 +184,8 @@ export function bestVisit(world: World, v: Villager): Visit | null {
   let best: Visit | null = null;
   let most = -Infinity;
   for (const host of world.villagers) {
-    if (!canVisit(v, host)) continue;
-    const walk = cellsApart(v, host) / WALK_PER_TICK;
+    if (!canVisit(world, v, host)) continue;
+    const walk = cellsApart(world.terrain, v, host) / WALK_PER_TICK;
     const expected = expectedCompany(world, v, host);
     const worth = ((expected - usual) * VISIT_TICKS) / (walk + VISIT_TICKS);
     if (worth <= most) continue;
@@ -197,7 +198,7 @@ export function bestVisit(world: World, v: Villager): Visit | null {
 /** Whom it sets out to see: the one its plan was about, or now and then anyone near enough, to see what they are like. */
 export function chooseHost(world: World, v: Villager): Villager | null {
   if (nextFloat(v.companyRng) >= RANDOM_TRY_CHANCE) return bestVisit(world, v)?.host ?? null;
-  const all = world.villagers.filter((n) => canVisit(v, n));
+  const all = world.villagers.filter((n) => canVisit(world, v, n));
   return all[nextInt(v.companyRng, Math.max(1, all.length))] ?? null;
 }
 

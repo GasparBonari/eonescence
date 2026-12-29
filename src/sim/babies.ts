@@ -82,10 +82,10 @@ export function carryAlong(world: World, v: Villager): void {
 export function layBabyDown(world: World, v: Villager): void {
   const baby = babyHeldBy(world, v);
   if (!baby) return;
-  const cell = cellAt(v.x, v.z);
+  const cell = cellAt(world.terrain, v.x, v.z);
   letGo(world, baby);
-  baby.x = cellX(cell);
-  baby.z = cellZ(cell);
+  baby.x = cellX(world.terrain, cell);
+  baby.z = cellZ(world.terrain, cell);
   baby.task = { kind: 'rest', destination: cell, resting: true };
 }
 
@@ -125,7 +125,8 @@ export function mealSpares(world: World, v: Villager, baby: Villager): number {
   );
 }
 
-export const walkTo = (v: Villager, other: Villager) => cellsApart(v, other) / WALK_PER_TICK;
+export const walkTo = (world: World, v: Villager, other: Villager) =>
+  cellsApart(world.terrain, v, other) / WALK_PER_TICK;
 
 /** Whoever is feeding this child right now. */
 export function feederOf(world: World, child: Villager): Villager | undefined {
@@ -138,11 +139,11 @@ const isHungry = (world: World, b: Villager) =>
 
 /** Somebody else is feeding it, or on the way to and nearer. Someone about to set out leaves it to anyone as near, too. */
 function isSeenTo(world: World, v: Villager, baby: Villager): boolean {
-  const distance = cellsApart(v, baby);
+  const distance = cellsApart(world.terrain, v, baby);
   const going = v.task.kind === 'feed' && v.task.babyId === baby.id;
   return world.villagers.some((o) => {
     if (o.id === v.id || o.task.kind !== 'feed' || o.task.babyId !== baby.id) return false;
-    const theirs = cellsApart(o, baby);
+    const theirs = cellsApart(world.terrain, o, baby);
     return o.task.untilTick !== null || theirs < distance || (theirs === distance && !going);
   });
 }
@@ -153,7 +154,8 @@ function isSeenTo(world: World, v: Villager, baby: Villager): boolean {
  */
 export function canFeed(world: World, v: Villager, baby: Villager): boolean {
   if (baby.id === v.id || !isHungry(world, baby)) return false;
-  if (!isBaby(baby, world.tick)) return cellsApart(v, baby) <= VISIT_MAX_DISTANCE && !isSeenTo(world, v, baby);
+  if (!isBaby(baby, world.tick))
+    return cellsApart(world.terrain, v, baby) <= VISIT_MAX_DISTANCE && !isSeenTo(world, v, baby);
   const bearer = bearerOf(world, baby);
   return (!bearer || bearer.id === v.id || baby.home === v.home) && !isSeenTo(world, v, baby);
 }
@@ -167,7 +169,7 @@ export function nextToFeed(world: World, v: Villager): Villager | null {
   for (const b of world.villagers) {
     // With a baby in its arms it can still give a child something, but not take up another baby.
     if ((held && isBaby(b, world.tick)) || !canFeed(world, v, b)) continue;
-    const matters = (careFor(world, v, b.id) * mealSpares(world, v, b)) / (PLAN_HORIZON_TICKS + walkTo(v, b));
+    const matters = (careFor(world, v, b.id) * mealSpares(world, v, b)) / (PLAN_HORIZON_TICKS + walkTo(world, v, b));
     if (matters <= most) continue;
     best = b;
     most = matters;
@@ -183,7 +185,7 @@ export function feedBaby(world: World, v: Villager, id: number): void {
   if (!baby?.alive) return;
   const small = isBaby(baby, world.tick);
   // Gone meanwhile, or in somebody else's arms.
-  if (small ? babyHeldBy(world, v) !== baby : cellsApart(v, baby) > 2 * VISIT_REACH) return;
+  if (small ? babyHeldBy(world, v) !== baby : cellsApart(world.terrain, v, baby) > 2 * VISIT_REACH) return;
   const { tick } = world;
   const size = sizeOf(world, baby);
   const points = Math.min(baby.hunger, BABY_MEAL, (100 - v.hunger) / size);
@@ -201,7 +203,7 @@ export function feedBaby(world: World, v: Villager, id: number): void {
   const child = stageOf(yearsOld(baby, tick) ?? 0) === 'child';
   if (child && baby.parents && !world.villagers.some((p) => p.alive && raises(p, baby))) takeIn(world, v, baby);
   // A neighbour's baby stays where it lives.
-  if (small && baby.home !== v.home && cellAt(v.x, v.z) === homeDoor(world, baby)) layBabyDown(world, v);
+  if (small && baby.home !== v.home && cellAt(world.terrain, v.x, v.z) === homeDoor(world, baby)) layBabyDown(world, v);
 }
 
 /** Nobody is left who brings this child up: it belongs with whoever feeds it now, and lives with them if there is a bed. */

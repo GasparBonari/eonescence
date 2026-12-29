@@ -30,14 +30,14 @@ function alone(options: WorldOptions = {}): { world: World; v: Villager } {
   const v = world.villagers[0]!;
   for (const o of world.villagers) if (o !== v) o.alive = false;
   v.memory = [];
-  v.x = cellX(world.terrain.plaza);
-  v.z = cellZ(world.terrain.plaza);
+  v.x = cellX(world.terrain, world.terrain.plaza);
+  v.z = cellZ(world.terrain, world.terrain.plaza);
   return { world, v };
 }
 
 /** Bushes of one colour out of its sight, nearest first. */
 function bushesOf(world: World, v: Villager, colour: BerryColour): FoodPatch[] {
-  const far = (p: FoodPatch) => cellDistance(p.cell, currentCell(v));
+  const far = (p: FoodPatch) => cellDistance(world.terrain, p.cell, currentCell(world, v));
   return world.patches.filter((p) => p.kind === colour && far(p) > PERCEPTION_RADIUS).sort((a, b) => far(a) - far(b));
 }
 
@@ -147,8 +147,8 @@ describe('learning which bush to walk to', () => {
       beginChoice(v, { ...chooseAction(world, v, ['explore'], sense(world, v), []), action: 'explore' });
       v.task = { kind: 'explore', destination: 0, giveUpTick: world.tick + DAY };
       v.learning.network.b2 = [worth, 0, 0, 0];
-      v.x = cellX(bush.cell);
-      v.z = cellZ(bush.cell);
+      v.x = cellX(world.terrain, bush.cell);
+      v.z = cellZ(world.terrain, bush.cell);
       decide(world, v);
       expect(v.task.kind).toBe(worth > 0 ? 'forage' : 'explore');
     }
@@ -174,8 +174,8 @@ describe('learning which bush to walk to', () => {
     const bush = bushesOf(world, v, good)[0]!;
     v.memory = [{ patchId: bush.id, portionsSeen: PATCH_CAPACITY, tickSeen: world.tick }];
     removeNourishing(world);
-    v.x = cellX(bush.cell);
-    v.z = cellZ(bush.cell);
+    v.x = cellX(world.terrain, bush.cell);
+    v.z = cellZ(world.terrain, bush.cell);
     runDays(world, 1);
     expect(v.memory.find((m) => m.patchId === bush.id)?.portionsSeen).toBe(0);
     expect(world.patches.filter((p) => p.kind === good && p.portions > 0)).toEqual([]);

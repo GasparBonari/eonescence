@@ -138,6 +138,9 @@ const num = (x: number, digits = 2) => (x >= 0 ? '+' : '−') + Math.abs(x).toFi
 const meanSd = (xs: number[], f: (x: number) => string) => `${f(mean(xs))} ± ${f(sd(xs)).replace(/^\+/, '')}`;
 
 const day = (tick: number) => Math.floor(tick / TICKS_PER_DAY) + 1;
+/** The Long Dry's weather comes in the season and on the land of the challenge, any other in a new village of the sandbox. */
+const playedIn = (longDry: boolean): WorldOptions => (longDry ? { startSeason: 'summer', land: 'part' } : {});
+
 /** Alive, and not born during the run: the reports ask how the people a world began with fare. */
 const counts = (v: Villager) => v.alive && !v.parents;
 const alive = survivors;
@@ -184,7 +187,7 @@ function survival(
   socialLearning = true,
   learner: Learner = 'network',
 ): number {
-  const world = createWorld(seed, { policy, socialLearning, learner, startSeason: longDry ? 'summer' : 'spring' });
+  const world = createWorld(seed, { policy, socialLearning, learner, ...playedIn(longDry) });
   const people = settlers(world);
   runDays(world, 30, undefined, longDry ? LONG_DRY_WEATHER : {});
   if (policy === 'learning' && socialLearning && learner === 'network')
@@ -295,7 +298,7 @@ interface GranaryRun {
 
 function granaryRun(seed: string, key: GranaryWeather, building: boolean): GranaryRun {
   const { schedule, droughtDay } = GRANARY_WEATHERS[key];
-  const world = createWorld(seed, { building, startSeason: key === 'longDry' ? 'summer' : 'spring' });
+  const world = createWorld(seed, { building, ...playedIn(key === 'longDry') });
   let atDrought: number | null = null;
   const withNote: Record<number, (w: World) => void> = { ...schedule };
   if (droughtDay !== null) {
@@ -593,7 +596,7 @@ interface WeighingRun {
   meals: Record<HungerBand, { meals: number; portions: number }>;
 }
 function weighingRun(seed: string, longDry: boolean, weighing: boolean): WeighingRun {
-  const world = createWorld(seed, { weighing, startSeason: longDry ? 'summer' : 'spring' });
+  const world = createWorld(seed, { weighing, ...playedIn(longDry) });
   const hardy = hardyColour(world);
   const run: WeighingRun = {
     alive: 0,
@@ -646,7 +649,7 @@ interface HerbRun {
   know: number[];
 }
 function herbRun(seed: string, longDry: boolean, options: WorldOptions): HerbRun {
-  const world = createWorld(seed, { ...options, startSeason: longDry ? 'summer' : 'spring' });
+  const world = createWorld(seed, { ...options, ...playedIn(longDry) });
   const run: HerbRun = { alive: 0, sickness: 0, doses: 0, useless: 0, before: 0, first: null, found: null, know: [] };
   for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
     if (longDry && t % TICKS_PER_DAY === 0) LONG_DRY_WEATHER[day(t)]?.(world);
@@ -679,7 +682,7 @@ interface BushRun {
 }
 const CHANCE_BANDS = 5;
 function bushRun(seed: string, longDry: boolean, options: WorldOptions = {}): BushRun {
-  const world = createWorld(seed, { ...options, startSeason: longDry ? 'summer' : 'spring' });
+  const world = createWorld(seed, { ...options, ...playedIn(longDry) });
   const hardy = hardyColour(world);
   const bands = () => Array.from({ length: CHANCE_BANDS }, () => ({ trips: 0, expected: 0, ate: 0 }));
   const run: BushRun = { alive: 0, starved: 0, trips: { good: bands(), harmful: bands() } };

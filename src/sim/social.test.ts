@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GRID_SIZE,
   ILLNESS_FELT_COST,
   LEARNING_RATE,
   SOCIAL_LEARNING_RATE,
@@ -14,9 +13,9 @@ import { step } from './step';
 import type { BerryColour, ForageAction, Villager, World } from './types';
 import { createWorld, type WorldOptions } from './world';
 
-function placeAt(v: Villager, cell: number): void {
-  v.x = cellX(cell);
-  v.z = cellZ(cell);
+function placeAt(world: World, v: Villager, cell: number): void {
+  v.x = cellX(world.terrain, cell);
+  v.z = cellZ(world.terrain, cell);
 }
 
 /** Villager 3 eats; 4 stands close by, 5 just outside the notice radius. Everyone else is gone. */
@@ -24,13 +23,14 @@ function scene(options: WorldOptions = {}) {
   const world = createWorld('riverbend', { learner: 'table', ...options });
   const [eater, near, far] = [3, 4, 5].map((id) => world.villagers[id]!) as [Villager, Villager, Villager];
   for (const v of world.villagers) if (![3, 4, 5].includes(v.id)) v.alive = false;
-  const here = cellAt(eater.x, eater.z);
-  const i = cellI(here);
-  const j = cellJ(here);
-  placeAt(near, cellIndex(i, j + 2));
+  const here = cellAt(world.terrain, eater.x, eater.z);
+  const i = cellI(world.terrain, here);
+  const j = cellJ(world.terrain, here);
+  placeAt(world, near, cellIndex(world.terrain, i, j + 2));
   // Just outside the radius, on whichever side stays on the map.
-  const farI = i + SOCIAL_NOTICE_RADIUS + 1 < GRID_SIZE ? i + SOCIAL_NOTICE_RADIUS + 1 : i - SOCIAL_NOTICE_RADIUS - 1;
-  placeAt(far, cellIndex(farI, j));
+  const farI =
+    i + SOCIAL_NOTICE_RADIUS + 1 < world.terrain.size ? i + SOCIAL_NOTICE_RADIUS + 1 : i - SOCIAL_NOTICE_RADIUS - 1;
+  placeAt(world, far, cellIndex(world.terrain, farI, j));
   for (const v of [near, far]) v.task = { kind: 'idle', untilTick: 0 };
   return { world, eater, near, far, hardy: hardyColour(world) };
 }
@@ -170,7 +170,7 @@ describe('social learning', () => {
 
   it('ignores villagers asleep, dead, or the eater itself', () => {
     const { world, eater, near, hardy } = scene();
-    near.task = { kind: 'rest', destination: cellAt(near.x, near.z), resting: true };
+    near.task = { kind: 'rest', destination: cellAt(world.terrain, near.x, near.z), resting: true };
     meal(world, eater, hardy);
     expect(near.learning.seen.low[hardy]).toBe(0);
     near.task = { kind: 'idle', untilTick: 0 };

@@ -53,7 +53,11 @@ function family(years = BABY_DAYS / YEAR_DAYS): {
     const { traits, talents } = structuredClone(first);
     Object.assign(v, { traits, talents, born: -2 * YEAR, hunger: 20, home: i < 2 ? 0 : 1 });
     const door = homeDoor(world, first);
-    Object.assign(v, { x: cellX(door), z: cellZ(door), task: { kind: 'idle', untilTick: world.tick } });
+    Object.assign(v, {
+      x: cellX(world.terrain, door),
+      z: cellZ(world.terrain, door),
+      task: { kind: 'idle', untilTick: world.tick },
+    });
   });
   const child = addNewborn(world, [people[0], people[1]]);
   experience(child, people[0].id, 'nursed', BABY_MEAL, 9);
@@ -66,9 +70,9 @@ function family(years = BABY_DAYS / YEAR_DAYS): {
 const follow = (v: Villager): Task => ({ kind: 'follow', leaderId: v.id, destination: 0, resting: false });
 /** Puts someone so many steps along the way from their door to the nearest wood. */
 function walkOff(world: World, v: Villager, steps: number): void {
-  const path = findPath(world.terrain.cells, homeDoor(world, v), world.terrain.woodcuts[0]!)!;
+  const path = findPath(world.terrain, homeDoor(world, v), world.terrain.woodcuts[0]!)!;
   const cell = path[Math.min(steps, path.length - 1)]!;
-  Object.assign(v, { x: cellX(cell), z: cellZ(cell) });
+  Object.assign(v, { x: cellX(world.terrain, cell), z: cellZ(world.terrain, cell) });
 }
 
 describe('a child', () => {
@@ -128,11 +132,11 @@ describe('whom a child stays with', () => {
     child.mind.skySeen = world.sky.kind;
     child.mind.lastChoice = { tick: world.tick, values: {}, chosen: 'follow', reason: 'learned' };
     walkOff(world, a, 12);
-    expect(cellsApart(a, child)).toBeGreaterThan(3 * VISIT_REACH);
+    expect(cellsApart(world.terrain, a, child)).toBeGreaterThan(3 * VISIT_REACH);
     decide(world, child);
     for (let i = 0; i < 400 && child.pathIndex < child.path.length; i++) move(world, child);
     decide(world, child);
-    expect(cellsApart(a, child)).toBeLessThanOrEqual(2 * VISIT_REACH);
+    expect(cellsApart(world.terrain, a, child)).toBeLessThanOrEqual(2 * VISIT_REACH);
     expect(leaderOf(world, child)).toBe(a);
     die(world, a, 'cold');
     expect(leaderOf(world, child)).toBeUndefined();
@@ -144,7 +148,11 @@ describe('whom a child stays with', () => {
     const { world, people, child } = family();
     const [, , c] = people;
     const door = homeDoor(world, c);
-    Object.assign(c, { x: cellX(door), z: cellZ(door), task: { kind: 'rest', destination: door, resting: true } });
+    Object.assign(c, {
+      x: cellX(world.terrain, door),
+      z: cellZ(world.terrain, door),
+      task: { kind: 'rest', destination: door, resting: true },
+    });
     Object.assign(child, { task: follow(c), energy: 50 });
     child.mind.current = 'follow';
     child.x = c.x + 1;

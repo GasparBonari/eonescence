@@ -19,6 +19,7 @@ import {
   layToRest,
   OLD_YEARS,
   pack,
+  PART_SIZE,
   rememberBabyhood,
   SETTLER_YEARS,
   TICKS_PER_DAY,
@@ -70,7 +71,11 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'People can become a couple with a neighbour who fed them as a child, but not with whoever took them in.',
     run: () => {},
   },
-  45: { what: 'A long cold spell of winter no longer goes on into spring, where it would be much colder.', run: () => {} },
+  45: {
+    what: 'A long cold spell of winter no longer goes on into spring, where it would be much colder.',
+    run: () => {},
+  },
+  46: { what: 'New villages stand in a valley four times as wide. This one keeps the valley it has.', run: () => {} },
 };
 
 /**
@@ -168,6 +173,8 @@ function complete35(world: World): void {
 
 /** Makes an older world one of today's, in place. Says what changed for the village: nothing if it already was one. */
 export function bringUpToDate(world: World, steps = STEPS, today = ENGINE_VERSION): string[] {
+  // First of all, because the steps use today's engine, and that asks a map for its size. Up to version 46 all had the same.
+  if (world.engineVersion < Math.min(47, today)) Object.assign(world.terrain, { size: PART_SIZE, wilds: [] });
   if (world.engineVersion === 35) complete35(world);
   const changes: string[] = [];
   for (let version = world.engineVersion; version < today; version++) {

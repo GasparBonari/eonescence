@@ -146,7 +146,7 @@ export function legacyOf(world: World, id: number): { people: number; topics: To
 export function talk(world: World, v: Villager): void {
   if (!world.talk || (world.tick + v.id) % TALK_INTERVAL_TICKS !== 0 || isAsleep(v)) return;
   const reach = SOCIAL_NOTICE_RADIUS * v.traits.sociability;
-  const near = world.villagers.filter((n) => n.id !== v.id && inEarshot(v, n, reach) && trusts(world, n, v));
+  const near = world.villagers.filter((n) => n.id !== v.id && inEarshot(world, v, n, reach) && trusts(world, n, v));
   const mine = factsOf(v.mind.beliefs);
   const berries = world.socialLearning && world.policy === 'learning';
   const topics = TOPICS.map((topic) => {

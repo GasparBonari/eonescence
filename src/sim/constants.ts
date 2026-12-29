@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 46;
+export const ENGINE_VERSION = 47;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -111,9 +111,12 @@ export const ELDER_TRUST = 0.5;
 export const LEAN_SEASON = 0.9;
 
 // ── Map ─────────────────────────────────────────────────────────────────────
-/** The map is GRID_SIZE × GRID_SIZE cells of one world unit, centred on the origin. */
-export const GRID_SIZE = 48;
-export const MAP_HALF_SIZE = GRID_SIZE / 2;
+/** Land comes in parts of PART_SIZE × PART_SIZE cells, each with all a village needs. A map is a square of them (terrain.ts). */
+export const PART_SIZE = 48;
+/** The sandbox's land is this many parts across. Challenges are played on one part. */
+export const WIDE_ACROSS = 2;
+/** For a villager's food network anything this many cells away or more is as far as can be. */
+export const FAR_AWAY = 48;
 
 // ── Villagers ───────────────────────────────────────────────────────────────
 export const VILLAGER_COUNT = 50;

@@ -166,8 +166,9 @@ So 80 people in two villages of 40 would have about 68 left after a year, agains
 
 A second village, close to the first one, then more: about 45 cells apart, four days on foot (25 seconds at 1×). Closer than that they would live off the same bushes, as people today walk up to 28 cells for food.
 
-- **3.1 A wider valley.** Map size belongs to the world instead of being fixed. The sandbox gets four times the land, with bushes, woods, herbs and river of its own in every part. Challenges and older villages keep their map.
+- ✅ **3.1 A wider valley.** Map size belongs to the world instead of being fixed. The sandbox gets four times the land, with bushes, woods, herbs and river of its own in every part. Challenges and older villages keep their map.
   _Done when_ each part feeds a village about as well as today's map does, the median stays at 60 FPS, and both challenges run exactly as before.
+  _Result:_ over 24 fresh worlds a village in any of the four parts has 41.7 to 44.9 people after a year, against 44.6 on the old map. The median is 60 FPS in every scene of a short speed check, and both challenges and older villages are the same, tick for tick. Within a year a third to half of the villagers have found a bush in another part by themselves.
 - **3.2 Land that changes.** Changed cells on top of the generated terrain, sent to the page as they change, so that a village can rise where there was grass.
   _Done when_ a changed cell costs no rebuild of the scene, and saves and replays keep it.
 - **3.3 A village as a thing of its own.** Granary, campfire, homes, plots and graveyard belong to a village with a name, and every villager belongs to one.

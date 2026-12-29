@@ -129,7 +129,11 @@ describe('dying of old age', () => {
     expect(v.diary.at(-1)).toMatchObject({ kind: 'died', cause: 'old age' });
     const housemates = world.villagers.filter((n) => n.alive && n.home === v.home);
     expect(housemates.length).toBeGreaterThan(0);
-    for (const n of housemates) expect(n.diary.at(-1)).toMatchObject({ kind: 'lostHousemate', cause: 'old age' });
+    for (const n of housemates)
+      expect(n.diary.at(-1)).toMatchObject({
+        kind: expect.stringMatching(/^lost(Housemate|Close)$/),
+        cause: 'old age',
+      });
     // Nobody learns about starving, illness or the cold from it.
     expect(world.villagers.every((n) => !n.diary.some((e) => e.kind === 'foundOut' && e.of === v.id))).toBe(true);
     live(world, 25);

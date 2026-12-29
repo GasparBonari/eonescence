@@ -71,8 +71,8 @@ export function Campfire({ terrain }: { terrain: Terrain }) {
   const pile = useRef<InstancedMesh[]>([]);
   const shown = useRef(-1);
   const glow = useMemo(() => glowTexture(), []);
-  const x = cellX(terrain.campfire.cell);
-  const z = cellZ(terrain.campfire.cell);
+  const x = cellX(terrain, terrain.campfire.cell);
+  const z = cellZ(terrain, terrain.campfire.cell);
 
   const { branches, hidden, hearth } = useMemo(() => {
     const at = (px: number, py: number, pz: number, turn: number, length: number) =>

@@ -15,6 +15,9 @@ export const Region = {
   EastMeadow: 7,
   River: 8,
   Graveyard: 9,
+  /** Open land in the parts of a wide valley where the village isn't. */
+  FarMeadow: 10,
+  OldBridge: 11,
 } as const;
 export type RegionId = (typeof Region)[keyof typeof Region];
 
@@ -30,6 +33,8 @@ export const REGIONS: Record<RegionId, { name: string; phrase: string }> = {
   7: { name: 'East meadow', phrase: 'in the east meadow' },
   8: { name: 'River', phrase: 'at the river' },
   9: { name: 'Graveyard', phrase: 'by the graveyard' },
+  10: { name: 'Far meadows', phrase: 'in the far meadows' },
+  11: { name: 'Old bridge', phrase: 'by an old bridge' },
 };
 
 export interface Building {
@@ -54,6 +59,8 @@ export interface GravePlot {
 
 /** Static layout: generated once from the seed, never changed by the simulation. */
 export interface Terrain {
+  /** Cells along each side of the map, a square of parts (terrain.ts). */
+  size: number;
   /** Cell type per cell (see grid.ts `Cell`). */
   cells: Uint8Array;
   /** Region id per cell. */
@@ -67,6 +74,8 @@ export interface Terrain {
   mill: Building;
   /** Bridge cells, west to east. */
   bridge: number[];
+  /** The other parts of a wide valley, where nobody lives: the middle of the open ground of each, and its old bridge, west to east. */
+  wilds: { site: number; bridge: number[] }[];
   /** Fenced field rectangles: top-left cell, width and depth in cells; `edges`: walkable cells beside it, where it is harvested. */
   fields: { cell: number; width: number; depth: number; edges: number[] }[];
   /** The granary's plot near the plaza: marked from the start, built by villagers. */

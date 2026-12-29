@@ -36,8 +36,8 @@ export function Granary({ terrain }: { terrain: Terrain }) {
   const body = useRef<Group>(null);
   const shown = useRef({ wood: -1, built: false, sacks: -1 });
 
-  const cx = cellX(terrain.granary.cell) + 0.5;
-  const cz = cellZ(terrain.granary.cell) + 0.5;
+  const cx = cellX(terrain, terrain.granary.cell) + 0.5;
+  const cz = cellZ(terrain, terrain.granary.cell) + 0.5;
 
   // The woodpile sits beside the plot, four logs to a row; sacks stand in front of the door.
   const { logMatrices, sackMatrices, hidden } = useMemo(() => {

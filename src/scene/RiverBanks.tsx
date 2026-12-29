@@ -13,20 +13,18 @@ import {
   type MeshLambertMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Cell, MAP_HALF_SIZE, cellIndex, cellZ, inBounds, nextFloat, nextInt, type Terrain } from '../sim';
+import { Cell, PART_SIZE, cellAt, cellX, cellZ, nextFloat, nextInt, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
 import { useKit } from './kit';
 import { fitScale, KitInstances } from './KitInstances';
 import { FLOWERS, FOAM, REED, REED_DRY, REED_HEAD, STONE } from './palette';
-import { bankHeight, riverOf, SURFACE_Y } from './river';
+import { bankHeight, riversOf, SURFACE_Y, type River } from './river';
 import { seasonLook, snowy } from './season';
-import { decorRng, placement } from './util';
+import { BELT, bridgesOf, decorRng, placement } from './util';
 
 const ROCKS = ['rock-a', 'rock-b', 'rock-c'] as const;
-/** The banks are dressed this far beyond the map, as far as the trees go. */
-const REACH = MAP_HALF_SIZE + 14;
-/** Rocks and reeds keep this far from the middle of the bridge. */
+/** Rocks and reeds keep this far from the middle of a bridge. */
 const BRIDGE_CLEAR = 1.6;
 
 /** One colour for every vertex of a part, so parts can be merged into one draw call. */
@@ -69,9 +67,9 @@ function blossomGeometry(): BufferGeometry {
 
 /** Where the banks' rocks, reeds and flowers stand. Rocks lie in the water's own cells, so nobody walks through them. */
 function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, size: number) => number) {
-  const river = riverOf(terrain, seed);
   const rng = decorRng(seed, 'river-banks');
-  const bridgeZ = cellZ(terrain.bridge[0] ?? 0);
+  // As far beyond the map as the trees go.
+  const reach = terrain.size / 2 + BELT;
   const rocks: Record<string, Matrix4[]> = {};
   const rings: Matrix4[] = [];
   const reeds: Matrix4[] = [];
@@ -79,27 +77,29 @@ function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, s
   const blossoms: Matrix4[] = [];
   const blossomColours: string[] = [];
   /** The point at a distance from the bank (negative: in the water) on one side. */
-  const point = (z: number, side: number, distance: number) => ({
+  const point = (river: River, z: number, side: number, distance: number) => ({
     x: river.centre(z) + side * (river.halfWidth(z) + distance),
     z,
   });
-  const onPath = (x: number, z: number) => {
-    const i = Math.floor(x + MAP_HALF_SIZE);
-    const j = Math.floor(z + MAP_HALF_SIZE);
-    return inBounds(i, j) && terrain.cells[cellIndex(i, j)] === Cell.Path;
-  };
+  const onPath = (x: number, z: number) => terrain.cells[cellAt(terrain, x, z)] === Cell.Path;
   const turn = () => nextFloat(rng) * 6.28;
 
-  for (const side of [-1, 1]) {
-    for (let z = -REACH; z < REACH; z += 0.9 + nextFloat(rng) * 1.7) {
+  const banks = riversOf(terrain, seed).courses.flatMap((river) => {
+    const bridges = bridgesOf(terrain).filter(
+      ([c = 0]) => Math.abs(river.centre(cellZ(terrain, c)) - cellX(terrain, c)) < PART_SIZE / 2,
+    );
+    return [-1, 1].map((side) => ({ river, side, crossings: bridges.map(([c = 0]) => cellZ(terrain, c)) }));
+  });
+  for (const { river, side, crossings } of banks) {
+    for (let z = -reach; z < reach; z += 0.9 + nextFloat(rng) * 1.7) {
       const kind = nextFloat(rng);
-      const clear = Math.abs(z - bridgeZ) > BRIDGE_CLEAR;
+      const clear = crossings.every((c) => Math.abs(z - c) > BRIDGE_CLEAR);
       if (kind < 0.36 && clear) {
         // A boulder at the water's edge, often with smaller ones beside it.
         const stones = 1 + nextInt(rng, 3);
         for (let k = 0; k < stones; k++) {
           const size = (k === 0 ? 0.5 : 0.24) + nextFloat(rng) * (k === 0 ? 0.45 : 0.2);
-          const at = point(z + (k === 0 ? 0 : (nextFloat(rng) - 0.5) * 1.3), side, -0.12 - nextFloat(rng) * 0.3);
+          const at = point(river, z + (k === 0 ? 0 : (nextFloat(rng) - 0.5) * 1.3), side, -0.12 - nextFloat(rng) * 0.3);
           const model = ROCKS[nextInt(rng, ROCKS.length)] ?? 'rock-a';
           (rocks[model] ??= []).push(placement(at.x, SURFACE_Y - 0.08, at.z, turn(), rockScale(model, size)));
           rings.push(placement(at.x, SURFACE_Y + 0.012, at.z, turn(), size * 0.6));
@@ -108,7 +108,7 @@ function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, s
         const clumps = 2 + nextInt(rng, 3);
         for (let k = 0; k < clumps; k++) {
           const distance = -0.22 + nextFloat(rng) * 0.36;
-          const at = point(z + (nextFloat(rng) - 0.5) * 1.1, side, distance);
+          const at = point(river, z + (nextFloat(rng) - 0.5) * 1.1, side, distance);
           const tall = 0.55 + nextFloat(rng) * 0.4;
           reeds.push(placement(at.x, bankHeight(distance, 0) - 0.02, at.z, turn(), 0.9, tall, 0.9));
         }
@@ -119,7 +119,7 @@ function dressBanks(terrain: Terrain, seed: string, rockScale: (model: string, s
         const patch = 2 + nextInt(rng, 4);
         for (let k = 0; k < patch; k++) {
           const distance = 0.45 + nextFloat(rng) * 0.9;
-          const at = point(z + (nextFloat(rng) - 0.5) * 1.4, side, distance);
+          const at = point(river, z + (nextFloat(rng) - 0.5) * 1.4, side, distance);
           if (onPath(at.x, at.z)) continue;
           const y = bankHeight(distance, 0) - 0.02;
           const s = 0.75 + nextFloat(rng) * 0.4;

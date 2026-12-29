@@ -24,8 +24,8 @@ function gathering(awake: number, talking = true): { world: World; people: Villa
   const world = createWorld('riverbend', { talk: talking });
   const spot = world.terrain.plaza;
   for (const v of world.villagers) {
-    v.x = cellX(spot);
-    v.z = cellZ(spot);
+    v.x = cellX(world.terrain, spot);
+    v.z = cellZ(world.terrain, spot);
     v.task = v.id < awake ? { kind: 'idle', untilTick: 1e9 } : { kind: 'rest', destination: spot, resting: true };
   }
   return { world, people: world.villagers.slice(0, awake) };
@@ -135,8 +135,8 @@ describe('villagers tell each other what they learned', () => {
     expect(knowsBerryBetter(teller, listener, 'violet')).toBe(true);
     expect(knowsBerryBetter(listener, teller, 'violet')).toBe(false);
     for (const v of [teller, listener]) {
-      v.x = cellX(world.terrain.plaza);
-      v.z = cellZ(world.terrain.plaza);
+      v.x = cellX(world.terrain, world.terrain.plaza);
+      v.z = cellZ(world.terrain, world.terrain.plaza);
       v.task = { kind: 'idle', untilTick: 1e9 };
     }
     const now = sense(world, listener);

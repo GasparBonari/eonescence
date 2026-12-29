@@ -18,8 +18,8 @@ import { createWorld } from './world';
 
 function atPlotWithWood(world: World, v: Villager): void {
   const door = world.terrain.plots[0]!.door;
-  v.x = cellX(door);
-  v.z = cellZ(door);
+  v.x = cellX(world.terrain, door);
+  v.z = cellZ(world.terrain, door);
   v.carrying = 'wood';
   v.carryCount = 1;
 }

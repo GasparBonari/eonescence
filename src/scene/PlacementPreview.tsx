@@ -1,7 +1,7 @@
 import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { useState } from 'react';
-import { FOOD_DROP_NOTICE_RADIUS, COMMAND_MESSAGES, cellAt, cellX, cellZ, MAP_HALF_SIZE } from '../sim';
+import { FOOD_DROP_NOTICE_RADIUS, COMMAND_MESSAGES, cellAt, cellX, cellZ } from '../sim';
 import { placementProblemAt, useAppStore } from '../state/store';
 import { useHtmlPortal } from './htmlPortal';
 import { INVALID, MINT } from './palette';
@@ -21,6 +21,7 @@ export function GroundInput() {
   const portal = useHtmlPortal();
 
   if (!world) return null;
+  const { terrain } = world;
   // Re-render when food changes, since that changes which cells are free.
   void patches;
   const problemAt = placementProblemAt;
@@ -30,7 +31,7 @@ export function GroundInput() {
     if (tool !== 'addFood') return;
     // The pointer takes over from the keyboard preview.
     if (useAppStore.getState().placementCell !== null) useAppStore.getState().setPlacementCell(null);
-    setPointerCell(cellAt(e.point.x, e.point.z));
+    setPointerCell(cellAt(terrain, e.point.x, e.point.z));
   };
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
@@ -40,7 +41,7 @@ export function GroundInput() {
       state.select(null);
       return;
     }
-    const cell = cellAt(e.point.x, e.point.z);
+    const cell = cellAt(terrain, e.point.x, e.point.z);
     const problem = problemAt(cell);
     if (problem) state.showToast(COMMAND_MESSAGES[problem]);
     else state.placeFood(cell);
@@ -59,10 +60,13 @@ export function GroundInput() {
         onPointerOut={() => setPointerCell(null)}
         onClick={onClick}
       >
-        <planeGeometry args={[MAP_HALF_SIZE * 2, MAP_HALF_SIZE * 2]} />
+        <planeGeometry args={[terrain.size, terrain.size]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      <group position={[showing ? cellX(hover) : 0, 0.05, showing ? cellZ(hover) : 0]} visible={showing}>
+      <group
+        position={[showing ? cellX(terrain, hover) : 0, 0.05, showing ? cellZ(terrain, hover) : 0]}
+        visible={showing}
+      >
         <mesh rotation-x={-Math.PI / 2}>
           <ringGeometry args={[FOOD_DROP_NOTICE_RADIUS - 0.12, FOOD_DROP_NOTICE_RADIUS, 96]} />
           <meshBasicMaterial color={colour} transparent opacity={0.85} />

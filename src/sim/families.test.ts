@@ -206,7 +206,7 @@ describe('where people live', () => {
     nextDay(world);
     expect([a, b, baby, step].map((v) => v.home)).toEqual(Array(4).fill(big));
     expect(grown.home).toBe(small);
-    expect(cellAt(baby.x, baby.z)).toBe(homeDoor(world, baby));
+    expect(cellAt(world.terrain, baby.x, baby.z)).toBe(homeDoor(world, baby));
     expect(step.events.at(-1)).toMatchObject({ kind: 'movedHome', why: 'child', with: a.id });
     expect(a.events.at(-1)).toMatchObject({ kind: 'movedHome', why: 'room' });
   });

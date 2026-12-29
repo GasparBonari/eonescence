@@ -14,12 +14,12 @@ function findCell(world: ReturnType<typeof createWorld>, type: number): number {
 /** The nearest cell to the plaza where food can be dropped (the camp's tents stand right by it). */
 function nearPlaza(world: ReturnType<typeof createWorld>): number {
   const plaza = world.terrain.plaza;
-  const reachable = reachableFrom(world.terrain.cells, plaza);
+  const reachable = reachableFrom(world.terrain, plaza);
   const food = world.patches.filter((p) => p.active).map((p) => p.cell);
   let best = -1;
   world.terrain.cells.forEach((_, cell) => {
-    if (placementProblem(world.terrain.cells, food, reachable, cell) !== null) return;
-    if (best < 0 || cellDistance(cell, plaza) < cellDistance(best, plaza)) best = cell;
+    if (placementProblem(world.terrain, food, reachable, cell) !== null) return;
+    if (best < 0 || cellDistance(world.terrain, cell, plaza) < cellDistance(world.terrain, best, plaza)) best = cell;
   });
   return best;
 }
@@ -46,7 +46,7 @@ describe('commands', () => {
     const drop = world.patches.at(-1)!;
     expect(drop).toMatchObject({ kind: 'drop', portions: FOOD_DROP_PORTIONS, cell });
     const near = world.villagers.filter(
-      (v) => v.alive && cellDistance(cellAt(v.x, v.z), cell) <= FOOD_DROP_NOTICE_RADIUS,
+      (v) => v.alive && cellDistance(world.terrain, cellAt(world.terrain, v.x, v.z), cell) <= FOOD_DROP_NOTICE_RADIUS,
     );
     expect(near.length).toBeGreaterThan(0);
     for (const v of near) {
@@ -118,8 +118,8 @@ describe('needs and death', () => {
       for (const v of world.villagers) {
         if (v.task.kind === 'eat') {
           const patch = world.patches[v.task.patchId]!;
-          expect(cellDistance(Math.floor(v.z + 24) * 48 + Math.floor(v.x + 24), patch.cell)).toBe(0);
-          expect([cellX(patch.cell), cellZ(patch.cell)]).toEqual([v.x, v.z]);
+          expect(cellDistance(world.terrain, cellAt(world.terrain, v.x, v.z), patch.cell)).toBe(0);
+          expect([cellX(world.terrain, patch.cell), cellZ(world.terrain, patch.cell)]).toEqual([v.x, v.z]);
         }
       }
     }

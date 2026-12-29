@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { Cell, cellAt, cellDistance, isWalkableType } from './grid';
 import { reachableFrom } from './pathfinding';
 import { deriveRng } from './rng';
-import { generateTerrain } from './terrain';
+import { generateTerrain, partOf } from './terrain';
 import {
-  GRID_SIZE,
-  MAP_HALF_SIZE,
+  BERRY_PATCH_COUNT,
   MAX_CREATED_VILLAGERS,
+  PART_SIZE,
   PLOT_COUNT,
   TENT_COUNT,
   TICKS_PER_SECOND,
@@ -30,11 +30,11 @@ describe('world generation', () => {
       expect(world.villagers).toHaveLength(VILLAGER_COUNT);
       expect(new Set(world.villagers.map((v) => v.name)).size).toBe(VILLAGER_COUNT);
       for (const v of world.villagers) {
-        const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
+        const cell = cellAt(world.terrain, v.x, v.z);
         // Everyone starts in a tent of the camp, near its door.
         const home = world.homes[v.home]!;
         expect(home.kind).toBe('tent');
-        expect(cellDistance(cell, world.terrain.tents[home.site]!.door)).toBeLessThanOrEqual(5);
+        expect(cellDistance(world.terrain, cell, world.terrain.tents[home.site]!.door)).toBeLessThanOrEqual(5);
       }
     }
   });
@@ -42,7 +42,7 @@ describe('world generation', () => {
   it('connects both banks by the bridge and places every food patch within reach', () => {
     for (const seed of SEEDS) {
       const { terrain, patches } = createWorld(seed);
-      const reachable = reachableFrom(terrain.cells, terrain.plaza);
+      const reachable = reachableFrom(terrain, terrain.plaza);
       expect(reachable[terrain.bridge.at(-1) ?? 0]).toBe(1);
       expect(terrain.plots.length).toBe(PLOT_COUNT);
       expect(terrain.tents.length).toBe(TENT_COUNT);
@@ -54,16 +54,18 @@ describe('world generation', () => {
   });
 
   it('lays out the village by its plan in every world: nothing overlaps, every door on a street, the mill by the fields', () => {
-    for (const seed of [...SEEDS, ...Array.from({ length: 60 }, (_, i) => `plan-${i}`)]) {
-      const terrain = generateTerrain(deriveRng(seed, 'world-gen'));
+    const seeds = [...SEEDS, ...Array.from({ length: 60 }, (_, i) => `plan-${i}`)];
+    // On a valley of its own, and in each of the parts of a wide land.
+    for (const [across, seed, home] of [1, 2].flatMap((n) => seeds.map((s, i) => [n, s, i % (n * n)] as const))) {
+      const terrain = generateTerrain(deriveRng(seed, 'world-gen'), { across, home });
       const { cells, plaza, bridge, fields, mill, granary, plots, tents, graveyard } = terrain;
       const count = (type: number) => cells.reduce((n, c) => n + (c === type ? 1 : 0), 0);
-      // 2×2 buildings, one-cell tents and the campfire, all in cells of their own; and the river whole.
+      // 2×2 buildings, one-cell tents and the campfire, all in cells of their own; and the rivers whole.
       expect(count(Cell.Building), seed).toBe(4 * (plots.length + 2) + tents.length + 1);
       expect(count(Cell.Field), seed).toBe(fields.reduce((n, f) => n + f.width * f.depth, 0));
-      expect(count(Cell.Water) + 3, seed).toBe(3 * GRID_SIZE);
-      expect(count(Cell.Bridge), seed).toBe(bridge.length);
-      const reachable = reachableFrom(cells, plaza);
+      expect(count(Cell.Water) + 3 * across * across, seed).toBe(3 * terrain.size * across);
+      expect(count(Cell.Bridge), seed).toBe(bridge.length * across * across);
+      const reachable = reachableFrom(terrain, plaza);
       for (const { door } of [mill, granary, ...plots]) {
         expect(cells[door], seed).toBe(Cell.Path);
         expect(reachable[door], seed).toBe(1);
@@ -72,7 +74,7 @@ describe('world generation', () => {
       expect(graveyard.graves.length, seed).toBeGreaterThanOrEqual(VILLAGER_COUNT + MAX_CREATED_VILLAGERS);
       expect(count(Cell.Grave), seed).toBe(graveyard.graves.length / 2);
       for (const { x, z, spot } of graveyard.graves) {
-        expect(cells[cellAt(x, z)], seed).toBe(Cell.Grave);
+        expect(cells[cellAt(terrain, x, z)], seed).toBe(Cell.Grave);
         expect(cells[spot], seed).toBe(Cell.Path);
         expect(reachable[spot], seed).toBe(1);
       }
@@ -82,8 +84,8 @@ describe('world generation', () => {
           f.edges.some((c) => cells[c] === Cell.Path),
           seed,
         ).toBe(true);
-      expect(Math.min(...edges.map((c) => cellDistance(c, mill.door))), seed).toBeLessThanOrEqual(4);
-      expect(Math.min(...edges.map((c) => cellDistance(c, granary.door))), seed).toBeLessThanOrEqual(4);
+      expect(Math.min(...edges.map((c) => cellDistance(terrain, c, mill.door))), seed).toBeLessThanOrEqual(4);
+      expect(Math.min(...edges.map((c) => cellDistance(terrain, c, granary.door))), seed).toBeLessThanOrEqual(4);
     }
   });
 
@@ -96,9 +98,70 @@ describe('world generation', () => {
   it('puts every villager on walkable ground', () => {
     const world = createWorld('riverbend');
     for (const v of world.villagers) {
-      const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
-      expect(isWalkableType(world.terrain.cells[cell] ?? Cell.Water)).toBe(true);
+      expect(isWalkableType(world.terrain.cells[cellAt(world.terrain, v.x, v.z)] ?? Cell.Water)).toBe(true);
     }
+  });
+});
+
+describe('a wide land', () => {
+  const lands = Array.from({ length: 24 }, (_, i) => createWorld(`wide-land-${i}`, { home: i % 4 }));
+
+  it('is four parts in the sandbox and one in a challenge', () => {
+    expect(createWorld('riverbend').terrain).toMatchObject({ size: 2 * PART_SIZE });
+    expect(createWorld('riverbend').terrain.wilds).toHaveLength(3);
+    for (const challenge of ['longDry', 'winter'] as const)
+      expect(createWorld('riverbend', { challenge }).terrain).toMatchObject({ size: PART_SIZE, wilds: [] });
+  });
+
+  it('has the village in the part the seed says, and in each of them in some worlds', () => {
+    const homes = Array.from({ length: 24 }, (_, i) => createWorld(`home-${i}`).terrain).map((t) => partOf(t, t.plaza));
+    expect(new Set(homes).size).toBe(4);
+    lands.forEach(({ terrain }, i) => expect(partOf(terrain, terrain.plaza)).toBe(i % 4));
+  });
+
+  it('has bushes of both kinds, wood, herbs and a bridge in every part, all within reach on foot', () => {
+    for (const { seed, terrain, patches } of lands) {
+      const reachable = reachableFrom(terrain, terrain.plaza);
+      const homes = [terrain.plaza, ...terrain.wilds.map((w) => w.site)];
+      expect(new Set(homes.map((site) => partOf(terrain, site))).size, seed).toBe(4);
+      for (const site of homes) {
+        const part = partOf(terrain, site);
+        const here = (cell: number) => partOf(terrain, cell) === part;
+        const bushes = patches.filter((p) => p.kind !== 'granary' && here(p.cell));
+        // Now and then there is no room for the last one, as on a valley of its own.
+        expect(bushes.length, seed).toBeGreaterThanOrEqual(BERRY_PATCH_COUNT - 1);
+        for (const kind of ['amber', 'violet'])
+          expect(bushes.filter((p) => p.kind === kind).length, seed).toBeGreaterThanOrEqual(BERRY_PATCH_COUNT / 2 - 1);
+        expect(
+          bushes.every((p) => reachable[p.cell]),
+          seed,
+        ).toBe(true);
+        expect(terrain.woodcuts.filter(here).length, seed).toBeGreaterThan(100);
+        const bridge = [terrain.bridge, ...terrain.wilds.map((w) => w.bridge)].find((b) => here(b[0]!))!;
+        expect(
+          bridge.every((c) => terrain.cells[c] === Cell.Bridge && reachable[c]),
+          seed,
+        ).toBe(true);
+        expect(reachable[site], seed).toBe(1);
+      }
+    }
+  });
+
+  it('is new to its settlers: they know no bush outside their own part', () => {
+    for (const { terrain, patches, villagers } of lands) {
+      const home = partOf(terrain, terrain.plaza);
+      for (const v of villagers) {
+        expect(v.memory.length).toBeGreaterThan(0);
+        for (const m of v.memory) expect(partOf(terrain, patches[m.patchId]!.cell)).toBe(home);
+      }
+    }
+  });
+
+  it('leaves a challenge the map it has always had, so that a link still opens the same valley', () => {
+    const sum = (cells: Iterable<number>) => [...cells].reduce((h, c) => (h * 31 + c) % 1000003, 7);
+    const { terrain, patches } = createWorld('riverbend', { challenge: 'longDry' });
+    // From engine 46, before the land grew.
+    expect([sum(terrain.cells), sum(patches.map((p) => p.cell))]).toEqual([375228, 612924]);
   });
 });
 
@@ -132,7 +195,7 @@ describe('headless simulation', () => {
       for (const v of world.villagers) {
         // As they happen: a villager keeps only its latest events.
         meals += v.events.filter((e) => e.kind === 'ate' && e.tick === world.tick - 1).length;
-        const cell = Math.floor(v.z + MAP_HALF_SIZE) * 48 + Math.floor(v.x + MAP_HALF_SIZE);
+        const cell = cellAt(world.terrain, v.x, v.z);
         expect(isWalkableType(world.terrain.cells[cell] ?? Cell.Water)).toBe(true);
       }
     }

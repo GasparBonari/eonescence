@@ -59,8 +59,8 @@ describe('what talent changes', () => {
     v.traits.strength = 1;
     talents(v, { building: talent });
     const trees = world.terrain.woodcuts[0]!;
-    v.x = cellX(trees);
-    v.z = cellZ(trees);
+    v.x = cellX(world.terrain, trees);
+    v.z = cellZ(world.terrain, trees);
     startWork(world, v, kind);
     if (v.task.kind !== 'gather' && v.task.kind !== 'chop') throw new Error('not at the trees');
     v.path = [];
@@ -112,11 +112,11 @@ describe('finding out what it is good at', () => {
     const beside = world.terrain.campfire.spots[0]!;
     for (const x of [v, watcher, far]) x.traits.strength = 1;
     for (const x of [v, watcher]) {
-      x.x = cellX(beside);
-      x.z = cellZ(beside);
+      x.x = cellX(world.terrain, beside);
+      x.z = cellZ(world.terrain, beside);
     }
-    far.x = cellX(0);
-    far.z = cellZ(0);
+    far.x = cellX(world.terrain, 0);
+    far.z = cellZ(world.terrain, 0);
     expect(expectedLoad(world, v, 'firewood')).toBe(loadOf(1, 'firewood'));
     world.campfire.wood = FIRE_WOOD_CAPACITY - 2;
     v.carrying = 'firewood';
@@ -153,8 +153,8 @@ describe('finding out what it is good at', () => {
     v.mind.beliefs.grainRelief = { mean: 30, count: 1 };
     const hoped = planFor(world, v, 'harvest').later;
     const door = world.terrain.granary.door;
-    v.x = cellX(door);
-    v.z = cellZ(door);
+    v.x = cellX(world.terrain, door);
+    v.z = cellZ(world.terrain, door);
     v.carrying = 'grain';
     v.carryCount = 1;
     startWork(world, v, 'harvest');
@@ -223,8 +223,8 @@ describe('finding out what it is good at', () => {
     for (const p of world.patches) p.active = p === patch;
     v.memory = [];
     // Two cells beyond normal sight, toward the middle of the map.
-    v.x = cellX(patch.cell) - Math.sign(cellX(patch.cell)) * (PERCEPTION_RADIUS + 2);
-    v.z = cellZ(patch.cell);
+    v.x = cellX(world.terrain, patch.cell) - Math.sign(cellX(world.terrain, patch.cell)) * (PERCEPTION_RADIUS + 2);
+    v.z = cellZ(world.terrain, patch.cell);
     talents(v, { foraging: 1.6 });
     perceive(world, v);
     expect(v.memory).toEqual([]);

@@ -31,8 +31,8 @@ export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
     const fieldOf: { field: number; index: number; count: number }[] = [];
     const fences: Matrix4[] = [];
     terrain.fields.forEach((f, field) => {
-      const x0 = cellX(f.cell) - 0.5;
-      const z0 = cellZ(f.cell) - 0.5;
+      const x0 = cellX(terrain, f.cell) - 0.5;
+      const z0 = cellZ(terrain, f.cell) - 0.5;
       const first = tufts.length;
       for (let z = z0 + 0.25; z < z0 + f.depth; z += 0.5) {
         for (let x = x0 + 0.25; x < x0 + f.width; x += 0.5) {
@@ -47,8 +47,7 @@ export function Fields({ terrain, seed }: { terrain: Terrain; seed: string }) {
       for (let k = first; k < tufts.length; k++) fieldOf.push({ field, index: k - first, count: tufts.length - first });
       const x1 = x0 + f.width;
       const z1 = z0 + f.depth;
-      for (let x = x0 + 0.5; x < x1; x += 1)
-        for (const z of [z0, z1]) fences.push(placement(x, 0, z, 0, fx, fy, 0.5));
+      for (let x = x0 + 0.5; x < x1; x += 1) for (const z of [z0, z1]) fences.push(placement(x, 0, z, 0, fx, fy, 0.5));
       for (let z = z0 + 0.5; z < z1; z += 1)
         for (const x of [x0, x1]) fences.push(placement(x, 0, z, Math.PI / 2, fx, fy, 0.5));
     });

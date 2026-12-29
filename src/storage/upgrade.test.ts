@@ -5,6 +5,7 @@ import {
   ELDER_YEARS,
   ENGINE_VERSION,
   OLD_YEARS,
+  PART_SIZE,
   YEAR_DAYS,
   yearsOld,
   everyDeath,
@@ -54,6 +55,15 @@ const inOrder = (world: World): string =>
       : value,
   );
 
+/** A child for a village of an older version. Being born is today's engine, and that asks a map for its size: older ones didn't say. */
+function bornInto(world: World, parents: [Villager, Villager]): Villager {
+  const terrain = world.terrain as { size?: number };
+  terrain.size = PART_SIZE;
+  const child = addNewborn(world, parents);
+  delete terrain.size;
+  return child;
+}
+
 function live(world: World, days: number): void {
   for (let i = 0; i < days * TICKS_PER_DAY; i++) step(world);
 }
@@ -66,6 +76,17 @@ describe('kept saves', () => {
         files.some((f) => f.name.startsWith(`${version}-`)),
         `a kept save of version ${version}: npm run keep-save -- <what is new>`,
       ).toBe(true);
+    }
+  });
+
+  it('lets villages from before the land grew keep their valley', async () => {
+    for (const { name } of files.filter((f) => Number.parseInt(f.name) < 47)) {
+      const world = await kept(name);
+      const cells = world.terrain.cells.slice();
+      bringUpToDate(world);
+      expect(world.terrain, name).toMatchObject({ size: PART_SIZE, wilds: [] });
+      expect(world.terrain.cells, name).toEqual(cells);
+      expect(cells, name).toHaveLength(PART_SIZE * PART_SIZE);
     }
   });
 
@@ -242,7 +263,7 @@ describe('genes in a village from before there were any', () => {
       for (const job of JOBS) expect(middle(v.genes[job])).toBeCloseTo(v.talents[job]);
     }
     const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
-    const child = addNewborn(world, [a, b]);
+    const child = bornInto(world, [a, b]);
     expect(child.genes).toEqual(inherit(world.seed, child.id, a.genes, b.genes));
   });
 });
@@ -252,7 +273,7 @@ describe('babies in a village from before they had to be fed', () => {
     const world = await kept('41-genes');
     // Born asleep at home, as they were then: this village has no baby that day.
     const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
-    const baby = addNewborn(world, [a, b]);
+    const baby = bornInto(world, [a, b]);
     const { hunger } = baby;
     bringUpToDate(world);
     for (const v of world.villagers) {
@@ -272,7 +293,7 @@ describe('children in a village from before they stayed with anyone', () => {
     const world = await kept('42-laid-down');
     const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
     const add = (years: number) => {
-      const child = addNewborn(world, [a, b]);
+      const child = bornInto(world, [a, b]);
       Object.assign(child, { born: world.tick - years * YEAR_DAYS * TICKS_PER_DAY });
       return child;
     };
@@ -286,6 +307,7 @@ describe('children in a village from before they stayed with anyone', () => {
       expect(v.mind.along).toEqual({ ticks: 0, points: 0 });
     }
     expect([child.carrying, baby.task.kind]).toEqual([null, 'rest']);
+    expectSound([child, baby], 'laid down');
     expect([child, a, baby].map((v) => v.mind.beliefs.fedAlong.mean)).toEqual([5, 0, 0]);
     live(world, 5);
     expect(world.villagers.some((v) => v.timeSpent.follow > 0)).toBe(true);

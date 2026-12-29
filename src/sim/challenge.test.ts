@@ -20,7 +20,8 @@ function stepTo(world: World, tick: number): void {
 function landCells(world: World, count: number): number[] {
   const cells: number[] = [];
   for (let c = 0; c < world.terrain.cells.length && cells.length < count; c++) {
-    if (checkFoodPlacement(world, c) === null && cells.every((o) => cellDistance(o, c) > 3)) cells.push(c);
+    if (checkFoodPlacement(world, c) === null && cells.every((o) => cellDistance(world.terrain, o, c) > 3))
+      cells.push(c);
   }
   return cells;
 }

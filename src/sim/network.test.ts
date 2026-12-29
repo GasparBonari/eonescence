@@ -79,9 +79,9 @@ describe('the network learner in the world', () => {
     const world = createWorld('riverbend');
     const [eater, near] = [world.villagers[3]!, world.villagers[4]!];
     for (const v of world.villagers) if (v !== eater && v !== near) v.alive = false;
-    const here = cellAt(eater.x, eater.z);
-    near.x = cellX(cellIndex(cellI(here), cellJ(here) + 2));
-    near.z = cellZ(cellIndex(cellI(here), cellJ(here) + 2));
+    const here = cellAt(world.terrain, eater.x, eater.z);
+    near.x = cellX(world.terrain, cellIndex(world.terrain, cellI(world.terrain, here), cellJ(world.terrain, here) + 2));
+    near.z = cellZ(world.terrain, cellIndex(world.terrain, cellI(world.terrain, here), cellJ(world.terrain, here) + 2));
     near.task = { kind: 'idle', untilTick: 0 };
     const hardy = hardyColour(world);
     const senses = sense(world, eater);

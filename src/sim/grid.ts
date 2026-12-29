@@ -1,4 +1,12 @@
-import { GRID_SIZE, MAP_HALF_SIZE } from './constants';
+/** A map of size × size cells of one world unit, centred on the origin. A cell's number says where it is only on its own map. */
+export interface GridMap {
+  readonly size: number;
+}
+
+/** A map with what is on it, by cell (`Cell`). */
+export interface Land extends GridMap {
+  cells: Uint8Array;
+}
 
 /** What occupies a cell. Stored as numbers in a Uint8Array. */
 export const Cell = {
@@ -31,43 +39,44 @@ export function isWalkableType(type: number): boolean {
   return type === Cell.Grass || type === Cell.Path || type === Cell.Bridge;
 }
 
-export function cellIndex(i: number, j: number): number {
-  return j * GRID_SIZE + i;
+export function cellIndex({ size }: GridMap, i: number, j: number): number {
+  return j * size + i;
 }
-export function cellI(index: number): number {
-  return index % GRID_SIZE;
+export function cellI({ size }: GridMap, index: number): number {
+  return index % size;
 }
-export function cellJ(index: number): number {
-  return Math.floor(index / GRID_SIZE);
+export function cellJ({ size }: GridMap, index: number): number {
+  return Math.floor(index / size);
 }
-export function inBounds(i: number, j: number): boolean {
-  return i >= 0 && j >= 0 && i < GRID_SIZE && j < GRID_SIZE;
+export function inBounds({ size }: GridMap, i: number, j: number): boolean {
+  return i >= 0 && j >= 0 && i < size && j < size;
 }
 
 /** World-space centre of a cell. */
-export function cellX(index: number): number {
-  return cellI(index) - MAP_HALF_SIZE + 0.5;
+export function cellX({ size }: GridMap, index: number): number {
+  return (index % size) - size / 2 + 0.5;
 }
-export function cellZ(index: number): number {
-  return cellJ(index) - MAP_HALF_SIZE + 0.5;
+export function cellZ({ size }: GridMap, index: number): number {
+  return Math.floor(index / size) - size / 2 + 0.5;
 }
 
 /** The cell containing a world position, or -1 outside the map. */
-export function cellAt(x: number, z: number): number {
-  const i = Math.floor(x + MAP_HALF_SIZE);
-  const j = Math.floor(z + MAP_HALF_SIZE);
-  return inBounds(i, j) ? cellIndex(i, j) : -1;
+export function cellAt(map: GridMap, x: number, z: number): number {
+  const i = Math.floor(x + map.size / 2);
+  const j = Math.floor(z + map.size / 2);
+  return inBounds(map, i, j) ? cellIndex(map, i, j) : -1;
 }
 
-/** The distance between the cells two things are in: cellDistance(cellAt(…), cellAt(…)) without going through the cells. */
-export function cellsApart(a: { x: number; z: number }, b: { x: number; z: number }): number {
-  const di = Math.floor(a.x + MAP_HALF_SIZE) - Math.floor(b.x + MAP_HALF_SIZE);
-  const dj = Math.floor(a.z + MAP_HALF_SIZE) - Math.floor(b.z + MAP_HALF_SIZE);
+/** The distance between the cells two things are in: cellDistance(map, cellAt(…), cellAt(…)) without going through the cells. */
+export function cellsApart({ size }: GridMap, a: { x: number; z: number }, b: { x: number; z: number }): number {
+  const half = size / 2;
+  const di = Math.floor(a.x + half) - Math.floor(b.x + half);
+  const dj = Math.floor(a.z + half) - Math.floor(b.z + half);
   return Math.sqrt(di * di + dj * dj);
 }
 
-export function cellDistance(a: number, b: number): number {
-  const di = cellI(a) - cellI(b);
-  const dj = cellJ(a) - cellJ(b);
+export function cellDistance(map: GridMap, a: number, b: number): number {
+  const di = cellI(map, a) - cellI(map, b);
+  const dj = cellJ(map, a) - cellJ(map, b);
   return Math.sqrt(di * di + dj * dj);
 }

@@ -384,10 +384,14 @@ export function learnFromDay(world: World): void {
 
 /** Awake villagers outside within sight of `v` (SOCIAL_NOTICE_RADIUS × their sociability), in id order. */
 export function forWatchers(world: World, v: Villager, fn: (n: Villager) => void): void {
-  const here = cellAt(v.x, v.z);
+  const here = cellAt(world.terrain, v.x, v.z);
   for (const n of world.villagers) {
     if (n.id === v.id || !n.alive || isAsleep(n) || isInside(world, n)) continue;
-    if (cellDistance(cellAt(n.x, n.z), here) > SOCIAL_NOTICE_RADIUS * n.traits.sociability) continue;
+    if (
+      cellDistance(world.terrain, cellAt(world.terrain, n.x, n.z), here) >
+      SOCIAL_NOTICE_RADIUS * n.traits.sociability
+    )
+      continue;
     fn(n);
   }
 }
@@ -688,11 +692,14 @@ function firewoodWorth(world: World, v: Villager): number {
 
 /** Ticks until the body it carries, or the nearest lying unburied, is in its grave: the walk there and to the graveyard, and the digging. */
 function burialTicks(world: World, v: Villager): number {
-  const here = cellAt(v.x, v.z);
+  const here = cellAt(world.terrain, v.x, v.z);
   const grave = freePlot(world, v)?.at.spot ?? here;
   const body = v.carrying === 'body' ? null : nextBody(world, v);
-  const from = body ? cellAt(body.x, body.z) : here;
-  return (cellDistance(here, from) + cellDistance(from, grave)) / STEP_PER_TICK + DIG_GRAVE_TICKS;
+  const from = body ? cellAt(world.terrain, body.x, body.z) : here;
+  return (
+    (cellDistance(world.terrain, here, from) + cellDistance(world.terrain, from, grave)) / STEP_PER_TICK +
+    DIG_GRAVE_TICKS
+  );
 }
 
 /**
@@ -703,10 +710,14 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
   const b = v.mind.beliefs;
   if (kind === 'heal' && usesLoad(world, v, kind)) {
     const next = nextPatient(world, v);
-    return next ? cellDistance(cellAt(next.x, next.z), cellAt(v.x, v.z)) / STEP_PER_TICK : 0;
+    return next
+      ? cellDistance(world.terrain, cellAt(world.terrain, next.x, next.z), cellAt(world.terrain, v.x, v.z)) /
+          STEP_PER_TICK
+      : 0;
   }
   if (kind === 'bury') return burialTicks(world, v);
-  if (kind === 'lightFire') return cellDistance(world.terrain.campfire.cell, cellAt(v.x, v.z)) / STEP_PER_TICK;
+  if (kind === 'lightFire')
+    return cellDistance(world.terrain, world.terrain.campfire.cell, cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
   if (usesLoad(world, v, kind)) {
     const door =
       kind === 'buildCottage'
@@ -714,7 +725,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
         : kind === 'gatherWood'
           ? world.terrain.campfire.cell
           : world.terrain.granary.door;
-    if (door !== undefined) return cellDistance(door, cellAt(v.x, v.z)) / STEP_PER_TICK;
+    if (door !== undefined) return cellDistance(world.terrain, door, cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
   }
   // A meal or a work trip under way has only what is left of its usual length to go (at least a quarter of it).
   const started = v.mind.started;
@@ -740,7 +751,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
       return PLAN_HORIZON_TICKS;
     case 'feed': {
       const baby = nextToFeed(world, v);
-      return (baby ? walkTo(v, baby) : 0) + FEED_TICKS;
+      return (baby ? walkTo(world, v, baby) : 0) + FEED_TICKS;
     }
     default:
       return left(known(b.workTicks[kind], FIRST_GUESS_TICKS));
@@ -775,7 +786,9 @@ export function starvingToll(world: World, v: Villager, hunger: number, ticks: n
 export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValue {
   const b = v.mind.beliefs;
   const H = PLAN_HORIZON_TICKS;
-  const walkHome = isInside(world, v) ? 0 : cellDistance(homeDoor(world, v), cellAt(v.x, v.z)) / STEP_PER_TICK;
+  const walkHome = isInside(world, v)
+    ? 0
+    : cellDistance(world.terrain, homeDoor(world, v), cellAt(world.terrain, v.x, v.z)) / STEP_PER_TICK;
   // For anything that takes its hands it brings the baby in its arms home first.
   const held = babyHeldBy(world, v);
   const bringsHome = held !== undefined && needsHands(kind);
@@ -790,7 +803,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
 
   // When it rests, and how long it is outside before it can be home.
   const restsAtHome = kind === 'shelter' || (kind === 'rest' && walkHome <= REST_AT_HOME_TICKS);
-  const outsideUntil = goesIn ? walkTo(v, leader) : restsAtHome ? walkHome : d + walkHome;
+  const outsideUntil = goesIn ? walkTo(world, v, leader) : restsAtHome ? walkHome : d + walkHome;
   const restTicks =
     kind === 'shelter'
       ? Math.max(0, H - walkHome)
@@ -798,7 +811,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
         ? Math.max(0, d - (restsAtHome ? walkHome : 0))
         : liesDown
           ? Math.min(
-              Math.max(0, H - walkTo(v, leader)),
+              Math.max(0, H - walkTo(world, v, leader)),
               Math.max(0, RESTED_ENERGY - v.energy) / known(b.restPerTick, 1),
             )
           : 0;
@@ -988,13 +1001,13 @@ export function patientsFor(world: World, v: Villager): Villager[] {
  * stranger, unless the stranger is much nearer.
  */
 export function nextPatient(world: World, v: Villager): Villager | null {
-  const here = cellAt(v.x, v.z);
+  const here = cellAt(world.terrain, v.x, v.z);
   const patients = patientsFor(world, v);
   const serious = patients.filter(isSerious);
   let best: Villager | null = null;
   let most = -1;
   for (const p of serious.length > 0 ? serious : patients) {
-    const walk = cellDistance(cellAt(p.x, p.z), here) / STEP_PER_TICK;
+    const walk = cellDistance(world.terrain, cellAt(world.terrain, p.x, p.z), here) / STEP_PER_TICK;
     const matters = careFor(world, v, p.id) / (PLAN_HORIZON_TICKS + walk);
     if (matters <= most) continue;
     best = p;

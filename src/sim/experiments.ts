@@ -32,7 +32,10 @@ export function setUpEqualAccess(world: World): void {
     v.memory = (['amber', 'violet'] as const).flatMap((colour) =>
       world.patches
         .filter((p) => p.kind === colour)
-        .sort((a, b) => cellDistance(a.cell, door) - cellDistance(b.cell, door) || a.id - b.id)
+        .sort(
+          (a, b) =>
+            cellDistance(world.terrain, a.cell, door) - cellDistance(world.terrain, b.cell, door) || a.id - b.id,
+        )
         .slice(0, 4)
         .map((p) => ({ patchId: p.id, portionsSeen: p.portions, tickSeen: world.tick })),
     );

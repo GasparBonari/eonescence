@@ -8,12 +8,12 @@ import {
   type Mesh,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { MAP_HALF_SIZE, type Terrain } from '../sim';
+import type { Terrain } from '../sim';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
 import { useFrames } from './frameSource';
 import { FOAM, ICE, WATER, WATER_SHALLOW } from './palette';
-import { BED_DEPTH, OUTER, riverOf, shoreAt, SURFACE_Y, type River } from './river';
+import { BED_DEPTH, OUTER, riversOf, shoreAt, SURFACE_Y, type River } from './river';
 import { snowUniform } from './season';
 
 /** Where the ribbon's columns lie, as shares of the way from the middle to its edge. */
@@ -23,31 +23,34 @@ const UNDER_BANK = 0.35;
 /** A drought sinks the water by this much, just below the bed. */
 const DROUGHT_DROP = BED_DEPTH + 0.02;
 
-/** A ribbon of water along the river. `river` per vertex: distance from the bank (negative in the water), cells along it, cells across. */
-function ribbon(river: River): BufferGeometry {
+/** A ribbon of water along each river of a map `size` cells wide. `river` per vertex: distance from the bank (negative in the water), cells along it, cells across. */
+function ribbons(courses: River[], size: number): BufferGeometry {
   const rows: number[] = [];
-  const end = MAP_HALF_SIZE + OUTER;
-  for (let z = -end; z < end; z += Math.abs(z) < MAP_HALF_SIZE + 20 ? 0.5 : 4) rows.push(z);
+  const end = size / 2 + OUTER;
+  for (let z = -end; z < end; z += Math.abs(z) < size / 2 + 20 ? 0.5 : 4) rows.push(z);
   rows.push(end);
   const positions: number[] = [];
   const along: number[] = [];
   const index: number[] = [];
-  let length = 0;
-  rows.forEach((z, r) => {
-    const x = river.centre(z);
-    const before = rows[r - 1];
-    if (before !== undefined) length += Math.hypot(x - river.centre(before), z - before);
-    const width = river.halfWidth(z) + UNDER_BANK;
-    COLUMNS.forEach((share, c) => {
-      const across = share * width;
-      positions.push(x + across, 0, z);
-      along.push(river.distance(x + across, z), length, across);
-      if (r === 0 || c === 0) return;
-      const v = r * COLUMNS.length + c;
-      const up = v - COLUMNS.length;
-      // Alternate the diagonal, so the facets don't all lean one way.
-      if ((r + c) % 2) index.push(up - 1, v - 1, up, up, v - 1, v);
-      else index.push(up - 1, v - 1, v, up - 1, v, up);
+  courses.forEach((river, n) => {
+    const first = n * rows.length * COLUMNS.length;
+    let length = 0;
+    rows.forEach((z, r) => {
+      const x = river.centre(z);
+      const before = rows[r - 1];
+      if (before !== undefined) length += Math.hypot(x - river.centre(before), z - before);
+      const width = river.halfWidth(z) + UNDER_BANK;
+      COLUMNS.forEach((share, c) => {
+        const across = share * width;
+        positions.push(x + across, 0, z);
+        along.push(river.distance(x + across, z), length, across);
+        if (r === 0 || c === 0) return;
+        const v = first + r * COLUMNS.length + c;
+        const up = v - COLUMNS.length;
+        // Alternate the diagonal, so the facets don't all lean one way.
+        if ((r + c) % 2) index.push(up - 1, v - 1, up, up, v - 1, v);
+        else index.push(up - 1, v - 1, v, up - 1, v, up);
+      });
     });
   });
   const geometry = new BufferGeometry();
@@ -142,12 +145,12 @@ float noise(vec2 p) {
     );
 }
 
-/** The river's water. In a drought it sinks, so the river narrows until only its bed is left. */
+/** The rivers' water. In a drought it sinks, so they narrow until only their beds are left. */
 export function Water({ terrain, seed }: { terrain: Terrain; seed: string }) {
   const frames = useFrames();
   const surface = useRef<Mesh>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const geometry = useMemo(() => ribbon(riverOf(terrain, seed)), [terrain, seed]);
+  const geometry = useMemo(() => ribbons(riversOf(terrain, seed).courses, terrain.size), [terrain, seed]);
 
   useFrame((_, delta) => {
     const drop = frames.droughtLevel * DROUGHT_DROP;
