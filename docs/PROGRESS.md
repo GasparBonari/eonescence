@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 89: the end of a village ✅
+
+Task 4.7 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 70). Nothing in the engine changes and nothing new is saved, so it stays at version 52.
+
+**Done**
+
+- When the last one alive anywhere has died, the Chronicle begins with how it ended: how long it lasted, how many people lived there and where they came from, when the last child was born, when each village was left for good, and who were the last to die.
+- What ended it is told in three steps, from the most people there ever were to half, to a quarter and to nobody: "From 25 people to 13 in years 3–6: 20 died: 7 of starvation, 7 of cold, 4 of sickness and 2 of old age, 8 of them in the winter of year 3 and 7 in the drought of year 2. 8 children were born."
+- "Nobody is left" on the card has a button that leads there.
+- It goes when somebody is sent to live there again. It works in older villages too.
+
+**Measured** on six villages that died out and on all 28 kept saves, whose people were made to die: 1,459 numbers, days, names and causes, all the same as counted from the people themselves.
+
+**Verified**
+
+- Types, lint, and all 107 unit tests of the interface; 4 are new.
+- In Chrome at desktop and phone size, with the mouse, a finger and the keys, in villages that ended after 19, 29 and 93 years, and in one that ended while the chronicle was open.
+- The browser tests of the chronicle and of the dead.
+- **Not run,** as agreed: the other browser tests, the engine's unit tests and the reports.
+
+**Next:** the end of phase 4: `npm run check`, the browser tests, and the goals that tests and short measurements can answer.
+
 ## 2026-12-30 · Session 88: the family tree of an idea ✅
 
 Task 4.6 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 69). No rule changes, so the engine stays at version 52. A line in the diary can hold something new, and a save is kept (`52-which-herb`).

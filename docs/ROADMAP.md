@@ -217,8 +217,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **4.6 Family tree of an idea.** Who found it out, who told whom, who goes by it today.
   _Done when_ the healing herb can be followed from its first finder to everyone who goes by it today, the dead included.
   _Result:_ it can, in the Chronicle under Ideas, and so can what running out of energy and starving do. The page shows the way to anybody who ever knew it, step by step, and at each step who else had it from the same person. On three villages of 100 years all 11,743 links were as the engine had made them, and nobody was missing. Many find the herb by themselves long after the first, and the way to whoever has it from them begins there. In villages from before this about 7 in 100 links of the herb are later than the first, which the page says.
-- **4.7 The end of a village.** When the last one dies: how long it lasted, its people, and what ended it.
+- ✅ **4.7 The end of a village.** When the last one dies: how long it lasted, its people, and what ended it.
   _Done when_ it appears once, on the last death, and names the causes in the order the records give.
+  _Result:_ it does, above the years of the Chronicle, and the card leads there. Hardly any village ends in one disaster, so it goes in three steps, from the most people there ever were to half, to a quarter and to nobody, each with what they died of and how many were born. In six villages not used for tuning, and in all 28 kept saves, every number was the same as when counted from the people themselves. It doesn't say why births stop, because the records don't have the reason.
 
 ### Phase 5 · Food that can grow
 

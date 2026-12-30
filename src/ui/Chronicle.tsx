@@ -4,6 +4,7 @@ import { selectDay, useAppStore } from '../state/store';
 import { Graphs } from './Graphs';
 import { Ideas, type IdeaShown } from './Ideas';
 import { Linked, MARKED } from './Linked';
+import { endingOf } from './endingText';
 import { chronicleYears, namedText, sinceText, type ChronicleLine, type Subject } from './chronicleText';
 
 type Filter = Subject | 'named' | null;
@@ -38,7 +39,7 @@ interface Shown {
   view: (typeof VIEWS)[number];
   ideas: IdeaShown;
   filter: Filter;
-  /** The years that are open. Null for the latest alone. */
+  /** The years that are open. Null for the latest alone, or none once nobody is left. */
   years: ReadonlySet<number> | null;
 }
 
@@ -47,12 +48,13 @@ interface Showing {
   onShow: (shown: Shown) => void;
 }
 
-/** Asks for the chronicle on opening, and again each day while it is open. */
+/** Asks for the chronicle on opening, and while it is open again each day and when the last one dies. */
 function Told(showing: Showing) {
   const firstYearDay = useAppStore((s) => s.world?.firstYearDay);
   const chronicle = useAppStore((s) => s.chronicle);
   const day = useAppStore(selectDay);
-  useEffect(() => sendCommand({ type: 'chronicle' }), [day]);
+  const nobodyLeft = useAppStore((s) => s.stats?.alive === 0);
+  useEffect(() => sendCommand({ type: 'chronicle' }), [day, nobodyLeft]);
   if (firstYearDay === undefined || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
   const { shown, onShow } = showing;
   if (shown.view === 'Ideas') return <Ideas shown={shown.ideas} onShow={(ideas) => onShow({ ...shown, ideas })} />;
@@ -65,7 +67,7 @@ function Years({ shown, onShow }: Showing) {
   const foundings = useAppStore((s) => s.foundings);
   const chronicle = useAppStore((s) => s.chronicle);
   const watching = useAppStore((s) => s.watching !== null);
-  const years = useMemo(() => {
+  const story = useMemo(() => {
     const { stats } = useAppStore.getState();
     if (!world || !ground || !chronicle || !stats) return null;
     const villages = ground.villages.flatMap((places, k) => {
@@ -73,12 +75,15 @@ function Years({ shown, onShow }: Showing) {
       return name === undefined ? [] : [{ name, places }];
     });
     const told = { ...world, tick: chronicle.now.tick, villages, people: world.villagers, foundings };
-    return chronicleYears(chronicle.log, told, MARKED, watching ? 'The player' : 'You').reverse();
+    const player = watching ? 'The player' : 'You';
+    const years = chronicleYears(chronicle.log, told, MARKED, player);
+    return { ending: endingOf(chronicle.log, told, years, MARKED, player), years: years.reverse() };
   }, [world, ground, foundings, chronicle, watching]);
-  if (!years || !chronicle) return null;
+  if (!story || !chronicle) return null;
+  const { ending, years } = story;
 
   const { filter } = shown;
-  const open = shown.years ?? new Set([years[0]!.year]);
+  const open = shown.years ?? new Set(ending ? [] : [years[0]!.year]);
   const toggle = (year: number) => {
     const next = new Set(open);
     if (!next.delete(year)) next.add(year);
@@ -93,6 +98,13 @@ function Years({ shown, onShow }: Showing) {
   return (
     <>
       {since && <p className="muted">{since}</p>}
+      {ending && (filter === null || filter === 'people') && (
+        <section className="timeline years ending" aria-labelledby="ending-title" data-testid="ending">
+          <h3 id="ending-title">{ending.title}</h3>
+          <p className="timeline-day">{ending.about}</p>
+          <Lines lines={ending.lines} />
+        </section>
+      )}
       {filter === 'named' && <p className="muted">{namedText()}</p>}
       {told.length === 0 && <p className="muted">Nothing of this kind is written down yet.</p>}
       <ol className="timeline years">
@@ -206,8 +218,9 @@ function ChronicleDialog() {
   );
 }
 
-/** What happened in the world, year by year, the latest first. Of another world nothing stays open. */
+/** What happened in the world, year by year, the latest first. Of another world nothing stays open, nor when the ending is asked for. */
 export function Chronicle() {
   const world = useAppStore((s) => s.village?.id ?? s.world?.seed);
-  return <ChronicleDialog key={world} />;
+  const endingsRead = useAppStore((s) => s.endingsRead);
+  return <ChronicleDialog key={`${world} ${endingsRead}`} />;
 }

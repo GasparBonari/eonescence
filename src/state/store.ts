@@ -88,6 +88,9 @@ interface AppState {
   ideas: Record<Idea, IdeaTree> | null;
   chronicleOpen: boolean;
   setChronicleOpen: (open: boolean) => void;
+  /** Opens it at its beginning, where the end of a village stands, whatever was shown in it before. */
+  readEnding: () => void;
+  endingsRead: number;
   patches: PatchInfo[];
   /** Who founded each village, by its number. Null if nobody's diary tells. */
   foundings: (Founding | null)[];
@@ -191,6 +194,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   ideas: null,
   chronicleOpen: false,
   setChronicleOpen: (chronicleOpen) => set({ chronicleOpen }),
+  readEnding: () => set((s) => ({ chronicleOpen: true, endingsRead: s.endingsRead + 1 })),
+  endingsRead: 0,
   ground: null,
   branchGround: null,
   patches: [],

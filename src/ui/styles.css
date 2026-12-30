@@ -1018,6 +1018,11 @@ button.link.small {
 .timeline.years > li {
   padding-bottom: 10px;
 }
+.ending {
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 8px;
+}
 .years h4 {
   margin: 10px 0 0;
   font-size: 0.88rem;

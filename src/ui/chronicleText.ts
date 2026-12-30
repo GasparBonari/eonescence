@@ -28,6 +28,8 @@ export interface ChronicleLine {
   subject: Subject | null;
   /** The label and the text are the name of an event. */
   named?: true;
+  /** Of a hard season or drought with a name: who died in it, by id. */
+  dead?: readonly number[];
 }
 export interface ChronicleSeason {
   /** Seasons since the first spring of the village's calendar. */
@@ -77,7 +79,7 @@ export const MANY_BIRTHS = { people: 5, oneIn: 10 };
 const isMany = (n: number, of: number, { people, oneIn }: typeof MANY_DEATHS) => n >= people && n * oneIn >= of;
 
 type Entry<K extends ChronicleEntry['kind']> = Extract<ChronicleEntry, { kind: K }>;
-const only = <K extends ChronicleEntry['kind']>(entries: readonly ChronicleEntry[], kind: K) =>
+export const only = <K extends ChronicleEntry['kind']>(entries: readonly ChronicleEntry[], kind: K) =>
   entries.filter((e): e is Entry<K> => e.kind === kind);
 
 /** When it happened. Seasons end and the ill are counted once a day is over, when the tick is already the next day's. */
@@ -95,8 +97,8 @@ interface Telling extends ToldOf {
   player: 'You' | 'The player';
   /** Where it happened, or null where it can't be told or there was only ever one village. */
   villageOf: (e: { tick: number; village?: string }) => string | null;
-  /** How many starved while a drought lasted. */
-  starvedIn: (drought: Entry<'weather'>) => number;
+  /** Who starved while a drought lasted. */
+  starvedIn: (drought: Entry<'weather'>) => readonly Entry<'died'>[];
 }
 
 /** Up to when there was one village, everything happened there, also where that isn't written down. */
@@ -115,7 +117,7 @@ function inVillage(e: { tick: number; village?: string }, { villageOf, name }: T
 const onDay = (e: { tick: number }) => `(day ${dayOf(e.tick)})`;
 
 /** Entries that share something, in the order the first of each came. */
-function together<E>(entries: readonly E[], by: (e: E) => string): E[][] {
+export function together<E>(entries: readonly E[], by: (e: E) => string): E[][] {
   const groups = new Map<string, E[]>();
   for (const e of entries) {
     const key = by(e);
@@ -366,7 +368,7 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
     (e) =>
       e.what === 'drought' &&
       seasonThen(e.tick, firstYearDay) === index &&
-      isMany(telling.starvedIn(e), atStart, MANY_DEATHS),
+      isMany(telling.starvedIn(e).length, atStart, MANY_DEATHS),
   );
   const names = [
     ...seasonNames(index, deaths, births.length, atStart, now),
@@ -432,7 +434,7 @@ function seasonNames(
       causes.length === 1
         ? `when ${early.length} died of ${early[0]!.cause}${soFar}`
         : `when ${early.length} died before their time${soFar}: ${listText(causes.map((same) => `${same.length} of ${same[0]!.cause}`))}`;
-    names.push({ label, tone: 'bad', text, subject: 'disasters', named: true });
+    names.push({ label, tone: 'bad', text, subject: 'disasters', named: true, dead: early.map((e) => e.id) });
   }
   if (isMany(births, atStart, MANY_BIRTHS)) {
     const text = `when ${births} children were born${soFar}`;
@@ -442,8 +444,10 @@ function seasonNames(
 }
 
 function droughtName(e: Entry<'weather'>, year: number, { starvedIn }: Telling): ChronicleLine {
-  const text = `when ${starvedIn(e)} died of starvation${e.over === null ? ' so far' : ''}, ${droughtDays(e)}`;
-  return { label: `The drought of year ${year},`, tone: 'bad', text, subject: 'disasters', named: true };
+  const starved = starvedIn(e);
+  const text = `when ${starved.length} died of starvation${e.over === null ? ' so far' : ''}, ${droughtDays(e)}`;
+  const dead = starved.map((s) => s.id);
+  return { label: `The drought of year ${year},`, tone: 'bad', text, subject: 'disasters', named: true, dead };
 }
 
 export const seasonThen = (tick: number, firstYearDay: number) =>
@@ -509,7 +513,7 @@ export function chronicleYears(
     name,
     player,
     villageOf: whereabouts(entries, world.villages),
-    starvedIn: ({ tick: from, over }) => starved.filter((e) => e.tick >= from && e.tick < (over ?? Infinity)).length,
+    starvedIn: ({ tick: from, over }) => starved.filter((e) => e.tick >= from && e.tick < (over ?? Infinity)),
   };
   const last = seasonThen(tick, firstYearDay);
   const first = seasonThen(0, firstYearDay);

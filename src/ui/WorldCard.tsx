@@ -327,7 +327,10 @@ export function WorldCard() {
       </ul>
       {stats.alive === 0 && !challenge && (
         <Alert tone="bad" icon={<GraveIcon />} title="Nobody is left" testId="nobody-left">
-          All {stats.total} people who lived here have died. The chronicle tells their story.{' '}
+          All {stats.total} people who lived here have died.{' '}
+          <button type="button" className="link small" onClick={() => useAppStore.getState().readEnding()}>
+            Read how it ended
+          </button>{' '}
           <button type="button" className="link small" onClick={() => useAppStore.getState().meetVillager()}>
             Look up one of them
           </button>
