@@ -1163,7 +1163,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (isChild(world, v)) {
     if (whomToFollow(world, v)) valid.push('follow');
   } else if (v.hunger < INSTINCT_HUNGER && nextToFeed(world, v)) valid.push('feed');
-  const canGather = world.terrain.woodcuts.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
+  const canGather = world.terrain.undergrowth.length > 0 && firewoodComing(world, v) <= FIRE_WOOD_CAPACITY - 1;
   if (firewoodFits(world, village) && (v.carrying === 'firewood' || canGather)) valid.push('gatherWood');
   if (world.sky.kind !== 'clear' && canLightFire(world, v)) valid.push('lightFire');
   if (world.burial && (v.carrying === 'body' || nextBody(world, v)) && freePlot(world, v)) valid.push('bury');
@@ -1171,7 +1171,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (
     world.healing &&
     canDo(world, v, 'heal') &&
-    (v.carrying === 'herbs' || world.terrain.woodcuts.length > 0) &&
+    (v.carrying === 'herbs' || world.terrain.undergrowth.length > 0) &&
     patientsFor(world, v).length > 0
   )
     valid.push('heal');

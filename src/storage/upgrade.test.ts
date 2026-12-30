@@ -31,7 +31,9 @@ import {
   type Villager,
   type World,
 } from '../sim';
+import { Cell } from '../sim/grid';
 import { careFor } from '../sim/ties';
+import { fell } from '../sim/woods';
 import { addNewborn } from '../sim/world';
 import { worldFromText, worldToText } from './kept/format';
 import { keptVillage } from './kept/recipe';
@@ -333,6 +335,25 @@ describe('villages from before it was kept which stand empty', () => {
   });
 });
 
+describe('woods from before a tree could be felled for good', () => {
+  it('stand as they stood, and lose their first tree from then on', async () => {
+    const world = await kept('52-ruins');
+    const before = [...world.terrain.cells];
+    bringUpToDate(world);
+    expect([world.felled, world.terrain.undergrowth]).toEqual([[], world.terrain.woodcuts]);
+    expect([...world.terrain.cells]).toEqual(before);
+    fell(world, world.terrain.woodcuts[0]!);
+    expect(world.felled).toHaveLength(1);
+    expect(world.terrain.woodcuts.length).toBeLessThan(world.terrain.undergrowth.length);
+  });
+
+  it('has a kept save with stumps in it', async () => {
+    const world = await kept('53-woods');
+    expect(world.felled.length).toBeGreaterThan(0);
+    for (const { cell } of world.felled) expect([Cell.Stump, Cell.Sapling]).toContain(world.terrain.cells[cell]);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -420,11 +441,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('52-ruins');
+    const world = await kept('53-woods');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 53)).toThrow('No step from engine version 52 to 53');
+    expect(() => bringUpToDate(world, {}, 54)).toThrow('No step from engine version 53 to 54');
   });
 });
 

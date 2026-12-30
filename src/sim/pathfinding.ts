@@ -155,32 +155,26 @@ class MinHeap {
   }
 }
 
-/** Cells reachable on foot from `start` (flood fill). */
-export function reachableFrom(land: Land, start: number): Uint8Array {
-  const { cells } = land;
+/** Cells reachable on foot from `start` (flood fill). Four directions are enough: nobody cuts corners, so whatever is reached across one is reached along the sides too. */
+export function reachableFrom({ cells, size }: Land, start: number): Uint8Array {
   const seen = new Uint8Array(cells.length);
-  const stack = [start];
+  // Every cell is put here once at most.
+  const next = new Int32Array(cells.length);
+  let count = 0;
+  const visit = (c: number) => {
+    if (seen[c] || !isWalkableType(cells[c] ?? Cell.Water)) return;
+    seen[c] = 1;
+    next[count++] = c;
+  };
   seen[start] = 1;
-  while (stack.length > 0) {
-    const c = stack.pop() ?? 0;
-    const ci = cellI(land, c);
-    const cj = cellJ(land, c);
-    for (const [di, dj] of NEIGHBOURS) {
-      const ni = ci + di;
-      const nj = cj + dj;
-      if (!inBounds(land, ni, nj)) continue;
-      const n = cellIndex(land, ni, nj);
-      if (seen[n] || !isWalkableType(cells[n] ?? Cell.Water)) continue;
-      if (di !== 0 && dj !== 0) {
-        if (
-          !isWalkableType(cells[cellIndex(land, ci + di, cj)] ?? 0) ||
-          !isWalkableType(cells[cellIndex(land, ci, cj + dj)] ?? 0)
-        )
-          continue;
-      }
-      seen[n] = 1;
-      stack.push(n);
-    }
+  next[count++] = start;
+  while (count > 0) {
+    const c = next[--count] ?? 0;
+    const i = c % size;
+    if (i + 1 < size) visit(c + 1);
+    if (i > 0) visit(c - 1);
+    if (c + size < cells.length) visit(c + size);
+    if (c >= size) visit(c - size);
   }
   return seen;
 }

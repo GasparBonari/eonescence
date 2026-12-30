@@ -170,6 +170,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     seed,
     tick: 0,
     terrain,
+    felled: [],
     roles,
     policy: options.policy ?? 'learning',
     socialLearning: options.socialLearning ?? true,

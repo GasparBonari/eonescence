@@ -6,7 +6,7 @@ import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
 import { useKit, type ModelName } from './kit';
 import { fitScale, KitInstances } from './KitInstances';
-import { DROUGHT_CANOPY_TINT, GRASS_DARK, STONE, TRUNK } from './palette';
+import { DROUGHT_CANOPY_TINT, GRASS_DARK, STONE, TRUNK, WOOD } from './palette';
 import { riversOf } from './river';
 import { seasonLook, snowy } from './season';
 import { decorRng, placement } from './util';
@@ -18,6 +18,9 @@ const PINE_HEIGHT = 2.2;
 /** Leaf materials, coloured per tree and tinted by the season and in a drought. */
 const LEAVES = ['Green', 'DarkGreen'];
 const BARK = { Brown: TRUNK, Wood: TRUNK };
+
+/** A stump, in cells per unit of a tree's scale: its width at the ground and its height. */
+const STUMP = { width: 0.34, height: 0.24 };
 
 /** Hills round the map, for each cell from its middle to where they stand. */
 const HILLS = 0.59;
@@ -53,7 +56,10 @@ function placeGrowth(
   const rocks: Record<string, Matrix4[]> = {};
   for (const { model, x, z, turn, scale } of grown.rocks)
     (rocks[model] ??= []).push(placement(x, 0, z, turn, fitScale(sizes[model], scale)));
-  return { trees, rocks };
+  const stumps = grown.stumps.map(({ x, z, turn, scale }) =>
+    placement(x, (STUMP.height * scale) / 2, z, turn, STUMP.width * scale, STUMP.height * scale, STUMP.width * scale),
+  );
+  return { trees, stumps, rocks };
 }
 
 function placeHills(terrain: Terrain, seed: string): Matrix4[] {
@@ -74,7 +80,7 @@ function placeHills(terrain: Terrain, seed: string): Matrix4[] {
   return hills;
 }
 
-/** The trees and rocks on `cells`, the land as it is now, and the woods and hills beyond the map that hide its edge. */
+/** The trees, stumps and rocks on `cells`, the land as it is now, and the woods and hills beyond the map that hide its edge. */
 export function Vegetation({ terrain, cells, seed }: { terrain: Terrain; cells: Uint8Array; seed: string }) {
   const frames = useFrames();
   const leafMaterials = useRef(new Map<string, MeshLambertMaterial>());
@@ -87,7 +93,7 @@ export function Vegetation({ terrain, cells, seed }: { terrain: Terrain; cells: 
   const rockB = useKit('rock-b');
   const rockC = useKit('rock-c');
 
-  const { trees, rocks } = useMemo(
+  const { trees, stumps, rocks } = useMemo(
     () =>
       placeGrowth(terrain, cells, seed, {
         'tree-a': treeA.size,
@@ -150,6 +156,12 @@ export function Vegetation({ terrain, cells, seed }: { terrain: Terrain; cells: 
           receiveShadow
         />
       ))}
+      <Instanced matrices={stumps} receiveShadow>
+        <cylinderGeometry args={[0.4, 0.5, 1, 7]} />
+        <meshLambertMaterial attach="material-0" color={TRUNK} flatShading onBeforeCompile={snowy} />
+        <meshLambertMaterial attach="material-1" color={WOOD} flatShading onBeforeCompile={snowy} />
+        <meshLambertMaterial attach="material-2" color={TRUNK} flatShading />
+      </Instanced>
       <Instanced matrices={hills} castShadow={false} receiveShadow>
         <icosahedronGeometry args={[1, 1]} />
         <meshLambertMaterial ref={hillMaterial} color={GRASS_DARK} flatShading onBeforeCompile={snowy} />

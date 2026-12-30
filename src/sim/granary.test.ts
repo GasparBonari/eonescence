@@ -62,7 +62,7 @@ describe('wood and the granary', () => {
     expect(world.villages[0]!.granary.built).toBe(true);
     expect(world.villages[0]!.granary.wood).toBe(GRANARY_WOOD);
     expect(world.villagers.some((v) => v.skills.building.loads > 0)).toBe(true);
-    for (let day = 0; day < 14 && world.villages[0]!.granary.stored === 0; day++) stepDays(world, 1);
+    for (let day = 0; day < 28 && world.villages[0]!.granary.stored === 0; day++) stepDays(world, 1);
     expect(world.villages[0]!.granary.stored).toBeGreaterThan(0);
     // Every portion stored came out of a field, and each was eaten from the granary at most once.
     expect(world.villages[0]!.granary.stored).toBe(granarySite(world).portions + world.villages[0]!.granary.eaten);

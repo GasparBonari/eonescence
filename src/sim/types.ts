@@ -71,6 +71,15 @@ export interface Terrain {
   wilds: { site: number; bridge: number[] }[];
   /** Walkable cells next to a tree that people can get to: where wood can be cut. */
   woodcuts: number[];
+  /** The same, and those next to a stump or a young tree: where fallen branches lie and herbs grow. */
+  undergrowth: number[];
+}
+
+/** A tree that was felled, and is a stump or a young tree now (woods.ts): when that was, and when it will be back. */
+export interface Felled {
+  cell: number;
+  tick: number;
+  back: number;
 }
 
 /** Where everything of a village stands. */
@@ -1385,6 +1394,8 @@ export interface World {
   readonly seed: string;
   tick: number;
   readonly terrain: Terrain;
+  /** The trees that are growing back, in the order they were felled. */
+  felled: Felled[];
   readonly roles: Record<BerryColour, BerryRole>;
   /** How villagers choose what to forage. The app always uses 'learning'; 'random' is the baseline. */
   readonly policy: ChoicePolicy;

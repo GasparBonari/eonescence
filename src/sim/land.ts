@@ -3,7 +3,7 @@
  * field, a tree is cut down. A world's cells are always its land as it is now,
  * so a save keeps it, and the page is sent it whenever it has changed.
  */
-import { Cell, cellAt, isWalkableType } from './grid';
+import { Cell, cellAt, isWalkableType, isWoodType } from './grid';
 import { reachableFrom } from './pathfinding';
 import { findSpots } from './terrain';
 import type { RegionId, World } from './types';
@@ -19,7 +19,7 @@ export interface CellChange {
 
 /** Only open land changes. The rivers stay where they are, and what was built stays too. */
 const isOpen = (type: number | undefined) =>
-  type === Cell.Grass || type === Cell.Path || type === Cell.Tree || type === Cell.Rock;
+  type === Cell.Grass || type === Cell.Path || type === Cell.Rock || isWoodType(type);
 
 /** Which cells can become what, as things stand: not where there is a bush or a food drop, nor what nobody can walk on where somebody is. */
 export function whatFits({ terrain, patches, villagers }: World): (cell: number, type: number) => boolean {

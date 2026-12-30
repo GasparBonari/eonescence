@@ -20,6 +20,9 @@ export const Cell = {
   Rock: 7,
   /** Where graves are dug. Nobody walks over them. */
   Grave: 8,
+  /** What is left of a felled tree, and what grows from it. People walk past both. */
+  Stump: 9,
+  Sapling: 10,
 } as const;
 export type CellType = (typeof Cell)[keyof typeof Cell];
 
@@ -33,10 +36,19 @@ export const CELL_NAMES: Record<CellType, string> = {
   6: 'tree',
   7: 'rock',
   8: 'grave',
+  9: 'stump',
+  10: 'sapling',
 };
 
 export function isWalkableType(type: number): boolean {
-  return type === Cell.Grass || type === Cell.Path || type === Cell.Bridge;
+  return (
+    type === Cell.Grass || type === Cell.Path || type === Cell.Bridge || type === Cell.Stump || type === Cell.Sapling
+  );
+}
+
+/** A tree, or what is left of one. */
+export function isWoodType(type: number | undefined): boolean {
+  return type === Cell.Tree || type === Cell.Stump || type === Cell.Sapling;
 }
 
 export function cellIndex({ size }: GridMap, i: number, j: number): number {

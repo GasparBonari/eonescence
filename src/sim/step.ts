@@ -18,6 +18,7 @@ import { noteEmpty } from './village';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 import { talk } from './talk';
 import { advanceSky } from './weather';
+import { growTrees } from './woods';
 
 /**
  * Advances the world by one fixed tick, in place. Phase order is part of the
@@ -37,6 +38,7 @@ export function step(world: World): void {
   if (world.tick % TICKS_PER_DAY === 0) writeDiaries(world);
   regrowPatches(world);
   growFields(world);
+  growTrees(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   spreadFromBodies(world);
   learnFromBodies(world);

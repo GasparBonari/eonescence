@@ -117,6 +117,7 @@ import { nextStop, settleDown } from './moving';
 import { abilityFor, canDo, noteWork, practise } from './skills';
 import { experience, hungerOfWalk } from './ties';
 import { villageNumber, villageOf } from './village';
+import { fell, treeBeside } from './woods';
 import {
   Region,
   SENSES,
@@ -1279,8 +1280,14 @@ function startDelivery(world: World, v: Villager, to: DeliverTo): boolean {
   return true;
 }
 
+/** Not to a tree that somebody else is felling, or on the way to: it is gone before a second one is done. */
 function startChop(world: World, v: Villager): boolean {
-  const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
+  const { terrain } = world;
+  const taken = new Set<number | undefined>();
+  for (const o of world.villagers)
+    if (o.alive && o.id !== v.id && o.task.kind === 'chop') taken.add(treeBeside(terrain, o.task.destination));
+  const free = terrain.woodcuts.filter((spot) => !taken.has(treeBeside(terrain, spot)));
+  const route = routeToNearby(world, v, free, 4);
   if (!route) return false;
   const untilTick = route.path.length === 0 ? world.tick + workTicks(world, v, 'building', CUT_WOOD_TICKS) : null;
   v.task = { kind: 'chop', destination: route.spot, untilTick };
@@ -1288,12 +1295,12 @@ function startChop(world: World, v: Villager): boolean {
   return true;
 }
 
-/** Fallen branches lie by the trees: it goes to a spot that makes a short way round to the fire. */
+/** Fallen branches lie by the trees and stumps: it goes to a spot that makes a short way round to the fire. */
 function startGather(world: World, v: Villager): boolean {
   const here = currentCell(world, v);
   const fire = villageOf(world, v).places.campfire.cell;
   const way = (c: number) => cellDistance(world.terrain, c, here) + cellDistance(world.terrain, c, fire);
-  const nearest = nearestFew(world.terrain.woodcuts, 4, way);
+  const nearest = nearestFew(world.terrain.undergrowth, 4, way);
   const route = routeToNearby(world, v, nearest, 4);
   if (!route) return false;
   const untilTick = route.path.length === 0 ? world.tick + workTicks(world, v, 'building', FIREWOOD_TICKS) : null;
@@ -1319,9 +1326,9 @@ function chooseHerbs(world: World, v: Villager): HerbKind[] {
   return Array.from({ length: loadOf(1, 'herbs') }, (_, i) => herbs[(first + i) % herbs.length]!);
 }
 
-/** Herbs of every kind grow beside the trees, where wood is cut. */
+/** Herbs of every kind grow beside the trees, and go on growing where one was felled. */
 function startPickHerbs(world: World, v: Villager): boolean {
-  const route = routeToNearby(world, v, world.terrain.woodcuts, 4);
+  const route = routeToNearby(world, v, world.terrain.undergrowth, 4);
   if (!route) return false;
   const untilTick = route.path.length === 0 ? world.tick + PICK_HERBS_TICKS : null;
   v.task = { kind: 'pickHerbs', herbs: chooseHerbs(world, v), destination: route.spot, untilTick };
@@ -1554,8 +1561,11 @@ export function findNewWays(world: World, changed: readonly number[]): void {
   for (const v of world.villagers) {
     if (!v.alive) continue;
     const { task } = v;
-    const byTree = task.kind === 'chop' || task.kind === 'gather' || task.kind === 'pickHerbs';
-    if (byTree && !terrain.woodcuts.includes(task.destination)) {
+    const { woodcuts, undergrowth } = terrain;
+    const gone =
+      (task.kind === 'chop' && !woodcuts.includes(task.destination)) ||
+      ((task.kind === 'gather' || task.kind === 'pickHerbs') && !undergrowth.includes(task.destination));
+    if (gone) {
       takeBreak(world, v);
       continue;
     }
@@ -1864,6 +1874,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
     v.carrying = 'wood';
     v.carryCount = loadOf(abilityFor(v, 'building', world.tick), 'wood');
     takeBreak(world, v);
+    fell(world, currentCell(world, v));
     return;
   }
   if (v.task.kind === 'harvest') {

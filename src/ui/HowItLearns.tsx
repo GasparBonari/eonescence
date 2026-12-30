@@ -56,6 +56,7 @@ import {
   SKILL_BONUS,
   SKILL_RATE,
   SENSES,
+  REGROWTH_YEARS,
   RUIN_TICKS,
   SEASON_DAYS,
   SILENT_GENES,
@@ -419,6 +420,18 @@ export function HowItLearns() {
             tent. Anyone can gather fallen branches for it. Nobody tells them to do either: at first they try it out of
             curiosity, and then they learn what it is worth from what bad weather cost people with the fire burning and
             without it.
+          </p>
+        </section>
+
+        <section>
+          <h3>Woods</h3>
+          <p>
+            Whoever cuts wood for a building fells a tree, and nobody can cut that one again: a stump is left, then a
+            young tree, and after {REGROWTH_YEARS.least} to {REGROWTH_YEARS.most} years a grown one. Branches for the
+            fire and herbs can still be found beside the stumps. A village that builds a lot has to go further and
+            further for its logs. Nobody tells people that either: they learn how long a trip takes from their own, and
+            weigh building by it. Built in is that they see from afar which trees are standing, go to one of the four
+            nearest, and leave a tree to whoever is on the way to it first.
           </p>
         </section>
 

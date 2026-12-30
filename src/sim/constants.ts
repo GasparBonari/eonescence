@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 52;
+export const ENGINE_VERSION = 53;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -255,6 +255,8 @@ export const WORK_UTILITY = 40;
 /** Rules baseline: score of going inside in a cold spell, under storm clouds or in a storm. */
 export const SHELTER_UTILITY = 70;
 export const CUT_WOOD_TICKS = TICKS_PER_DAY / 2;
+/** A felled tree is back after this many years, each at its own pace. */
+export const REGROWTH_YEARS = { least: 3, most: 6 };
 
 // ── Camp and cottages (docs/BRIEF.md §3, learning to survive) ──────────────
 export const TENT_COUNT = 13;

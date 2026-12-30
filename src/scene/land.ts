@@ -47,6 +47,8 @@ function groundColours(type: number): [string, string] {
     case Cell.Field:
       return [SOIL, SOIL];
     case Cell.Tree:
+    case Cell.Stump:
+    case Cell.Sapling:
       return [GRASS_DARK, GRASS_DRY];
     default:
       return [GRASS, GRASS_DRY];

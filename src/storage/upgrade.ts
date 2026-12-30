@@ -100,6 +100,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'A village that everyone has left falls into ruin after a year, and a body that nobody buries is gone after one.',
     run: noteWhoIsLeft,
   },
+  52: { what: 'A felled tree is gone, and grows back within some years.', run: letTreesFall },
 };
 
 /**
@@ -220,6 +221,12 @@ function thinkOfElsewhere(world: World): void {
 function noteWhoIsLeft(world: World): void {
   const livedIn = new Set(world.villagers.filter((v) => v.alive).map((v) => villageOf(world, v)));
   for (const village of world.villages) village.empty = livedIn.has(village) ? null : world.tick - 1;
+}
+
+/** No tree has been felled yet. */
+function letTreesFall(world: World): void {
+  world.felled = [];
+  world.terrain.undergrowth = [...world.terrain.woodcuts];
 }
 
 /**

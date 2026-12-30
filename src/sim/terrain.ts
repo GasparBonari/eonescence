@@ -11,6 +11,7 @@ import {
   type GridMap,
   inBounds,
   isWalkableType,
+  isWoodType,
   type Land,
 } from './grid';
 import { findPath, reachableFrom } from './pathfinding';
@@ -136,6 +137,7 @@ export function generateTerrain(
     bridge,
     wilds: parts.filter((_, k) => k !== home).map((p) => ({ site: p.site, bridge: p.bridge })),
     woodcuts: [],
+    undergrowth: [],
   };
   const places: VillagePlaces = {
     plaza,
@@ -168,7 +170,7 @@ export function markOut(land: Land, plaza: number, fits: (cell: number, type: nu
   const clearing: number[] = [];
   for (let south = GRAVEYARD[1] - 1; south <= FARM_ROAD + 2; south++)
     for (let east = -12; east <= 12; east++) clearing.push(at([east, south]));
-  const stands = (c: number) => wild[c] === Cell.Tree || wild[c] === Cell.Rock;
+  const stands = (c: number) => isWoodType(wild[c]) || wild[c] === Cell.Rock;
   for (const c of clearing) if (stands(c)) cells[c] = Cell.Grass;
 
   const plots: Building[] = [];
@@ -200,13 +202,15 @@ export function markOut(land: Land, plaza: number, fits: (cell: number, type: nu
   };
 }
 
-/** Works out where wood is cut, and in each village where the fields are harvested and people sit by the fire: again whenever the land has changed (land.ts). */
+/** Works out where wood is cut, where branches and herbs are, and in each village where the fields are harvested and people sit by the fire: again whenever the land has changed (land.ts). */
 export function findSpots(terrain: Terrain, villages: readonly VillagePlaces[], reachable: Uint8Array): void {
   for (const { fields, campfire } of villages) {
     for (const f of fields) f.edges = fieldEdges(terrain, reachable, f);
     campfire.spots = fireSpots(terrain, reachable, campfire.cell);
   }
-  terrain.woodcuts = woodcutCells(terrain, reachable);
+  const { cells } = terrain;
+  terrain.woodcuts = besideCells(terrain, reachable, (c) => cells[c] === Cell.Tree);
+  terrain.undergrowth = besideCells(terrain, reachable, (c) => isWoodType(cells[c]));
 }
 
 /** Clears trees and rocks for the graveyard, with a cell of grass round it, and treads its paths. No random draws. */
@@ -216,7 +220,7 @@ function layGraveyard(land: Land, at: (site: Site) => number): VillagePlaces['gr
   const row = (r: number, from: number, to: number) => {
     for (let c = from; c <= to; c++) {
       const cell = at([east + c, south + r]);
-      if (cells[cell] === Cell.Tree || cells[cell] === Cell.Rock) cells[cell] = Cell.Grass;
+      if (isWoodType(cells[cell]) || cells[cell] === Cell.Rock) cells[cell] = Cell.Grass;
     }
   };
   for (let r = -1; r <= GRAVEYARD_DEPTH; r++) row(r, -1, GRAVEYARD_WIDTH);
@@ -266,41 +270,48 @@ function chooseSites(rng: RngState): Site[] {
 
 /** Where to sit by the fire: reachable cells close round it. */
 function fireSpots(land: Land, reachable: Uint8Array, fire: number): number[] {
-  const spots: number[] = [];
-  for (let c = 0; c < reachable.length; c++)
-    if (reachable[c] && cellDistance(land, c, fire) <= FIRE_SEAT_RADIUS) spots.push(c);
-  return spots;
+  const r = Math.ceil(FIRE_SEAT_RADIUS);
+  return within(land, cellI(land, fire) - r, cellJ(land, fire) - r, 2 * r + 1, 2 * r + 1).filter(
+    (c) => reachable[c] && cellDistance(land, c, fire) <= FIRE_SEAT_RADIUS,
+  );
 }
 
-const SIDES: readonly (readonly [number, number])[] = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];
+/** The cells of a rectangle that are on the map, in index order. */
+function within(land: Land, i0: number, j0: number, width: number, depth: number): number[] {
+  const cells: number[] = [];
+  for (let j = j0; j < j0 + depth; j++)
+    for (let i = i0; i < i0 + width; i++) if (inBounds(land, i, j)) cells.push(cellIndex(land, i, j));
+  return cells;
+}
 
 /** Reachable cells sharing an edge with a cell that passes `test`, in index order. */
-function besideCells(land: Land, reachable: Uint8Array, test: (i: number, j: number) => boolean): number[] {
+function besideCells({ size }: Land, reachable: Uint8Array, test: (cell: number) => boolean): number[] {
   const result: number[] = [];
-  for (let c = 0; c < reachable.length; c++) {
+  const count = reachable.length;
+  for (let c = 0; c < count; c++) {
     if (!reachable[c]) continue;
-    const i = cellI(land, c);
-    const j = cellJ(land, c);
-    if (SIDES.some(([di, dj]) => inBounds(land, i + di, j + dj) && test(i + di, j + dj))) result.push(c);
+    const i = c % size;
+    if (
+      (i + 1 < size && test(c + 1)) ||
+      (i > 0 && test(c - 1)) ||
+      (c + size < count && test(c + size)) ||
+      (c >= size && test(c - size))
+    )
+      result.push(c);
   }
   return result;
-}
-
-/** Where wood can be cut: walkable cells beside a tree. */
-function woodcutCells(land: Land, reachable: Uint8Array): number[] {
-  return besideCells(land, reachable, (i, j) => land.cells[cellIndex(land, i, j)] === Cell.Tree);
 }
 
 /** Where a field is harvested: walkable cells beside it. */
 function fieldEdges(land: Land, reachable: Uint8Array, f: { cell: number; width: number; depth: number }): number[] {
   const i0 = cellI(land, f.cell);
   const j0 = cellJ(land, f.cell);
-  return besideCells(land, reachable, (i, j) => i >= i0 && i < i0 + f.width && j >= j0 && j < j0 + f.depth);
+  return within(land, i0 - 1, j0 - 1, f.width + 2, f.depth + 2).filter((c) => {
+    const i = cellI(land, c);
+    const j = cellJ(land, c);
+    // In the field's rows or its columns, but not both: a cell at a corner only touches it.
+    return reachable[c] && (i >= i0 && i < i0 + f.width) !== (j >= j0 && j < j0 + f.depth);
+  });
 }
 
 /** A 3-cell-wide river meandering down the east half of the parts that begin at column `i0`. Returns its centre column per row. */

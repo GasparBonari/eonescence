@@ -67,4 +67,15 @@ describe('land that changes', () => {
       expect(stayed).toBeLessThan(before[kind].length);
     }
   });
+
+  it('leaves a stump where a tree is felled, from which the same tree grows again', () => {
+    const cell = terrain.cells.indexOf(Cell.Tree);
+    const at = (type: number) => growth(terrain, terrain.cells.slice().fill(type, cell, cell + 1), seed);
+    const [tree, ...others] = at(Cell.Tree).trees;
+    expect(at(Cell.Stump)).toMatchObject({ trees: others, stumps: [tree] });
+    const [young, ...rest] = at(Cell.Sapling).trees;
+    expect(rest).toEqual(others);
+    expect(young).toEqual({ ...tree, scale: young!.scale });
+    expect(young!.scale).toBeLessThan(tree!.scale / 2);
+  });
 });

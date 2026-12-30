@@ -2,6 +2,31 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 90: woods that can be felled ✅
+
+The end of phase 4 first: `npm run check` with 650 unit tests, and all 30 browser tests, pass. Then task 5.1 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 71, **engine version 53**).
+
+**Done**
+
+- Whoever cuts wood for a building fells a tree. A stump is left, a young tree grows from it, and after 3 to 6 years there is a grown one again, the same as before.
+- Branches for the fire and herbs are still found beside stumps.
+- Nobody is told. People find out from their own trips that logs take longer, and weigh building by it.
+- Nobody goes to a tree any more that somebody else is cutting or on the way to.
+- Older villages open as they were, and lose their first tree from then on. A save is kept (`53-woods`).
+- The search for what can be reached and where wood is runs after every felled tree, and is much faster now, with the same results.
+- How it learns has a section Woods.
+
+**Measured** on 58 new worlds: villages that build a lot have 38% further to go for wood after a year, and in ten worlds of seven years 955 felled trees came back, after 3 to 6 years, and none was lost. As many people live as before. **Missed in part:** 4 of 28 villages that felled only a few trees have more than 5% further to go, because few trees stand near them.
+
+**Verified**
+
+- Types, lint, and the unit tests of the woods, the land, the searches, the saves and most of what else uses trees; 7 are new.
+- In Chrome: pictures of one village on days 60, 340 and 600, frame times at 4× while trees are felled, and the new text at desktop and phone size.
+- Seven browser tests: opening, the valley, dropping food, The Long Dry, reloading, comparing worlds and How it learns.
+- **Not run,** as agreed: the other browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** 5.2, planting: clearing fields and planting bushes.
+
 ## 2026-12-30 · Session 89: the end of a village ✅
 
 Task 4.7 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 70). Nothing in the engine changes and nothing new is saved, so it stays at version 52.
