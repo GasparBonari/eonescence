@@ -15,6 +15,8 @@ import type {
   ForageAction,
   ForageDecision,
   Founding,
+  Idea,
+  IdeaTree,
   GrainChoice,
   MoveChoice,
   Learning,
@@ -69,6 +71,8 @@ export type Command =
   | { type: 'select'; id: number | null }
   /** Asks for the village's chronicle. */
   | { type: 'chronicle' }
+  /** Asks who had each idea from whom. */
+  | { type: 'ideas' }
   /** Forks the current world into branches A and B, which differ as the scenario says, and runs both. */
   | { type: 'startExperiment'; scenario: ExperimentScenario }
   /** Runs both branches again from the same fork, for the given scenario. */
@@ -220,6 +224,7 @@ export type WorkerMessage =
   | { type: 'villages'; villages: SavedVillage[] | null; open: string | null }
   /** The village's chronicle, and how the village stands at this moment. */
   | { type: 'chronicle'; chronicle: Chronicle; now: SeasonFigures }
+  | { type: 'ideas'; ideas: Record<Idea, IdeaTree> }
   /** The village was opened in another tab, so what happens to it here is no longer saved. */
   | { type: 'takenOver' }
   /** Something the player should know, e.g. that saving isn't available. */

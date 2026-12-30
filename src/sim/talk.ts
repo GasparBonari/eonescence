@@ -17,7 +17,17 @@ import { LISTEN_TO_EXPERIENCE, SOCIAL_NOTICE_RADIUS, TALK_INTERVAL_TICKS, TOLD_W
 import { trusts } from './childhood';
 import { record } from './diary';
 import { hearOfBerry, knowsBerryBetter } from './learning';
-import { HERBS, SEASONS, TOPICS, type Beliefs, type Fact, type Topic, type Villager, type World } from './types';
+import {
+  HERBS,
+  SEASONS,
+  TOPICS,
+  type Beliefs,
+  type Fact,
+  type HerbKind,
+  type Topic,
+  type Villager,
+  type World,
+} from './types';
 import { inEarshot, isAsleep, sense } from './villager';
 
 const BERRIES = ['amber', 'violet'] as const;
@@ -115,16 +125,21 @@ function tell(world: World, v: Villager, n: Villager, topic: Topic): void {
   for (const food of better) hearOfBerry(world, n, v, food, sense(world, n));
   const mine = factsOn(v.mind.beliefs, topic);
   let from = v.id;
+  let herb: HerbKind | undefined;
   factsOn(n.mind.beliefs, topic).forEach((f, i) => {
     const heard = mine[i]!;
     if (!believes(f, heard)) return;
-    from = heard.told?.from ?? v.id;
+    const finder = heard.told?.from ?? v.id;
+    // Of several herbs, the one that heals is the news.
+    if (!herb) from = finder;
+    if (topic === 'herbs' && heard.mean > 0) herb = HERBS[i];
     f.mean = heard.mean;
     f.count = TOLD_WEIGHT * n.traits.intelligence;
-    f.told = { by: v.id, from, seen: experienceOf(heard) };
+    f.told = { by: v.id, from: finder, seen: experienceOf(heard) };
   });
   // What it heard a berry is worth is an event of its own (hearOfBerry).
-  if (better.length === 0) record(n, { tick: world.tick, kind: 'toldFact', neighbourId: v.id, topic, from });
+  if (better.length === 0)
+    record(n, { tick: world.tick, kind: 'toldFact', neighbourId: v.id, topic, from, ...(herb && { herb }) });
 }
 
 /** Who among the living still goes by what a villager found out and told, never having seen it themselves: how many people, and about what. */

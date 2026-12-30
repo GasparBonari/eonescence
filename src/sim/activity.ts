@@ -315,9 +315,11 @@ export function learnFromTick(v: Villager, hungerChange: number, energyChange: n
 /** One tick of starving: at what hunger it began, and how fast it costs health. */
 export function learnFromStarving(world: World, v: Villager, healthLost: number, began: boolean): void {
   const b = v.mind.beliefs;
+  // A baby that is starving when it sets out finds out only then.
+  const first = began || b.starvingPerDay.count === 0;
   if (began) observe(b.starvingAt, v.hunger);
   observe(b.starvingPerDay, healthLost * TICKS_PER_DAY);
-  if (began) noteFoundOut(v, world.tick, 'starving', b.starvingPerDay.mean, null);
+  if (first) noteFoundOut(v, world.tick, 'starving', b.starvingPerDay.mean, null);
 }
 
 /** It starved to death: whoever sees it learns what starving is. */

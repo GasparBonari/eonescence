@@ -255,8 +255,8 @@ export type VillagerEvent =
   | { tick: number; kind: 'told'; neighbourId: number; food: PatchKind; region: RegionId; empty: boolean }
   /** An elder told it that less food grows in the season to come. */
   | { tick: number; kind: 'toldSeason'; neighbourId: number; season: Season }
-  /** A neighbour told it something about the world it didn't know, and who had found that out. */
-  | { tick: number; kind: 'toldFact'; neighbourId: number; topic: Topic; from: number }
+  /** A neighbour told it something about the world it didn't know, and who had found that out. `herb`: that this one heals (not kept at first). */
+  | { tick: number; kind: 'toldFact'; neighbourId: number; topic: Topic; from: number; herb?: HerbKind }
   /** A neighbour told it what a berry is worth, in reward points: what the neighbour's own network expects of it. */
   | { tick: number; kind: 'toldBerry'; neighbourId: number; food: BerryColour; value: number }
   | { tick: number; kind: 'died'; cause: DeathCause }

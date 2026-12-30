@@ -935,6 +935,31 @@ button.link.small {
   font-variant-numeric: tabular-nums;
   margin-bottom: 3px;
 }
+.ideas {
+  display: grid;
+  gap: 10px;
+}
+.ideas p {
+  margin: 0;
+}
+.ideas summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.ideas details[open] summary {
+  margin-bottom: 6px;
+}
+.ideas .person {
+  max-width: none;
+}
+.ideas .person-family {
+  font-size: 0.72rem;
+}
+/* Whoever a press leads to isn't hidden by the head. */
+.ideas .timeline > li {
+  scroll-margin-top: 120px;
+}
 /* The word carries the meaning; the colour only helps the eye. */
 .diary-topic {
   font-size: 0.75rem;
@@ -970,6 +995,16 @@ button.link.small {
 .subjects button {
   padding: 4px 10px;
   font-size: 0.82rem;
+}
+@media (max-width: 480px) {
+  .chronicle-head .how-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chronicle-head .how-head .subjects {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 .years h3 {
   margin: 0;

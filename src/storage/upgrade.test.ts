@@ -24,6 +24,7 @@ import {
   step,
   TICKS_PER_DAY,
   TRAIT_KEYS,
+  treeOf,
   VILLAGER_COUNT,
   worldStats,
   worthSoFar,
@@ -112,6 +113,15 @@ describe('kept saves', () => {
     ];
     expect(lives.every((life) => life.diary.length > 0)).toBe(true);
     expect(foundingsOf(world)[0]!.by).toHaveLength(VILLAGER_COUNT);
+    // Whoever goes by the herb that heals can be followed back, however little its village wrote down.
+    const { knowers } = treeOf(world, 'herbs');
+    const goBy = (v: Villager) =>
+      v.alive && !isBaby(v, world.tick) && v.mind.beliefs.herbRelief[world.herbs.heals].count > 0;
+    expect(knowers.flatMap((k) => (k.now === 'dead' ? [] : k.id)).sort((a, b) => a - b)).toEqual(
+      world.villagers.filter(goBy).map((v) => v.id),
+    );
+    const untold = knowers.filter((k, i) => k.how === 'heard' && !knowers.slice(0, i).some((x) => x.id === k.from));
+    expect(untold).toEqual([]);
 
     live(world, 5);
     expectSound(world, 'world');

@@ -95,7 +95,12 @@ function keep(v: Villager, e: VillagerEvent): void {
       if (!all(v, 'toldSeason').some((x) => x.season === e.season)) note(v, { ...e });
       return;
     case 'toldFact':
-      if (TOLD_TOPICS.includes(e.topic) && !all(v, 'toldFact').some((x) => x.topic === e.topic) && !lived(v, e.topic))
+      // Having heard which herbs do nothing, it is news which one heals.
+      if (
+        TOLD_TOPICS.includes(e.topic) &&
+        !all(v, 'toldFact').some((x) => x.topic === e.topic && (!e.herb || x.herb === e.herb)) &&
+        !lived(v, e.topic)
+      )
         note(v, { ...e });
       return;
     case 'delivered':
@@ -114,7 +119,7 @@ function keep(v: Villager, e: VillagerEvent): void {
       if (![...all(v, 'gaveHerbs'), ...all(v, 'foundHerb')].some((x) => x.herb === e.herb)) note(v, { ...e });
       return;
     case 'tookHerbs':
-      if (e.points > 0 && all(v, 'tookHerbs').length === 0) note(v, { ...e });
+      if (e.points > 0 && sinceSetOut(v, 'tookHerbs').length === 0) note(v, { ...e });
       return;
   }
 }
@@ -130,8 +135,16 @@ function lived(v: Villager, topic: Topic): boolean {
 /** It has given or taken a herb that helped. */
 function knowsHerb(v: Villager): boolean {
   return (
-    all(v, 'foundHerb').length > 0 || all(v, 'tookHerbs').length > 0 || all(v, 'gaveHerbs').some((x) => x.points > 0)
+    all(v, 'foundHerb').length > 0 ||
+    sinceSetOut(v, 'tookHerbs').length > 0 ||
+    all(v, 'gaveHerbs').some((x) => x.points > 0)
   );
+}
+
+/** Without what it lived through as a baby, which it has forgotten (families.ts). */
+function sinceSetOut<K extends DiaryEntry['kind']>(v: Villager, kind: K): Extract<DiaryEntry, { kind: K }>[] {
+  const out = all(v, 'setOut')[0]?.tick ?? 0;
+  return all(v, kind).filter((e) => e.tick >= out);
 }
 
 /** The first time it learns this from its own life (`of` null), or from seeing what became of a neighbour. */

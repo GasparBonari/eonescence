@@ -63,6 +63,7 @@ export { careAt, closest, worthSoFar } from './ties';
 export { pack, unpack } from './pack';
 export { isSerious } from './illness';
 export { factsOn, legacyOf } from './talk';
+export { IDEAS, treeOf, type Idea, type IdeaTree, type Knower } from './ideas';
 export { bodyState, deathOf, everyDeath, gravesNow } from './burial';
 export {
   everyone,

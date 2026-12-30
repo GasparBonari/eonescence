@@ -391,7 +391,7 @@ export function eventText(
     case 'toldSeason':
       return `Heard from ${nameOf(e.neighbourId)}, an elder, that less food grows in ${e.season}`;
     case 'toldFact':
-      return `Heard from ${nameOf(e.neighbourId)} about ${TOPIC_WORDS[e.topic]}${e.from === e.neighbourId ? '' : `, as ${nameOf(e.from)} found out`}`;
+      return `Heard from ${nameOf(e.neighbourId)} ${e.herb ? `that ${e.herb} heals` : `about ${TOPIC_WORDS[e.topic]}`}${e.from === e.neighbourId ? '' : `, as ${nameOf(e.from)} found out`}`;
     case 'toldBerry':
       return `Heard from ${nameOf(e.neighbourId)} that ${foodName(e.food)} ${e.value > 0 ? 'are' : "aren't"} worth eating (${signed(e.value)} points)`;
     case 'delivered':

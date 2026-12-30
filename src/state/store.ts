@@ -18,6 +18,8 @@ import {
   type SeasonFigures,
   type CommandProblem,
   type Founding,
+  type Idea,
+  type IdeaTree,
   type LoggedCommand,
   type Looks,
   type Traits,
@@ -82,6 +84,8 @@ interface AppState {
   setSavedVillagesOpen: (open: boolean) => void;
   /** The village's chronicle as last asked for, and how the village stood then. */
   chronicle: { log: Chronicle; now: SeasonFigures } | null;
+  /** Who had each idea from whom, as last asked for. */
+  ideas: Record<Idea, IdeaTree> | null;
   chronicleOpen: boolean;
   setChronicleOpen: (open: boolean) => void;
   patches: PatchInfo[];
@@ -184,6 +188,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ savedVillagesOpen });
   },
   chronicle: null,
+  ideas: null,
   chronicleOpen: false,
   setChronicleOpen: (chronicleOpen) => set({ chronicleOpen }),
   ground: null,

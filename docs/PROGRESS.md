@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 88: the family tree of an idea ✅
+
+Task 4.6 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 69). No rule changes, so the engine stays at version 52. A line in the diary can hold something new, and a save is kept (`52-which-herb`).
+
+**Done**
+
+- The Chronicle has a third view, Ideas: which herb heals, what running out of energy does, and what starving does. It says who was the first to know, how many have known it, and how many go by it today: by what they have seen, or by what they were told.
+- Below that is the way it came to somebody, from whoever found it out, step by step: "Was told by Maren in the spring of year 1". At each step one can open who else had it from that person, and turn off there. A list has everyone who ever knew it, the dead included.
+- It is read from the diaries, so it works in older villages too. There the page says until which day it isn't certain who told whom about the herb.
+- The diary now says "Heard from Mira that tansy heals", also if somebody had heard before which herbs do nothing. And whoever was treated as a baby gets a line when it learns it for good.
+
+**Measured** on three villages of 100 years: 11,743 links, all as the engine had made them, and nobody missing. In older villages 97 in 100 are right, but of the herb alone only 93. It opens in about 0.1 s after 100 years.
+
+**Verified**
+
+- Types, lint, all 28 kept saves and 248 unit tests in 24 more files; 12 are new.
+- Villages live the same as with the engine before, over 100 years in three worlds.
+- In Chrome at desktop and phone size, with the mouse, a finger and the keys, in villages of 100 years and in one from before this.
+- The browser tests of the chronicle and of the dead, which now follows the herb from its finder.
+- **Not run,** as agreed: the other browser tests, the rest of the unit tests and the reports.
+
+**Next:** 4.7, the end of a village.
+
 ## 2026-12-30 · Session 87: memories that shaped someone ✅
 
 Task 4.5 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 68). No rule changes, so the engine stays at version 52. A save holds something new, and one is kept (`52-shaping-days`).

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand } from '../state/simBridge';
 import { selectDay, useAppStore } from '../state/store';
 import { Graphs } from './Graphs';
+import { Ideas, type IdeaShown } from './Ideas';
 import { Linked, MARKED } from './Linked';
 import { chronicleYears, namedText, sinceText, type ChronicleLine, type Subject } from './chronicleText';
 
@@ -30,10 +31,12 @@ function Lines({ lines }: { lines: readonly ChronicleLine[] }) {
   );
 }
 
+const VIEWS = ['Years', 'Graphs', 'Ideas'] as const;
+
 /** What the player has chosen to see. Stays while the chronicle is closed, so that a link can be followed and left again. */
 interface Shown {
-  /** The graphs, instead of the years. */
-  graphs: boolean;
+  view: (typeof VIEWS)[number];
+  ideas: IdeaShown;
   filter: Filter;
   /** The years that are open. Null for the latest alone. */
   years: ReadonlySet<number> | null;
@@ -51,7 +54,9 @@ function Told(showing: Showing) {
   const day = useAppStore(selectDay);
   useEffect(() => sendCommand({ type: 'chronicle' }), [day]);
   if (firstYearDay === undefined || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
-  return showing.shown.graphs ? <Graphs {...chronicle} firstYearDay={firstYearDay} /> : <Years {...showing} />;
+  const { shown, onShow } = showing;
+  if (shown.view === 'Ideas') return <Ideas shown={shown.ideas} onShow={(ideas) => onShow({ ...shown, ideas })} />;
+  return shown.view === 'Graphs' ? <Graphs {...chronicle} firstYearDay={firstYearDay} /> : <Years {...showing} />;
 }
 
 function Years({ shown, onShow }: Showing) {
@@ -124,7 +129,12 @@ function ChronicleDialog() {
   const open = useAppStore((s) => s.chronicleOpen);
   const setOpen = useAppStore((s) => s.setChronicleOpen);
   const ref = useRef<HTMLDialogElement>(null);
-  const [shown, setShown] = useState<Shown>({ graphs: false, filter: null, years: null });
+  const [shown, setShown] = useState<Shown>({
+    view: 'Years',
+    filter: null,
+    years: null,
+    ideas: { idea: 'herbs', to: null },
+  });
   const scrolled = useRef(0);
 
   useEffect(() => {
@@ -156,17 +166,17 @@ function ChronicleDialog() {
             <header className="how-head">
               <h2 id="chronicle-title">Chronicle</h2>
               <div className="subjects" role="group" aria-label="How to show it">
-                {[false, true].map((graphs) => (
+                {VIEWS.map((view) => (
                   <button
-                    key={String(graphs)}
+                    key={view}
                     type="button"
-                    aria-pressed={shown.graphs === graphs}
+                    aria-pressed={shown.view === view}
                     onClick={() => {
-                      setShown({ ...shown, graphs });
+                      setShown({ ...shown, view });
                       ref.current!.scrollTop = 0;
                     }}
                   >
-                    {graphs ? 'Graphs' : 'Years'}
+                    {view}
                   </button>
                 ))}
               </div>
@@ -174,7 +184,7 @@ function ChronicleDialog() {
                 ✕
               </button>
             </header>
-            {!shown.graphs && (
+            {shown.view === 'Years' && (
               <div className="subjects" role="group" aria-label="What to show">
                 {FILTERS.map(([filter, label]) => (
                   <button

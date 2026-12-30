@@ -15,7 +15,7 @@ import {
   type World,
 } from '.';
 import { learnFromStarved } from './activity';
-import { noteDanger, noteFoundOut, noteSafe, noteWeather, record } from './diary';
+import { note, noteDanger, noteFoundOut, noteSafe, noteWeather, record } from './diary';
 import { notePreference } from './learning';
 import { die } from './villager';
 
@@ -94,6 +94,32 @@ describe('what the diary keeps', () => {
       ['illness', 3],
       ['starving', 6],
     ]);
+  });
+
+  it('writes that it heard which herb heals, though it had heard of others before, and only once', () => {
+    const { v } = someone();
+    const told = (tick: number, herb?: 'tansy') =>
+      record(v, { tick, kind: 'toldFact', neighbourId: 2, topic: 'herbs', from: 3, ...(herb && { herb }) });
+    told(1);
+    told(2);
+    told(3, 'tansy');
+    told(4, 'tansy');
+    told(5);
+    expect(only(v, 'toldFact').map((e) => e.tick)).toEqual([1, 3]);
+  });
+
+  it('writes the first herb that helped it again once it has set out: as a baby it kept nothing', () => {
+    const { v } = someone();
+    const took = (tick: number) => record(v, { tick, kind: 'tookHerbs', herb: 'tansy', points: 9, healerId: 2 });
+    took(1);
+    took(2);
+    note(v, { tick: 3, kind: 'setOut' });
+    noteFoundOut(v, 4, 'herbs', 9, 2, 'tansy');
+    took(5);
+    took(6);
+    noteFoundOut(v, 7, 'herbs', 9, 2, 'tansy');
+    expect(only(v, 'tookHerbs').map((e) => e.tick)).toEqual([1, 5]);
+    expect(only(v, 'foundOut').map((e) => e.tick)).toEqual([4]);
   });
 
   it('keeps the first storm and then only worse ones, apart from cold spells', () => {

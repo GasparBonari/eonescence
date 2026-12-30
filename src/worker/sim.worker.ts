@@ -44,6 +44,10 @@ import {
   worldStats,
   everyone,
   headcount,
+  IDEAS,
+  treeOf,
+  type Idea,
+  type IdeaTree,
   lifeOf,
   lifeOfAncestor,
   pupilsOf,
@@ -542,6 +546,13 @@ function handle(command: Command): void {
       break;
     case 'chronicle':
       if (world) post({ type: 'chronicle', chronicle: world.chronicle, now: standing(world) });
+      break;
+    case 'ideas':
+      if (world) {
+        const w = world;
+        const ideas = Object.fromEntries(IDEAS.map((idea) => [idea, treeOf(w, idea)])) as Record<Idea, IdeaTree>;
+        post({ type: 'ideas', ideas });
+      }
       break;
     case 'startExperiment':
       // Fork a copy, so the main world stays exactly as it was.

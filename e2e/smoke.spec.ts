@@ -727,6 +727,28 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('work')).toContainText(/Made the sick better (once|twice|\d+ times)/);
   // And what others do it finds out from what became of the work it left.
   await expect(page.getByTestId('left-to-others')).toContainText(/\d+ of \d+ ill neighbours were treated/);
+  // From whoever found the herb, the chronicle leads step by step to somebody who goes by it today.
+  const finder = /: (\w+) found out/.exec((await page.getByTestId('herbs').textContent())!)![1]!;
+  await page.getByRole('button', { name: 'Chronicle' }).click();
+  await page.getByRole('button', { name: 'Ideas' }).click();
+  const ideas = page.getByRole('region', { name: 'Ideas' });
+  await expect(ideas).toContainText(
+    new RegExp(`^.*${finder} was the first to know that \\w+ heals\\. In all, \\d+ people`),
+  );
+  const way = ideas.locator('.timeline > li');
+  await expect(way.first()).toContainText(new RegExp(`^${finder}Tried \\w+, and found out in the \\w+ of year 1\\.`));
+  await expect(way.last()).toContainText(/year 1\.Alive/);
+  // At each step everyone else who had it from the same person: pressing one turns off there.
+  await way
+    .first()
+    .getByText(/^\d+ people first had it from /)
+    .click();
+  const pupil = way.first().locator('.person').last();
+  const turned = (await pupil.locator('.person-name').textContent())!.replace('† ', '');
+  await pupil.click();
+  await expect(way).toHaveCount(2);
+  await expect(way.last()).toBeFocused();
+  await expect(way.last()).toContainText(new RegExp(`^${turned}(Was told by|Saw|Was ill, and) ${finder}`));
 });
 
 /** Opens a village that the engine has lived up to here, as a saved one. `text` is from `worldToText`. */

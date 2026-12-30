@@ -350,7 +350,7 @@ export function biography(
 
 /** What somebody was told about. */
 function subjectOf(e: LifeDetail['taught'][number]['entry']): string {
-  if (e.kind === 'toldFact') return TOPIC_WORDS[e.topic];
+  if (e.kind === 'toldFact') return e.herb ? 'which herb heals' : TOPIC_WORDS[e.topic];
   return e.kind === 'toldBerry' ? foodName(e.food) : `how little grows in ${e.season}`;
 }
 
