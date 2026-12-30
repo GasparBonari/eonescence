@@ -2,6 +2,28 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 86: biographies ✅
+
+Task 4.4 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 67). No rule changes and nothing new in a save: the engine stays at version 52.
+
+**Done**
+
+- The villager panel's tab Diary is now called Life. It begins with who somebody was, in a few sentences: how its life began, its family, its work, what it found out and how, whom it taught, its hard times, and how it ended.
+- "Show where each sentence comes from" puts the records below each sentence: lines of its own diary, lines of the diaries of those it taught, and what the engine counted.
+- Every name opens that person's life. The words on a grave lead to it too.
+- It works for the living, for babies, and in older villages.
+
+**Measured** on six villages of 100 years, three of them for the judging: 31,626 sentences about 2,228 people, none wrong and nobody left out. Opening somebody takes about 0.1 s the first time and 30 ms after that.
+
+**Verified**
+
+- Types, lint, all kept saves and the unit tests of the files this touches, 7 of them new.
+- In Chrome at desktop and phone size, with the mouse, a finger and the keys, on villages of 100 years: the dead, the living and a baby.
+- The browser tests of a created villager, of the dead (which now reads a life too), of a birth and of the chronicle.
+- **Not run,** as agreed: the other browser tests, the rest of the unit tests and the reports.
+
+**Next:** 4.5, memories that shaped someone.
+
 ## 2026-12-30 · Session 85: the history in graphs ✅
 
 Task 4.3 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 66). No rule changes and nothing new in a save: the engine stays at version 52.
@@ -237,7 +259,7 @@ Task 3.4 of [the plan](ROADMAP.md#phase-3--new-villages) (details in DECISIONS.m
 
 **Verified**
 
-- Types, lint and the unit tests of the files this touches, 8 of them new.
+- Types, lint and the unit tests of the files this touches, 7 of them new.
 - With the rule about far food switched off, three seeds in the sandbox and both challenges and all 20 kept saves are the same as before, tick for tick.
 - In Chrome, with a copy of the app that founds villages when asked: a village rising while the world runs (one frame of 57 ms for the first, limit 50), the same land and buildings when it is opened again, compare worlds, and phone size.
 - **Not run,** as agreed: the whole test suite and the browser tests (end of the phase) and the reports (end of phase 10).

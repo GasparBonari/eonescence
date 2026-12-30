@@ -12,7 +12,7 @@ import { networkValues } from './learning';
 import { pack, unpack } from './pack';
 import { mainWork } from './skills';
 import { closest } from './ties';
-import type { Ancestor, Life, Person, Villager, World } from './types';
+import type { Ancestor, DiaryEntry, Life, Person, Pupil, Villager, World } from './types';
 import { sense } from './villager';
 
 /** One of the living or the unburied; undefined once buried. */
@@ -81,6 +81,25 @@ export function lifeOfAncestor(world: World, a: Ancestor): Life {
   // Nobody visited anyone yet when those buried before engine version 37 lived, fed a baby before 42, or stayed with someone as a child before 43.
   const { visit = 0, feed = 0, follow = 0, move = 0 } = life.timeSpent as Partial<Life['timeSpent']>;
   return { ...life, timeSpent: { ...life.timeSpent, visit, feed, follow, move } };
+}
+
+const heardIn = (id: number, diary: readonly DiaryEntry[]): Pupil[] =>
+  diary.flatMap((e) =>
+    e.kind === 'toldFact' || e.kind === 'toldBerry' || e.kind === 'toldSeason' ? [{ id, entry: e }] : [],
+  );
+/** What the buried were told stays as it is, and reading a whole life takes a while: each is read once. */
+const heardByBuried = new WeakMap<Ancestor, readonly Pupil[]>();
+
+/** Who first heard something from somebody, as the diaries of those who heard it say, in the order they did. */
+export function pupilsOf(world: World, teacher: number): Pupil[] {
+  const buried = world.ancestors.flatMap((a) => {
+    let heard = heardByBuried.get(a);
+    if (!heard) heardByBuried.set(a, (heard = heardIn(a.id, lifeOfAncestor(world, a).diary)));
+    return heard;
+  });
+  return [...buried, ...world.villagers.flatMap((v) => heardIn(v.id, v.diary))]
+    .filter(({ entry }) => entry.neighbourId === teacher)
+    .sort((a, b) => a.entry.tick - b.entry.tick);
 }
 
 /** Whoever has been buried leaves the villagers, and its record takes its place. So does whoever nobody buried, once nothing is left of the body. */

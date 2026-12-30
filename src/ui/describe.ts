@@ -217,7 +217,7 @@ export function epitaph(info: Person, { death, deeds }: LifeDetail): { died: str
 const STAGE_WORDS: Record<Stage, string> = { child: 'Child', adult: 'Grown up', old: 'Old' };
 
 /** "4 years", or in days before the first birthday. */
-function yearsText(years: number): string {
+export function yearsText(years: number): string {
   return years < 1 ? plural(Math.floor(years * YEAR_DAYS), 'day', 'days') : plural(Math.floor(years), 'year', 'years');
 }
 
@@ -265,7 +265,7 @@ export function familyText(
 }
 
 /** What a villager mostly works at: for the living, for the dead, and as what the time went to. */
-const WORK_WORDS: Record<Job, [now: string, then: string, doing: string]> = {
+export const WORK_WORDS: Record<Job, [now: string, then: string, doing: string]> = {
   building: ['Mostly brings wood', 'Mostly brought wood', 'bringing wood'],
   farming: ['Mostly harvests grain', 'Mostly harvested grain', 'harvesting grain'],
   healing: ['Mostly heals the sick', 'Mostly healed the sick', 'healing the sick'],

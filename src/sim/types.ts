@@ -400,6 +400,12 @@ export type DiaryEntry =
   | { tick: number; kind: 'grewUp' }
   | { tick: number; kind: 'grewOld' };
 
+/** Somebody who heard of something for the first time, by id, and what its diary says of that. */
+export interface Pupil {
+  id: number;
+  entry: Extract<DiaryEntry, { kind: 'toldFact' | 'toldBerry' | 'toldSeason' }>;
+}
+
 export type IllnessCause = 'food' | 'cold' | 'body';
 
 /** An illness in progress. */

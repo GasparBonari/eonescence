@@ -7,7 +7,7 @@ async function currentTick(page: Page): Promise<number> {
 }
 
 /** Shows one of the villager panel's tabs. */
-async function openTab(page: Page, name: 'Overview' | 'Diary' | 'Family' | 'Work' | 'Why' | 'Learned'): Promise<void> {
+async function openTab(page: Page, name: 'Overview' | 'Life' | 'Family' | 'Work' | 'Why' | 'Learned'): Promise<void> {
   await page.getByRole('tab', { name }).click();
   await expect(page.getByRole('tabpanel', { name })).toBeVisible();
 }
@@ -377,7 +377,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
 
   await expect(dialog).toBeHidden();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
-  await openTab(page, 'Diary');
+  await openTab(page, 'Life');
   await expect(panel.getByRole('region', { name: 'Recent events' })).toContainText('Joined the village');
   await expect(panel.getByRole('region', { name: 'Diary' })).toContainText('Joined the village');
   await openTab(page, 'Work');
@@ -628,7 +628,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(diary).toContainText(/Was buried by \w+\./);
   await expect(diary).not.toContainText('Arrived with');
   await diary.getByRole('button', { name: /^Read all \d+ entries$/ }).click();
-  await expect(page.getByRole('tab', { name: 'Diary' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Life' })).toBeFocused();
   await expect(page.locator('.events')).toContainText('Was buried by');
   await expect(diary).toContainText('Day 1 · spring');
   await expect(diary).toContainText('Arrived with the first settlers.');
@@ -637,6 +637,23 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByRole('tab', { name: 'Why' })).toHaveCount(0);
   await openTab(page, 'Learned');
   await expect(page.getByTestId('learned')).toContainText(/In the end /);
+  // Its life in a few sentences, each with the records it comes from. The names in it open that person.
+  await openTab(page, 'Life');
+  const life = page.getByRole('region', { name: 'Biography' });
+  await expect(life).toContainText(
+    / came with the first settlers.+It died of [\w ]+ in the \w+ of year 1.+ buried it\./,
+  );
+  await expect(life.getByRole('listitem')).toHaveCount(0);
+  await life.getByRole('button', { name: 'Show where each sentence comes from' }).click();
+  await expect(life.getByRole('listitem').last()).toHaveText(/^Its diary, day \d+: Was buried by \w+$/);
+  const buriedBy = life.locator('.name-link').last();
+  const name = await buriedBy.textContent();
+  await buriedBy.click();
+  await expect(page.getByRole('complementary', { name: `Selected villager: ${name}` })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Life' })).toBeFocused();
+  await expect(life).toContainText('It buried ');
+  await show(page, firstBuried);
+  await openTab(page, 'Overview');
   // By then the living have told each other what they found out.
   await openTab(page, 'Overview');
   await page.getByRole('button', { name: 'Meet another villager' }).click();
@@ -723,7 +740,7 @@ test('a couple has a child, who comes into the village while it is watched', asy
     /^\s*Hunger\s*\d+\s*Health\s*\d+\s*Warmth\s*\d+$/,
   );
   // It has done and decided nothing yet.
-  await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Diary', 'Family']);
+  await expect(panel.getByRole('tab')).toHaveText(['Overview', 'Life', 'Family']);
   // Its traits stand beside its parents'.
   await panel.getByText(`${child.name}'s traits`).click();
   await expect(panel.getByRole('columnheader')).toHaveText([child.name, one!, other!]);

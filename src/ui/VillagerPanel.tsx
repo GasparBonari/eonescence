@@ -1,8 +1,10 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { isBaby, isSerious, stageOf, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan, LastChoice, MovePlan, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
+import { Biography } from './Biography';
 import {
   ageText,
   babyText,
@@ -56,7 +58,7 @@ const JOB_ICONS: Record<Job, () => ReactNode> = {
 
 const TABS = [
   ['overview', 'Overview', OverviewIcon],
-  ['diary', 'Diary', DiaryIcon],
+  ['life', 'Life', DiaryIcon],
   ['family', 'Family', FamilyIcon],
   ['work', 'Work', WorkIcon],
   ['why', 'Why', WhyIcon],
@@ -65,6 +67,7 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 const tabId = (tab: Tab) => `villager-tab-${tab}`;
 const PANEL_ID = 'villager-tab-panel';
+const DIARY_ID = 'villager-diary';
 
 const TRAIT_LABELS = [
   ['curiosity', 'Curiosity'],
@@ -173,7 +176,7 @@ export function VillagerPanel() {
   // A baby has done and decided nothing yet.
   const baby = detail?.alive === true && isBaby(info, tick);
   const tabs = baby
-    ? TABS.filter(([t]) => t === 'overview' || t === 'diary' || t === 'family')
+    ? TABS.filter(([t]) => t === 'overview' || t === 'life' || t === 'family')
     : detail?.buried
       ? TABS.filter(([t]) => t !== 'why')
       : TABS;
@@ -214,9 +217,10 @@ export function VillagerPanel() {
     ? companionText(inLife, nameOf, (id) => isBaby(world.villagers[id] ?? { born: null }, tick))
     : null;
   /** Also moves the focus to the tab: by arrow key it must follow, and a button inside the old tab is gone. */
-  const goTo = (to: Tab) => {
-    setTab(to);
+  const goTo = (to: Tab, part?: string) => {
+    flushSync(() => setTab(to));
     document.getElementById(tabId(to))?.focus();
+    if (part) document.getElementById(part)?.scrollIntoView();
   };
 
   return (
@@ -276,6 +280,9 @@ export function VillagerPanel() {
                 <p>{grave.died}</p>
                 {grave.deeds && <p>{grave.deeds}</p>}
                 {legacy && <p>{legacy}</p>}
+                <button type="button" className="link small" onClick={() => goTo('life')}>
+                  Read its life
+                </button>
               </blockquote>
             )}
             {!detail.alive && (
@@ -331,7 +338,7 @@ export function VillagerPanel() {
               </section>
             )}
             {yearDay !== undefined && (
-              <Diary detail={detail} nameOf={nameOf} now={{ tick, yearDay }} onReadAll={() => goTo('diary')} />
+              <Diary detail={detail} nameOf={nameOf} now={{ tick, yearDay }} onReadAll={() => goTo('life', DIARY_ID)} />
             )}
             <section aria-label="Who it is" className="who">
               <h3>Who it is</h3>
@@ -415,8 +422,19 @@ export function VillagerPanel() {
             </section>
           </>
         )}
-        {detail && tab === 'diary' && (
+        {detail && tab === 'life' && (
           <>
+            <Biography
+              key={info.id}
+              info={info}
+              name={fullName(info, families)}
+              detail={detail}
+              tick={tick}
+              onPerson={(id) => {
+                select(id);
+                goTo('life');
+              }}
+            />
             <section aria-label="Recent events">
               <h3>Recent events</h3>
               {detail.events.length === 0 ? (
@@ -431,7 +449,9 @@ export function VillagerPanel() {
                 </ol>
               )}
             </section>
-            {yearDay !== undefined && <Diary detail={detail} nameOf={nameOf} now={{ tick, yearDay }} />}
+            <div id={DIARY_ID}>
+              {yearDay !== undefined && <Diary detail={detail} nameOf={nameOf} now={{ tick, yearDay }} />}
+            </div>
           </>
         )}
         {/* Without waiting for the detail: whoever is opened from the tree takes the focus with them. */}

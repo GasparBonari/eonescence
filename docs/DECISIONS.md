@@ -2,6 +2,48 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-30 · Biographies (brief revision 67, engine version 52)
+
+Task 4.4 of the plan. A diary has 45 lines in the middle and up to 83, each about one day. Who somebody was, what became of its family and whom it taught has to be pieced together from it, and the last of these isn't in it at all: it is in the diaries of those who were told.
+
+**The goals, written down before the code.** Tuned on three villages of 100 years (`h41-0` to `h41-2`) and judged on everyone who ever lived in three others (`h41-3` to `h41-5`).
+
+|                 | Goal                                                                                                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Birth to grave  | every life tells how it began and how it ended, or that it goes on; and its family, its work, what it found out and whom it taught, wherever there is a record of it |
+| Every sentence  | names the records it comes from, and the page shows them. Each of these is in the world, and every person, year and number in the sentence follows from them         |
+| Nothing missing | parents, partners, children, whoever it buried, how it died, and everyone who first heard something from it, are the same as counted from the world                  |
+| Short           | at most 20 sentences in 95 of 100 lives                                                                                                                              |
+| Quick           | opening somebody in a village of 100 years takes at most 0.2 s the first time, and what is new costs the engine's worker at most 1 ms ten times a second after that  |
+| The page        | names open that person; with the mouse, a finger and the keys, at 1280 × 800 and 390 × 844                                                                           |
+| The same lives  | no rule reads any of it, and nothing new is saved                                                                                                                    |
+
+| Decision                                                                                                                                    | Reason                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **On a tab "Life", with the diary below it,** which was a tab of its own. The words on a grave lead there.                                  | A seventh tab wouldn't fit on a phone, and the diary is what most of the sentences come from.                                |
+| **A sentence carries its records.** "Show where each sentence comes from" puts them below it, a line of a diary or a count the engine kept. | That is what the roadmap asks for, and it lets the checking script and the tests read the same thing as the player.          |
+| **Whom it taught comes from the diaries of the others** (`pupilsOf`): each keeps whom it first heard something from.                        | Nothing new has to be kept, and it works in older saves. Later tellings aren't written down, so the text says "first heard". |
+| **Told by person or by subject,** whichever takes fewer words. More than six names in a row are counted; the records have them all.         | Somebody with 25 pupils would have taken up the page.                                                                        |
+| **What it learned is told in three ways:** lived through, seen happen to others, heard.                                                     | It is what this project is about.                                                                                            |
+| **"21 times it treated an illness with the herb that heals",** not "made somebody better".                                                  | The engine counts doses, also those somebody takes itself.                                                                   |
+| **Villages are plain words here,** people are links.                                                                                        | A village link closes the panel one is reading.                                                                              |
+
+**The results: every goal met**
+
+|                 | Measured                                                                                                                                                                                              |     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Birth to grave  | all 830 lives of the judging villages begin with a birth or an arrival and end with a death; those who are alive end with their age today                                                             | met |
+| Every sentence  | 11,811 sentences with 31,846 records: every record is in the world, and every person, year and number follows from them. On the tuning villages 19,815 more, none wrong                               | met |
+| Nothing missing | nobody is, in any of the 830 lives                                                                                                                                                                    | met |
+| Short           | up to 20 sentences in 98.1, 99.1 and 98.8 of 100 lives; 15 in the middle, about 1,500 letters; 23 at most                                                                                             | met |
+| Quick           | in Chrome 61 to 97 ms the first time and at most 35 ms after that, 108 and 49 ms at most in the two largest tuning villages. The worker's new part takes about 0.1 ms, 0.7 at most (measured in Node) | met |
+| The page        | looked at in both sizes: nothing cut off, no text under 11 px. Names open with the mouse, a finger and the keys, and the focus then waits on the tab                                                  | met |
+| The same lives  | the engine only got a function that reads. All kept saves open                                                                                                                                        | met |
+
+**Where it is less good:** nobody is alive after 100 years in the three judging villages, so I checked them again as they were after 1, 10, 25 and 50 years, with their living: no sentence is wrong. But in `h41-5` after 10 years only 91.4 of 100 lives (of 81) have at most 20 sentences. The longest has 24.
+
+**What it doesn't tell:** what somebody found out by working, such as how much grain a harvest brings, isn't in its diary and so not in its biography. Whoever is told something twice is only in it once.
+
 ## 2026-12-30 · The history in graphs (brief revision 66, engine version 52)
 
 Task 4.3 of the plan. The chronicle tells what happened; whether a village grows, and what it lives on, could only be read from a hundred rows of figures.

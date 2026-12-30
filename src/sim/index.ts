@@ -69,6 +69,7 @@ export {
   layToRest,
   lifeOf,
   lifeOfAncestor,
+  pupilsOf,
   personById,
   personOf,
   survivors,

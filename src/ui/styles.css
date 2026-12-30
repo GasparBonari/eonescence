@@ -743,6 +743,16 @@ button.link.small {
   text-transform: uppercase;
   color: var(--text-muted);
 }
+.biography {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  line-height: 1.5;
+}
+.biography ul {
+  margin: 2px 0 8px;
+  padding-left: 16px;
+}
 .epitaph {
   margin: 0 0 8px;
   padding-left: 10px;

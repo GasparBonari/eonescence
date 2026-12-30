@@ -149,7 +149,7 @@ function outbreakText({ tick, over, worst: { ill, of } }: Entry<'outbreak'>): st
   return `${ill} of ${of} at once on ${when}`;
 }
 
-function discoveryText(e: Entry<'discovery'>): string {
+export function discoveryText(e: Entry<'discovery'>): string {
   switch (e.what) {
     case 'berry':
       return `fall ill from ${foodName(e.food)}`;

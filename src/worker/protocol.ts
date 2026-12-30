@@ -6,6 +6,8 @@ import type {
   ChallengeKind,
   ChallengeState,
   Chronicle,
+  ChronicleEntry,
+  Pupil,
   SeasonFigures,
   ExperimentScenario,
   LoggedCommand,
@@ -109,6 +111,10 @@ export interface LifeDetail extends Life {
   deeds: { cottages: number; burials: number; herb: HerbKind | null };
   /** Who still goes by what it found out, and about what. */
   telling: { people: number; topics: Topic[] };
+  /** Who first heard something from it. */
+  taught: Pupil[];
+  /** What it was the first of all to find out or do, from the chronicle. */
+  firsts: Extract<ChronicleEntry, { kind: 'discovery' }>[];
 }
 
 /** Someone buried: a life is all there is to show. */

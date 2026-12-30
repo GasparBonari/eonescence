@@ -46,6 +46,7 @@ import {
   headcount,
   lifeOf,
   lifeOfAncestor,
+  pupilsOf,
   villagerById,
   type Activity,
   type ForageAction,
@@ -144,7 +145,7 @@ function patchInfo(w: World, id: number): PatchInfo {
 }
 
 /** What is on record about someone besides its life, and who still goes by what it found out. */
-function onRecord(w: World, id: number): Pick<LifeDetail, 'id' | 'death' | 'deeds' | 'telling'> {
+function onRecord(w: World, id: number): Pick<LifeDetail, 'id' | 'death' | 'deeds' | 'telling' | 'taught' | 'firsts'> {
   const death = deathOf(w, id);
   const graves = gravesNow(w);
   const inGrave = death?.grave ? (graves[death.grave.village]!.get(death.grave.plot)?.id ?? null) : null;
@@ -157,6 +158,8 @@ function onRecord(w: World, id: number): Pick<LifeDetail, 'id' | 'death' | 'deed
       herb: w.herbs.found?.by === id ? w.herbs.heals : null,
     },
     telling: legacyOf(w, id),
+    taught: pupilsOf(w, id),
+    firsts: w.chronicle.entries.filter((e) => e.kind === 'discovery').filter((e) => e.by === id),
   };
 }
 
