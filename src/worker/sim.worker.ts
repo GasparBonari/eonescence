@@ -39,6 +39,7 @@ import {
   valueParts,
   lessTolls,
   walkTolls,
+  standing,
   step,
   worldStats,
   everyone,
@@ -537,7 +538,7 @@ function handle(command: Command): void {
       if (world) sendSnapshot(world);
       break;
     case 'chronicle':
-      if (world) post({ type: 'chronicle', chronicle: world.chronicle, tick: world.tick });
+      if (world) post({ type: 'chronicle', chronicle: world.chronicle, now: standing(world) });
       break;
     case 'startExperiment':
       // Fork a copy, so the main world stays exactly as it was.

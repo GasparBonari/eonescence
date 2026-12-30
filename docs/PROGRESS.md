@@ -2,6 +2,27 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 85: the history in graphs ✅
+
+Task 4.3 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 66). No rule changes and nothing new in a save: the engine stays at version 52.
+
+**Done**
+
+- The Chronicle has a second view, Graphs: people, births, deaths by cause, food left, homes, and how many know each of the eleven things people find out. They work in older villages too, as far back as their chronicle goes.
+- All graphs show the same moment with its figures: point at one, tap it, or move the slider at the bottom. Everything is there as a table too.
+- Up to 25 years each step is a season, after that a year.
+
+**Measured** on six villages of 100 years, three of them for the judging: 13,932 figures, all the same as counted from the worlds themselves. A century is drawn in 20 to 37 ms, and no frame takes longer than 33 ms.
+
+**Verified**
+
+- Types, lint, all 26 kept saves and the unit tests of the files this touches, 5 of them new.
+- In Chrome at desktop and phone size: villages of 12 days and of 10, 25 and 100 years, one that died out, and one from before there was a chronicle.
+- The browser tests of the chronicle, which now opens the graphs too, and of Compare worlds, which shares the scale of the axis.
+- **Not run,** as agreed: the other browser tests, the rest of the unit tests and the reports.
+
+**Next:** 4.4, biographies.
+
 ## 2026-12-30 · Session 84: events with a name ✅
 
 Task 4.2 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 65). Only how the chronicle is told changes: the engine stays at version 52, and saves are as they were.

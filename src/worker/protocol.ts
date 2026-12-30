@@ -6,6 +6,7 @@ import type {
   ChallengeKind,
   ChallengeState,
   Chronicle,
+  SeasonFigures,
   ExperimentScenario,
   LoggedCommand,
   CommandResult,
@@ -211,8 +212,8 @@ export type WorkerMessage =
   | { type: 'ready'; world: StaticWorld; stats: WorldStats; village: SavedVillage | null; changes: string[] }
   /** The saved villages, the last played first (null if storage isn't available), and which of them is being played here. */
   | { type: 'villages'; villages: SavedVillage[] | null; open: string | null }
-  /** The village's chronicle, as it is at this tick. */
-  | { type: 'chronicle'; chronicle: Chronicle; tick: number }
+  /** The village's chronicle, and how the village stands at this moment. */
+  | { type: 'chronicle'; chronicle: Chronicle; now: SeasonFigures }
   /** The village was opened in another tab, so what happens to it here is no longer saved. */
   | { type: 'takenOver' }
   /** Something the player should know, e.g. that saving isn't available. */

@@ -81,7 +81,7 @@ const only = <K extends ChronicleEntry['kind']>(entries: readonly ChronicleEntry
   entries.filter((e): e is Entry<K> => e.kind === kind);
 
 /** When it happened. Seasons end and the ill are counted once a day is over, when the tick is already the next day's. */
-const at = (e: ChronicleEntry) => (e.kind === 'season' || e.kind === 'outbreak' ? e.tick - 1 : e.tick);
+export const at = (e: ChronicleEntry) => (e.kind === 'season' || e.kind === 'outbreak' ? e.tick - 1 : e.tick);
 
 function span(from: number, to: number | null): string {
   if (to === null) return `since day ${from}`;
@@ -446,10 +446,10 @@ function droughtName(e: Entry<'weather'>, year: number, { starvedIn }: Telling):
   return { label: `The drought of year ${year},`, tone: 'bad', text, subject: 'disasters', named: true };
 }
 
-const seasonThen = (tick: number, firstYearDay: number) =>
+export const seasonThen = (tick: number, firstYearDay: number) =>
   Math.floor((firstYearDay + tick / TICKS_PER_DAY) / SEASON_DAYS);
-const seasonName = (index: number) => SEASON_NAMES[SEASONS[index % SEASONS.length]!];
-const yearOf = (index: number) => Math.floor(index / SEASONS.length) + 1;
+export const seasonName = (index: number) => SEASON_NAMES[SEASONS[index % SEASONS.length]!];
+export const yearOf = (index: number) => Math.floor(index / SEASONS.length) + 1;
 
 /** Nobody lived there, and there was nothing but weather. */
 const isDeserted = ({ people, entries }: Season) =>

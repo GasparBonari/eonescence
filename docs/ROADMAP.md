@@ -205,8 +205,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **4.2 Named events.** "The Winter of Year 12, when 9 died of cold": from the figures, never from a list of dramatic names.
   _Done when_ the thresholds are written down and tested.
   _Result:_ both. A season has a name if at least 3 people, and a tenth of the village, died in it before their time, or if at least 5 children, and as many as a tenth, were born in it; a drought if that many starved in it. The Chronicle shows them among the big events and by themselves, with these rules. On three villages of 100 years about one year in seven has one, and all 34 agree with the world's own records.
-- **4.3 Graphs.** People, births, deaths by cause, food, homes and knowledge.
+- ✅ **4.3 Graphs.** People, births, deaths by cause, food, homes and knowledge.
   _Done when_ every figure matches a count made straight from the world, and 100 years draw without a pause.
+  _Result:_ both, in the Chronicle under Graphs. 13,932 figures of six villages of 100 years agree with the worlds themselves, and a century is drawn in under 40 ms. All graphs show the same moment, which a slider chooses, and everything can be read as a table. After 25 years a step is a year instead of a season.
 - **4.4 Biographies.** From birth to grave: family, work, what they found out, whom they taught.
   _Done when_ every sentence can be traced to a record.
 - **4.5 Memories that shaped someone.** Each fact keeps the experience that moved it most, so that "careful since the winter of Year 2" is true.
@@ -400,7 +401,7 @@ Goals for where the project goes next. Each one says what exists today and what 
 - What villagers believe about the campfire swings from one cold spell to the next, so it burns in 12.2 of 26.2 days of bad weather a year. Over a year that cost nothing we could measure (+0.4 ± 0.6 against a fire that lights itself, 40 worlds), but in The Long Winter 1.5 ± 0.5 fewer were alive (80 worlds, both with engine 35).
 - The sensible plan doesn't win every world: it loses 5 of 20 in The Long Dry and 6 of 20 in The Long Winter (over 96 other worlds, 10 and 33).
 - The production bundle is over 500 kB, almost all Three.js. It loads quickly locally, so it isn't split.
-- Chart tick labels are small on phones (about 7.5 px).
+- In Compare worlds the chart's tick labels are small on phones (about 7.5 px).
 - In The Long Dry's weather, villagers who learn which food to seek do little better than random food choosers (36.1 alive against 34.6, better on 12 of 20 seeds, worse on 7; with engine 40 a little worse): they avoid the harmful berry, which is what keeps growing. About 10 people a world still starve.
 - Learning which bush to walk to doesn't make trips succeed more often in a drought: in The Long Dry's weather 74% of the trips for the good berry end with nothing (20 worlds, section 18). It was 79% with engine 33 and 69% with the fixed rules before that (96 worlds).
 - When a berry stops growing for good, villagers still take a while to stop walking to its empty bushes: 69% of their choices in the first 5 days and 23% on days 11 to 15 (55% if they learn only from their own trips and don't look ahead, as before brief revision 34; sections 3 and 18).

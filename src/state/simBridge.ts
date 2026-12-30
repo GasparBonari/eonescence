@@ -210,7 +210,7 @@ function handleMessage(message: WorkerMessage): void {
       });
       break;
     case 'chronicle':
-      useAppStore.setState({ chronicle: { log: message.chronicle, tick: message.tick } });
+      useAppStore.setState({ chronicle: { log: message.chronicle, now: message.now } });
       break;
     case 'takenOver':
       useAppStore.setState({ takenOver: true, openVillage: null });

@@ -19,7 +19,7 @@ import {
   type World,
   type WorldCommand,
 } from '.';
-import { chronicleFromRecords, createChronicle } from './chronicle';
+import { chronicleFromRecords, createChronicle, standing } from './chronicle';
 
 const AVERAGE = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 const DAYS = 190;
@@ -228,6 +228,19 @@ describe('the chronicle against the world it tells of', () => {
       expect(s.knows.herbs).toBe(then.herbs.know);
       expect(s.fellIll!.food + s.fellIll!.cold + s.fellIll!.body).toBe(seen.fellIll[i]);
     });
+  });
+
+  it('can say it at any other moment too', () => {
+    const then = live(structuredClone(world), 7);
+    const { alive, housed, food, herbs } = worldStats(then);
+    expect(standing(then)).toMatchObject({
+      tick: then.tick,
+      alive,
+      inCottages: housed.cottage,
+      berries: { amber: food.amber, violet: food.violet },
+      knows: { herbs: herbs.know },
+    });
+    expect(only(then, 'season')).toHaveLength(6);
   });
 
   it('is in order, and can be told again from the records as far as they go', () => {

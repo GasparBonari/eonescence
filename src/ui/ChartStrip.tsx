@@ -24,8 +24,8 @@ const W = 380;
 const H = 96;
 const PAD = { left: 26, right: 8, top: 8, bottom: 16 };
 
-function niceMax(value: number): number {
-  const steps = [20, 50, 100, 150, 200, 300, 400, 600, 800, 1000];
+export function niceMax(value: number): number {
+  const steps = [4, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 600, 800, 1000];
   return steps.find((s) => s >= value) ?? Math.ceil(value / 500) * 500;
 }
 

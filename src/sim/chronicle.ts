@@ -20,6 +20,7 @@ import {
   type DiaryEntry,
   type Lasting,
   type Person,
+  type SeasonFigures,
   type Topic,
   type Village,
   type World,
@@ -168,7 +169,8 @@ function countTheIll(world: World): void {
 
 const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
 
-function closeSeason(world: World): void {
+/** How the village stands at this moment. */
+export function standing(world: World): SeasonFigures {
   const { chronicle, herbs, villages } = world;
   const living = world.villagers.filter((v) => v.alive);
   const { amber, violet } = edibleCounts(world);
@@ -176,7 +178,7 @@ function closeSeason(world: World): void {
     living.filter(({ mind: { beliefs } }) =>
       topic === 'herbs' ? beliefs.herbRelief[herbs.heals].count > 0 : factsOn(beliefs, topic).some((f) => f.count > 0),
     ).length;
-  chronicle.entries.push({
+  return {
     tick: world.tick,
     kind: 'season',
     alive: living.length,
@@ -191,8 +193,12 @@ function closeSeason(world: World): void {
     firewood: sum(villages.map((v) => v.campfire.wood)),
     fellIll: chronicle.fellIll,
     knows: Object.fromEntries(TOPICS.map((topic) => [topic, knowing(topic)])) as Record<Topic, number>,
-  });
-  chronicle.fellIll = nobodyIll();
+  };
+}
+
+function closeSeason(world: World): void {
+  world.chronicle.entries.push(standing(world));
+  world.chronicle.fellIll = nobodyIll();
 }
 
 /**

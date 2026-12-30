@@ -1328,6 +1328,9 @@ export type ChronicleEntry =
       knows: Record<Topic, number>;
     };
 
+/** How the village stands at a moment, as it is written down at the end of a season. */
+export type SeasonFigures = Extract<ChronicleEntry, { kind: 'season' }>;
+
 /** What lasts, and is written down as one line with a beginning and an end. */
 export type Lasting = Extract<ChronicleEntry, { kind: 'weather' }>['what'] | 'outbreak';
 

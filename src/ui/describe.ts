@@ -286,7 +286,7 @@ export function mainWorkReason({ alive, mainWork: { job, days, worked, share } }
   return `${time}, no more than half of that on any one thing.`;
 }
 
-const TOPIC_WORDS: Record<Topic, string> = {
+export const TOPIC_WORDS: Record<Topic, string> = {
   berries: 'the berries',
   starving: 'starving',
   collapse: 'running out of energy',

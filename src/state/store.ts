@@ -15,6 +15,7 @@ import {
   type ExperimentScenario,
   type ChallengeState,
   type Chronicle,
+  type SeasonFigures,
   type CommandProblem,
   type Founding,
   type LoggedCommand,
@@ -79,8 +80,8 @@ interface AppState {
   villagesListedAt: number;
   savedVillagesOpen: boolean;
   setSavedVillagesOpen: (open: boolean) => void;
-  /** The village's chronicle as last asked for, and the tick it was read at. */
-  chronicle: { log: Chronicle; tick: number } | null;
+  /** The village's chronicle as last asked for, and how the village stood then. */
+  chronicle: { log: Chronicle; now: SeasonFigures } | null;
   chronicleOpen: boolean;
   setChronicleOpen: (open: boolean) => void;
   patches: PatchInfo[];

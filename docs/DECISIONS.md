@@ -2,6 +2,46 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-30 · The history in graphs (brief revision 66, engine version 52)
+
+Task 4.3 of the plan. The chronicle tells what happened; whether a village grows, and what it lives on, could only be read from a hundred rows of figures.
+
+**The goals, written down before the code.** Tuned on three villages of 100 years (`h41-0` to `h41-2`) and judged on three others (`h41-3` to `h41-5`).
+
+|                | Goal                                                                                                                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What is shown  | people, births, deaths by cause, food, homes, and how many know each of the eleven things people find out                                                                                                                    |
+| The figures    | each is the same as counted from the world itself: births, deaths and people in every season, everything else at each moment of the six villages of which I have the world as it was (after 1, 10, 25, 50, 75 and 100 years) |
+| 100 years      | drawn within 100 ms of the click in Chrome; no frame longer than 50 ms while one moves through time or a new day comes                                                                                                       |
+| One moment     | all graphs show the same moment with its figures; it can be chosen with the mouse, a finger and the keys, and everything can be read as a table                                                                              |
+| Readable       | at 1280 × 800 and 390 × 844 no text below 11 px, over another or cut off; the colours of a graph stay apart for colour-blind eyes (checked by calculation)                                                                   |
+| Any village    | one in its first season shows what there is so far; one from before there was a chronicle says from when on its figures begin                                                                                                |
+| The same lives | no rule reads any of it: villages live as before, and all kept saves open                                                                                                                                                    |
+
+| Decision                                                                                                                            | Reason                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **They are in the Chronicle,** beside the years, and use what it has written down all along. Nothing new is kept.                   | The figures of every season are there already, also in saves from before this.                                                                     |
+| **By season for 25 years, then by year,** with the figures of the year's end.                                                       | 100 steps are 5 pixels wide on a computer and under 3 on a phone. The end of a year is the end of winter, when food is lowest or nearly so.        |
+| **The last point is now,** not the end of the last season. The worker sends how the village stands with the chronicle (`standing`). | A new village would have shown nothing for its first 30 days, and the graphs would have said something else than the card.                         |
+| **All graphs show one moment,** with its figures beside each title. A slider at the bottom chooses it, or a graph itself.           | Questions go across graphs: what was there to eat in the year so many died? A slider works with the keys and a finger without anything of our own. |
+| **Homes: cottages, and people in tents.**                                                                                           | People in cottages are all the others, so that line would have been the one of the people again.                                                   |
+| **Knowledge: eleven small graphs,** each how many of the living know something of it.                                               | On the tuning villages nearly all lines lie between 80 and 100%, one over the other.                                                               |
+| **Old age is a quiet grey** among the causes of death.                                                                              | The other three are the ones a village can do something about. All four stay apart for colour-blind eyes, whichever two touch.                     |
+
+**The results: every goal met**
+
+|                | Measured                                                                                                                                                                                                           |     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| What is shown  | five graphs and eleven small ones                                                                                                                                                                                  | met |
+| The figures    | 2,322 on each of the six villages, 13,932 together, counted again from births, deaths and the stored worlds: none is wrong. Unit tests do the same on a real village                                               | met |
+| 100 years      | drawn 20 to 34 ms after the click on the judging villages, 37 at most on a tuning village. Moving through time no frame took longer than 17 ms, while days passed at 4× 33 ms (this laptop with its graphics card) | met |
+| One moment     | chosen with the mouse, a finger and the keys; the table has every figure of every step                                                                                                                             | met |
+| Readable       | on the three judging villages no text at either size is under 11 px, over another or cut off; checked by a script and looked at. Colours checked with a colour-blindness validator                                 | met |
+| Any village    | looked at one of 12 days, and one of 300 days whose chronicle began on day 251                                                                                                                                     | met |
+| The same lives | only how a season's figures are put together moved into a function of its own. All 26 kept saves open                                                                                                              | met |
+
+**Seen on the way:** on `h41-2` the grain falls to nothing in year 18 and stays there, and ten cottages go with it. That is the first village: its last inhabitant left in year 17, and a year later it fell into ruin with 95 grain in its granary. At the end of every season since, everyone (29 to 49 people) lived in the second village, which has no fields.
+
 ## 2026-12-30 · Events with a name (brief revision 65, engine version 52)
 
 Task 4.2 of the plan. "The winter of year 12, when 9 died of cold": a name says when it was and what happened, and every number in it is counted from the chronicle. No list of dramatic names, no chance, and nothing new is stored.

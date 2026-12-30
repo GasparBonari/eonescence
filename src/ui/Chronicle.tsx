@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand } from '../state/simBridge';
 import { selectDay, useAppStore } from '../state/store';
+import { Graphs } from './Graphs';
 import { chronicleYears, namedText, sinceText, type ChronicleLine, type Naming, type Subject } from './chronicleText';
 
 type Filter = Subject | 'named' | null;
@@ -63,20 +64,34 @@ function Lines({ lines }: { lines: readonly ChronicleLine[] }) {
 
 /** What the player has chosen to see. Stays while the chronicle is closed, so that a link can be followed and left again. */
 interface Shown {
+  /** The graphs, instead of the years. */
+  graphs: boolean;
   filter: Filter;
   /** The years that are open. Null for the latest alone. */
   years: ReadonlySet<number> | null;
 }
 
+interface Showing {
+  shown: Shown;
+  onShow: (shown: Shown) => void;
+}
+
 /** Asks for the chronicle on opening, and again each day while it is open. */
-function Years({ shown, onShow }: { shown: Shown; onShow: (shown: Shown) => void }) {
+function Told(showing: Showing) {
+  const firstYearDay = useAppStore((s) => s.world?.firstYearDay);
+  const chronicle = useAppStore((s) => s.chronicle);
+  const day = useAppStore(selectDay);
+  useEffect(() => sendCommand({ type: 'chronicle' }), [day]);
+  if (firstYearDay === undefined || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
+  return showing.shown.graphs ? <Graphs {...chronicle} firstYearDay={firstYearDay} /> : <Years {...showing} />;
+}
+
+function Years({ shown, onShow }: Showing) {
   const world = useAppStore((s) => s.world);
   const ground = useAppStore((s) => s.ground);
   const foundings = useAppStore((s) => s.foundings);
   const chronicle = useAppStore((s) => s.chronicle);
   const watching = useAppStore((s) => s.watching !== null);
-  const day = useAppStore(selectDay);
-  useEffect(() => sendCommand({ type: 'chronicle' }), [day]);
   const years = useMemo(() => {
     const { stats } = useAppStore.getState();
     if (!world || !ground || !chronicle || !stats) return null;
@@ -84,17 +99,17 @@ function Years({ shown, onShow }: { shown: Shown; onShow: (shown: Shown) => void
       const name = stats.villages[k]?.name;
       return name === undefined ? [] : [{ name, places }];
     });
-    const told = { ...world, tick: chronicle.tick, villages, people: world.villagers, foundings };
+    const told = { ...world, tick: chronicle.now.tick, villages, people: world.villagers, foundings };
     return chronicleYears(chronicle.log, told, MARKED, watching ? 'The player' : 'You').reverse();
   }, [world, ground, foundings, chronicle, watching]);
-  if (!years || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
+  if (!years || !chronicle) return null;
 
   const { filter } = shown;
   const open = shown.years ?? new Set([years[0]!.year]);
   const toggle = (year: number) => {
     const next = new Set(open);
     if (!next.delete(year)) next.add(year);
-    onShow({ filter, years: next });
+    onShow({ ...shown, years: next });
   };
   const sift = (lines: readonly ChronicleLine[]) =>
     lines.filter((l) => filter === null || (filter === 'named' ? l.named : l.subject === filter));
@@ -141,7 +156,7 @@ function ChronicleDialog() {
   const open = useAppStore((s) => s.chronicleOpen);
   const setOpen = useAppStore((s) => s.setChronicleOpen);
   const ref = useRef<HTMLDialogElement>(null);
-  const [shown, setShown] = useState<Shown>({ filter: null, years: null });
+  const [shown, setShown] = useState<Shown>({ graphs: false, filter: null, years: null });
   const scrolled = useRef(0);
 
   useEffect(() => {
@@ -172,24 +187,41 @@ function ChronicleDialog() {
           <div className="chronicle-head">
             <header className="how-head">
               <h2 id="chronicle-title">Chronicle</h2>
+              <div className="subjects" role="group" aria-label="How to show it">
+                {[false, true].map((graphs) => (
+                  <button
+                    key={String(graphs)}
+                    type="button"
+                    aria-pressed={shown.graphs === graphs}
+                    onClick={() => {
+                      setShown({ ...shown, graphs });
+                      ref.current!.scrollTop = 0;
+                    }}
+                  >
+                    {graphs ? 'Graphs' : 'Years'}
+                  </button>
+                ))}
+              </div>
               <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
                 ✕
               </button>
             </header>
-            <div className="subjects" role="group" aria-label="What to show">
-              {FILTERS.map(([filter, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={shown.filter === filter}
-                  onClick={() => setShown({ ...shown, filter })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {!shown.graphs && (
+              <div className="subjects" role="group" aria-label="What to show">
+                {FILTERS.map(([filter, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={shown.filter === filter}
+                    onClick={() => setShown({ ...shown, filter })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <Years shown={shown} onShow={setShown} />
+          <Told shown={shown} onShow={setShown} />
         </div>
       )}
     </dialog>

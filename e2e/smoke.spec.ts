@@ -922,6 +922,15 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await dialog.getByRole('button', { name: 'Year 1', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'Spring, year 1' })).toBeHidden();
   await expect(dialog.getByText(/^First to .*fall ill from (amber|violet) berries/)).toBeVisible();
+
+  // The graphs say the same as the card, and show another moment with the keys.
+  await dialog.getByRole('button', { name: 'Graphs' }).click();
+  const alive = (await page.getByTestId('population').innerText()).match(/\d+/)![0];
+  await expect(dialog.getByRole('figure').first()).toContainText(`People${alive} people`);
+  const moment = dialog.getByRole('slider', { name: 'Moment to show' });
+  await expect(moment).toHaveAttribute('aria-valuetext', /^Now · /);
+  await dialog.getByText('Show as table').click();
+  await expect(dialog.getByRole('columnheader', { name: 'died of cold' })).toBeVisible();
 });
 
 test('world of the day starts The Long Dry on today’s shared world', async ({ page }) => {
