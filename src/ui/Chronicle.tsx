@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand } from '../state/simBridge';
 import { selectDay, useAppStore } from '../state/store';
-import { chronicleYears, sinceText, type ChronicleLine, type Naming, type Subject } from './chronicleText';
+import { chronicleYears, namedText, sinceText, type ChronicleLine, type Naming, type Subject } from './chronicleText';
 
-const SUBJECTS: readonly [Subject | null, string][] = [
+type Filter = Subject | 'named' | null;
+const FILTERS: readonly [Filter, string][] = [
   [null, 'Everything'],
+  ['named', 'Named events'],
   ['people', 'People'],
   ['buildings', 'Buildings'],
   ['disasters', 'Disasters'],
@@ -61,7 +63,7 @@ function Lines({ lines }: { lines: readonly ChronicleLine[] }) {
 
 /** What the player has chosen to see. Stays while the chronicle is closed, so that a link can be followed and left again. */
 interface Shown {
-  subject: Subject | null;
+  filter: Filter;
   /** The years that are open. Null for the latest alone. */
   years: ReadonlySet<number> | null;
 }
@@ -87,21 +89,23 @@ function Years({ shown, onShow }: { shown: Shown; onShow: (shown: Shown) => void
   }, [world, ground, foundings, chronicle, watching]);
   if (!years || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
 
-  const { subject } = shown;
+  const { filter } = shown;
   const open = shown.years ?? new Set([years[0]!.year]);
   const toggle = (year: number) => {
     const next = new Set(open);
     if (!next.delete(year)) next.add(year);
-    onShow({ subject, years: next });
+    onShow({ filter, years: next });
   };
-  const sift = (lines: readonly ChronicleLine[]) => lines.filter((l) => subject === null || l.subject === subject);
+  const sift = (lines: readonly ChronicleLine[]) =>
+    lines.filter((l) => filter === null || (filter === 'named' ? l.named : l.subject === filter));
   const told = years
     .map((y) => ({ ...y, big: sift(y.big), seasons: y.seasons.map((s) => ({ ...s, lines: sift(s.lines) })) }))
-    .filter((y) => subject === null || y.seasons.some((s) => s.lines.length > 0));
+    .filter((y) => filter === null || y.seasons.some((s) => s.lines.length > 0));
   const since = sinceText(chronicle.log);
   return (
     <>
       {since && <p className="muted">{since}</p>}
+      {filter === 'named' && <p className="muted">{namedText()}</p>}
       {told.length === 0 && <p className="muted">Nothing of this kind is written down yet.</p>}
       <ol className="timeline years">
         {told.map((y) => (
@@ -111,10 +115,10 @@ function Years({ shown, onShow }: { shown: Shown; onShow: (shown: Shown) => void
                 {y.until > y.year ? `Years ${y.year}–${y.until}` : `Year ${y.year}`}
               </button>
             </h3>
-            {(subject === null || subject === 'people') && <p className="timeline-day">{y.about}</p>}
+            {(filter === null || filter === 'people') && <p className="timeline-day">{y.about}</p>}
             {open.has(y.year) ? (
               y.seasons
-                .filter((s) => subject === null || s.lines.length > 0)
+                .filter((s) => filter === null || s.lines.length > 0)
                 .reverse()
                 .map((s) => (
                   <section key={s.index}>
@@ -137,7 +141,7 @@ function ChronicleDialog() {
   const open = useAppStore((s) => s.chronicleOpen);
   const setOpen = useAppStore((s) => s.setChronicleOpen);
   const ref = useRef<HTMLDialogElement>(null);
-  const [shown, setShown] = useState<Shown>({ subject: null, years: null });
+  const [shown, setShown] = useState<Shown>({ filter: null, years: null });
   const scrolled = useRef(0);
 
   useEffect(() => {
@@ -173,12 +177,12 @@ function ChronicleDialog() {
               </button>
             </header>
             <div className="subjects" role="group" aria-label="What to show">
-              {SUBJECTS.map(([subject, label]) => (
+              {FILTERS.map(([filter, label]) => (
                 <button
                   key={label}
                   type="button"
-                  aria-pressed={shown.subject === subject}
-                  onClick={() => setShown({ ...shown, subject })}
+                  aria-pressed={shown.filter === filter}
+                  onClick={() => setShown({ ...shown, filter })}
                 >
                   {label}
                 </button>

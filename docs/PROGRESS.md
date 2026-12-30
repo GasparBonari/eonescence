@@ -2,6 +2,27 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 84: events with a name ✅
+
+Task 4.2 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 65). Only how the chronicle is told changes: the engine stays at version 52, and saves are as they were.
+
+**Done**
+
+- "The winter of year 92, when 5 died before their time: 2 of starvation, 2 of cold and 1 of sickness". Seasons with many early deaths or many births have such a name, and droughts in which many starved. It takes the place of the "Hard" line.
+- A new filter, "Named events", shows only these and says what gets a name.
+- Repaired: a season in which exactly a tenth had died, such as 7 of 70, could be missed.
+
+**Measured** on six villages of 100 years, three of them for the judging: 85 names, all the same as counted from the births and deaths of the world. About one year in seven has one. No drought in them does; in The Long Dry 5 of 6 worlds have one.
+
+**Verified**
+
+- Types, lint and the unit tests of the chronicle's words, 5 of them new.
+- In Chrome at desktop and phone size, on a village of 100 years.
+- The browser test of the chronicle, which now opens the new filter too.
+- **Not run,** as agreed: the other browser tests, the rest of the unit tests and the reports.
+
+**Next:** 4.3, graphs.
+
 ## 2026-12-30 · Session 83: a history that stays readable ✅
 
 Task 4.1 of [the plan](ROADMAP.md#phase-4--chronicles), the first of phase 4 (details in DECISIONS.md; brief revision 64). No rule changes: the engine stays at version 52. Entries of the chronicle now keep the village they happened in, so there is a new kept save (`52-places`).

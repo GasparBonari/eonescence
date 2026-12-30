@@ -907,6 +907,8 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
 
   // Only what somebody found out; then a name opens that person, and the chronicle is still as it was.
   const kinds = dialog.getByRole('group', { name: 'What to show' });
+  await kinds.getByRole('button', { name: 'Named events' }).click();
+  await expect(dialog.getByText(/^A season has a name if /)).toBeVisible();
   await kinds.getByRole('button', { name: 'Knowledge' }).click();
   await expect(dialog).not.toContainText(mine);
   const who = dialog.getByRole('listitem').getByText(told).getByRole('button');

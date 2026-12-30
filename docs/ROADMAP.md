@@ -202,8 +202,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **4.1 History page.** A timeline by year and season, with filters for people, buildings, disasters, knowledge and you.
   _Done when_ 100 years stay readable (big events first, details on request) and every entry leads to its people and place.
   _Result:_ both, in the Chronicle. All years are on one page, each with its figures and its big events, at most four lines in 99 of 100 years, and a click opens the seasons. On three villages of 100 years none of the entries about somebody or some place lacks a link. Entries from before this say in which village something happened only as long as there was one.
-- **4.2 Named events.** "The Winter of Year 12, when 9 died of cold": from the figures, never from a list of dramatic names.
+- ✅ **4.2 Named events.** "The Winter of Year 12, when 9 died of cold": from the figures, never from a list of dramatic names.
   _Done when_ the thresholds are written down and tested.
+  _Result:_ both. A season has a name if at least 3 people, and a tenth of the village, died in it before their time, or if at least 5 children, and as many as a tenth, were born in it; a drought if that many starved in it. The Chronicle shows them among the big events and by themselves, with these rules. On three villages of 100 years about one year in seven has one, and all 34 agree with the world's own records.
 - **4.3 Graphs.** People, births, deaths by cause, food, homes and knowledge.
   _Done when_ every figure matches a count made straight from the world, and 100 years draw without a pause.
 - **4.4 Biographies.** From birth to grave: family, work, what they found out, whom they taught.

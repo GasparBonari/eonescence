@@ -2,6 +2,52 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-30 · Events with a name (brief revision 65, engine version 52)
+
+Task 4.2 of the plan. "The winter of year 12, when 9 died of cold": a name says when it was and what happened, and every number in it is counted from the chronicle. No list of dramatic names, no chance, and nothing new is stored.
+
+**What gets a name.** `MANY_DEATHS` and `MANY_BIRTHS` in `chronicleText.ts`; the page says these rules too.
+
+| What      | Has a name if                                                                                                                     | On the tuning villages (`h41-0` to `h41-2`) |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| A season  | at least 3 people, and a tenth of those there at its start, died in it before their time (since 1.7 such a season is called hard) | 43 in 239 years in which people lived there |
+| A season  | at least 5 children, and a tenth of those there at its start, were born in it                                                     | 8                                           |
+| A drought | at least 3 people, and a tenth of those there at the start of the season it began in, starved while it lasted                     | none of 14                                  |
+
+Outbreaks of illness get none: they come nearly every year, and one that kills many makes its season a hard one, with the illness in its name.
+
+**The goals, written down before the code,** judged on the three villages of 100 years I haven't looked at for this (`h41-3` to `h41-5`)
+
+|                  | Goal                                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Thresholds       | each is written down above and tested on both sides: just enough people, one too few, and enough people but too small a share |
+| From the figures | every number and cause in every name is the same as counted from the world's own records                                      |
+| Rare             | in the years people lived there, an event with a name comes in 1 of 25 years at least and in 1 of 4 at most                   |
+| One of each      | no two events of a village have the same name                                                                                 |
+| Findable         | one click shows only the events with a name, and says what gets one                                                           |
+| Readable         | the goal of 4.1 still holds: at most 4 lines of big events in 95 of 100 years                                                 |
+
+| Decision                                                                                                                                                                              | Reason                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **A name says every cause,** the one that killed most first: "when 9 died before their time: 7 of cold and 2 of starvation". Only if there was one cause is it "when 9 died of cold". | On the tuning villages the main cause has only 60% of the deaths of such a season (median), so naming it alone would often be untrue.    |
+| **It doesn't say of how many.** The line it replaces did ("5 of 47 died before their time").                                                                                          | Someone born during the season can be among the dead, but isn't among those there at its start.                                          |
+| **Each season has a line of its own in a closed year.** Until now the hard seasons of a year shared one.                                                                              | A name belongs to one event.                                                                                                             |
+| **A drought is named once,** in the season it began in. It can have a name besides that of its season.                                                                                | It lasts into other seasons, and the two count different things: who starved while it lasted, and everyone who died early in the season. |
+| **The limits are compared in whole numbers.**                                                                                                                                         | 7 of 70 is exactly a tenth, but 70 × 0.1 comes out just above 7 on a computer. The old rule for hard seasons missed such a season.       |
+
+**The results: every goal met**
+
+|                  | Measured                                                                                                                                            |     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Thresholds       | unit tests at each limit: 3 of 5 and 3 of 30 yes, 2 of 5 and 3 of 31 no; 5 births among 50 yes, 4 among 20 and 5 among 51 no; the same for droughts | met |
+| From the figures | 34 names on the judging villages, 85 on all six, counted again from the births and deaths of the world itself: none is wrong, none is missing       | met |
+| Rare             | in 28 of the 199 years people lived there: 1 year in 9.5, 5.8 and 6.3                                                                               | met |
+| One of each      | none twice on any of the six                                                                                                                        | met |
+| Findable         | "Named events" beside the other filters, with the rules above it; browser test, and looked at in Chrome at 1280 × 800 and 390 × 844                 | met |
+| Readable         | 99 of 101 years on each of the three; the fullest still has 9 lines                                                                                 | met |
+
+**Seen on the way:** none of the 28 droughts the player brought to these villages has a name, because hardly anyone starved in them. In The Long Dry they do: 5 of 6 fresh worlds have one, such as "The drought of year 1, when 7 died of starvation, on days 6–24". On the judging villages 32 of the 34 names are of deaths and 2 of births.
+
 ## 2026-12-29 · A history that stays readable (brief revision 64, engine version 52)
 
 Task 4.1 of the plan. The chronicle showed one year at a time, so the first year of a century would have been 99 clicks away, and the names in it led nowhere.

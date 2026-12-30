@@ -26,6 +26,8 @@ export interface ChronicleLine {
   text: string;
   /** Null for the figures at the end of a season. */
   subject: Subject | null;
+  /** The label and the text are the name of an event. */
+  named?: true;
 }
 export interface ChronicleSeason {
   /** Seasons since the first spring of the village's calendar. */
@@ -66,9 +68,13 @@ export interface ToldOf {
   foundings: readonly (Founding | null)[];
 }
 
-/** A season is called hard if this many died in it before their time, and this share of those there at its start. */
-const HARD_DEATHS = 3;
-const HARD_SHARE = 0.1;
+/**
+ * What is remembered by a name: a season in which so many died before their time, or were born, and at least one for
+ * every so many there at its start; and a drought in which as many starved as die in such a season.
+ */
+export const MANY_DEATHS = { people: 3, oneIn: 10 };
+export const MANY_BIRTHS = { people: 5, oneIn: 10 };
+const isMany = (n: number, of: number, { people, oneIn }: typeof MANY_DEATHS) => n >= people && n * oneIn >= of;
 
 type Entry<K extends ChronicleEntry['kind']> = Extract<ChronicleEntry, { kind: K }>;
 const only = <K extends ChronicleEntry['kind']>(entries: readonly ChronicleEntry[], kind: K) =>
@@ -89,6 +95,8 @@ interface Telling extends ToldOf {
   player: 'You' | 'The player';
   /** Where it happened, or null where it can't be told or there was only ever one village. */
   villageOf: (e: { tick: number; village?: string }) => string | null;
+  /** How many starved while a drought lasted. */
+  starvedIn: (drought: Entry<'weather'>) => number;
 }
 
 /** Up to when there was one village, everything happened there, also where that isn't written down. */
@@ -272,7 +280,7 @@ function emptiedText({ tick, village, last }: Entry<'emptied'>, { name }: Tellin
   return `${name.village(village)}, on day ${dayOf(tick)}${who.length > 0 ? `: ${listText(who)}, the last to live there` : ''}`;
 }
 
-const droughtText = (e: Entry<'weather'>) => span(dayOf(e.tick), e.over === null ? null : dayOf(e.over - 1));
+const droughtDays = (e: Entry<'weather'>) => span(dayOf(e.tick), e.over === null ? null : dayOf(e.over - 1));
 
 function weatherText(weather: readonly Entry<'weather'>[]): string {
   const count = (what: string) => weather.filter((e) => e.what === what).length;
@@ -280,7 +288,7 @@ function weatherText(weather: readonly Entry<'weather'>[]): string {
   return listText([
     ...(cold > 0 ? [plural(cold, 'cold spell', 'cold spells')] : []),
     ...(storms > 0 ? [plural(storms, 'storm', 'storms')] : []),
-    ...weather.filter((e) => e.what === 'drought').map((e) => `a drought ${droughtText(e)}`),
+    ...weather.filter((e) => e.what === 'drought').map((e) => `a drought ${droughtDays(e)}`),
   ]);
 }
 
@@ -338,8 +346,10 @@ interface Season extends ChronicleSeason {
   entries: ChronicleEntry[];
   /** How many lived there at its start, and at its end or now. */
   people: [number, number];
-  /** How many died before their time, if that was enough to call it hard. */
-  hard: number | null;
+  /** The names of what happened in it: many deaths, many births, droughts that began in it. */
+  names: ChronicleLine[];
+  /** Those droughts. */
+  namedDroughts: Entry<'weather'>[];
 }
 
 function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling: Telling): Season {
@@ -347,13 +357,21 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
   const now = index === seasonThen(tick, firstYearDay);
   const deaths = only(inIt, 'died');
   const births = only(inIt, 'born');
-  const early = deaths.filter((e) => e.cause !== 'old age').length;
   const atStart = before + (only(inIt, 'founded')[0]?.people ?? 0);
   const joined = only(inIt, 'you').filter((e) => e.command.type === 'addVillager').length;
   // As it was counted at the end of the season, if it was.
   const people = only(inIt, 'season')[0]?.alive ?? atStart + joined + births.length - deaths.length;
-  const hard = early >= HARD_DEATHS && early >= atStart * HARD_SHARE ? early : null;
   const weather = only(inIt, 'weather');
+  const namedDroughts = weather.filter(
+    (e) =>
+      e.what === 'drought' &&
+      seasonThen(e.tick, firstYearDay) === index &&
+      isMany(telling.starvedIn(e), atStart, MANY_DEATHS),
+  );
+  const names = [
+    ...seasonNames(index, deaths, births.length, atStart, now),
+    ...namedDroughts.map((e) => droughtName(e, yearOf(index), telling)),
+  ];
 
   const dated: Dated[] = [
     ...villageLines(inIt, telling),
@@ -370,7 +388,7 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
     ...actionLines(only(inIt, 'you'), telling),
   ];
   const lines: ChronicleLine[] = [
-    ...(hard === null ? [] : [hardLine(`season: ${hard} of ${atStart} died before their time`)]),
+    ...names,
     ...only(inIt, 'season').flatMap((e) => figures(e, telling)),
     ...birthLines(births, telling),
     ...takenInLines(only(inIt, 'takenIn'), telling),
@@ -391,11 +409,42 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
     lines: [...lines, ...latestFirst(dated)],
     entries: inIt,
     people: [atStart, people],
-    hard,
+    names,
+    namedDroughts,
   };
 }
 
-const hardLine = (text: string): ChronicleLine => ({ label: 'Hard', tone: 'bad', text, subject: 'disasters' });
+/** "The winter of year 12," "when 9 died before their time: 7 of cold and 2 of starvation". */
+function seasonNames(
+  index: number,
+  deaths: readonly Entry<'died'>[],
+  births: number,
+  atStart: number,
+  now: boolean,
+): ChronicleLine[] {
+  const label = `The ${seasonName(index).toLowerCase()} of year ${yearOf(index)},`;
+  const soFar = now ? ' so far' : '';
+  const early = deaths.filter((e) => e.cause !== 'old age');
+  const names: ChronicleLine[] = [];
+  if (isMany(early.length, atStart, MANY_DEATHS)) {
+    const causes = together(early, (e) => e.cause).sort((a, b) => b.length - a.length);
+    const text =
+      causes.length === 1
+        ? `when ${early.length} died of ${early[0]!.cause}${soFar}`
+        : `when ${early.length} died before their time${soFar}: ${listText(causes.map((same) => `${same.length} of ${same[0]!.cause}`))}`;
+    names.push({ label, tone: 'bad', text, subject: 'disasters', named: true });
+  }
+  if (isMany(births, atStart, MANY_BIRTHS)) {
+    const text = `when ${births} children were born${soFar}`;
+    names.push({ label, tone: 'good', text, subject: 'people', named: true });
+  }
+  return names;
+}
+
+function droughtName(e: Entry<'weather'>, year: number, { starvedIn }: Telling): ChronicleLine {
+  const text = `when ${starvedIn(e)} died of starvation${e.over === null ? ' so far' : ''}, ${droughtDays(e)}`;
+  return { label: `The drought of year ${year},`, tone: 'bad', text, subject: 'disasters', named: true };
+}
 
 const seasonThen = (tick: number, firstYearDay: number) =>
   Math.floor((firstYearDay + tick / TICKS_PER_DAY) / SEASON_DAYS);
@@ -413,16 +462,11 @@ function bigLines(seasons: readonly Season[], telling: Telling): ChronicleLine[]
   const add = (subject: Subject, label: string, tone: ChronicleLine['tone'], text: string) =>
     lines.push({ label, tone, text, subject });
 
-  const hard = seasons.filter((s) => s.hard !== null);
-  if (hard.length > 0) {
-    const names = listText(hard.map((s) => seasonName(s.index).toLowerCase()));
-    lines.push(
-      hardLine(`${names}: ${listText(hard.map((s) => `${s.hard} of ${s.people[0]}`))} died before their time`),
-    );
-  }
+  lines.push(...seasons.flatMap((s) => s.names).reverse());
   // It is told in every season it lasted into, so more than once in a year.
-  const droughts = [...new Set(only(entries, 'weather').filter((e) => e.what === 'drought'))];
-  if (droughts.length > 0) add('disasters', 'Drought', 'bad', listText(droughts.map(droughtText)));
+  const droughts = new Set(only(entries, 'weather').filter((e) => e.what === 'drought'));
+  for (const e of seasons.flatMap((s) => s.namedDroughts)) droughts.delete(e);
+  if (droughts.size > 0) add('disasters', 'Drought', 'bad', listText([...droughts].map(droughtDays)));
   const built = only(entries, 'built');
   const cottages = built.filter((e) => e.what === 'cottage').length;
   if (built.length === 1) add('buildings', 'Built', 'good', builtText(built[0]!, telling));
@@ -459,7 +503,14 @@ export function chronicleYears(
   player: Telling['player'] = 'You',
 ): ChronicleYear[] {
   const { tick, firstYearDay } = world;
-  const telling: Telling = { ...world, name, player, villageOf: whereabouts(entries, world.villages) };
+  const starved = only(entries, 'died').filter((e) => e.cause === 'starvation');
+  const telling: Telling = {
+    ...world,
+    name,
+    player,
+    villageOf: whereabouts(entries, world.villages),
+    starvedIn: ({ tick: from, over }) => starved.filter((e) => e.tick >= from && e.tick < (over ?? Infinity)).length,
+  };
   const last = seasonThen(tick, firstYearDay);
   const first = seasonThen(0, firstYearDay);
   const bySeason: ChronicleEntry[][] = Array.from({ length: last - first + 1 }, () => []);
@@ -497,6 +548,16 @@ export function chronicleYears(
       seasons: inIt.map(({ index, title, about, lines }) => ({ index, title, about, lines })),
     };
   });
+}
+
+/** What gets a name, for the page. */
+export function namedText(): string {
+  const many = ({ people, oneIn }: typeof MANY_DEATHS, who: string) =>
+    `at least ${people} ${who}, and one for every ${oneIn} who lived there at its start`;
+  return (
+    `A season has a name if many died in it before their time (${many(MANY_DEATHS, 'people')}) or many were born in it ` +
+    `(${many(MANY_BIRTHS, 'children')}). A drought has one if as many starved while it lasted as die in such a season.`
+  );
 }
 
 /** For a village from before there was a chronicle: from when on everything is in it. */

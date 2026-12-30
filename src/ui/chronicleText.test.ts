@@ -10,7 +10,15 @@ import {
   type World,
 } from '../sim';
 import { keptVillage } from '../storage/kept/recipe';
-import { chronicleYears, inWords, sinceText, type ChronicleLine, type Naming, type ToldOf } from './chronicleText';
+import {
+  chronicleYears,
+  inWords,
+  namedText,
+  sinceText,
+  type ChronicleLine,
+  type Naming,
+  type ToldOf,
+} from './chronicleText';
 
 const NAMES = ['Ada', 'Bo', 'Cy', 'Di', 'Ed'];
 const nameOf = (id: number) => NAMES[id]!;
@@ -191,17 +199,70 @@ describe('the chronicle in words', () => {
     expect(texts(entries, 10)[0]![0]).toBe('Taken in: Di, whose parents had died, by Cy (day 6)');
   });
 
-  it('calls a season hard when it killed at least three and a tenth of the village', () => {
-    const deaths = (n: number) =>
-      Array.from({ length: n }, (_, id): ChronicleEntry => ({ tick: day(4), kind: 'died', id, cause: 'starvation' }));
-    const hard = (entries: ChronicleEntry[]) => texts(entries, 5)[0]!.filter((l) => l.startsWith('Hard'));
-    expect(hard([founded, ...deaths(2)])).toEqual([]);
-    expect(hard([founded, ...deaths(3)])).toEqual(['Hard: season: 3 of 5 died before their time']);
-    // Dying of old age makes no season hard.
-    const old: ChronicleEntry = { tick: day(4), kind: 'died', id: 4, cause: 'old age' };
-    expect(hard([founded, ...deaths(2), old])).toEqual([]);
-    expect(texts([founded, old], 5)[0]).toContain('Died: of old age: Ed (day 4)');
-    expect(hard([{ ...founded, people: 31 }, ...deaths(3)])).toEqual([]);
+  describe('names', () => {
+    const at = (n: number, count: number, cause: 'starvation' | 'cold' | 'old age'): ChronicleEntry[] =>
+      Array.from({ length: count }, (_, k) => ({ tick: day(n), kind: 'died', id: k % 5, cause }));
+    const births = (count: number): ChronicleEntry[] =>
+      Array.from({ length: count }, (_, k) => ({ tick: day(6), kind: 'born', id: k % 5, parents: [0, 1] }));
+    const drought = (from: number, to: number | null): ChronicleEntry => ({
+      tick: day(from),
+      kind: 'weather',
+      what: 'drought',
+      over: to === null ? null : day(to + 1),
+    });
+    /** The names in every season of a village that began with so many people. */
+    const names = (of: number, entries: ChronicleEntry[], lastDay = 40) =>
+      seasonsOf([{ ...founded, people: of }, ...entries], lastDay).map((s) =>
+        s.lines.filter((l) => l.named).map((l) => `${l.label} ${l.text}`),
+      );
+
+    it('a season in which at least three died before their time, and one for every ten there', () => {
+      const three = ['The spring of year 1, when 3 died of cold'];
+      expect(names(5, at(4, 2, 'cold'))[0]).toEqual([]);
+      expect(names(5, at(4, 3, 'cold'))[0]).toEqual(three);
+      expect(names(30, at(4, 3, 'cold'))[0]).toEqual(three);
+      expect(names(31, at(4, 3, 'cold'))[0]).toEqual([]);
+      // Exactly a tenth, which 70 * 0.1 is not.
+      expect(names(70, at(4, 7, 'cold'))[0]).toEqual(['The spring of year 1, when 7 died of cold']);
+      expect(names(5, [...at(4, 2, 'cold'), ...at(5, 1, 'old age')])[0]).toEqual([]);
+    });
+
+    it('it with every cause, the one that killed most first, and says when it is not over', () => {
+      const deaths = [...at(4, 1, 'starvation'), ...at(5, 3, 'cold')];
+      const text = 'when 4 died before their time: 3 of cold and 1 of starvation';
+      expect(names(20, deaths)[0]).toEqual([`The spring of year 1, ${text}`]);
+      expect(names(20, deaths, 10)[0]).toEqual([`The spring of year 1, ${text.replace(':', ' so far:')}`]);
+    });
+
+    it('a season in which at least five were born, and one for every ten there', () => {
+      const five = ['The spring of year 1, when 5 children were born'];
+      expect(names(20, births(4))[0]).toEqual([]);
+      expect(names(50, births(5))[0]).toEqual(five);
+      expect(names(51, births(5))[0]).toEqual([]);
+    });
+
+    it('a drought while which at least three starved, and one for every ten there, once', () => {
+      // One of them in the season after the one it began in.
+      const starved = [...at(28, 2, 'starvation'), ...at(33, 1, 'starvation')];
+      const entries = [drought(25, 34), ...starved];
+      const name = 'The drought of year 1, when 3 died of starvation, on days 25–34';
+      expect(names(30, entries)).toEqual([[name], []]);
+      expect(names(31, entries)).toEqual([[], []]);
+      expect(names(30, [drought(25, 32), ...starved])).toEqual([[], []]);
+      expect(names(30, [drought(25, 34), ...at(28, 3, 'cold')])[0]).toEqual([
+        'The spring of year 1, when 3 died of cold',
+      ]);
+      expect(names(30, [drought(25, null), ...starved])[0]).toEqual([
+        'The drought of year 1, when 3 died of starvation so far, since day 25',
+      ]);
+      const [year] = yearsOf([{ ...founded, people: 30 }, ...entries], 40);
+      expect(year!.big.map((l) => `${l.label} ${l.text}`)).toEqual([expect.stringMatching(/^Founded/), name]);
+    });
+
+    it('are given by rules that the page tells', () => {
+      expect(namedText()).toContain('(at least 3 people, and one for every 10 who lived there at its start)');
+      expect(namedText()).toContain('(at least 5 children, and one for every 10 who lived there at its start)');
+    });
   });
 
   it('sums up the weather, and tells of a drought in every season it lasted into', () => {
@@ -294,7 +355,7 @@ describe('the years', () => {
     });
     expect(inText(first!.big)).toEqual([
       'Founded: Riverbend, by 5 people, 1 elder among them',
-      'Hard: winter: 3 of 5 died before their time',
+      'The winter of year 1,: when 3 died of cold',
       'Drought: on days 25–40',
       'Built: the granary and 2 cottages',
       'First: to eat grain and light the campfire',
