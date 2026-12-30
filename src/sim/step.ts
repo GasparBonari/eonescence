@@ -12,6 +12,7 @@ import { noteAge, noteSafe } from './diary';
 import { notePreference } from './learning';
 import { thinkOfLeaving } from './moving';
 import { layToRest } from './people';
+import { noteShaped } from './shaping';
 import type { World } from './types';
 import { noteEmpty } from './village';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
@@ -45,6 +46,7 @@ export function step(world: World): void {
   for (const v of world.villagers) if (v.alive) move(world, v);
   resolveClaims(world);
   for (const v of world.villagers) if (isUp(v, world.tick)) finishTimedTasks(world, v);
+  if ((world.tick + 1) % TICKS_PER_DAY === 0) for (const v of world.villagers) if (v.alive) noteShaped(v, world.tick);
   layToRest(world);
   noteEmpty(world);
   world.tick += 1;

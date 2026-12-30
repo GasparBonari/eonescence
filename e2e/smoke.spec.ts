@@ -1,5 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createWorld, everyDeath, personById, step, TICKS_PER_DAY, worthSoFar, type Villager } from '../src/sim';
+import {
+  createWorld,
+  everyDeath,
+  expectations,
+  momentOf,
+  personById,
+  shapingDay,
+  step,
+  TICKS_PER_DAY,
+  type Villager,
+  worthSoFar,
+} from '../src/sim';
 import { worldToText } from '../src/storage/kept/format';
 
 async function currentTick(page: Page): Promise<number> {
@@ -51,16 +62,31 @@ function peopleOfRiverbend() {
     const relief = v.mind.beliefs.herbRelief[world.herbs.heals];
     return v.skills.healing.loads > 0 && relief.count > 0 && !relief.told && v.mind.left.healing.times > 0;
   };
-  let [weighers, healers] = [weighed, foundHerb].map((is) => world.villagers.filter((v) => v.alive && is(v)));
+  /** Someone for whom one day counts most in what it expects of something, as its diary tells. */
+  const wasShaped = (v: Villager) =>
+    expectations(v.mind.beliefs).some((e) => {
+      const most = shapingDay(e);
+      return most !== null && momentOf(v.diary, e, most.day) !== undefined;
+    });
+  let [weighers, healers, shaped] = [weighed, foundHerb, wasShaped].map((is) =>
+    world.villagers.filter((v) => v.alive && is(v)),
+  );
   // The test looks some days after the funeral, so what it looks for has to stay true for a while.
   for (let day = 1; day <= 12; day++) {
     live(world.tick + TICKS_PER_DAY);
     weighers = weighers!.filter((v) => v.alive && weighed(v));
     healers = healers!.filter((v) => v.alive && foundHerb(v));
+    shaped = shaped!.filter((v) => v.alive && wasShaped(v));
   }
   live(45 * TICKS_PER_DAY);
   const name = (some: Villager[] | undefined) => some!.find((v) => v.alive)!.name;
-  return { firstBuried, ateEarly: name(ateEarly), weighed: name(weighers), foundHerb: name(healers) };
+  return {
+    firstBuried,
+    ateEarly: name(ateEarly),
+    weighed: name(weighers),
+    foundHerb: name(healers),
+    shaped: name(shaped),
+  };
 }
 
 /** Width of the view in playwright.config.ts. */
@@ -608,7 +634,7 @@ test('a tab left open does not undo what another tab played since', async ({ pag
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
   // About eighteen days of the village at 4×, in software rendering.
   test.setTimeout(150_000);
-  const { firstBuried, weighed, foundHerb } = peopleOfRiverbend();
+  const { firstBuried, weighed, foundHerb, shaped } = peopleOfRiverbend();
   await page.goto('/?seed=riverbend');
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
@@ -678,6 +704,18 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(ties).toHaveCount(16);
   for (const tie of await ties.all())
     expect(await tie.locator('.tie-experiences').textContent()).toMatch(/points|did nothing/);
+  // Where one day counts for most in what it expects, the panel leads to that day in its diary.
+  await show(page, shaped);
+  await openTab(page, 'Learned');
+  const since = page.locator('.world-facts .since').first();
+  await expect(since).toHaveText(
+    /^Above all since the \w+ of year 1: without day \d+ it would (know nothing of|think that) .+\.$/,
+  );
+  const dayLink = since.getByRole('button');
+  const day = (await dayLink.textContent())!.replace('day', 'Day');
+  await dayLink.click();
+  await expect(page.getByRole('tab', { name: 'Life' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.timeline > li:focus .timeline-day')).toContainText(`${day} ·`);
   // Someone has found out which herb heals, and the others hear of it.
   await expect(page.getByTestId('herbs')).toHaveText(
     /^(Yarrow|Tansy|Mallow|Borage) heals: \w+ found out on day \d+ · \d+ of \d+ know$/,

@@ -147,6 +147,18 @@ describe('a life in a few sentences', () => {
     ]);
   });
 
+  it('says what single days shaped, by subject', () => {
+    const shaped = { kind: 'shaped', part: null, before: 9, after: 20, of: null } as const;
+    expect(
+      told([
+        { ...shaped, tick: spring(1), topic: 'storms', part: 'tent' },
+        { ...shaped, tick: spring(2), topic: 'bodies', of: 5 },
+        { ...shaped, tick: spring(3), topic: 'storms', part: 'outside' },
+        { ...shaped, tick: spring(3) + 1, topic: 'storms', part: 'tent' },
+      ])['What it found out'],
+    ).toEqual(['Single days shaped what it expected of storms (years 1 and 3) and unburied bodies (year 2).']);
+  });
+
   it('says whom it taught by person or by subject, whichever is shorter', () => {
     const heard = (id: number, topic: 'storms' | 'herbs' | 'starving') =>
       ({ id, entry: { tick: id, kind: 'toldFact', neighbourId: 0, topic, from: 0 } }) as const;

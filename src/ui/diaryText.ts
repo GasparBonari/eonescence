@@ -13,7 +13,7 @@ import {
   type Place,
   type Season,
 } from '../sim';
-import { dayOf, eventText, foodName, listText, plural, signed } from './describe';
+import { amountText, claimText, dayOf, eventText, foodName, listText, plural, signed } from './describe';
 
 /** What kind of moment it was: something it learned, did or came through, or something that befell those around it. */
 export type DiaryTopic = 'learned' | 'did' | 'survived' | 'life';
@@ -48,6 +48,7 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   foundOut: 'learned',
   foundHerb: 'learned',
   prefers: 'learned',
+  shaped: 'learned',
   goodCompany: 'learned',
   asGoodAs: 'learned',
   delivered: 'did',
@@ -139,6 +140,15 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
       const other = e.food === 'amber' ? 'violet' : 'amber';
       const start = has(earlier, 'prefers').length > 0 ? 'Changed its mind: now expects' : 'Came to expect';
       return `${start} more from ${foodName(e.food)} (${signed(e.expects[e.food])} points) than from ${other} ones (${signed(e.expects[other])})`;
+    }
+    case 'shaped': {
+      const { topic, part, before, after } = e;
+      const than = before === null ? '' : `, not ${amountText(topic, before)}`;
+      const learned = `${claimText(topic, part, after)}${than}`;
+      if (e.of === null) return `Learned that ${learned}`;
+      const who = nameOf(e.of);
+      if (topic === 'herbs') return `Saw ${who} give ${part}, and learned that ${learned}`;
+      return `Saw what ${topic === 'bodies' ? `${who}’s body did` : `happened to ${who}`}, and learned that ${learned}`;
     }
     case 'goodCompany':
       return `Came to find that ${nameOf(e.neighbourId)}’s company does it good: about ${Math.round(e.perDay)} points a day`;

@@ -35,6 +35,7 @@ export {
 } from './branches';
 export { bushChance } from './bushes';
 export { unmatched } from './diary';
+export { expectations, momentOf, shapingDay, type Expectation } from './shaping';
 export { companyOf, createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
 export { babyHeldBy, bearerOf, feederOf, layBabyDown, mealSpares, nextToFeed } from './babies';
 export { isChild, leaderOf, rememberBabyhood, sizeOf, whomToFollow } from './childhood';

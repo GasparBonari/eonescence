@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 87: memories that shaped someone ✅
+
+Task 4.5 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 68). No rule changes, so the engine stays at version 52. A save holds something new, and one is kept (`52-shaping-days`).
+
+**Done**
+
+- On the panel's tab Learned, below what somebody knows: "Above all since the winter of year 2: without day 231 it would think that a day of storm costs about 4 health outside." The day is a link to its place in the diary. Where no day stands out, it says nothing.
+- For that a villager keeps, of what it learns from few experiences, what it would expect without the days that moved it most.
+- The diary has a new kind of line, for a day that changed what somebody expects: "Saw what happened to Mira, and learned that a day of storm costs about 8 health in a whole tent". About 2 in a life.
+- The biography tells of these days in one sentence, also for the dead.
+
+**Measured** on three villages of 4 years: 777 named days, none wrong; 73% of grown-ups have one. A save grows by about 4%. The first try grew it by 7%, more than I had allowed, so it was changed and judged again on other villages.
+
+**Verified**
+
+- Types, lint, all 27 kept saves and 320 unit tests in 29 files, among them all that deal with these facts; 12 are new.
+- Villages live the same as on the engine before, compared after 240 days on six worlds.
+- In Chrome at desktop and phone size, with the mouse, a finger and the keys.
+- The browser tests of a created villager, of learned preferences and of the dead, which now follows such a link.
+- **Not run,** as agreed: the other browser tests, the rest of the unit tests and the reports.
+
+**Next:** 4.6, the family tree of an idea.
+
 ## 2026-12-30 · Session 86: biographies ✅
 
 Task 4.4 of [the plan](ROADMAP.md#phase-4--chronicles) (details in DECISIONS.md; brief revision 67). No rule changes and nothing new in a save: the engine stays at version 52.

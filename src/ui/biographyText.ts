@@ -251,6 +251,11 @@ export function biography(
   }
   const foundOut = (how: string, all: Found[], about?: string) =>
     all.length > 0 && { text: `${how} ${byYear(all, about)}.`, from: own(...all.map(({ entry }) => entry)) };
+  const shaped = the('shaped');
+  const inYears = (all: readonly DiaryEntry[]) => {
+    const its = [...new Set(all.map((e) => String(year(e.tick))))];
+    return `${its.length === 1 ? 'year' : 'years'} ${listText(its)}`;
+  };
   const likes = the('prefers');
   const liked = likes.at(-1);
   chapter(
@@ -262,6 +267,10 @@ export function biography(
     foundOut('By living through it, it learned', lived),
     foundOut('By seeing what became of others, it learned', seen),
     foundOut('Others told it', told, 'about '),
+    shaped.length > 0 && {
+      text: `Single days shaped what it expected of ${listText(groups(shaped, (e) => TOPIC_WORDS[e.topic]).map(([of, its]) => `${of} (${inYears(its)})`))}.`,
+      from: own(...shaped),
+    },
     liked && {
       text: `It came to expect more from ${foodName(liked.food)} than from ${liked.food === 'amber' ? 'violet' : 'amber'} ones${likes.length > 1 ? `, after changing its mind ${likes.length === 2 ? 'once' : `${likes.length - 1} times`}` : ` ${when(liked.tick)}`}.`,
       from: own(...likes),
@@ -305,7 +314,7 @@ export function biography(
       from: own(...close),
     },
     well.length > 0 && {
-      text: `It got over a serious illness in ${well.length === 1 ? 'year' : 'years'} ${listText([...new Set(well.map((e) => String(year(e.tick))))])}.`,
+      text: `It got over a serious illness in ${inYears(well)}.`,
       from: own(...well),
     },
     lost.length > 0 && {

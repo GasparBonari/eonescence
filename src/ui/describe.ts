@@ -38,6 +38,10 @@ import {
   type LoggedCommand,
   type Person,
   type RegionId,
+  type Place,
+  ILLNESS_BANDS,
+  type ShapedPart,
+  type ShapedTopic,
   type Sense,
   SENSES,
   SEASON_DAYS,
@@ -299,6 +303,47 @@ export const TOPIC_WORDS: Record<Topic, string> = {
   grain: 'grain',
   land: 'what it is like elsewhere',
 };
+
+export const PLACE_WORDS: Record<Place, string> = {
+  outside: 'outside',
+  tent: 'in a whole tent',
+  tornTent: 'in a torn tent',
+  cottage: 'in a cottage',
+};
+const PART = 100 / ILLNESS_BANDS;
+const asBadAs = (band: number) => `as bad as ${band * PART}–${(band + 1) * PART}`;
+
+/** An expectation that a single day can shape, as a number: points, or days of rest. */
+export function amountText(topic: ShapedTopic, value: number): string {
+  if (topic !== 'collapse') return String(Math.round(value));
+  const days = (value / TICKS_PER_DAY).toFixed(1);
+  return `${days} ${days === '1.0' ? 'day' : 'days'}`;
+}
+
+/** The same as a whole claim: "a day of storm costs about 24 health outside". */
+export function claimText(topic: ShapedTopic, part: ShapedPart, value: number): string {
+  const n = amountText(topic, value);
+  switch (topic) {
+    case 'collapse':
+      return `running out of energy costs about ${n} of rest`;
+    case 'illness':
+      return `an illness ${asBadAs(part as number)} costs about ${n} health`;
+    case 'herbs':
+      return `a dose of ${part} takes away about ${n} points of sickness`;
+    case 'bodies':
+      return `a body left unburied brings on about ${n} points of sickness a day`;
+    case 'storms':
+    case 'coldSpells':
+      return `a day of ${topic === 'storms' ? 'storm' : 'cold spell'} costs about ${n} health ${PLACE_WORDS[part as Place]}`;
+  }
+}
+
+/** What such an expectation is of: "storms outside". */
+export function claimSubject(topic: ShapedTopic, part: ShapedPart): string {
+  if (topic === 'herbs') return String(part);
+  if (topic === 'illness') return `illnesses ${asBadAs(part as number)}`;
+  return part === null ? TOPIC_WORDS[topic] : `${TOPIC_WORDS[topic]} ${PLACE_WORDS[part as Place]}`;
+}
 
 /** Who still goes by what a villager found out, or null if nobody does. */
 export function legacyText(name: string, { people, topics }: LifeDetail['telling']): string | null {

@@ -48,6 +48,27 @@ describe('the diary in words', () => {
     ]);
   });
 
+  it('says what a single day taught it, and whose it was', () => {
+    const shaped = { kind: 'shaped', tick: 1, part: null, before: null, of: null } as const;
+    expect(
+      lines([
+        { ...shaped, topic: 'storms', part: 'outside', before: 4.4, after: 23.6 },
+        { ...shaped, topic: 'coldSpells', part: 'tornTent', after: 12, of: 1 },
+        { ...shaped, topic: 'illness', part: 2, before: 12, after: 40, of: 1 },
+        { ...shaped, topic: 'bodies', before: 5, after: 15, of: 2 },
+        { ...shaped, topic: 'herbs', part: 'mallow', after: 16, of: 1 },
+        { ...shaped, topic: 'collapse', before: 60, after: 130 },
+      ]),
+    ).toEqual([
+      'Learned that a day of storm costs about 24 health outside, not 4',
+      'Saw what happened to Nico, and learned that a day of cold spell costs about 12 health in a torn tent',
+      'Saw what happened to Nico, and learned that an illness as bad as 40–60 costs about 40 health, not 12',
+      'Saw what Halle’s body did, and learned that a body left unburied brings on about 15 points of sickness a day, not 5',
+      'Saw Nico give mallow, and learned that a dose of mallow takes away about 16 points of sickness',
+      'Learned that running out of energy costs about 2.2 days of rest, not 1.0 day',
+    ]);
+  });
+
   it('tells which village it founded, and with how many, or that it joined one', () => {
     const settled = { kind: 'settled', village: 'Oakford' } as const;
     expect(

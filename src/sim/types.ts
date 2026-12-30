@@ -366,6 +366,19 @@ export type DiaryEntry =
     }
   /** The first in the village to give the herb that heals. */
   | { tick: number; kind: 'foundHerb'; herb: HerbKind; patientId: number }
+  /**
+   * That day changed what it expects (shaping.ts): points of health or illness, or ticks of rest. `before` is null if it
+   * knew nothing of it. `of`: whom it saw it happen to, whose body it was, or who gave the herb; null for its own life.
+   */
+  | {
+      tick: number;
+      kind: 'shaped';
+      topic: ShapedTopic;
+      part: ShapedPart;
+      before: number | null;
+      after: number;
+      of: number | null;
+    }
   /** Its network came to expect more of this berry than of the other, in reward points, with both at hand (PREFERENCE_PROBE). */
   | { tick: number; kind: 'prefers'; food: BerryColour; expects: Record<BerryColour, number> }
   /** A cold spell or storm is over: where it spent most of it, and the health it cost, the illness it brought on included. */
@@ -860,7 +873,22 @@ export interface Fact {
   count: number;
   /** Only heard, not yet lived through or seen: who told it, who found it out, and how often that one had observed it. */
   told?: { by: number; from: number; seen: number };
+  /** The days that moved it most, oldest first: only for what is learned from few experiences (shaping.ts). */
+  days?: LivedDay[];
 }
+
+/** A day on which something was learned: what the fact would be today without it, and whom it was seen to happen to, or null for its own life. */
+export interface LivedDay {
+  day: number;
+  mean: number;
+  count: number;
+  of: number | null;
+}
+
+/** What a single day can shape what somebody expects of. */
+export type ShapedTopic = Extract<Topic, 'collapse' | 'illness' | 'herbs' | 'bodies' | 'storms' | 'coldSpells'>;
+/** Which part of a topic: where the bad weather was spent, the herb, or how bad the illness got (one of ILLNESS_BANDS). */
+export type ShapedPart = Place | HerbKind | number | null;
 
 /** What villagers tell each other about (talk.ts): what holds for anyone, not for one's own body, luck or trade. */
 export const TOPICS = [

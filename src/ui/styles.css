@@ -894,6 +894,13 @@ button.link.small {
 .timeline > li:last-child {
   padding-bottom: 0;
 }
+/* The day a link led to. */
+.timeline > li:focus {
+  outline: none;
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: 0 0 0 5px rgb(255 255 255 / 0.08);
+  border-radius: 2px;
+}
 .timeline > li::before {
   content: '';
   position: absolute;
@@ -1092,6 +1099,9 @@ button.name-link:hover {
 .facts li:first-child {
   padding-top: 0;
   border-top: 0;
+}
+.since {
+  margin: 4px 0 0;
 }
 .world-facts {
   display: grid;

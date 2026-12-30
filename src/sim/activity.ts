@@ -36,6 +36,7 @@ import {
   BURIAL_CARE,
   COMPANY_ENOUGH,
   CURIOSITY_BONUS,
+  DAYS_KEPT,
   DIG_GRAVE_TICKS,
   COTTAGE_CAPACITY,
   COTTAGE_WOOD,
@@ -121,6 +122,7 @@ import {
   type FoodKind,
   type GrainChoice,
   type LandFacts,
+  type LivedDay,
   type Mind,
   type BerryColour,
   type PortionFacts,
@@ -255,8 +257,30 @@ export function createMind(
 /** Adds an observation: the fact moves toward it by weight / (observations so far, at most FACT_MEMORY). It is no longer only heard. */
 export function observe(f: Fact, x: number, weight = 1): void {
   if (f.told) delete f.told;
+  add(f, x, weight);
+}
+
+function add(f: Pick<Fact, 'mean' | 'count'>, x: number, weight: number): void {
   f.count += weight;
   f.mean += (weight * (x - f.mean)) / Math.min(f.count, FACT_MEMORY);
+}
+
+/**
+ * The same for what is learned from few experiences: the fact also keeps the days that moved it most, and goes on
+ * reckoning what it would be without each of them. No rule reads that (shaping.ts). `of`: see LivedDay.
+ */
+export function rememberDay(world: World, f: Fact, x: number, weight: number, of: number | null): void {
+  const day = Math.floor(world.tick / TICKS_PER_DAY);
+  const days = (f.days ??= []);
+  let today = days.at(-1);
+  if (today?.day !== day) days.push((today = { day, mean: f.mean, count: f.count, of }));
+  else if (of === null) today.of = null;
+  for (const d of days) if (d !== today) add(d, x, weight);
+  observe(f, x, weight);
+  if (days.length <= DAYS_KEPT) return;
+  const moved = (d: LivedDay) => Math.abs(f.mean - d.mean);
+  const least = days.slice(0, -1).reduce((a, d) => (moved(d) < moved(a) ? d : a));
+  days.splice(days.indexOf(least), 1);
 }
 
 /** A fact's mean, or `otherwise` while it has no observations. */
@@ -320,18 +344,16 @@ export function learnFromHerbs(
   points: number,
   cured: boolean,
 ): void {
-  const learn = (f: Fact, expected: number, weight = 1) => {
-    if (!cured || points > expected) observe(f, points, weight);
-  };
+  const teaches = (expected: number) => !cured || points > expected;
   const { herbRelief, brings } = healer.mind.beliefs;
-  if (points > 0) learn(brings.healing, known(brings.healing, known(herbRelief[herb])));
-  learn(herbRelief[herb], known(herbRelief[herb]));
+  if (points > 0 && teaches(known(brings.healing, known(herbRelief[herb])))) observe(brings.healing, points);
+  if (teaches(known(herbRelief[herb]))) rememberDay(world, herbRelief[herb], points, 1, null);
   const teach = (n: Villager, weight = 1) => {
     if (n.id === healer.id) return;
     const relief = n.mind.beliefs.herbRelief[herb];
-    learn(relief, known(relief), weight);
+    if (teaches(known(relief))) rememberDay(world, relief, points, weight, n.id === patient.id ? null : healer.id);
     const theirs = n.mind.beliefs.others.healing.brings;
-    if (points > 0) learn(theirs, known(theirs), weight);
+    if (points > 0 && teaches(known(theirs))) observe(theirs, points, weight);
     if (points > 0 && n.id !== patient.id) noteFoundOut(n, world.tick, 'herbs', points, healer.id, herb);
   };
   teach(patient);
@@ -427,11 +449,12 @@ export function learnFromIllness(world: World, v: Villager): void {
   if (!v.sick || v.sick.worst <= 0) return;
   const { worst, healthLost } = v.sick;
   const band = illnessBand(worst);
-  const learn = (b: Beliefs, w: number) => observe(b.illnessCost[band]!, healthLost / worst, w);
-  learn(v.mind.beliefs, 1);
+  const learn = (b: Beliefs, w: number, of: number | null) =>
+    rememberDay(world, b.illnessCost[band]!, healthLost / worst, w, of);
+  learn(v.mind.beliefs, 1, null);
   if (v.health > 0) noteFoundOut(v, world.tick, 'illness', healthLost, null);
   forWatchers(world, v, (n) => {
-    learn(n.mind.beliefs, seenWeight(n));
+    learn(n.mind.beliefs, seenWeight(n), v.id);
     noteFoundOut(n, world.tick, 'illness', healthLost, v.id);
   });
 }
@@ -494,11 +517,11 @@ export function learnFromBodies(world: World): void {
     for (const id of caught) {
       const v = villagerById(world, id);
       if (!v?.alive) continue;
-      observe(v.mind.beliefs.bodyIllness, points);
+      rememberDay(world, v.mind.beliefs.bodyIllness, points, 1, body.id);
       noteFoundOut(v, world.tick, 'bodies', points, body.id);
     }
     forWatchers(world, body, (n) => {
-      if (!caught.includes(n.id)) observe(n.mind.beliefs.bodyIllness, points, seenWeight(n));
+      if (!caught.includes(n.id)) rememberDay(world, n.mind.beliefs.bodyIllness, points, seenWeight(n), body.id);
       if (points > 0) noteFoundOut(n, world.tick, 'bodies', points, body.id);
     });
   }
@@ -513,7 +536,7 @@ function finishActivity(world: World, v: Villager, finished: boolean): void {
   const started = v.mind.started;
   v.mind.started = null;
   if (started?.collapsed) {
-    observe(v.mind.beliefs.collapseTicks, world.tick - started.tick);
+    rememberDay(world, v.mind.beliefs.collapseTicks, world.tick - started.tick, 1, null);
     noteFoundOut(v, world.tick, 'collapse', world.tick - started.tick, null);
   }
   if (!started || !finished) return;
@@ -600,12 +623,12 @@ export function learnFromWeather(world: World, v: Villager, healthLost: number):
   noteWeather(v, world.tick, spell.kind, place, spell.lost);
   const perDay = spell.lost / days;
   const lit = spell.fire * 2 >= spell.end - spell.start;
-  const learn = (b: Beliefs, weight: number) => {
-    observe(b.harm[spell.kind][place], perDay, weight);
+  const learn = (b: Beliefs, weight: number, of: number | null) => {
+    rememberDay(world, b.harm[spell.kind][place], perDay, weight, of);
     observe((lit ? b.withFire : b.withoutFire)[spell.kind], perDay, weight);
   };
-  learn(v.mind.beliefs, 1);
-  forWatchers(world, v, (n) => learn(n.mind.beliefs, seenWeight(n)));
+  learn(v.mind.beliefs, 1, null);
+  forWatchers(world, v, (n) => learn(n.mind.beliefs, seenWeight(n), v.id));
 }
 
 // ── Planning ────────────────────────────────────────────────────────────────

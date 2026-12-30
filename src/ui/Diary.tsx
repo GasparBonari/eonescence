@@ -2,6 +2,8 @@ import type { LifeDetail } from '../worker/protocol';
 import { diaryDays, latestLines, type DiaryTopic } from './diaryText';
 
 const TOPIC_LABELS: Record<DiaryTopic, string> = { learned: 'Learned', did: 'Did', survived: 'Survived', life: 'Life' };
+/** A day of the whole diary, to go to. */
+export const dayId = (day: number) => `diary-day-${day}`;
 /** Lines shown where only the latest are. */
 const LATEST = 3;
 
@@ -39,7 +41,7 @@ export function Diary({
       ) : (
         <ol className="timeline">
           {[...shown].reverse().map((d) => (
-            <li key={d.day}>
+            <li key={d.day} {...(onReadAll ? {} : { id: dayId(d.day), tabIndex: -1 })}>
               <p className="timeline-day">
                 Day {d.day} · {d.season}
               </p>

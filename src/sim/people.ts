@@ -12,7 +12,16 @@ import { networkValues } from './learning';
 import { pack, unpack } from './pack';
 import { mainWork } from './skills';
 import { closest } from './ties';
-import type { Ancestor, DiaryEntry, Life, Person, Pupil, Villager, World } from './types';
+import {
+  HERBS,
+  type Ancestor,
+  type DiaryEntry,
+  type Life,
+  type Person,
+  type Pupil,
+  type Villager,
+  type World,
+} from './types';
 import { sense } from './villager';
 
 /** One of the living or the unburied; undefined once buried. */
@@ -53,7 +62,13 @@ export function personOf({ id, name, clothing, hair, traits, created, elder, bor
 /** What a life comes to so far: what is kept of it once it is over. */
 export function lifeOf(world: World, v: Villager): Life {
   const { tries, seen, seenFailed, heard, lastSeen, eaten } = v.learning;
-  const { brings, others, firewood, herbRelief } = v.mind.beliefs;
+  const { brings, others, firewood } = v.mind.beliefs;
+  // Which days shaped it is only told of the living.
+  const herbRelief = { ...v.mind.beliefs.herbRelief };
+  for (const herb of HERBS) {
+    herbRelief[herb] = { ...herbRelief[herb] };
+    delete herbRelief[herb].days;
+  }
   return {
     timeSpent: v.timeSpent,
     skills: v.skills,

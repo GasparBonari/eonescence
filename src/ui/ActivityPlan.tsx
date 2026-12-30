@@ -6,6 +6,11 @@ import {
   TICKS_PER_DAY,
   type ActivityKind,
   type ActivityReason,
+  type DiaryEntry,
+  expectations,
+  type Expectation,
+  momentOf,
+  shapingDay,
   type Beliefs,
   type Fact,
   type HerbKind,
@@ -15,7 +20,9 @@ import {
   type Season,
 } from '../sim';
 import type { VillagerDetail } from '../worker/protocol';
-import { dayOf, legacyText, listText, partText, plural } from './describe';
+import { useAppStore } from '../state/store';
+import { seasonName, seasonThen, yearOf } from './chronicleText';
+import { claimSubject, claimText, dayOf, legacyText, listText, partText, PLACE_WORDS, plural } from './describe';
 
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   eat: 'Seek food',
@@ -35,13 +42,6 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   lightFire: 'Light the campfire',
   bury: 'Bury the dead',
   move: 'Move away',
-};
-
-const PLACE_WORDS: Record<Place, string> = {
-  outside: 'outside',
-  tent: 'in a whole tent',
-  tornTent: 'in a torn tent',
-  cottage: 'in a cottage',
 };
 
 function reasonText(reason: ActivityReason, chosen: ActivityKind): string {
@@ -72,28 +72,41 @@ const days = (f: Fact) => {
 
 type FactTopic = 'Food and rest' | 'Illness' | 'Weather and fire' | 'The land';
 
+/** What it knows, in a sentence, and the one day that shaped it most, if one stands out and the diary tells of it. */
+interface Known {
+  text: string;
+  since?: { tick: number; e: Expectation; without: number | null };
+}
+
 /** What it has learned, by topic: one sentence per fact it has observed or been told. Nothing it hasn't. */
 function learnedFacts(
   b: Beliefs,
+  diary: readonly DiaryEntry[],
   tick: number,
   elder: boolean,
   nameOf: (id: number) => string,
   villages: VillagerDetail['lives']['villages'],
-): { topic: FactTopic; facts: string[] }[] {
-  const topics: { topic: FactTopic; facts: string[] }[] = [];
-  let facts: string[] = [];
-  const begin = (topic: FactTopic) => topics.push({ topic, facts: (facts = []) });
+): { topic: FactTopic; facts: Known[] }[] {
+  const topics: { topic: FactTopic; facts: Known[] }[] = [];
+  let known: Known[] = [];
+  const begin = (topic: FactTopic) => topics.push({ topic, facts: (known = []) });
+  const facts = { push: (text: string) => known.push({ text }) };
+  const shaped = expectations(b).flatMap((e) => {
+    const most = shapingDay(e);
+    const line = most && momentOf(diary, e, most.day);
+    return line ? [{ ...most, e, tick: line.tick }] : [];
+  });
   /** Adds a sentence, and who told it what it hasn't seen itself of the facts behind it. */
   const add = (sentence: string, ...behind: Fact[]) => {
-    const known = behind.filter(has);
-    const told = known.flatMap((f) => f.told ?? []);
+    const lived = behind.filter(has);
+    const told = lived.flatMap((f) => f.told ?? []);
     const names = (ids: number[]) => listText([...new Set(ids)].map(nameOf));
-    if (told.length === 0) return facts.push(sentence);
+    const [since] = shaped.filter(({ e }) => behind.includes(e.fact)).sort((a, b) => b.points - a.points);
+    if (told.length === 0) return known.push({ text: sentence, ...(since && { since }) });
     const finders = told.filter((t) => t.from !== t.by).map((t) => t.from);
     const found = finders.length > 0 ? `; ${names(finders)} found it out` : '';
-    facts.push(
-      `${sentence} (${told.length < known.length ? 'Partly heard' : 'Heard'} from ${names(told.map((t) => t.by))}${found}.)`,
-    );
+    const text = `${sentence} (${told.length < lived.length ? 'Partly heard' : 'Heard'} from ${names(told.map((t) => t.by))}${found}.)`;
+    return known.push({ text, ...(since && { since }) });
   };
   begin('Food and rest');
   if (has(b.mealRelief)) {
@@ -376,6 +389,31 @@ export function MovePlan({ name, child, detail }: { name: string; child: boolean
   );
 }
 
+/** The day that shaped it most, and what it would expect without that day. */
+function Since({
+  tick,
+  e: { topic, part },
+  without,
+  firstYearDay,
+  onDay,
+}: NonNullable<Known['since']> & { firstYearDay: number; onDay: (day: number) => void }) {
+  const season = seasonThen(tick, firstYearDay);
+  const day = dayOf(tick);
+  return (
+    <p className="fine-print since">
+      Above all since the {seasonName(season).toLowerCase()} of year {yearOf(season)}: without{' '}
+      <button type="button" className="name-link" onClick={() => onDay(day)}>
+        day {day}
+      </button>{' '}
+      it would{' '}
+      {without === null
+        ? `know nothing of ${claimSubject(topic, part)}`
+        : `think that ${claimText(topic, part, without)}`}
+      .
+    </p>
+  );
+}
+
 /** The facts a villager's plans are made from, as far as it has found them out or been told. */
 export function WorldFacts({
   name,
@@ -383,14 +421,18 @@ export function WorldFacts({
   detail,
   tick,
   nameOf,
+  onDay,
 }: {
   name: string;
   elder: boolean;
   detail: VillagerDetail;
   tick: number;
   nameOf: (id: number) => string;
+  /** Shows a day in the diary. */
+  onDay: (day: number) => void;
 }) {
-  const topics = learnedFacts(detail.mind.beliefs, tick, elder, nameOf, detail.lives.villages);
+  const firstYearDay = useAppStore((s) => s.world!.firstYearDay);
+  const topics = learnedFacts(detail.mind.beliefs, detail.diary, tick, elder, nameOf, detail.lives.villages);
   const times = detail.factsTold;
   return (
     <section aria-label={`What ${name} knows of the world`} className="world-facts">
@@ -402,8 +444,11 @@ export function WorldFacts({
         <div key={topic}>
           <h4>{topic}</h4>
           <ul className="facts">
-            {facts.map((f) => (
-              <li key={f}>{f}</li>
+            {facts.map(({ text, since }) => (
+              <li key={text}>
+                {text}
+                {since && <Since {...since} firstYearDay={firstYearDay} onDay={onDay} />}
+              </li>
             ))}
           </ul>
         </div>

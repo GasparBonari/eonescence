@@ -161,7 +161,7 @@ describe('facts of life are found out, not told', () => {
     v.energy = 96;
     v.task = { kind: 'idle', untilTick: world.tick };
     chooseActivity(world, v);
-    expect(v.mind.beliefs.collapseTicks).toEqual({ mean: 70, count: 1 });
+    expect(v.mind.beliefs.collapseTicks).toMatchObject({ mean: 70, count: 1 });
   });
 
   it('told everything, a villager plans with it from the first day', () => {

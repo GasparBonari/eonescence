@@ -193,7 +193,7 @@ describe('finding out what it is good at', () => {
     };
     // The first shows that it helps; a mild case after a serious one says nothing new.
     dose(10);
-    expect(herbRelief[heals]).toEqual({ mean: 10, count: 1 });
+    expect(herbRelief[heals]).toMatchObject({ mean: 10, count: 1 });
     dose(90);
     const learned = { mean: brings.healing.mean, count: brings.healing.count };
     expect(learned.mean).toBeGreaterThan(10);

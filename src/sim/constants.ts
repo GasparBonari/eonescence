@@ -145,6 +145,15 @@ export const SAFE_HEALTH = 50;
 export const DIARY_WEATHER_HARM = 10;
 /** Points a berry must be ahead of the other for a villager to have come to prefer it. */
 export const DIARY_PREFERENCE_LEAD = 2;
+/** A day shaped what somebody expects if without it that would be this many points different, and this share. */
+export const SHAPING_POINTS = 3;
+export const SHAPING_SHARE = 1 / 3;
+/** It stands out if that is this many times as much as without any other day. */
+export const SHAPING_LEAD = 2;
+/** Once over, a day that makes less of a difference than this is let go: too little to stand out, or to keep another from it. */
+export const DAY_FORGOTTEN_POINTS = 1;
+/** The days a fact keeps: those that moved it most, and the latest. */
+export const DAYS_KEPT = 3;
 /** Someone's company is written down as good, the first time, once a day of it has done this much for a villager. */
 export const DIARY_GOOD_COMPANY = 15;
 /** Being told what a berry is worth is written down once it is this many points from nothing. */

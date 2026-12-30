@@ -19,7 +19,7 @@ import {
   taskText,
   vigourText,
 } from './describe';
-import { Diary } from './Diary';
+import { dayId, Diary } from './Diary';
 import {
   BerriesIcon,
   CloseIcon,
@@ -216,11 +216,16 @@ export function VillagerPanel() {
   const companion = inLife?.alive
     ? companionText(inLife, nameOf, (id) => isBaby(world.villagers[id] ?? { born: null }, tick))
     : null;
-  /** Also moves the focus to the tab: by arrow key it must follow, and a button inside the old tab is gone. */
+  /**
+   * Also moves the focus to the tab: by arrow key it must follow, and a button inside the old tab is gone. `part` is
+   * scrolled to, and takes the focus if it can.
+   */
   const goTo = (to: Tab, part?: string) => {
     flushSync(() => setTab(to));
     document.getElementById(tabId(to))?.focus();
-    if (part) document.getElementById(part)?.scrollIntoView();
+    const shown = part ? document.getElementById(part) : null;
+    shown?.scrollIntoView();
+    shown?.focus({ preventScroll: true });
   };
 
   return (
@@ -476,7 +481,14 @@ export function VillagerPanel() {
               nameOf={nameOf}
             />
             {inLife?.alive && (
-              <WorldFacts name={info.name} elder={info.elder} detail={inLife} tick={tick} nameOf={nameOf} />
+              <WorldFacts
+                name={info.name}
+                elder={info.elder}
+                detail={inLife}
+                tick={tick}
+                nameOf={nameOf}
+                onDay={(day) => goTo('life', dayId(day))}
+              />
             )}
           </>
         )}
