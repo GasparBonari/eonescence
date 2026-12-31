@@ -59,6 +59,17 @@ const COTTAGE_SITES: readonly Site[] = [
   ...[-9, 5, 9].map((east): Site => [east, -2]),
   ...[-9, -5, 5].map((east): Site => [east, FARM_ROAD - 2]),
 ];
+/** Where more of them can stand once those are built, in this order: along the same streets, then beside the graveyard. */
+const MORE_COTTAGES: readonly Site[] = [
+  [-13, -2],
+  [-9, 2],
+  [9, 2],
+  [-13, BACK_STREET - 2],
+  [11, BACK_STREET - 2],
+  [-13, FARM_ROAD - 2],
+  [-13, 2],
+  ...[-6, -10, -14, 8, 12].map((east): Site => [east, BACK_STREET - 8]),
+];
 /**
  * The graveyard, behind the cottages in the north: rows of graves on both sides
  * of two paths, which branch off a way that goes up from the back street.
@@ -74,6 +85,8 @@ const GRAVE_ROWS = [
   { row: 2, path: 1 },
   { row: 0, path: 1 },
 ] as const;
+/** Buildings that come later stand at most this far from the plaza, in cells. */
+const BUILDINGS_REACH = 17;
 /** The plan's reach: columns east of the plaza, and rows north and south of it. */
 const REACH = { east: 14, north: 10, south: 13 };
 
@@ -235,18 +248,33 @@ export function fieldSites(land: Land, plaza: number): FieldSite[] {
   });
 }
 
-/** Where a granary can stand, the plan's place first and then the nearest to the plaza, with open ground round it. No random draws. */
-export function* granarySites(land: Land, plaza: number): Generator<Building> {
-  const { cells, size } = land;
+/** Where a building may go up: its cells, and those round it, its door among them. */
+export interface BuildingSite extends Building {
+  cells: number[];
+  round: number[];
+}
+
+/** Where a village can have its granary, or more cottages: the plan's places first, and then the nearest to the plaza. No random draws. */
+export function* buildingSites(land: Land, plaza: number, kind: 'granary' | 'cottage'): Generator<BuildingSite> {
   const near: number[] = [];
-  for (let c = 0; c < cells.length; c++) if (cellDistance(land, c, plaza) <= 14) near.push(c);
+  for (let c = 0; c < land.cells.length; c++) if (cellDistance(land, c, plaza) <= BUILDINGS_REACH) near.push(c);
   near.sort((a, b) => cellDistance(land, a, plaza) - cellDistance(land, b, plaza) || a - b);
-  for (const cell of [from(land, plaza)(GRANARY), ...near]) {
-    const round = within(land, cellI(land, cell) - 1, cellJ(land, cell) - 1, 4, 4);
-    if (round.length < 16 || !round.every((c) => cells[c] === Cell.Grass || cells[c] === Cell.Path)) continue;
-    if ([cell, cell + 1, cell + size, cell + size + 1].every((c) => cells[c] === Cell.Grass))
-      yield { cell, door: cell + 2 * size };
+  const plan = kind === 'granary' ? [GRANARY] : MORE_COTTAGES;
+  for (const cell of [...plan.map(from(land, plaza)), ...near]) {
+    const cells = footprint(land, cell);
+    const round = within(land, cellI(land, cell) - 1, cellJ(land, cell) - 1, 4, 4).filter((c) => !cells.includes(c));
+    if (round.length === 12) yield { cell, door: cell + 2 * land.size, cells, round };
   }
+}
+
+const footprint = ({ size }: Land, cell: number) => [cell, cell + 1, cell + size, cell + size + 1];
+
+/** Ground a village keeps for its fields and cottages, those yet to come among them: nobody plants a bush there. */
+export function keptGround(land: Land, plaza: number): number[] {
+  return [
+    ...fieldSites(land, plaza).flatMap((s) => s.cells),
+    ...MORE_COTTAGES.map(from(land, plaza)).flatMap((cell) => [...footprint(land, cell), cell + 2 * land.size]),
+  ];
 }
 
 /** Works out where wood is cut, where branches and herbs are, and in each village where the fields are harvested and people sit by the fire: again whenever the land has changed (land.ts). */
@@ -430,16 +458,15 @@ function canPitch(land: Land, i: number, j: number): boolean {
   return true;
 }
 
-/** Treads a route into the grass. Where it steps diagonally the corner is trodden too, so paths never touch only at a corner. */
+/** Treads a route into the grass. */
 function markPath(land: Land, route: number[] | null): void {
   const { cells } = land;
-  let last = -1;
-  for (const c of route ?? []) {
-    const corner = last >= 0 ? cellIndex(land, cellI(land, c), cellJ(land, last)) : c;
-    for (const cell of [corner, c]) if (cells[cell] === Cell.Grass) cells[cell] = Cell.Path;
-    last = c;
-  }
+  for (const c of trodden(land, route ?? [])) if (cells[c] === Cell.Grass) cells[c] = Cell.Path;
 }
+
+/** The cells of a route. Where it steps diagonally the corner is trodden too, so paths never touch only at a corner. */
+export const trodden = (land: Land, route: readonly number[]): number[] =>
+  route.flatMap((c, k) => (k === 0 ? [c] : [cellIndex(land, cellI(land, c), cellJ(land, route[k - 1]!)), c]));
 
 /** A straight street between two cells of a row or a column. */
 function street(land: Land, from: number, to: number): void {

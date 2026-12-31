@@ -434,6 +434,24 @@ describe('fish in a village from before there were any', () => {
   });
 });
 
+describe('a village from before homes could be too full', () => {
+  it('gets a plot more once all it had have a cottage, and nobody knows what sharing a bed costs', async () => {
+    const world = await kept('57-catching');
+    bringUpToDate(world);
+    for (const { mind } of world.villagers) expect(mind.beliefs.restShared).toEqual({ mean: 0, count: 0 });
+    const { plots } = world.villages[0]!;
+    const before = plots.length;
+    for (const p of plots) p.built = true;
+    live(world, 2);
+    expect(plots).toHaveLength(before + 1);
+  });
+
+  it('has a kept save in which some know what it costs', async () => {
+    const world = await kept('58-room');
+    expect(world.villagers.some((v) => v.mind.beliefs.restShared.count > 0)).toBe(true);
+  });
+});
+
 describe('illness between people in a village from before there was any', () => {
   it('passes on or doesn’t, as in a new world of the same seed, and nobody expects it', async () => {
     const world = await kept('56-fish');
@@ -536,11 +554,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('57-catching');
+    const world = await kept('58-room');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 58)).toThrow('No step from engine version 57 to 58');
+    expect(() => bringUpToDate(world, {}, 59)).toThrow('No step from engine version 58 to 59');
   });
 });
 

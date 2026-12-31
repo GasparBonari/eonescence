@@ -2,6 +2,87 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-31 · Room to live, and 45 survivors in The Long Dry (brief revision 76, engine version 58)
+
+Task 5.6 of the plan, and a goal the user raised.
+
+**The Long Dry asks for 45 survivors instead of 40.** Decided by the user, because since fish (5.4) it was won by doing nothing in 32 of 40 games. With 45 that is 11, and a sensible player still wins 31 (the table is under 5.5 below).
+
+**Why a village couldn't grow.** Eight worlds were left alone for ten years (`p56-…`). In the tenth year seven of them had all their ten cottages, nearly every bed was taken, the granary was full and people were hungry at most 0.2% of the time. Of the couples who could have had a child on a given day, 50% to 98% only lacked a bed.
+
+**The rule.**
+
+- As soon as every plot of a village has a cottage, the next one is marked out, up to 24. That is 120 beds. The first ten are where they always were.
+- A home takes in up to two people more than it has beds, and a child may be born there. They then take turns in the beds, so everybody in that home rests more slowly: six in five beds get five sixths of the rest. A couple's own family never outgrows the beds of its home.
+- Nobody is told what that costs. Whoever has rested in such a home knows how much slower it was, and nobody else knows anything about it.
+- What a further cottage is worth to somebody follows from that, and from how many people sleep without a bed or in a tent. With room in another home it is worth nothing for their sake.
+
+**Measured first,** in a copy of the engine, on seven worlds (`p56-…`), from their fourth year to their ninth.
+
+| Version                                                                                     | People after nine years | Cottages      | Beds empty |
+| ------------------------------------------------------------------------------------------- | ----------------------- | ------------- | ---------- |
+| Today                                                                                       | 37 to 63                | 10 (6 in one) | 3 to 13    |
+| Only more plots                                                                             | 55 to 86                | 24 (6 in one) | 7 to 65    |
+| A full home can be felt, too                                                                | 77 to 99                | 24            | 22 to 43   |
+| **The same. A family doesn't outgrow a home, and room elsewhere means no need for another** | 57 to 83                | 14 to 20      | 8 to 28    |
+
+- With only more plots, 14 cottages were built within a year for nobody. People reckoned with five neighbours in tents who no longer existed.
+- In the last version nobody builds for want of beds in a village where nobody has ever slept without one.
+- These villages go on to 110 to 150 people by their 13th year, and stay at 135 to 151 up to their 19th, as far as I followed them. People are hungry 0.4% to 1.8% of the time.
+- **A bigger food store isn't built.** With up to 100 people the granary never fell below 114 of its 120 portions. With 135 to 151 people the lowest it got in six years was 54, in one village of five, and 74 to 116 in the others.
+
+**The goals, written down before the code.** Judged on new worlds, `h58-…`.
+
+|                       | Goal                                                                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Room                  | over 40 new worlds, every village of every part, and every kept village, finds places for 24 cottages, and each door can be reached                                          |
+| A bed for everyone    | over ten worlds and twelve years, at least 8 villages reach 100 people, and on the day they do there are at least as many beds as people in 9 of 10 of them                  |
+| Villages grow         | after ten years at least 15 more people are alive on average than with the engine of 5.5, on the same worlds                                                                 |
+| They find it out      | whoever has never rested in a home without enough beds expects nothing of it. Whoever has, expects it to be as much slower as it is, to within a tenth                       |
+| They build for people | with nobody in a tent or without a bed, a further cottage is worth nothing in their plans, and after ten years at most 25 beds stand empty on average                        |
+| Food holds            | in the year after a village reaches 100, people are hungry at most 2% of the time, and the granary never runs empty                                                          |
+| Challenges            | over 40 seeds each, a sensible player wins at most 4 more or fewer of either, and doing nothing wins The Long Dry at most 4 times more                                       |
+| The page              | a village of 100 runs at 60 FPS (median) at 1920 × 1080. The card says when people are without a bed, a villager's panel what they know of it, and How it learns explains it |
+| Cost, older villages  | at most 3% more time for the same number of people. All kept saves open and live on, and one of today's is kept                                                              |
+
+**Results,** on ten new worlds (`h58-1` to `h58-10`) over 13 years, and over ten years with the engine of 5.5. All goals are met but one, which one village misses.
+
+|                                | Measured                                                                                                                                                                                                                                        |        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Room                           | all 160 villages of 40 new worlds and all 59 of the older kept saves find 24 places, and every door can be reached                                                                                                                              | met    |
+| A village of 100               | 8 of 10 villages reach it, after 6 to 11.4 years. The other two have 97 and 93 people after 13                                                                                                                                                  | met    |
+| A bed for everyone on that day | in 7 of the 8. In the eighth there were 90 beds for 100 people, and 105 five days later. The goal was 9 of 10                                                                                                                                   | missed |
+| Villages grow                  | 103.9 people are alive after ten years instead of 44.1 (+59.8 ± 7.9)                                                                                                                                                                            | met    |
+| They find it out               | whoever has rested in a home with too few beds expects 26.7 to 33.3 energy from a day's rest instead of 40, which is exactly what six or five people in four beds, or six or seven in five, get. Nobody else expects anything of it (unit test) | met    |
+| They build for people          | in all 16,366 checks with nobody in a tent or short of a bed a further cottage was worth nothing to them. After ten years there are 21.1 cottages, and 9.9 beds stand empty on average, at most 19                                              | met    |
+| Food holds                     | in the year after a village reaches 100, people are hungry 0.3% to 1.1% of the time, and the granary never falls below 111 of 120                                                                                                               | met    |
+| Challenges                     | a sensible player wins The Long Dry in 25 of 40 games with either engine, and The Long Winter in 29 instead of 28. Doing nothing wins The Long Dry in 9 of 40 with either                                                                       | met    |
+| The page                       | two villages of 100 run at 59.9 FPS (median) at 1920 × 1080, at 1× and at 4×. The card, a villager's panel and How it learns were looked at in Chrome                                                                                           | met    |
+| Cost                           | 0.6 ± 1.3% more time per person alive, over 9 worlds in their first 120 days, measured in both orders                                                                                                                                           | met    |
+| Older villages                 | all kept saves open and live on, and `58-room` is kept                                                                                                                                                                                          | met    |
+
+**What it shows.**
+
+- It was beds that kept villages small. With room for more they double in ten years, and nobody goes hungrier than now and then: 0.9% of the time in the tenth year, against 0.3% in the small villages.
+- A village builds in time because people feel it early. The first who take turns in the beds know what it costs them, and to them a further cottage is worth its logs. In the village that missed the goal five cottages went up within ten days.
+- With 45 survivors The Long Dry is won by doing nothing in 9 to 11 of 40 games, and by a sensible player in 25 to 31, depending on the worlds. So playing well matters again.
+- In one of the ten worlds everybody left the first village. The second had 94 people after ten years.
+
+| Decision                                                                         | Reason                                                                                                                                    |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Too few beds can be felt, instead of a wish to build ahead.**                  | With only more plots, people built for neighbours who didn't exist. A rule that they build when beds run out would have decided for them. |
+| **Only one's own rest teaches it. Neither seeing nor hearing does, so far.**     | It is felt every night by whoever it concerns, so they find out at once. Whoever has a bed of their own has nothing to gain from knowing. |
+| **A couple's own family doesn't outgrow the beds.**                              | Otherwise families of six in homes for five kept everybody building, though a new cottage couldn't help them.                             |
+| **24 plots, marked out one at a time.**                                          | Every village tried has room for 24. An unbuilt plot is bare ground, so there is never more than one that nobody asked for.               |
+| **No bush is planted where a field or one of the twelve planned cottages goes.** | Otherwise bushes could take up that ground long before a plot is marked out. Fields have had theirs kept free in the same way since 5.2.  |
+| **No bigger granary.**                                                           | It was in the plan ("food stores to match"), but it never ran low, not even with 150 people.                                              |
+| **A new building's door must be reachable, or it isn't built there.**            | In the first version a plot could be cut off, and then no land in that valley could change any more.                                      |
+| **The graph of people alive ends at its highest value instead of 50.**           | It was made when a village couldn't have more.                                                                                            |
+
+**Built in.** That a home takes in up to two more people than it has beds, that they rest more slowly, that a couple may have a child while there is room, and that a plot is marked out when the last one is built on. People know how many beds each home has. Nothing tells anybody to build, or to have or not have children.
+
+**Not looked at.** Bushes still don't tire the ground they stand on, which 5.3 left open. Villages of up to 150 people were followed for about six years, no longer.
+
 ## 2026-12-31 · Illness between people (brief revision 75, engine version 57)
 
 Task 5.5 of the plan. Until now only berries, cold and unburied bodies made people ill, never another person.
@@ -68,11 +149,11 @@ Task 5.5 of the plan. Until now only berries, cold and unburied bodies made peop
 | **They weigh both suspects by how likely each has seemed.**                                 | Blaming the ill for whatever the berry didn't explain kept a suspicion alive for good.                                          |
 | **The page doesn't say which kind of world it is.**                                         | As with the berries, whoever watches finds out with the villagers. The chronicle tells of the first illness that was passed on. |
 
-**Open: The Long Dry's goal.** Since fish (5.4) it is won by doing nothing, in 32 of 40 games with today's engine. Nothing has been changed yet, as the goal of 40 survivors is part of the brief. What a higher one would do, from the same 80 games:
+**The Long Dry's goal.** Since fish (5.4) it is won by doing nothing, in 32 of 40 games with today's engine. What a higher goal than 40 survivors would do, from the same 80 games (the user chose 45, see above):
 
 | Survivors needed | Won by doing nothing | Won by a sensible player |
 | ---------------- | -------------------- | ------------------------ |
-| 40 (today)       | 32 of 40             | 39 of 40                 |
+| 40               | 32 of 40             | 39 of 40                 |
 | 43               | 22                   | 35                       |
 | 45               | 11                   | 31                       |
 | 46               | 7                    | 27                       |

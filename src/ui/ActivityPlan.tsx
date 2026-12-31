@@ -181,6 +181,13 @@ function learnedFacts(
   ] as const)
     if (has(brings))
       add(`${what} brings about ${plural(Math.round(brings.mean), 'portion', 'portions')} in a season.`, brings);
+  if (has(b.restShared)) {
+    const perDay = (f: Fact) => Math.round(f.mean * TICKS_PER_DAY);
+    facts.push(
+      `In a home with more people than beds, a day of rest gives back about ${perDay(b.restShared)} energy` +
+        (has(b.restPerTick) ? ` instead of ${perDay(b.restPerTick)}.` : '.'),
+    );
+  }
   begin('Illness');
   const bands = b.illnessCost.flatMap((cost, i) => (has(cost) ? [{ cost, from: (100 / ILLNESS_BANDS) * i }] : []));
   if (bands.length > 0) {

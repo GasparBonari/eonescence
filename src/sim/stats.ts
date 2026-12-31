@@ -10,7 +10,7 @@ import {
 } from './constants';
 import { stageOf, yearsOld } from './ages';
 import { gravesNow } from './burial';
-import { housedShare } from './homes';
+import { bedsLeft, housedShare } from './homes';
 import { headcount, survivors, villagerById } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
 import { FIELD_DEPTH, FIELD_WIDTH, partOf } from './terrain';
@@ -33,12 +33,12 @@ import { isRuin } from './village';
 /** How one village's places stand. */
 export interface VillageStats {
   name: string;
-  /** Who lives there, by id, and of them: how many are ill and know the herb that heals, their ages, and what they live in. */
+  /** Who lives there, by id, and of them: how many are ill and know the herb that heals, their ages, and what they live in: `noBed` of them share, as their home has too few. */
   people: number[];
   sick: number;
   herbs: { know: number };
   ages: Record<Stage, number>;
-  housed: { cottage: number; tent: number };
+  housed: { cottage: number; tent: number; noBed: number };
   /** Edible portions in its part of the land. */
   food: FoodCounts;
   /** The granary, open to everyone. */
@@ -94,8 +94,8 @@ export interface WorldStats {
   villages: VillageStats[];
   /** Cold spells and storms: the sky now, when it changes, and how many have come. */
   sky: { kind: Sky; untilTick: number; storms: number; coldSpells: number };
-  /** Living villagers in a cottage, and in a tent. */
-  housed: { cottage: number; tent: number; share: number };
+  /** Living villagers in a cottage, in a tent, and in either without a bed of their own. */
+  housed: { cottage: number; tent: number; noBed: number; share: number };
 }
 
 function villageStats(world: World): VillageStats[] {
@@ -116,7 +116,7 @@ function villageStats(world: World): VillageStats[] {
       sick: people.filter((v) => v.sick).length,
       herbs: { know: knowHerb(world, people) },
       ages: agesOf(world, people),
-      housed: { cottage: living('cottage'), tent: living('tent') },
+      housed: { cottage: living('cottage'), tent: living('tent'), noBed: withoutBed(world, village) },
       food: edibleCounts(world, home),
       granary: {
         built: granary.built,
@@ -153,6 +153,13 @@ function villageStats(world: World): VillageStats[] {
     };
   });
 }
+
+/** How many more people live in the homes of a village, or of all, than those have beds for. */
+const withoutBed = (world: World, village?: number) =>
+  bedsLeft(world).reduce(
+    (n, left, i) => n + (village === undefined || world.homes[i]!.village === village ? Math.max(0, -left) : 0),
+    0,
+  );
 
 function agesOf(world: World, people: readonly Villager[]): Record<Stage, number> {
   const ages: Record<Stage, number> = { child: 0, adult: 0, old: 0 };
@@ -199,6 +206,11 @@ export function worldStats(world: World): WorldStats {
       storms: world.sky.storms,
       coldSpells: world.sky.coldSpells,
     },
-    housed: { cottage: inCottages, tent: living.length - inCottages, share: housedShare(world) },
+    housed: {
+      cottage: inCottages,
+      tent: living.length - inCottages,
+      noBed: withoutBed(world),
+      share: housedShare(world),
+    },
   };
 }

@@ -1055,6 +1055,8 @@ export interface Beliefs {
   hungerPerTick: Fact;
   restPerTick: Fact;
   activePerTick: Fact;
+  /** Per tick: energy gained resting in a home with too few beds for all who live there. Own. */
+  restShared: Fact;
   /** How long one round of each kind of work takes. Own. */
   workTicks: Record<WorkKind, Fact>;
   /**

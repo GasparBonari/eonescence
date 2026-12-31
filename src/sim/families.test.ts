@@ -6,18 +6,20 @@ import {
   BABY_DAYS,
   CARE_POINTS,
   COTTAGE_CAPACITY,
+  FLOOR_ROOM,
   OLD_YEARS,
   TENT_CAPACITY,
   TICKS_PER_DAY,
   YEAR_DAYS,
 } from './constants';
+import { cottageWorth, sharingCosts } from './activity';
 import { areRelated, liveTogether, mayHaveChild } from './families';
-import { homeDoor, moveIn } from './homes';
-import { cellAt } from './grid';
+import { bedsIn, homeDoor, moveIn } from './homes';
+import { cellAt, cellX, cellZ } from './grid';
 import { everyone } from './people';
 import { step } from './step';
 import type { Villager, World } from './types';
-import { die } from './villager';
+import { die, updateNeeds } from './villager';
 import { addNewborn, createWorld } from './world';
 
 const YEAR = YEAR_DAYS * TICKS_PER_DAY;
@@ -212,6 +214,62 @@ describe('where people live', () => {
   });
 });
 
+describe('a home with too few beds', () => {
+  const RESTED = 40 / TICKS_PER_DAY;
+  /** Six grown-ups, all in one tent of four beds, or as many of them as `there`. */
+  function full(there = 6) {
+    const { world, people } = village(6);
+    people.forEach((v, i) => (v.home = i < there ? 0 : 1));
+    world.homes.forEach((h, i) => (h.active = i < (there < 6 ? 2 : 1)));
+    return { world, people };
+  }
+  /** Everyone rests at home for a tick. */
+  function rest(world: World): void {
+    for (const v of world.villagers) {
+      const door = homeDoor(world, v);
+      Object.assign(v, { x: cellX(world.terrain, door), z: cellZ(world.terrain, door), energy: 50 });
+      v.task = { kind: 'rest', destination: door, resting: true };
+      updateNeeds(world, v);
+    }
+  }
+
+  it('gives everyone there less rest, and only they find out what that costs', () => {
+    const { world, people } = full(5);
+    rest(world);
+    const [a, , , , , f] = people as [Villager, Villager, Villager, Villager, Villager, Villager];
+    expect(a.energy - 50).toBeCloseTo((RESTED * 4) / 5);
+    expect(f.energy - 50).toBeCloseTo(RESTED);
+    expect([a, f].map(({ mind }) => mind.beliefs.restShared.count)).toEqual([1, 0]);
+    for (const v of people) {
+      v.mind.beliefs.restPerTick = { mean: RESTED, count: 5 };
+      v.mind.beliefs.activePerTick = { mean: 5 / TICKS_PER_DAY, count: 5 };
+    }
+    expect([sharingCosts(a) > 0, sharingCosts(f)]).toEqual([true, 0]);
+  });
+
+  it('makes a cottage worth building to those who know, until there is room elsewhere', () => {
+    const { world, people } = full();
+    const [a, b] = people as [Villager, Villager];
+    // It knows nothing of weather in tents.
+    a.mind.beliefs.restPerTick = { mean: RESTED, count: 5 };
+    a.mind.beliefs.activePerTick = { mean: 5 / TICKS_PER_DAY, count: 5 };
+    a.mind.beliefs.restShared = { mean: (RESTED * 4) / 6, count: 5 };
+    expect([cottageWorth(world, a) > 0, cottageWorth(world, b)]).toEqual([true, 0]);
+    world.homes[1]!.active = true;
+    expect(cottageWorth(world, a)).toBe(0);
+  });
+
+  it('is nobody’s reason to build, nor are tents, once all live in cottages with a bed', () => {
+    const { world, people } = village(4);
+    learnOfHomes(world);
+    const [a] = people as [Villager];
+    expect(cottageWorth(world, a)).toBeGreaterThan(0);
+    const home = cottage(world);
+    for (const v of people) v.home = home;
+    expect(cottageWorth(world, a)).toBe(0);
+  });
+});
+
 describe('births', () => {
   /** A couple at home who may have a child today. */
   function couple() {
@@ -224,7 +282,7 @@ describe('births', () => {
     return { world, a, b, c };
   }
 
-  it('take two grown-ups who both eat well, a bed free at home, and no baby there yet', () => {
+  it('take two grown-ups who both eat well, room at home, and no baby there yet', () => {
     const { world, a, b, c } = couple();
     const may = (change: () => void, back: () => void) => {
       change();
@@ -259,17 +317,22 @@ describe('births', () => {
       ),
     ).toBe(false);
     const all = world.villagers;
-    const lodgers = [1, 2].map((n) => ({ ...c, id: 90 + n, home: a.home }));
-    expect(
-      may(
-        () => (world.villagers = [...all, ...lodgers]),
+    // Beside the two of them, up to one more than it has beds: then the child is the last it takes in.
+    const with_ = (lodgers: number) => {
+      const more = Array.from({ length: lodgers }, (_, n) => ({ ...c, id: 90 + n, home: a.home }));
+      return may(
+        () => (world.villagers = [...all, ...more]),
         () => (world.villagers = all),
-      ),
-    ).toBe(false);
+      );
+    };
+    expect([with_(TENT_CAPACITY + FLOOR_ROOM - 3), with_(TENT_CAPACITY + FLOOR_ROOM - 2)]).toEqual([true, false]);
     const first = child(world, a, b, 0);
     expect(mayHaveChild(world, a, b)).toBe(false);
     setAge(first, BABY_DAYS / YEAR_DAYS, world);
     expect(mayHaveChild(world, a, b)).toBe(true);
+    // Their own family doesn't outgrow the beds.
+    child(world, a, b, BABY_DAYS / YEAR_DAYS);
+    expect(mayHaveChild(world, a, b)).toBe(false);
   });
 
   it('bring somebody new, into the arms of a parent, who sets out after half a year knowing only who fed it', () => {
@@ -335,8 +398,7 @@ describe('a village over three years', () => {
     if (world.tick % TICKS_PER_DAY !== 0) continue;
     world.homes.forEach((home, i) => {
       const living = world.villagers.filter((v) => v.alive && v.home === i).length;
-      if (living > (home.kind === 'tent' ? TENT_CAPACITY : COTTAGE_CAPACITY) || (living > 0 && !home.active))
-        crowded += 1;
+      if (living > bedsIn(home) + FLOOR_ROOM || (living > 0 && !home.active)) crowded += 1;
     });
     for (const v of world.villagers) {
       if (v.partner === v.id) astray += 1;
@@ -350,7 +412,7 @@ describe('a village over three years', () => {
     expect([dropped, taught]).toEqual([0, 0]);
   });
 
-  it('has children, a bed for everyone, and tells of each birth once', () => {
+  it('has children, a home for everyone, and tells of each birth once', () => {
     expect(born.length).toBeGreaterThan(5);
     expect([crowded, astray]).toEqual([0, 0]);
     const told = world.chronicle.entries.filter((e) => e.kind === 'born');

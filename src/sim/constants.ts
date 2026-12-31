@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 57;
+export const ENGINE_VERSION = 58;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -295,7 +295,11 @@ export const BUSH_REACH = 22;
 export const TENT_COUNT = 13;
 export const TENT_CAPACITY = 4;
 export const PLOT_COUNT = 10;
+/** Once those all have a cottage, one more plot at a time is marked out, up to so many in a village. */
+export const PLOTS_MOST = 24;
 export const COTTAGE_CAPACITY = 5;
+/** A home takes in this many more people than it has beds. They take turns in them. */
+export const FLOOR_ROOM = 2;
 export const COTTAGE_WOOD = 8;
 /** Mending a torn tent, once home. */
 export const MEND_TICKS = TICKS_PER_DAY / 2;
@@ -512,9 +516,9 @@ export interface ChallengeRules {
   burstDays: number;
 }
 export const CHALLENGES: Record<ChallengeKind, ChallengeRules> = {
-  // Survivors: 40 in the brief. Raised to 43, then 45, as droughts got easier; back to 40 when the settlers' camp and
-  // storms made them harder (docs/DECISIONS.md).
-  longDry: { startSeason: 'summer', days: 30, survivorsNeeded: 40, drops: 3, bursts: 2, burstDays: 2 },
+  // Survivors: 40 in the first brief. Raised to 43, then 45, as droughts got easier; back to 40 when the settlers' camp
+  // and storms made them harder, and to 45 again since there are fish (docs/DECISIONS.md).
+  longDry: { startSeason: 'summer', days: 30, survivorsNeeded: 45, drops: 3, bursts: 2, burstDays: 2 },
   winter: { startSeason: 'autumn', days: 2 * SEASON_DAYS, survivorsNeeded: 30, drops: 3, bursts: 2, burstDays: 2 },
 };
 /** Berries in The Long Winter's winter, as a share of a summer's: fewer than in a sandbox winter. */

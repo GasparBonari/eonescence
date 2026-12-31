@@ -6,7 +6,8 @@
  * logs move in first, then tent dwellers in id order, up to COTTAGE_CAPACITY,
  * each with its partner and their children; a tent is taken down once everyone
  * has moved out. Later on people move where they like, if there are beds for
- * all who go (families.ts).
+ * all who go (families.ts). A home may come to have more people than beds, as
+ * children are born: then all who live there rest more slowly.
  */
 import { COTTAGE_CAPACITY, COTTAGE_WOOD, TENT_CAPACITY, TENT_STORM_PROTECTION } from './constants';
 import { isUp } from './ages';
@@ -84,12 +85,26 @@ export function exposure(world: World, v: Villager): number {
   return 1 - kept;
 }
 
-/** Beds in a home that nobody sleeps in; none in a tent that has been taken down. */
-export function bedsFree(world: World, index: number): number {
-  const home = world.homes[index];
-  if (!home?.active) return 0;
-  const capacity = home.kind === 'tent' ? TENT_CAPACITY : COTTAGE_CAPACITY;
-  return capacity - world.villagers.filter((v) => v.alive && v.home === index).length;
+export const bedsIn = (home: Home) => (home.kind === 'tent' ? TENT_CAPACITY : COTTAGE_CAPACITY);
+
+/**
+ * Beds nobody sleeps in, for each home by its place in World.homes: below 0 where more people live than it has beds
+ * for, and none in a tent that has been taken down.
+ */
+export function bedsLeft(world: World): number[] {
+  const left = world.homes.map((h) => (h.active ? bedsIn(h) : 0));
+  for (const v of world.villagers) if (v.alive && world.homes[v.home]?.active) left[v.home]! -= 1;
+  return left;
+}
+
+export const bedsFree = (world: World, index: number): number => bedsLeft(world)[index] ?? 0;
+
+/** How much of a bed everyone has who lives in this home: less than one if there are too few and they take turns. */
+export function bedShare(world: World, index: number): number {
+  const free = bedsFree(world, index);
+  if (free >= 0) return 1;
+  const beds = bedsIn(world.homes[index]!);
+  return beds / (beds - free);
 }
 
 /** Whether `p` is a parent of `v`, or took it in as a baby. */

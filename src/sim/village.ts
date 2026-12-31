@@ -22,6 +22,9 @@ export const createField = (tick: number, grain: number): FieldState => ({
   reaped: { since: tick, portions: 0 },
 });
 
+/** A plot nobody has brought a log to. */
+export const createPlot = (): PlotState => ({ wood: 0, built: false, builtTick: null, builders: [] });
+
 /** Nothing is built, the fields are ripe and the fire is out. `granaryPatch` is its granary's food site. */
 export function createVillage(name: string, places: VillagePlaces, granaryPatch: number): Village {
   return {
@@ -29,7 +32,7 @@ export function createVillage(name: string, places: VillagePlaces, granaryPatch:
     places,
     granary: { patchId: granaryPatch, wood: 0, built: false, builtTick: null, stored: 0, eaten: 0 },
     fields: places.fields.map(() => createField(0, FIELD_CAPACITY)),
-    plots: places.plots.map(() => ({ wood: 0, built: false, builtTick: null, builders: [] })),
+    plots: places.plots.map(createPlot),
     digging: { field: null, bush: null },
     campfire: { wood: 0, burning: false, burnsUntil: 0, burnt: 0, brought: 0 },
     empty: null,

@@ -460,6 +460,7 @@ export function WorldCard() {
           </dt>
           <dd data-testid="housing">
             {housed.tent} in tents, {housed.cottage} in cottages
+            {housed.noBed > 0 && `, ${housed.noBed} without a bed of their own`}
           </dd>
           {founding && (
             <>

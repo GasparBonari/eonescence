@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 · Session 95: room to live ✅
+
+Task 5.6 of [the plan](ROADMAP.md#phase-5--food-that-can-grow), and a new goal for The Long Dry (details in DECISIONS.md; brief revision 76, **engine version 58**).
+
+**Done**
+
+- The Long Dry asks for 45 survivors instead of 40, as the user decided.
+- Once every plot of a village has a cottage the next one is marked out, up to 24.
+- A home takes in up to two people more than it has beds, and children may be born there. All who live there then rest more slowly. Nobody is told: whoever has rested there knows it, and to them another cottage is worth its logs.
+- On the page: the card counts who has no bed of their own, a villager's panel says what they know of it, and How it learns explains it. The graph of people alive no longer ends at 50.
+- Older villages get their next plot the same way. A save is kept (`58-room`).
+
+**Measured** on ten new worlds: after ten years 104 people are alive instead of 44. 8 of 10 villages reach 100 people within twelve years, and they run at 60 FPS (median, 1920 × 1080). People stay fed, and the granary full, so no bigger one was built. Doing nothing wins The Long Dry in 9 of 40 games, a sensible player in 25. The Long Winter is as hard as before. The cost is 0.6 ± 1.3% more time per person.
+
+**Missed:** on the day they reached 100 people, 7 of those 8 villages had a bed for everyone. The eighth had 90, and 105 five days later.
+
+**Changed on the way**
+
+- With only more plots, people built 14 cottages for neighbours in tents who no longer existed. They now count those there are.
+- A new plot could be cut off from the village, after which no land in that valley could change any more. A door must now be reachable.
+
+**Verified**
+
+- Types, lint, and 451 unit tests in 41 files: homes, families, planting, the land, villages, both challenges, the interface, the scene and all kept saves. 7 are new. One older test, that planting comes about by itself, now uses another world, as nobody plants in the first year in about one of five, before and after this change.
+- Room for 24 cottages in all 219 villages tried: those of 40 new worlds and of the 33 older kept saves.
+- In Chrome, without errors: villages of 53 and of 100 people, the card, the panel, and How it learns at desktop and phone size.
+- **Not run,** as agreed: the browser tests (one now expects 45 survivors), the other unit tests, the reports and `bench`.
+
+**Next:** 5.7, trodden paths. Then the end of phase 5: all unit tests and the browser tests.
+
 ## 2026-12-31 · Session 94: illness between people ✅
 
 Task 5.5 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 75, **engine version 57**).

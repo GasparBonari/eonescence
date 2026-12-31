@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { edibleCounts } from './food';
+import { bedsFree } from './homes';
 import { worldStats } from './stats';
 import { step } from './step';
 import { twoVillages } from './twoVillages';
@@ -26,7 +27,20 @@ describe('the figures of each village', () => {
     expect(stats.herbs.know).toBeGreaterThan(0);
     expect(sum((v) => v.herbs.know)).toBe(stats.herbs.know);
     for (const stage of ['child', 'adult', 'old'] as const) expect(sum((v) => v.ages[stage])).toBe(stats.ages[stage]);
-    for (const kind of ['tent', 'cottage'] as const) expect(sum((v) => v.housed[kind])).toBe(stats.housed[kind]);
+    for (const kind of ['tent', 'cottage', 'noBed'] as const)
+      expect(sum((v) => v.housed[kind])).toBe(stats.housed[kind]);
+    // Two more than there are beds in the first tent, one in the first of the other village.
+    const first = stats.housed.noBed;
+    for (const [home, more] of [
+      [0, 2],
+      [world.homes.findIndex((h) => h.village === 1), 1],
+    ] as const) {
+      const lodgers = Array.from({ length: bedsFree(world, home) + more }, () => ({ ...world.villagers[0]!, home }));
+      world.villagers.push(...lodgers.map((v, k) => ({ ...v, id: 900 + 10 * home + k, alive: true })));
+    }
+    expect(first).toBe(0);
+    expect(worldStats(world).housed.noBed).toBe(3);
+    expect(worldStats(world).villages.map((v) => v.housed.noBed)).toEqual([2, 1]);
   });
 
   it('count the berries of its own part of the land', () => {

@@ -12,7 +12,7 @@ interface Metric {
 }
 
 const METRICS: Metric[] = [
-  { key: 'alive', title: 'People alive', max: 50, format: (x) => String(Math.round(x)) },
+  { key: 'alive', title: 'People alive', max: null, format: (x) => String(Math.round(x)) },
   { key: 'food', title: 'Food on the map', max: null, format: (x) => String(Math.round(x)) },
   { key: 'hunger', title: 'Mean hunger', max: 100, format: (x) => String(Math.round(x)) },
 ];

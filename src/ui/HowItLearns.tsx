@@ -36,11 +36,13 @@ import {
   BUSH_LEARNING_RATE,
   CARE_POINTS,
   CATCHING_PER_DAY,
+  COTTAGE_CAPACITY,
   ELDER_COUNT,
   FAILED_TRIP_PENALTY,
   FIRE_RADIUS,
   FISH_CAPACITY,
   FISH_ENOUGH,
+  FLOOR_ROOM,
   FIRE_WOOD_PER_DAY,
   FAR_AWAY,
   GRANARY_WOOD,
@@ -52,6 +54,7 @@ import {
   GROUND_HOLDS_DAYS,
   MUTATION_CHANCE,
   OLD_YEARS,
+  PLOTS_MOST,
   HIDDEN_UNITS,
   HIGH_HUNGER,
   INSTINCT_ENERGY,
@@ -70,6 +73,7 @@ import {
   TALENT_MAX,
   TALENT_MIN,
   TALK_INTERVAL_TICKS,
+  TENT_CAPACITY,
   SOIL_PORTIONS,
   SOIL_REST_YEARS,
   TICKS_PER_DAY,
@@ -375,8 +379,16 @@ export function HowItLearns() {
           </p>
           <p>
             On any day a couple may have a child, with a chance of {share(BIRTH_CHANCE_PER_DAY)}, if both are fed and
-            well, neither is old, there is a bed free at home and they have no baby yet. So hunger and full homes mean
-            fewer children. Nobody decides this or plans for it: like growing old, it is a rule of the body.
+            well, neither is old, there is room at home and they have no baby yet. So hunger and full homes mean fewer
+            children. Nobody decides this or plans for it: like growing old, it is a rule of the body.
+          </p>
+          <p data-testid="room-explained">
+            A cottage has {COTTAGE_CAPACITY} beds and a tent {TENT_CAPACITY}, and either takes in up to {FLOOR_ROOM}{' '}
+            people more, though a couple&apos;s own family never outgrows the beds. Those who live in such a home take
+            turns in the beds, so rest gives all of them less back. Nobody is told. Whoever has rested there knows how
+            much less it was, and to them another cottage is worth building for all who live like that, as long as no
+            other home has room. Nobody else has that reason. Once every plot of a village has a cottage the next one is
+            marked out, up to {PLOTS_MOST}. Whether anybody builds on it is up to them.
           </p>
           <p data-testid="babies-explained">
             A child is born into the arms of a parent. For half a year it can do nothing for itself, but it gets hungry,
@@ -530,15 +542,16 @@ export function HowItLearns() {
           <p>
             Whenever it finishes something, the sky changes, or a day has passed, it plans with those facts: for each
             thing it could do, it predicts its hunger, tiredness, health and company a day ahead, and adds what the work
-            pays later (a cottage spares its residents what storms cost in tents, counted over {BUILDING_HORIZON_DAYS}{' '}
-            days; a mended tent, what they cost in a torn one; stored grain, hunger when food runs short, shared by the
-            whole village and worth less as the granary fills). Work for others counts by its sociability and by what
-            they have been worth to it, and work of every kind by what its own trips have brought. It does what comes
-            out best. When it has finished something, {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something
-            at random, and something it has never done counts a little higher; in the middle of a trip it only weighs
-            what is left of it, and with a load in hand it delivers first unless the weather or an instinct interrupts.
-            What a building is for is known; what it is worth is learned. The villager panel shows the plan behind each
-            choice and the facts behind the plan.
+            pays later (a cottage spares its residents what storms cost in tents, and those in full homes the sharing of
+            beds, counted over {BUILDING_HORIZON_DAYS} days, and nothing if nobody lives in either; a mended tent, what
+            they cost in a torn one; stored grain, hunger when food runs short, shared by the whole village and worth
+            less as the granary fills). Work for others counts by its sociability and by what they have been worth to
+            it, and work of every kind by what its own trips have brought. It does what comes out best. When it has
+            finished something, {share(ACTIVITY_RANDOM_TRY_CHANCE)} of the time it tries something at random, and
+            something it has never done counts a little higher; in the middle of a trip it only weighs what is left of
+            it, and with a load in hand it delivers first unless the weather or an instinct interrupts. What a building
+            is for is known; what it is worth is learned. The villager panel shows the plan behind each choice and the
+            facts behind the plan.
           </p>
           <p>
             Practice makes a villager better: each load of wood, firewood or grain, or dose of herbs, closes{' '}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BUSH_APART, DIG_TRIPS, GROUND_HOLDS_DAYS, PATCH_CAPACITY, SEASON_DAYS, TICKS_PER_DAY } from './constants';
+import {
+  BUSH_APART,
+  DIG_TRIPS,
+  GROUND_HOLDS_DAYS,
+  PATCH_CAPACITY,
+  PLOT_COUNT,
+  PLOTS_MOST,
+  SEASON_DAYS,
+  TICKS_PER_DAY,
+} from './constants';
 import { foundVillage, openSites } from './founding';
 import { Cell, cellDistance, cellX, cellZ } from './grid';
 import { reachableFrom } from './pathfinding';
@@ -177,9 +186,63 @@ describe('a cleared field', () => {
   });
 });
 
+describe('a plot for another cottage', () => {
+  /** Every village builds on every plot it has, until it gets no more. */
+  function buildAll(world: World): void {
+    for (let day = 1; day <= PLOTS_MOST; day++) {
+      for (const { plots } of world.villages) for (const p of plots) p.built = true;
+      morning(world, Math.floor(world.tick / TICKS_PER_DAY) + 1);
+    }
+  }
+
+  it('is marked out once all the others have one, one at a time, and not where nobody lives', () => {
+    const world = createWorld('riverbend');
+    const { plots, places } = world.villages[0]!;
+    morning(world, 1);
+    expect(plots).toHaveLength(PLOT_COUNT);
+    for (const p of plots) p.built = true;
+    world.villages[0]!.empty = 0;
+    morning(world, 2);
+    expect(plots).toHaveLength(PLOT_COUNT);
+    world.villages[0]!.empty = null;
+    morning(world, 4);
+    expect(plots).toHaveLength(PLOT_COUNT + 1);
+    expect(plots.at(-1)).toMatchObject({ wood: 0, built: false });
+    expect(world.terrain.cells[places.plots.at(-1)!.cell]).toBe(Cell.Building);
+    expect(world.terrain.cells[places.plots.at(-1)!.door]).toBe(Cell.Path);
+  });
+
+  it('is found in every village, also among bushes, and can always be reached', () => {
+    for (const seed of ['riverbend', 'room-1', 'room-2', 'room-3']) {
+      const world = createWorld(seed);
+      const [v] = world.villagers as [Villager];
+      for (const site of openSites(world)) foundVillage(world, [[v]], site);
+      for (const village of world.villages) village.empty = null;
+      // Every village has planted for a while first.
+      for (let day = 1; day <= 15; day++) {
+        for (const { digging } of world.villages)
+          if (digging.bush) Object.assign(digging.bush, { work: 99, berry: 'amber' });
+        morning(world, day);
+      }
+      buildAll(world);
+      const reachable = reachableFrom(world.terrain, world.villages[0]!.places.plaza);
+      for (const { places, plots } of world.villages) {
+        expect([places.plots.length, plots.length], seed).toEqual([PLOTS_MOST, PLOTS_MOST]);
+        expect(
+          places.plots.every((p) => reachable[p.door]),
+          seed,
+        ).toBe(true);
+      }
+      const cells = world.villages.flatMap(({ places }) => places.plots.map((p) => p.cell));
+      expect(new Set(cells).size).toBe(cells.length);
+    }
+  });
+});
+
 describe('planting in a village as it lives', () => {
   it('comes about by itself, and leaves everything within reach', () => {
-    const world = createWorld('planting-1');
+    // A world where somebody plants in the first weeks: in one of five nobody does in a year.
+    const world = createWorld('p56-f12');
     const wild = world.patches.filter((p) => p.active).map((p) => p.cell);
     const made = () => world.patches.filter((p) => p.planted);
     for (let t = 0; t < 4 * SEASON && made().length < 1; t++) step(world);

@@ -2,7 +2,7 @@
  * Families (docs/BRIEF.md §3, couples and births). Two grown-ups who have found
  * each other to be friends (ties.ts) become a couple, unless they are close
  * relatives, and look for a home with beds for both. While both eat well and
- * there is a bed free at home, they may have a child.
+ * there is room at home, they may have a child.
  *
  * Whom that brings together follows from what the two have lived through.
  * Having children is a rule of the body, as growing old is: nobody decides it,
@@ -15,10 +15,17 @@
  */
 import { spared } from './activity';
 import { isBaby, isUp, stageOf, yearsOld } from './ages';
-import { BABY_DAYS, BIRTH_CHANCE_PER_DAY, CARE_POINTS, RECOVERY_MAX_HUNGER, TICKS_PER_DAY } from './constants';
+import {
+  BABY_DAYS,
+  BIRTH_CHANCE_PER_DAY,
+  CARE_POINTS,
+  FLOOR_ROOM,
+  RECOVERY_MAX_HUNGER,
+  TICKS_PER_DAY,
+} from './constants';
 import { needsHands, takeUp } from './babies';
 import { note, record } from './diary';
-import { bedsFree, homeDoor, homeOf, householdOf, livesWithParents, moveTo, raises } from './homes';
+import { bedsFree, bedsIn, bedsLeft, homeDoor, homeOf, householdOf, livesWithParents, moveTo, raises } from './homes';
 import { personById, villagerById } from './people';
 import { deriveRng, nextFloat } from './rng';
 import { worthSoFar } from './ties';
@@ -39,7 +46,7 @@ export function liveTogether(world: World): void {
   joinCouples(world);
   // Nobody moves house in bad weather.
   if (world.sky.kind === 'clear') {
-    const free = world.homes.map((_, index) => bedsFree(world, index));
+    const free = bedsLeft(world);
     for (const v of world.villagers) if (isUp(v, world.tick)) chooseHome(world, v, free);
   }
   for (const v of [...world.villagers]) haveChild(world, v);
@@ -165,13 +172,17 @@ function joinCouples(world: World): void {
 /** Fed so well that the body mends itself, and not ill. */
 const eatsWell = (v: Villager) => v.hunger < RECOVERY_MAX_HUNGER && !v.sick;
 
-/** Whether this couple could have a child today: not while either has a baby, its own or one it took in. */
+/**
+ * Whether this couple could have a child today: not while either has a baby, its own or one it took in, nor in a home
+ * that takes nobody more, or has too few beds for their own family.
+ */
 export function mayHaveChild(world: World, a: Villager, b: Villager): boolean {
   const { tick } = world;
   return (
     [a, b].every((v) => v.alive && stageOf(yearsOld(v, tick) ?? 0) === 'adult' && eatsWell(v)) &&
     a.home === b.home &&
-    bedsFree(world, a.home) > 0 &&
+    bedsFree(world, a.home) > -FLOOR_ROOM &&
+    householdOf(world, a).length < bedsIn(homeOf(world, a)!) &&
     !world.villagers.some((c) => c.alive && isBaby(c, tick) && (raises(a, c) || raises(b, c)))
   );
 }

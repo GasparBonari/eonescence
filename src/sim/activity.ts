@@ -96,7 +96,7 @@ import { bushChance, createBushSense, isWild, roomFor } from './bushes';
 import { canLightFire } from './fire';
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
-import { homeDoor, homeOf, isInside, nextPlot, withWhom } from './homes';
+import { bedShare, bedsLeft, homeDoor, homeOf, isInside, nextPlot, withWhom } from './homes';
 import { isSerious } from './illness';
 import { hungerCost } from './learning';
 import { moveTicks, moveWorth } from './moving';
@@ -179,6 +179,7 @@ export function createBeliefs(tick: number, lands: LandFacts[] = []): Beliefs {
     seasonGrowth: seasons(),
     hungerPerTick: fact(),
     restPerTick: fact(),
+    restShared: fact(),
     activePerTick: fact(),
     workTicks: {
       buildCottage: fact(),
@@ -309,12 +310,18 @@ export function placeOf(world: World, v: Villager): Place {
   return isInside(world, v) ? homePlace(world, withWhom(world, v)) : 'outside';
 }
 
-/** One tick of experience of its body: how fast hunger rises, rest restores and being up tires. */
-export function learnFromTick(v: Villager, hungerChange: number, energyChange: number, resting: boolean): void {
+/** One tick of experience of its body: how fast hunger rises, rest restores (sharing a bed or not) and being up tires. */
+export function learnFromTick(
+  v: Villager,
+  hungerChange: number,
+  energyChange: number,
+  resting: boolean,
+  shared: boolean,
+): void {
   const b = v.mind.beliefs;
   // Only ticks where the need could move: nothing is learned about resting from being fully rested.
   if (v.hunger < 100) observe(b.hungerPerTick, hungerChange);
-  if (resting && v.energy < 100) observe(b.restPerTick, energyChange);
+  if (resting && v.energy < 100) observe(shared ? b.restShared : b.restPerTick, energyChange);
   else if (!resting && v.energy > 0) observe(b.activePerTick, -energyChange);
 }
 
@@ -680,6 +687,48 @@ export function spared(world: World, v: Villager, from: Place, to: Place, days =
   return days * (rates.storms * diff('storm') + rates.cold * diff('cold'));
 }
 
+/** Energy a tick of rest at home gives it, as far as it knows. */
+function restRate(world: World, v: Villager): number {
+  const { restPerTick, restShared } = v.mind.beliefs;
+  return restShared.count > 0 && bedShare(world, v.home) < 1 ? restShared.mean : known(restPerTick);
+}
+
+/**
+ * Points a day that sharing a bed costs, by what it has found out itself: resting off what being up takes, less comes
+ * back. Nothing to whoever has never had to.
+ */
+export function sharingCosts({ mind, traits }: Villager): number {
+  const { restPerTick, restShared, activePerTick } = mind.beliefs;
+  const [rest, tires] = [known(restPerTick), known(activePerTick)];
+  const less = rest - known(restShared, rest);
+  return less > 0 ? less * TICKS_PER_DAY * (tires / (rest + tires)) * FATIGUE_COST * traits.restfulness : 0;
+}
+
+/**
+ * Points a further cottage is worth to it over BUILDING_HORIZON_DAYS, as it stands for good: what it knows that a tent
+ * costs people, or a home with too few beds, for as many as live so, itself and the others by how much it cares.
+ */
+export function cottageWorth(world: World, v: Villager): number {
+  const own = villageNumber(world, v);
+  const counted = (among: (x: Villager) => boolean, most = Infinity) => {
+    const self = among(v) ? 1 : 0;
+    let others = 0;
+    for (const x of world.villagers)
+      if (x.alive && x.id !== v.id && villageNumber(world, x) === own && among(x)) others += 1;
+    return self + usualCare(world, v, among) * Math.min(others, most - self);
+  };
+  // Who will live in it with it isn't settled yet: some of those still in tents.
+  const inTents = counted((x) => homeOf(world, x)?.kind === 'tent', COTTAGE_CAPACITY);
+  const left = bedsLeft(world);
+  // Whoever is short of a bed moves to a home with one to spare, so then another isn't needed.
+  const room = world.homes.some((h, i) => h.village === own && left[i]! > 1);
+  const short = room ? 0 : counted((x) => left[x.home]! < 0);
+  return (
+    spared(world, v, 'tent', 'cottage', BUILDING_HORIZON_DAYS) * inTents +
+    sharingCosts(v) * BUILDING_HORIZON_DAYS * short
+  );
+}
+
 /** How many live in its village, itself included. */
 function villageSize(world: World, v: Villager): number {
   const own = villageNumber(world, v);
@@ -828,7 +877,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
     case 'eat':
       return left(known(b.mealTicks, FIRST_GUESS_TICKS));
     case 'rest': {
-      const rate = known(b.restPerTick);
+      const rate = restRate(world, v);
       const walk = walkHome <= REST_AT_HOME_TICKS ? walkHome : 0;
       // Ill, it stays resting until it is well: a day, as far as the plan looks.
       if (v.sick) return PLAN_HORIZON_TICKS;
@@ -917,7 +966,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
         : liesDown
           ? Math.min(
               Math.max(0, H - walkTo(world, v, leader)),
-              Math.max(0, RESTED_ENERGY - v.energy) / known(b.restPerTick, 1),
+              Math.max(0, RESTED_ENERGY - v.energy) / (restRate(world, v) || 1),
             )
           : 0;
 
@@ -932,7 +981,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
         : 0;
   const given = baby ? known(feedingOf(world, v, baby).cost) : 0;
   const hunger = v.hunger + hungerRate * H - relief + given;
-  const energy = clamp100(v.energy + known(b.restPerTick) * restTicks - known(b.activePerTick) * (H - restTicks));
+  const energy = clamp100(v.energy + restRate(world, v) * restTicks - known(b.activePerTick) * (H - restTicks));
 
   // Health: illness, the weather now or the storm clouds promise, and starving.
   // What is left of its illness a day from now, and what the meal may add, will cost it what a point usually has.
@@ -1003,15 +1052,7 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
       ? v.carryCount
       : added(world, v, item === 'wood' ? 'building' : 'farming', expectedLoad(world, v, item), (n) => n);
   if (kind === 'buildCottage') {
-    const self = home?.kind === 'tent' ? 1 : 0;
-    // A cottage stands for good: what it spares counts over BUILDING_HORIZON_DAYS.
-    // Who will live in it with it isn't settled yet: some of those still in tents.
-    const care = usualCare(world, v, (x) => homeOf(world, x)?.kind === 'tent');
-    later =
-      (spared(world, v, 'tent', 'cottage', BUILDING_HORIZON_DAYS) *
-        (self + care * (COTTAGE_CAPACITY - self)) *
-        load('wood')) /
-      COTTAGE_WOOD;
+    later = (cottageWorth(world, v) * load('wood')) / COTTAGE_WOOD;
   } else if (kind === 'mend' && home?.kind === 'tent') {
     let care = 0;
     for (const x of world.villagers) if (x.alive && x.id !== v.id && x.home === v.home) care += careFor(world, v, x.id);

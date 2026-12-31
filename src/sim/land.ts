@@ -36,10 +36,10 @@ export function whatFits({ terrain, patches, villagers }: World): (cell: number,
 /**
  * Makes all of these changes, or none and returns false: where the land isn't
  * open, where there is a bush or a food drop, where somebody stands or lies and
- * couldn't any more, or where they would cut off anything that people go to. Whoever was walking
- * there finds another way.
+ * couldn't any more, or where they would cut off anything that people go to, or will from now on (`door`). Whoever was
+ * walking there finds another way.
  */
-export function changeLand(world: World, changes: readonly CellChange[]): boolean {
+export function changeLand(world: World, changes: readonly CellChange[], door: number[] = []): boolean {
   const { terrain, villages } = world;
   const fits = whatFits(world);
   if (!changes.every(({ cell, type }) => fits(cell, type))) return false;
@@ -52,7 +52,7 @@ export function changeLand(world: World, changes: readonly CellChange[]): boolea
   const before = changes.map(({ cell }) => terrain.cells[cell]!);
   for (const { cell, type } of changes) terrain.cells[cell] = type;
   const reachable = reachableFrom(terrain, villages[0]!.places.plaza);
-  if (![...placesToGo(world), ...bushes, ...people].every((c) => reachable[c])) {
+  if (![...placesToGo(world), ...door, ...bushes, ...people].every((c) => reachable[c])) {
     changes.forEach(({ cell }, k) => (terrain.cells[cell] = before[k]!));
     return false;
   }

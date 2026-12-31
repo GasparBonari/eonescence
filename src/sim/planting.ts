@@ -15,6 +15,7 @@ import {
   GROUND_HOLDS_DAYS,
   PATCH_CAPACITY,
   PLANTING_HORIZON_SEASONS,
+  PLOTS_MOST,
   SEASON_DAYS,
   TICKS_PER_DAY,
 } from './constants';
@@ -26,12 +27,13 @@ import { changeLand } from './land';
 import { findPath, reachableFrom } from './pathfinding';
 import { villagerById } from './people';
 import { deriveRng, nextFloat } from './rng';
-import { fieldSites, granarySites, type FieldSite } from './terrain';
+import { buildingSites, fieldSites, keptGround, trodden, type BuildingSite, type FieldSite } from './terrain';
 import {
   BERRY_COLOURS,
   CROPS,
   Region,
   type BerryColour,
+  type Building,
   type Crop,
   type Digging,
   type FoodPatch,
@@ -40,7 +42,7 @@ import {
   type Villager,
   type World,
 } from './types';
-import { createField, villageOf } from './village';
+import { createField, createPlot, villageOf } from './village';
 
 export const cropOf = (kind: 'clearField' | 'plantBush'): Crop => (kind === 'clearField' ? 'field' : 'bush');
 
@@ -106,9 +108,11 @@ export function dig(world: World, v: Villager, crop: Crop, cell: number): void {
 
 // ── Once a day ──────────────────────────────────────────────────────────────
 
-/** Fields and bushes that were dug for are there from this morning, ground nobody works grows over, and young bushes grow. */
+/** Fields and bushes that were dug for are there from this morning, ground nobody works grows over, and young bushes grow. A village whose plots all have a cottage gets another. */
 export function tendGround(world: World): void {
-  if (!world.planting || world.tick % TICKS_PER_DAY !== 0) return;
+  if (world.tick % TICKS_PER_DAY !== 0) return;
+  for (const village of world.villages) markPlot(world, village);
+  if (!world.planting) return;
   for (const patch of world.patches) grow(world, patch);
   for (const village of world.villages) {
     for (const { planted } of village.fields) learnFromCrop(world, 'field', planted);
@@ -179,28 +183,61 @@ function noteMade(world: World, { name }: Village, crop: Crop, by: number[], foo
   chronicle.entries.push({ tick, kind: 'planted', crop, food, by, village: name });
 }
 
-/** A village with its first field gets a plot for a granary, as near the plaza as there is room. */
+/** A village with its first field gets a plot for a granary. */
 function markGranary(world: World, village: Village): void {
-  const { patches, terrain } = world;
-  for (const granary of granarySites(terrain, village.places.plaza)) {
-    const { cell, door } = granary;
-    const site = [cell, cell + 1, cell + terrain.size, cell + terrain.size + 1];
-    const changes = site.map((c) => ({ cell: c, type: Cell.Building }));
-    if (!changeLand(world, [...changes, { cell: door, type: Cell.Path }])) continue;
-    const { length: id } = patches;
-    village.places.granary = granary;
-    village.granary.patchId = id;
-    patches.push({
-      id,
-      kind: 'granary',
-      cell: door,
-      portions: 0,
-      capacity: GRANARY_CAPACITY,
-      regrowth: 0,
-      active: false,
-    });
-    return;
+  const { patches } = world;
+  const granary = makeRoom(world, village, 'granary');
+  if (!granary) return;
+  const { length: id } = patches;
+  village.places.granary = granary;
+  village.granary.patchId = id;
+  patches.push({
+    id,
+    kind: 'granary',
+    cell: granary.door,
+    portions: 0,
+    capacity: GRANARY_CAPACITY,
+    regrowth: 0,
+    active: false,
+  });
+}
+
+/** Where people live and every plot has a cottage, the next one is marked out. Whether anybody builds there is up to them. */
+function markPlot(world: World, village: Village): void {
+  const { plots, places, empty } = village;
+  if (empty !== null || plots.length >= PLOTS_MOST || !plots.every((p) => p.built)) return;
+  const plot = makeRoom(world, village, 'cottage');
+  if (!plot) return;
+  places.plots.push(plot);
+  plots.push(createPlot());
+}
+
+/** Clears a plot for a building of this village, with a path from its door to the nearest one there is. Null if there is no room. */
+function makeRoom(world: World, { places: { plaza } }: Village, kind: 'granary' | 'cottage'): Building | null {
+  const { terrain, patches } = world;
+  const { cells } = terrain;
+  const bushes = new Set(patches.filter((p) => p.active).map((p) => p.cell));
+  const fields = new Set(fieldSites(terrain, plaza).flatMap((s) => s.cells));
+  for (const site of buildingSites(terrain, plaza, kind)) {
+    const { cell, door } = site;
+    if (!isFree(world, site) || bushes.has(door) || site.round.some((c) => fields.has(c))) continue;
+    const cleared = site.round.filter((c) => !bushes.has(c) && cells[c] !== Cell.Path);
+    const changes = [
+      ...site.cells.map((c) => ({ cell: c, type: Cell.Building })),
+      ...cleared.map((c) => ({ cell: c, type: Cell.Grass })),
+    ];
+    if (!changeLand(world, changes, [door])) continue;
+    const route = [door, ...findPath(terrain, door, plaza)!];
+    const way = trodden(terrain, route.slice(0, route.findIndex((c) => cells[c] === Cell.Path) + 1));
+    changeLand(
+      world,
+      [...new Set(way)]
+        .filter((c) => cells[c] === Cell.Grass && !bushes.has(c))
+        .map((c) => ({ cell: c, type: Cell.Path })),
+    );
+    return { cell, door };
   }
+  return null;
 }
 
 /** A planted bush grows when berries do, and bears more the bigger it is (food.ts). */
@@ -233,7 +270,7 @@ function learnFromCrop(world: World, crop: Crop, planted?: Planted): void {
 const isWild = (type: number | undefined) => type === Cell.Grass || type === Cell.Rock || isWoodType(type);
 
 /** Open land for all of it without a bush, and a way round it. */
-function isFree({ terrain: { cells }, patches }: World, site: FieldSite): boolean {
+function isFree({ terrain: { cells }, patches }: World, site: FieldSite | BuildingSite): boolean {
   return (
     site.cells.every((c) => isWild(cells[c])) &&
     site.round.every((c) => isWild(cells[c]) || cells[c] === Cell.Path) &&
@@ -246,12 +283,12 @@ const fieldFits = (world: World, { places }: Village, cell: number) =>
 const nextField = (world: World, { places }: Village) =>
   fieldSites(world.terrain, places.plaza).find((s) => isFree(world, s))?.cell;
 
-/** Whether a bush can go to a cell: grass, as far from other bushes and the plaza as wild ones are, and not where a field could go. */
+/** Whether a bush can go to a cell: grass, as far from other bushes and the plaza as wild ones are, and not where a field or a cottage could go. */
 function roomForBush({ terrain, patches }: World, { places: { plaza } }: Village): (cell: number) => boolean {
-  const fields = new Set(fieldSites(terrain, plaza).flatMap((s) => s.cells));
+  const kept = new Set(keptGround(terrain, plaza));
   const bushes = patches.filter((p) => p.active && cellDistance(terrain, p.cell, plaza) < BUSH_REACH + BUSH_APART);
   return (cell) => {
-    if (terrain.cells[cell] !== Cell.Grass || fields.has(cell)) return false;
+    if (terrain.cells[cell] !== Cell.Grass || kept.has(cell)) return false;
     const far = cellDistance(terrain, cell, plaza);
     if (far < BUSH_FROM_PLAZA || far > BUSH_REACH) return false;
     return !bushes.some((p) => cellDistance(terrain, p.cell, cell) < BUSH_APART);

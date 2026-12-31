@@ -110,6 +110,12 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'In some valleys illness passes from one person to another. Whether it does here, people have to find out.',
     run: letIllnessPass,
   },
+  57: {
+    what: 'A village can have up to 24 cottages. Homes take in more people than they have beds, and people find out what that costs.',
+    run: ({ villagers }) => {
+      for (const { mind } of villagers) mind.beliefs.restShared = { mean: 0, count: 0 };
+    },
+  },
 };
 
 /**

@@ -66,7 +66,7 @@ import {
 } from './activity';
 import { suspect } from './catching';
 import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './burial';
-import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
+import { addLogs, bedShare, homeDoor, homeOf, isInside, moveIn, nextPlot, plotRegion, withWhom } from './homes';
 import { updateWarmth } from './weather';
 import { noteDanger, noteDeath, record } from './diary';
 import { bites, notePool } from './fish';
@@ -182,12 +182,14 @@ export function updateNeeds(world: World, v: Villager): void {
   const hungerBefore = v.hunger;
   const energyBefore = v.energy;
   v.hunger = clamp100(v.hunger + HUNGER_PER_DAY / TICKS_PER_DAY);
+  // In a home with too few beds they take turns.
+  const bed = resting && isInside(world, v) ? bedShare(world, withWhom(world, v).home) : 1;
   // Stamina divides the cost of walking and standing; resting recovers at the same rate for everyone.
   const energyChange = resting
-    ? ENERGY_REST_GAIN_PER_DAY
+    ? ENERGY_REST_GAIN_PER_DAY * bed
     : -(isWalking(v) ? ENERGY_WALK_COST_PER_DAY : ENERGY_IDLE_COST_PER_DAY) / v.traits.stamina;
   v.energy = clamp100(v.energy + energyChange / TICKS_PER_DAY);
-  learnFromTick(v, v.hunger - hungerBefore, v.energy - energyBefore, resting);
+  learnFromTick(v, v.hunger - hungerBefore, v.energy - energyBefore, resting, bed < 1);
   if (v.task.kind === 'held') cry(world, v, hungerBefore);
 
   // Before the rest, so that starving or freezing while ill is named as the cause of death.
