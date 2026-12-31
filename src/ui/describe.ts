@@ -55,6 +55,7 @@ import {
   type Traits,
   type ValueParts,
   type Topic,
+  type VillageStats,
   type WorldStats,
   type VillagerEvent,
 } from '../sim';
@@ -133,6 +134,10 @@ export function taskText(
       return task.untilTick === null ? 'Going to the campfire to put wood on' : 'Putting wood on the campfire';
     case 'harvest':
       return task.untilTick === null ? 'Walking to the fields to harvest grain' : 'Harvesting grain';
+    case 'dig': {
+      const what = `ground for ${task.crop === 'field' ? 'a field' : 'a berry bush'} ${placePhrase(terrain, task.destination)}`;
+      return task.untilTick === null ? `Walking to dig ${what}` : `Digging ${what}`;
+    }
     case 'deliver':
       if (task.to === 'campfire')
         return `Carrying ${plural(v.carryCount, 'piece', 'pieces')} of firewood to the campfire`;
@@ -251,6 +256,19 @@ export function agesText({ child, adult, old }: WorldStats['ages']): string {
   return `${plural(child, 'child', 'children')}, ${adult} grown up, ${old} old`;
 }
 
+/** What the people of these villages have made, and where they are digging now. Null if there is nothing to say. */
+export function plantingText(villages: readonly Pick<VillageStats, 'planted' | 'digging'>[]): string | null {
+  const [bushes, fields] = (['bush', 'field'] as const).map((crop) =>
+    villages.reduce((sum, v) => sum + v.planted[crop], 0),
+  ) as [number, number];
+  const made = [
+    ...(bushes > 0 ? [plural(bushes, 'bush', 'bushes')] : []),
+    ...(fields > 0 ? [plural(fields, 'field', 'fields')] : []),
+  ];
+  const dug = villages.flatMap((v) => v.digging).map((d) => `${d.work} of ${d.trips} trips dug for a ${d.crop}`);
+  return [...(made.length > 0 ? [listText(made)] : []), ...dug].join(' · ') || null;
+}
+
 /** Whose child someone is, who took it in, with whom it is a couple, and what children it had. Null if there is nothing to say. */
 export function familyText(
   { parents }: Person,
@@ -271,7 +289,7 @@ export function familyText(
 /** What a villager mostly works at: for the living, for the dead, and as what the time went to. */
 export const WORK_WORDS: Record<Job, [now: string, then: string, doing: string]> = {
   building: ['Mostly brings wood', 'Mostly brought wood', 'bringing wood'],
-  farming: ['Mostly harvests grain', 'Mostly harvested grain', 'harvesting grain'],
+  farming: ['Mostly works the land', 'Mostly worked the land', 'harvesting, clearing fields and planting'],
   healing: ['Mostly heals the sick', 'Mostly healed the sick', 'healing the sick'],
   foraging: ['Mostly scouts for food', 'Mostly scouted for food', 'scouting for food'],
 };
@@ -302,6 +320,7 @@ export const TOPIC_WORDS: Record<Topic, string> = {
   campfire: 'the campfire',
   grain: 'grain',
   land: 'what it is like elsewhere',
+  planting: 'what fields and bushes bring',
 };
 
 export const PLACE_WORDS: Record<Place, string> = {
@@ -463,6 +482,12 @@ export function eventText(
       return `${e.healerId === ownId ? `Took ${e.herb}` : `Was given ${e.herb} by ${nameOf(e.healerId)}`}: ${doseText(e.points)}`;
     case 'mended':
       return 'Mended its tent';
+    case 'planted': {
+      const others = e.others > 0 ? ` with ${plural(e.others, 'other', 'others')}` : '';
+      return `${e.food ? `Planted a bush of ${foodName(e.food)}` : 'Finished clearing a field'}${others}`;
+    }
+    case 'sawYield':
+      return `Saw what a ${e.crop} it dug for brings in a season: ${plural(e.portions, 'portion', 'portions')}`;
     case 'litFire':
       return e.fed ? 'Put more wood on the campfire' : 'Lit the campfire';
     case 'tentDamaged':

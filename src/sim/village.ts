@@ -21,6 +21,7 @@ export function createVillage(name: string, places: VillagePlaces, granaryPatch:
     granary: { patchId: granaryPatch, wood: 0, built: false, builtTick: null, stored: 0, eaten: 0 },
     fields: places.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
     plots: places.plots.map(() => ({ wood: 0, built: false, builtTick: null, builders: [] })),
+    digging: { field: null, bush: null },
     campfire: { wood: 0, burning: false, burnsUntil: 0, burnt: 0, brought: 0 },
     empty: null,
   };

@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 53;
+export const ENGINE_VERSION = 54;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -257,6 +257,21 @@ export const SHELTER_UTILITY = 70;
 export const CUT_WOOD_TICKS = TICKS_PER_DAY / 2;
 /** A felled tree is back after this many years, each at its own pace. */
 export const REGROWTH_YEARS = { least: 3, most: 6 };
+
+// ── Planting (planting.ts) ──────────────────────────────────────────────────
+/** Trips it takes to dig the ground for each, and how long one takes. */
+export const DIG_TRIPS = { field: 16, bush: 8 };
+export const DIG_TICKS = TICKS_PER_DAY / 2;
+/** What was planted bears every year: it counts for one round of the seasons. */
+export const PLANTING_HORIZON_SEASONS = 4;
+/** Ground nobody has worked for this long grows over, by a trip's work a day. */
+export const GROUND_HOLDS_DAYS = 5;
+/** Days of a summer until a planted bush is as big as a wild one. */
+export const BUSH_GROWS_DAYS = SEASON_DAYS;
+/** Cells between bushes, from the plaza, and as far from it as anybody plants one. */
+export const BUSH_APART = 4.5;
+export const BUSH_FROM_PLAZA = 7;
+export const BUSH_REACH = 22;
 
 // ── Camp and cottages (docs/BRIEF.md §3, learning to survive) ──────────────
 export const TENT_COUNT = 13;

@@ -354,6 +354,27 @@ describe('woods from before a tree could be felled for good', () => {
   });
 });
 
+describe('planting in a village from before people did', () => {
+  it('begins with nothing dug and nothing known of what it brings', async () => {
+    const world = await kept('53-woods');
+    bringUpToDate(world);
+    expect(world.patches.some((p) => p.planted)).toBe(false);
+    for (const v of world.villagers) {
+      const { planting, workTicks } = v.mind.beliefs;
+      for (const fact of [planting.bush, planting.field, workTicks.plantBush, workTicks.clearField])
+        expect(fact.count).toBe(0);
+    }
+    for (const a of world.ancestors) expect(lifeOfAncestor(world, a).timeSpent.plantBush).toBe(0);
+    live(world, 2);
+    expect(world.villages[0]!.digging.bush).not.toBeNull();
+  });
+
+  it('has a kept save in which some have been planted', async () => {
+    const world = await kept('54-planting');
+    expect(world.patches.some((p) => p.planted)).toBe(true);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -441,11 +462,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('53-woods');
+    const world = await kept('54-planting');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 54)).toThrow('No step from engine version 53 to 54');
+    expect(() => bringUpToDate(world, {}, 55)).toThrow('No step from engine version 54 to 55');
   });
 });
 

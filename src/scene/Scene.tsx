@@ -5,9 +5,10 @@ import { Vector3, type DirectionalLight } from 'three';
 import type { MapControls as Controls } from 'three-stdlib';
 import type { Terrain as Land, VillagePlaces } from '../sim';
 import { experimentFrames, frames } from '../state/simBridge';
-import { useAppStore } from '../state/store';
+import { useAppStore, type ShownGround } from '../state/store';
 import { Bridges, Mill } from './Buildings';
 import { Campfire } from './Campfire';
+import { Dug } from './Dug';
 import { Granary } from './Granary';
 import { Plots, Tents } from './Homes';
 import { CameraRig } from './CameraRig';
@@ -109,17 +110,19 @@ preloadCharacters();
  * The models load once; until then the world is empty sky. Someone who comes
  * changes neither the land nor the seed, so nothing here has to look again.
  * Where the land has changed, `cells` is new and `terrain` stays: only what is drawn from cells follows.
- * `villages` is new when one is founded or gets another tent.
+ * `villages` is new when one is founded or gets another tent or field, and `patches` when a bush is planted or grows, or food is dropped.
  */
 export const WorldContent = memo(function WorldContent({
   terrain,
   villages,
   cells,
+  patches,
   seed,
 }: {
   terrain: Land;
   villages: readonly VillagePlaces[];
   cells: Uint8Array;
+  patches: ShownGround['patches'];
   seed: string;
 }) {
   return (
@@ -136,6 +139,7 @@ export const WorldContent = memo(function WorldContent({
             <Plots {...at} />
             {places.mill && <Mill terrain={terrain} mill={places.mill} />}
             {places.fields.length > 0 && <Fields {...at} seed={seed} />}
+            <Dug terrain={terrain} village={village} />
             {places.granary && <Granary terrain={terrain} plot={places.granary} village={village} />}
             <Campfire {...at} />
             <Graveyard {...at} seed={seed} />
@@ -143,7 +147,7 @@ export const WorldContent = memo(function WorldContent({
         );
       })}
       <Vegetation terrain={terrain} cells={cells} seed={seed} />
-      <Food terrain={terrain} />
+      <Food terrain={terrain} patches={patches} />
       <Villagers />
       <Weather seed={seed} />
     </Suspense>
@@ -178,7 +182,13 @@ export function Scene() {
       <Lights shadowMapSize={experiment ? 1024 : 2048} />
       {world && ground && (
         <FramesContext.Provider value={experiment ? experimentFrames.a : frames}>
-          <WorldContent terrain={world.terrain} villages={ground.villages} cells={ground.cells} seed={world.seed} />
+          <WorldContent
+            terrain={world.terrain}
+            villages={ground.villages}
+            cells={ground.cells}
+            patches={ground.patches}
+            seed={world.seed}
+          />
           {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
           <VillageNames />

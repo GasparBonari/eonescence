@@ -42,8 +42,17 @@ const FIELDS: readonly Site[] = [
   [-6, FARM_ROAD + 1],
   [1, FARM_ROAD + 1],
 ];
-const FIELD_WIDTH = 6;
-const FIELD_DEPTH = 4;
+/** Where villagers can clear more, in this order. */
+const MORE_FIELDS: readonly Site[] = [
+  [-6, FARM_ROAD + 6],
+  [1, FARM_ROAD + 6],
+  [-13, FARM_ROAD + 1],
+  [8, FARM_ROAD + 1],
+  [-13, FARM_ROAD + 6],
+  [8, FARM_ROAD + 6],
+];
+export const FIELD_WIDTH = 6;
+export const FIELD_DEPTH = 4;
 /** One more than PLOT_COUNT, so worlds differ in which stays empty. */
 const COTTAGE_SITES: readonly Site[] = [
   ...[-9, -5, -1, 3, 7].map((east): Site => [east, BACK_STREET - 2]),
@@ -200,6 +209,44 @@ export function markOut(land: Land, plaza: number, fits: (cell: number, type: nu
     campfire: { cell: campfire, spots: [] },
     graveyard: { ...graveyard, graves },
   };
+}
+
+export interface FieldSite {
+  cell: number;
+  width: number;
+  depth: number;
+  /** The cells of the field, and those round it. */
+  cells: number[];
+  round: number[];
+}
+
+/** Where a village can have fields, those of the plan first. */
+export function fieldSites(land: Land, plaza: number): FieldSite[] {
+  const [width, depth] = [FIELD_WIDTH, FIELD_DEPTH];
+  return [...FIELDS, ...MORE_FIELDS].flatMap(([east, south]) => {
+    const [i, j] = [cellI(land, plaza) + east, cellJ(land, plaza) + south];
+    const all = within(land, i - 1, j - 1, width + 2, depth + 2);
+    if (all.length < (width + 2) * (depth + 2)) return [];
+    const inside = (c: number) =>
+      cellI(land, c) >= i && cellI(land, c) < i + width && cellJ(land, c) >= j && cellJ(land, c) < j + depth;
+    return [
+      { cell: cellIndex(land, i, j), width, depth, cells: all.filter(inside), round: all.filter((c) => !inside(c)) },
+    ];
+  });
+}
+
+/** Where a granary can stand, the plan's place first and then the nearest to the plaza, with open ground round it. No random draws. */
+export function* granarySites(land: Land, plaza: number): Generator<Building> {
+  const { cells, size } = land;
+  const near: number[] = [];
+  for (let c = 0; c < cells.length; c++) if (cellDistance(land, c, plaza) <= 14) near.push(c);
+  near.sort((a, b) => cellDistance(land, a, plaza) - cellDistance(land, b, plaza) || a - b);
+  for (const cell of [from(land, plaza)(GRANARY), ...near]) {
+    const round = within(land, cellI(land, cell) - 1, cellJ(land, cell) - 1, 4, 4);
+    if (round.length < 16 || !round.every((c) => cells[c] === Cell.Grass || cells[c] === Cell.Path)) continue;
+    if ([cell, cell + 1, cell + size, cell + size + 1].every((c) => cells[c] === Cell.Grass))
+      yield { cell, door: cell + 2 * size };
+  }
 }
 
 /** Works out where wood is cut, where branches and herbs are, and in each village where the fields are harvested and people sit by the fire: again whenever the land has changed (land.ts). */

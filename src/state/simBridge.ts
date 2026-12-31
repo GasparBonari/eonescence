@@ -95,21 +95,30 @@ function receive(target: FrameData, { tick, positions, portions, droughtLevel, s
 function changeGround(ground: Ground): void {
   const { world, ground: shown } = useAppStore.getState();
   if (!world || !shown) return;
-  world.terrain.cells.set(ground.cells);
+  const next = nextGround(ground, shown);
   world.terrain.regions.set(ground.regions);
-  frames.reachable = reachableFrom(world.terrain, world.villages[0]!.plaza);
-  useAppStore.setState({ ground: nextGround(ground, shown) });
+  if (next.cells !== shown.cells) {
+    world.terrain.cells.set(ground.cells);
+    frames.reachable = reachableFrom(world.terrain, world.villages[0]!.plaza);
+  }
+  useAppStore.setState({ ground: next });
 }
 
-/** What to draw from now on. A village that is there already only ever gets more tents, so nothing else of it is drawn again. */
+/** What to draw from now on. What hasn't changed stays the same object, so that it isn't drawn again: a village that is there already only ever gets more tents and fields, and a granary. */
 function nextGround(now: Ground | null, shown: ShownGround): ShownGround {
   if (!now) return shown;
   const villages = now.villages.map((v, k) => {
     const before = shown.villages[k];
     if (!before) return v;
-    return before.tents.length === v.tents.length ? before : { ...before, tents: v.tents };
+    const { tents, fields, granary } = v;
+    const same =
+      before.tents.length === tents.length &&
+      before.fields.length === fields.length &&
+      (before.granary === null) === (granary === null);
+    return same ? before : { ...before, tents, fields, granary };
   });
-  return { cells: now.cells, villages };
+  const cells = now.cells.every((type, c) => type === shown.cells[c]) ? shown.cells : now.cells;
+  return { cells, villages, patches: now.patches };
 }
 
 let worker: Worker | null = null;
@@ -138,9 +147,13 @@ function handleMessage(message: WorkerMessage): void {
         world: message.world,
         // The figures name people by id: with those of the world before, the card would look for people who aren't here.
         stats: message.stats,
-        ground: { cells: message.world.terrain.cells, villages: message.world.villages },
+        // A copy: the terrain's own cells are written over when the land changes.
+        ground: {
+          cells: message.world.terrain.cells.slice(),
+          villages: message.world.villages,
+          patches: message.world.patches,
+        },
         branchGround: null,
-        patches: message.world.patches,
         foundings: [],
         shownVillage: message.world.opensOn,
         flight: null,
@@ -227,9 +240,6 @@ function handleMessage(message: WorkerMessage): void {
       break;
     case 'foundings':
       useAppStore.setState({ foundings: message.foundings });
-      break;
-    case 'patchAdded':
-      useAppStore.setState((s) => ({ patches: [...s.patches, message.patch] }));
       break;
     case 'villagerAdded':
       useAppStore.setState((s) =>

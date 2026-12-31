@@ -8,6 +8,7 @@ import {
   HARDY_SICKNESS_CHANCE,
   ILLNESS_PER_PORTION,
   NOURISHING_HUNGER_RELIEF,
+  PATCH_CAPACITY,
   PATCH_REGROWTH_PER_DAY,
   SEASON_RULES,
   TICKS_PER_DAY,
@@ -16,7 +17,7 @@ import { catchIllness } from './illness';
 import { nextFloat } from './rng';
 import { seasonRules } from './seasons';
 import { partOf } from './terrain';
-import type { BerryColour, BerryRole, FoodKind, Season, Village, Villager, World } from './types';
+import type { BerryColour, BerryRole, FoodKind, FoodPatch, Season, Village, Villager, World } from './types';
 
 /** Food drops and grain are always nourishing. */
 export function roleOf(world: World, kind: FoodKind): BerryRole {
@@ -54,7 +55,7 @@ export function foodGrowth(world: World, { places, fields }: Village): number {
   let portions = world.weather === 'drought' ? 0 : fields.length * FIELD_GRAIN_PER_DAY * seasonRules(world).grain;
   for (const patch of world.patches)
     if ((patch.kind === 'amber' || patch.kind === 'violet') && partOf(terrain, patch.cell) === home)
-      portions += PATCH_REGROWTH_PER_DAY * regrowthMultiplier(world, patch.kind);
+      portions += PATCH_REGROWTH_PER_DAY * bearing(patch) * regrowthMultiplier(world, patch.kind);
   return portions;
 }
 
@@ -65,6 +66,9 @@ export function yearGrowth(bushes: number, fields: number): Record<Season, numbe
   return { spring: of('spring'), summer: of('summer'), autumn: of('autumn'), winter: of('winter') };
 }
 
+/** How much of a grown bush's berries a bush bears. */
+const bearing = ({ young, capacity }: FoodPatch) => (young === undefined ? 1 : capacity / PATCH_CAPACITY);
+
 export function regrowPatches(world: World): void {
   for (const patch of world.patches) {
     if (patch.kind === 'drop' || patch.kind === 'granary' || !patch.active) continue;
@@ -72,7 +76,7 @@ export function regrowPatches(world: World): void {
       patch.regrowth = 0;
       continue;
     }
-    patch.regrowth += (PATCH_REGROWTH_PER_DAY * regrowthMultiplier(world, patch.kind)) / TICKS_PER_DAY;
+    patch.regrowth += (PATCH_REGROWTH_PER_DAY * bearing(patch) * regrowthMultiplier(world, patch.kind)) / TICKS_PER_DAY;
     if (patch.regrowth >= 1) {
       patch.portions += 1;
       patch.regrowth -= 1;

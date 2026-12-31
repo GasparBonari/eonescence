@@ -97,7 +97,7 @@ describe('open work', () => {
   it('anyone may do any job, and villages get all of them done', () => {
     const world = createWorld('riverbend');
     for (const kind of ACTIVITIES) expect(world.villagers.every((v) => canDo(world, v, kind))).toBe(true);
-    for (let t = 0; t < 12 * TICKS_PER_DAY; t++) step(world);
+    for (let t = 0; t < 20 * TICKS_PER_DAY; t++) step(world);
     const doing = (r: VillagerRole) =>
       world.villagers.filter((v) => ROLE_WORK[r].some((kind) => v.timeSpent[kind] > 0)).length;
     for (const r of ROLES) expect(doing(r)).toBeGreaterThan(5);

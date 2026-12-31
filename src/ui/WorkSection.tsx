@@ -20,7 +20,11 @@ const LEFT_WORDS: Record<Job, (left: number, done: number, by: string) => string
   healing: (n, d, by) => `${d} of ${n} ill neighbours were treated${d > 0 ? `, the last by ${by}` : ''}`,
   foraging: (n, d, by) => `a neighbour told it of new food ${d} of ${n} times${d > 0 ? `, last ${by}` : ''}`,
 };
-const SKILL_WORDS: Record<Skill, string> = { building: 'handling wood', farming: 'harvesting', healing: 'healing' };
+const SKILL_WORDS: Record<Skill, string> = {
+  building: 'handling wood',
+  farming: 'working the land',
+  healing: 'healing',
+};
 
 /**
  * The work a villager has done so far, and how good it has found itself and
@@ -113,8 +117,8 @@ export function WorkSection({ detail, nameOf }: { detail: LifeDetail; nameOf: (i
           </li>
         )}
         <li>
-          Time so far: {share(worked)} working (wood, grain, the sick and scouting), {share(timeSpent.eat)} seeking
-          food, {share(timeSpent.visit)} going to see people,{' '}
+          Time so far: {share(worked)} working (wood, fields and bushes, the sick and scouting), {share(timeSpent.eat)}{' '}
+          seeking food, {share(timeSpent.visit)} going to see people,{' '}
           {timeSpent.feed > 0 && `${share(timeSpent.feed)} feeding children, `}
           {timeSpent.follow > 0 && `${share(timeSpent.follow)} staying with someone as a child, `}
           {timeSpent.move > 0 && `${share(timeSpent.move)} walking to live elsewhere, `}

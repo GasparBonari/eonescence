@@ -133,6 +133,7 @@ function activityOf(w: World, v: Villager): Activity {
       v.task.kind === 'gather' ||
       v.task.kind === 'lightFire' ||
       v.task.kind === 'harvest' ||
+      v.task.kind === 'dig' ||
       v.task.kind === 'mend' ||
       v.task.kind === 'pickHerbs' ||
       v.task.kind === 'bury') &&
@@ -271,15 +272,18 @@ function packPortions(w: World): Float32Array {
 }
 
 /** The land the page last got of each world. */
-const sentGround = new WeakMap<World, Pick<Ground, 'cells' | 'regions'>>();
+const sentGround = new WeakMap<World, Omit<Ground, 'villages'>>();
 
 /** The land, if the page hasn't got it as it is now. */
 function newGround(w: World): Ground | null {
   const { cells, regions } = w.terrain;
+  const patches = w.patches.map((p) => patchInfo(w, p.id));
   const sent = sentGround.get(w);
   const same = (a: Uint8Array, b: Uint8Array) => a.every((x, k) => x === b[k]);
-  if (sent && same(cells, sent.cells) && same(regions, sent.regions)) return null;
-  const ground = { cells: cells.slice(), regions: regions.slice() };
+  const samePatches =
+    patches.length === sent?.patches.length && patches.every((p, k) => p.capacity === sent.patches[k]!.capacity);
+  if (sent && samePatches && same(cells, sent.cells) && same(regions, sent.regions)) return null;
+  const ground = { cells: cells.slice(), regions: regions.slice(), patches };
   sentGround.set(w, ground);
   return { ...ground, villages: w.villages.map((v) => v.places) };
 }
@@ -394,12 +398,10 @@ function sendReady(w: World, changes: string[] = []): void {
   sendSnapshot(w);
 }
 
-/** Runs a change and tells the page about any food patches or villagers it added. */
+/** Runs a change and tells the page about any villagers it added. */
 function announcingAdditions<T>(w: World, change: () => T): T {
-  const patches = w.patches.length;
   const people = headcount(w);
   const result = change();
-  for (let id = patches; id < w.patches.length; id++) post({ type: 'patchAdded', patch: patchInfo(w, id) });
   if (headcount(w) > people)
     for (const v of w.villagers.filter(({ id }) => id >= people))
       post({ type: 'villagerAdded', villager: personOf(v) });

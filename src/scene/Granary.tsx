@@ -2,7 +2,6 @@ import { useFrame } from '@react-three/fiber';
 import { useCallback, useMemo, useRef } from 'react';
 import { Matrix4, type Group, type InstancedMesh } from 'three';
 import { cellX, cellZ, GRANARY_CAPACITY, GRANARY_WOOD, RUIN_WOOD, type Building, type Terrain } from '../sim';
-import { useAppStore } from '../state/store';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { fitScale, KitInstances, setInstances } from './KitInstances';
@@ -25,7 +24,6 @@ const STAGES = { stilts: 0.3, floor: 0.6, frame: 0.85 } as const;
  */
 export function Granary({ terrain, plot, village }: { terrain: Terrain; plot: Building; village: number }) {
   const frames = useFrames();
-  const patchId = useAppStore((s) => s.patches.find((p) => p.kind === 'granary' && p.cell === plot.door)?.id ?? -1);
   const logs = useRef<InstancedMesh[]>([]);
   const sacks = useRef<InstancedMesh[]>([]);
   const hut = useKit('granary');
@@ -86,8 +84,7 @@ export function Granary({ terrain, plot, village }: { terrain: Terrain; plot: Bu
     const works = frames.works?.villages[village]?.granary;
     if (!works) return;
     const s = shown.current;
-    const grain = patchId >= 0 ? Math.max(0, frames.portions?.[patchId] ?? 0) : 0;
-    const sackCount = works.built ? Math.min(SACKS, Math.ceil((grain / GRANARY_CAPACITY) * SACKS)) : 0;
+    const sackCount = works.built ? Math.min(SACKS, Math.ceil((works.grain / GRANARY_CAPACITY) * SACKS)) : 0;
     if (works.wood === s.wood && works.built === s.built && sackCount === s.sacks) return;
     s.wood = works.wood;
     s.built = works.built;

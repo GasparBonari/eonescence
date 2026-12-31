@@ -26,6 +26,7 @@ import {
   familyText,
   mainWorkReason,
   mainWorkText,
+  plantingText,
   preferenceSummary,
   resemblanceText,
   taskText,
@@ -114,6 +115,18 @@ describe('babies, in words', () => {
       'Took in Halle, whose parents had died',
       'Was taken in by Nico',
     ]);
+  });
+});
+
+describe('fields and bushes that people make, in words', () => {
+  it('counts them, and says how far the digging is', () => {
+    const digging = [{ crop: 'field' as const, cell: 0, width: 6, depth: 4, work: 3, trips: 16 }];
+    expect(plantingText([{ planted: { bush: 0, field: 0 }, digging: [] }])).toBeNull();
+    expect(plantingText([{ planted: { bush: 0, field: 0 }, digging }])).toBe('3 of 16 trips dug for a field');
+    const other = { planted: { bush: 2, field: 1 }, digging: [] };
+    expect(plantingText([{ planted: { bush: 5, field: 0 }, digging }, other])).toBe(
+      '7 bushes and 1 field · 3 of 16 trips dug for a field',
+    );
   });
 });
 

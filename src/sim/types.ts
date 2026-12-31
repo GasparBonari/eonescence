@@ -90,11 +90,11 @@ export interface VillagePlaces {
   tents: Pitch[];
   /** Cottage plots near the plaza: marked from the start, built by villagers. */
   plots: Building[];
-  /** Only the first village has one, with its fields and granary: they came with the land (task 5.2 will let others clear fields). */
+  /** Only the first village has one: it came with the land. */
   mill: Building | null;
   /** Fenced field rectangles: top-left cell, width and depth in cells; `edges`: walkable cells beside it, where it is harvested. */
   fields: { cell: number; width: number; depth: number; edges: number[] }[];
-  /** The granary's plot near the plaza: marked from the start, built by villagers. Null in a village without fields. */
+  /** The granary's plot near the plaza, built by villagers: marked from the start, or once a founded village has its first field (planting.ts). Null until then. */
   granary: Building | null;
   /** The campfire, beside the plaza, and the walkable cells close round it to sit on. */
   campfire: { cell: number; spots: number[] };
@@ -109,6 +109,7 @@ export type BerryColour = 'amber' | 'violet';
 export type FoodKind = BerryColour | 'drop' | 'grain';
 /** What a food site is: a berry bush, a food drop, or the granary (which holds berries of both colours). */
 export type PatchKind = BerryColour | 'drop' | 'granary';
+export const BERRY_COLOURS = ['amber', 'violet'] as const;
 /** Hidden from villagers: which colour nourishes and which is hardy but harmful. */
 export type BerryRole = 'nourishing' | 'hardy';
 
@@ -118,11 +119,34 @@ export interface FoodPatch {
   readonly kind: PatchKind;
   readonly cell: number;
   portions: number;
-  readonly capacity: number;
+  capacity: number;
   /** Fractional regrowth carried between ticks. */
   regrowth: number;
   /** Food drops are removed from play once empty; berry patches stay. */
   active: boolean;
+  /** Villagers planted it; and until it is as big as a wild bush, how far it is (0–1). */
+  planted?: Planted;
+  young?: number;
+}
+
+/** What villagers dig ground for (planting.ts). */
+export const CROPS = ['field', 'bush'] as const;
+export type Crop = (typeof CROPS)[number];
+
+/** Ground being dug, or where that would be: the cell of the bush or the top-left one of the field, the trips' work done and when last, and by whom. */
+export interface Digging {
+  cell: number;
+  work: number;
+  tick: number;
+  berry: BerryColour | null;
+  by: number[];
+}
+
+/** A field or bush that villagers made: when, who dug for it, and the portions it has brought since the season began that they count from then. */
+export interface Planted {
+  tick: number;
+  by: number[];
+  brought: number;
 }
 
 // ── Villagers ───────────────────────────────────────────────────────────────
@@ -197,6 +221,8 @@ export type Task =
   | { kind: 'gather'; destination: number; untilTick: number | null }
   /** Harvesting grain: walking to the edge of field `field` (index into the fields of its village), then reaping until `untilTick`. */
   | { kind: 'harvest'; field: number; destination: number; untilTick: number | null }
+  /** Digging ground for a field or a bush: walking there, then until `untilTick` (null while walking). */
+  | { kind: 'dig'; crop: Crop; cell: number; destination: number; untilTick: number | null }
   /** Carrying wood or grain to the granary, wood to a cottage plot (index into the plots of its village), or firewood to the campfire. */
   | { kind: 'deliver'; destination: number; to: 'granary' | 'campfire' | number }
   /** A healer picking herbs, these doses: walking to a spot by a tree, then picking until `untilTick` (null while walking). */
@@ -302,6 +328,10 @@ export type VillagerEvent =
   /** Warmth fell low enough to cost health, in a cold spell or a storm, and where it was. */
   | { tick: number; kind: 'cold'; storm: boolean; where: 'outside' | 'tent' | 'cottage' }
   | { tick: number; kind: 'mended' }
+  /** A field or a bush (`food`) that it dug for, with `others` more, is there. */
+  | { tick: number; kind: 'planted'; crop: Crop; food: BerryColour | null; others: number }
+  /** The first time it saw what one of them brought in a season. */
+  | { tick: number; kind: 'sawYield'; crop: Crop; portions: number }
   /** It went to see someone, and was with them. */
   | { tick: number; kind: 'visited'; neighbourId: number; region: RegionId }
   /** Lit the campfire, or (`fed`) put more wood on while it still burned. */
@@ -350,6 +380,8 @@ export type DiaryEntry =
           | 'tookIn'
           | 'takenIn'
           | 'mended'
+          | 'planted'
+          | 'sawYield'
           | 'litFire'
           | 'gaveHerbs'
           | 'tookHerbs'
@@ -846,6 +878,8 @@ export const ACTIVITIES = [
   'lightFire',
   'bury',
   'move',
+  'clearField',
+  'plantBush',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
 export const WORK_KINDS = [
@@ -858,6 +892,8 @@ export const WORK_KINDS = [
   'gatherWood',
   'lightFire',
   'bury',
+  'clearField',
+  'plantBush',
 ] as const satisfies readonly ActivityKind[];
 export type WorkKind = (typeof WORK_KINDS)[number];
 
@@ -912,6 +948,7 @@ export const TOPICS = [
   'campfire',
   'grain',
   'land',
+  'planting',
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 
@@ -1070,6 +1107,8 @@ export interface Beliefs {
   ties: Tie[];
   /** How hungry and how rested it is in the morning, and how content with the company it has. Own. */
   mornings: { hunger: Fact; energy: Fact; company: Fact };
+  /** Portions a field or a bush brought in a season, of those it dug for. Own, and told. */
+  planting: Record<Crop, Fact>;
   /** What it knows of each part of the land (partOf). None where there is only one. Own, and told. */
   lands: LandFacts[];
   /** What it has seen of the sky since it arrived. A cold spell counts as one day when it starts, and as its real length once over. */
@@ -1292,6 +1331,8 @@ export interface FieldState {
   grain: number;
   /** Fractional growth carried between ticks. */
   growth: number;
+  /** Villagers cleared it. */
+  planted?: Planted;
 }
 
 /** A village: where its places are, and how they are now. */
@@ -1303,6 +1344,8 @@ export interface Village {
   /** In the order of its places, as the cottage plots are. */
   fields: FieldState[];
   plots: PlotState[];
+  /** Where its next field and bush go, or null if there is no room. */
+  digging: Record<Crop, Digging | null>;
   campfire: CampfireState;
   /** The tick the last to live here died or moved away, or null while anybody does. */
   empty: number | null;
@@ -1345,6 +1388,8 @@ export type ChronicleEntry =
   /** Finished, by whoever brought the last logs. */
   | ({ tick: number; kind: 'built'; what: 'granary'; by: number } & InVillage)
   | ({ tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number } & InVillage)
+  /** A field that people cleared, or the first bush they planted there: who dug for it. */
+  | { tick: number; kind: 'planted'; crop: Crop; food: BerryColour | null; by: number[]; village: string }
   | ({ tick: number; kind: 'born'; id: number; parents: readonly [number, number] } & InVillage)
   /** A baby with nobody left to look after it, and who took it in. */
   | ({ tick: number; kind: 'takenIn'; id: number; by: number } & InVillage)
@@ -1432,6 +1477,8 @@ export interface World {
   readonly fire: boolean;
   /** Villagers cut wood, build and stock the granary. Always on in the app; off only in headless comparisons. */
   readonly building: boolean;
+  /** Villagers clear fields and plant bushes. Always on in the app; off only in headless comparisons. */
+  readonly planting: boolean;
   /** Practice makes villagers better at work. Always true in the app; false only for headless comparisons. */
   readonly skills: boolean;
   /** Every villager is as good as the next at each job. Always false in the app; true only for headless comparisons. */

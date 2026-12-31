@@ -86,7 +86,13 @@ const KNOWLEDGE: readonly Graph[] = TOPICS.map((topic) => ({
   title: TOPIC_WORDS[topic],
   column: 'know of ',
   kind: 'share',
-  series: [{ colour: MINT, count: (s) => s.then && s.then.knows[topic], words: ['', ''] }],
+  series: [
+    {
+      colour: MINT, // The seasons an older version wrote down lack what came later.
+      count: (s) => s.then?.knows[topic] ?? null,
+      words: ['', ''],
+    },
+  ],
 }));
 
 const BIG = { height: 112, left: 30, right: 6, top: 6, bottom: 18 };

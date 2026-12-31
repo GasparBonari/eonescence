@@ -91,6 +91,8 @@ function listFacts(b: Beliefs, topic: Topic): Fact[] {
       return [b.grainRelief];
     case 'land':
       return b.lands.flatMap((l) => SEASONS.flatMap((s) => [l.berries[s], l.days[s]]));
+    case 'planting':
+      return [b.planting.field, b.planting.bush];
   }
 }
 

@@ -2,6 +2,35 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-30 · Session 91: planting 🟡
+
+Task 5.2 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 72, **engine version 54**).
+
+**Done**
+
+- People can plant berry bushes and clear ground for fields, trip by trip, alone or together. Bushes are small at first and grow.
+- Nobody is told to. They weigh it by how often food runs short, see once a season what their bushes and fields bring, and tell others.
+- A founded village that clears its first field gets a plot for a granary, and builds it.
+- On the page: dug ground, young bushes, new fields and granaries. The card says how much was planted and how far the digging is. Diaries, lives, the chronicle, the facts people know and How it learns tell of it.
+- Older villages open as they were and can plant from then on. A save is kept (`54-planting`).
+
+**Measured** on 30 new worlds: 12.9 ± 1.4 more people are alive after four years, and 16.8 ± 3.0 more after ten (49 instead of 33). In all but one of 1,187 cases they planted the berry that does them good.
+
+**Missed**
+
+- Villages mostly stop planting because there is no room for another bush, not because they have enough.
+- The Long Winter is harder: 66 of 120 games won instead of 77. Nothing planted there pays back in 60 days, and people can't know that.
+- One of six founded villages has five fields and no bush.
+
+**Verified**
+
+- Types, lint, and 422 unit tests in 44 files: planting, what uses the parts that changed, and all 29 older saves, which open and live on. 16 are new. Two older ones had to change: with more things to try, scouting comes a little later (after 20 days instead of 12 enough people have done it), and nobody can know by day 50 what a planted bush brings.
+- In Chrome: a village that digs, one with 41 new bushes and fields at 4×, and a founded village with its fields and granary; the card, the chronicle and How it learns at desktop and phone size.
+- Seven browser tests: opening, dropping food, The Long Winter, reloading, comparing worlds, How it learns and the chronicle.
+- **Not run,** as agreed: the other browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** 5.3, tired soil: fields used every year yield less, and rest restores them.
+
 ## 2026-12-30 · Session 90: woods that can be felled ✅
 
 The end of phase 4 first: `npm run check` with 650 unit tests, and all 30 browser tests, pass. Then task 5.1 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 71, **engine version 53**).

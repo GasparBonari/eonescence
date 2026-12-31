@@ -27,6 +27,20 @@ describe('the diary in words', () => {
     expect(read([{ tick: 0, kind: 'arrived' }], { tick: day(11), yearDay: 70 })[0]!.season).toBe('autumn');
   });
 
+  it('tells the first bush and field it dug for, and what they brought', () => {
+    expect(
+      lines([
+        { tick: 1, kind: 'planted', crop: 'bush', food: 'amber', others: 1 },
+        { tick: 2, kind: 'planted', crop: 'field', food: null, others: 0 },
+        { tick: 3, kind: 'sawYield', crop: 'bush', portions: 1 },
+      ]),
+    ).toEqual([
+      'Planted a bush of amber berries with 1 other for the first time',
+      'Finished clearing a field for the first time',
+      'Saw what a bush it dug for brings in a season: 1 portion',
+    ]);
+  });
+
   it('says what was the first of its sort and what came later', () => {
     const meal = { kind: 'ate', food: 'violet', region: 0, hungerRelief: 25 } as const;
     expect(

@@ -42,6 +42,8 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   lightFire: 'Light the campfire',
   bury: 'Bury the dead',
   move: 'Move away',
+  clearField: 'Clear ground for a field',
+  plantBush: 'Plant a berry bush',
 };
 
 function reasonText(reason: ActivityReason, chosen: ActivityKind): string {
@@ -173,6 +175,12 @@ function learnedFacts(
       illness,
     );
   }
+  for (const [what, brings] of [
+    ['A bush that people planted', b.planting.bush],
+    ['A field that people cleared', b.planting.field],
+  ] as const)
+    if (has(brings))
+      add(`${what} brings about ${plural(Math.round(brings.mean), 'portion', 'portions')} in a season.`, brings);
   begin('Illness');
   const bands = b.illnessCost.flatMap((cost, i) => (has(cost) ? [{ cost, from: (100 / ILLNESS_BANDS) * i }] : []));
   if (bands.length > 0) {

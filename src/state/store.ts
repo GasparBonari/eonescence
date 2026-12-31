@@ -28,7 +28,6 @@ import {
 } from '../sim';
 import {
   SNAPSHOT_STRIDE,
-  type PatchInfo,
   type Speed,
   type Start,
   type Ground,
@@ -57,7 +56,7 @@ export interface ExperimentState {
 }
 
 /** What the scene draws the land and the villages from. */
-export type ShownGround = Pick<Ground, 'cells' | 'villages'>;
+export type ShownGround = Pick<Ground, 'cells' | 'villages' | 'patches'>;
 
 /** A village, by its number, any cell of the land, or up to where the whole valley is in view. */
 export type Destination = number | { cell: number } | 'valley';
@@ -91,7 +90,6 @@ interface AppState {
   /** Opens it at its beginning, where the end of a village stands, whatever was shown in it before. */
   readEnding: () => void;
   endingsRead: number;
-  patches: PatchInfo[];
   /** Who founded each village, by its number. Null if nobody's diary tells. */
   foundings: (Founding | null)[];
   tick: number;
@@ -198,7 +196,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
   endingsRead: 0,
   ground: null,
   branchGround: null,
-  patches: [],
   foundings: [],
   tick: 0,
   stats: null,
@@ -401,9 +398,9 @@ export const selectDay = (s: AppState): number => Math.floor(s.tick / TICKS_PER_
 
 /** Why food can't be dropped on this cell right now, or null if it can. Shared by pointer and keyboard. */
 export function placementProblemAt(cell: number): PlacementProblem | null {
-  const { world, patches } = useAppStore.getState();
-  if (!world) return 'outOfBounds';
+  const { world, ground } = useAppStore.getState();
+  if (!world || !ground) return 'outOfBounds';
   const portions = frames.portions;
-  const food = patches.filter((p) => (portions?.[p.id] ?? 0) >= 0).map((p) => p.cell);
+  const food = ground.patches.filter((p) => (portions?.[p.id] ?? 0) >= 0).map((p) => p.cell);
   return placementProblem(world.terrain, food, frames.reachable ?? new Uint8Array(0), cell);
 }

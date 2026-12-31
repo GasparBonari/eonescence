@@ -43,6 +43,9 @@ import {
   LIFE_YEARS_MAX,
   LIFE_YEARS_MIN,
   LISTEN_TO_EXPERIENCE,
+  BUSH_GROWS_DAYS,
+  DIG_TRIPS,
+  GROUND_HOLDS_DAYS,
   MUTATION_CHANCE,
   OLD_YEARS,
   HIDDEN_UNITS,
@@ -432,6 +435,24 @@ export function HowItLearns() {
             further for its logs. Nobody tells people that either: they learn how long a trip takes from their own, and
             weigh building by it. Built in is that they see from afar which trees are standing, go to one of the four
             nearest, and leave a tree to whoever is on the way to it first.
+          </p>
+        </section>
+
+        <section data-testid="planting-explained">
+          <h3>Fields and bushes</h3>
+          <p>
+            Villagers can clear ground for a field and plant berry bushes. It takes {DIG_TRIPS.bush} trips to plant a
+            bush and {DIG_TRIPS.field} to clear a field, by one person or by several, and ground that nobody works on
+            for {GROUND_HOLDS_DAYS} days grows over again. A bush is small at first, and bears as much as a wild one
+            after about {BUSH_GROWS_DAYS} days in which berries grow. A village that was founded has no field, and no
+            place for a granary until it has cleared its first one.
+          </p>
+          <p>
+            Nobody tells them to do it. They weigh it by how often food has run short, and by what the fields and bushes
+            they dug for have brought: they see that once a season, and tell others. Whoever is the first to dig for a
+            bush plants the berry it thinks more of. Built in is that they hope at first for as much as one person eats,
+            that they count what a year will bring, and that a village digs in one place at a time for each, the nearest
+            where there is room.
           </p>
         </section>
 

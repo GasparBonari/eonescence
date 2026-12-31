@@ -72,6 +72,7 @@ function keep(v: Villager, e: VillagerEvent): void {
     case 'buried':
     case 'died':
     case 'wasBuried':
+    case 'sawYield':
       note(v, { ...e });
       return;
     case 'ate': {
@@ -111,6 +112,9 @@ function keep(v: Villager, e: VillagerEvent): void {
       return;
     case 'mended':
       if (all(v, 'mended').length === 0) note(v, { ...e });
+      return;
+    case 'planted':
+      if (!all(v, 'planted').some((x) => x.crop === e.crop)) note(v, { ...e });
       return;
     case 'litFire':
       if (!e.fed && all(v, 'litFire').length === 0) note(v, { ...e });

@@ -14,7 +14,7 @@ const DRAG_THRESHOLD_PX = 5;
  */
 export function GroundInput() {
   const tool = useAppStore((s) => s.tool);
-  const patches = useAppStore((s) => s.patches);
+  const patches = useAppStore((s) => s.ground?.patches);
   const world = useAppStore((s) => s.world);
   const keyboardCell = useAppStore((s) => s.placementCell);
   const [pointerCell, setPointerCell] = useState<number | null>(null);

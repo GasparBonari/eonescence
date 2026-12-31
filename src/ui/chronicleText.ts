@@ -181,6 +181,16 @@ function builtText(e: Entry<'built'>, telling: Telling): string {
   return `${what}${inVillage(e, telling)} on day ${dayOf(e.tick)}: ${name.person(e.by)} brought the last logs`;
 }
 
+/** "a field in Oakford on day 40: Ada and Bo dug for it". Of bushes the chronicle has only each village's first. */
+function plantedText(e: Entry<'planted'>, telling: Telling): string {
+  const what = e.food ? `the first bush, of ${foodName(e.food)},` : 'a field';
+  // A field may take sixteen people.
+  const named = e.by.length > 4 ? 3 : e.by.length;
+  const others = e.by.length > named ? [`${e.by.length - named} others`] : [];
+  const who = listText([...e.by.slice(0, named).map(telling.name.person), ...others]);
+  return `${what}${inVillage(e, telling)} on day ${dayOf(e.tick)}: ${who} dug for it`;
+}
+
 function actionText({ command }: Entry<'you'>, { people, name }: Telling): string {
   switch (command.type) {
     case 'placeFood':
@@ -384,6 +394,10 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
     ...only(inIt, 'built').map((e): Dated => {
       return { tick: e.tick, label: 'Built', tone: 'good', text: builtText(e, telling), subject: 'buildings' };
     }),
+    ...only(inIt, 'planted').map((e): Dated => {
+      const label = e.food ? 'Planted' : 'Cleared';
+      return { tick: e.tick, label, tone: 'good', text: plantedText(e, telling), subject: 'buildings' };
+    }),
     ...only(inIt, 'outbreak').map((e): Dated => {
       return { tick: e.tick, label: 'Ill', tone: 'bad', text: outbreakText(e), subject: 'disasters' };
     }),
@@ -484,6 +498,10 @@ function bigLines(seasons: readonly Season[], telling: Telling): ChronicleLine[]
         ...(cottages > 0 ? [plural(cottages, 'cottage', 'cottages')] : []),
       ]),
     );
+  const planted = only(entries, 'planted');
+  const fields = planted.filter((e) => e.crop === 'field').length;
+  if (fields > 0) add('buildings', 'Cleared', 'good', plural(fields, 'field', 'fields'));
+  for (const e of planted) if (e.food) add('buildings', 'Planted', 'good', plantedText(e, telling));
   const found = only(entries, 'discovery');
   if (found.length > 0) add('knowledge', 'First', 'good', `to ${listText(found.map(discoveryText))}`);
   const done = together(only(entries, 'you'), (e) => actionText(e, telling));

@@ -1,6 +1,7 @@
 import {
   CUT_WOOD_TICKS,
   DIG_GRAVE_TICKS,
+  DIG_TICKS,
   DECISION_INTERVAL_TICKS,
   HARVEST_TICKS,
   COTTAGE_WOOD,
@@ -91,6 +92,7 @@ import {
   cellZ,
   inBounds,
   isWalkableType,
+  Cell,
 } from './grid';
 import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
 import { bushOptions, expectsBerries, expectsToEat, isBush, learnFromTrip, type BushOption } from './bushes';
@@ -114,7 +116,9 @@ import {
 import { leaderOf, noteAlong, whomToFollow } from './childhood';
 import { chooseHost, hostOf } from './company';
 import { nextStop, settleDown } from './moving';
+import { cropOf, dig, diggingFor } from './planting';
 import { abilityFor, canDo, noteWork, practise } from './skills';
+import { fieldSites } from './terrain';
 import { experience, hungerOfWalk } from './ties';
 import { villageNumber, villageOf } from './village';
 import { fell, treeBeside } from './woods';
@@ -123,6 +127,7 @@ import {
   SENSES,
   type ActivityKind,
   type BerryColour,
+  type Crop,
   type DeathCause,
   type ForageAction,
   type HerbKind,
@@ -499,6 +504,8 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
       return kind === 'lightFire';
     case 'harvest':
       return kind === 'harvest';
+    case 'dig':
+      return kind === (v.task.crop === 'field' ? 'clearField' : 'plantBush');
     case 'scout':
       return kind === 'scout';
     case 'mend':
@@ -1402,6 +1409,23 @@ function startBurial(world: World, v: Villager): boolean {
   return true;
 }
 
+/** Goes to where its village digs: for a field anywhere on it, so that they don't stand in each other's way. */
+function startDig(world: World, v: Villager, crop: Crop): boolean {
+  const { terrain } = world;
+  const digging = diggingFor(world, v, crop);
+  if (!digging) return false;
+  const { cell } = digging;
+  const { plaza } = villageOf(world, v).places;
+  const spots = crop === 'bush' ? [cell] : (fieldSites(terrain, plaza).find((s) => s.cell === cell)?.cells ?? []);
+  const open = spots.filter((c) => isWalkableType(terrain.cells[c] ?? Cell.Water));
+  const route = routeToNearby(world, v, open, 8);
+  if (!route) return false;
+  const untilTick = route.path.length === 0 ? world.tick + workTicks(world, v, 'farming', DIG_TICKS) : null;
+  v.task = { kind: 'dig', crop, cell, destination: route.spot, untilTick };
+  setRoute(v, route.path);
+  return true;
+}
+
 /** The nearest field of its village with ripe grain. */
 function startHarvest(world: World, v: Villager): boolean {
   const here = currentCell(world, v);
@@ -1448,6 +1472,9 @@ export function startWork(world: World, v: Villager, kind: ActivityKind): void {
   } else if (kind === 'bury') {
     if (v.carrying !== null && v.carrying !== 'body') dropCarried(v);
     started = v.carrying === 'body' ? startBurial(world, v) : startFetchBody(world, v);
+  } else if (kind === 'clearField' || kind === 'plantBush') {
+    if (v.carrying !== null) dropCarried(v);
+    started = startDig(world, v, cropOf(kind));
   }
   if (started) return;
   v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
@@ -1672,6 +1699,9 @@ function arrive(world: World, v: Villager): void {
     case 'harvest':
       v.task.untilTick = world.tick + workTicks(world, v, 'farming', HARVEST_TICKS);
       break;
+    case 'dig':
+      v.task.untilTick = world.tick + workTicks(world, v, 'farming', DIG_TICKS);
+      break;
     case 'deliver':
       deliver(world, v);
       break;
@@ -1739,6 +1769,7 @@ export function resolveClaims(world: World): void {
     if (patch.active && patch.portions >= 1) {
       learnFromTrip(world, v, true);
       patch.portions -= 1;
+      if (patch.planted) patch.planted.brought += 1;
       if (patch.kind === 'drop' && patch.portions === 0) patch.active = false;
       if (patch.kind === 'granary') world.villages.find((o) => o.granary.patchId === patch.id)!.granary.eaten += 1;
       const food = patch.kind === 'granary' ? 'grain' : patch.kind;
@@ -1885,10 +1916,18 @@ export function finishTimedTasks(world: World, v: Villager): void {
     const taken = field ? Math.min(loadOf(abilityFor(v, 'farming', world.tick), 'grain'), field.grain) : 0;
     if (field && taken > 0) {
       field.grain -= taken;
+      if (field.planted) field.planted.brought += taken;
       v.carrying = 'grain';
       v.carryCount = taken;
       if (fields.every((f) => f.grain < 1)) wordOfWork(world, v, 'farming');
     }
+    takeBreak(world, v);
+    return;
+  }
+  if (v.task.kind === 'dig') {
+    if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    dig(world, v, v.task.crop, v.task.cell);
+    practise(world, v, 'farming');
     takeBreak(world, v);
     return;
   }

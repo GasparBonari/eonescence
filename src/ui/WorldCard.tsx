@@ -15,7 +15,16 @@ import { CLOTHING, HAIR } from '../scene/palette';
 import { useAppStore } from '../state/store';
 import { Alert } from './Alert';
 import { HowItLearnsButton } from './HowItLearns';
-import { agesText, challengeWeatherText, dayOf, herbText, plural, SEASON_NAMES, seasonText } from './describe';
+import {
+  agesText,
+  challengeWeatherText,
+  dayOf,
+  herbText,
+  plantingText,
+  plural,
+  SEASON_NAMES,
+  seasonText,
+} from './describe';
 import { descentText, familiesOf, fullName } from './family';
 import { CHALLENGE_KINDS, CHALLENGE_TEXT } from './challenges';
 import {
@@ -251,6 +260,7 @@ export function WorldCard() {
   const seasons = challenge?.kind !== 'longDry';
   const { herbs } = stats;
   const fields = (shown ? [shown] : stats.villages).flatMap((v) => v.fields);
+  const planting = plantingText(shown ? [shown] : stats.villages);
   const founding = shown && foundings[stats.villages.indexOf(shown)];
   const people = (shown ? [shown] : stats.villages).flatMap((v) => v.people);
   const deserted = stats.villages.filter((v) => v.people.length === 0).length;
@@ -431,6 +441,14 @@ export function WorldCard() {
             <FoodIcon /> Fields
           </dt>
           <dd>{fields.reduce((t, g) => t + g, 0)} grain ripe</dd>
+          {planting && (
+            <>
+              <dt>
+                <FoodIcon /> Planted
+              </dt>
+              <dd data-testid="planting">{planting}</dd>
+            </>
+          )}
           <dt>
             <TentIcon /> Homes
           </dt>

@@ -228,8 +228,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **5.1 Woods.** Felled trees are gone and grow back slowly.
   _Done when_ a village that builds a lot has to walk further for wood, and a felled wood is back within some years.
   _Result:_ both. After a year villages that felled 60 trees or more have 38% further to go, and every felled tree is back after 3 to 6 years. Nobody is told: a trip for logs takes 25% longer, and villagers come to expect 24% more. As many people are alive after two years as with trees that never run out (38.8 against 37.8, within chance). Four of 28 small villages have further to go after felling only one to three trees near them, because few stand there.
-- **5.2 Planting.** Clearing fields and planting bushes. What it is worth is learned. A village that was founded gets its first field, and a granary, this way.
+- 🟡 **5.2 Planting.** Clearing fields and planting bushes. What it is worth is learned. A village that was founded gets its first field, and a granary, this way.
   _Done when_ villages that can plant grow clearly past today's 45 people within 20 years, over 96 worlds.
+  _Result so far:_ built, and it helps a lot: after ten years 49 people are alive instead of 33, and 6% of the trips for food come to nothing instead of 37%. Nobody is told to plant. But there are beds for only 50, so they can't grow clearly past 45 before 5.6. Villages mostly stop planting because there is no room left for another bush, and a sensible player wins 66 of 120 games of The Long Winter instead of 77. **Still to be judged at the end of phase 10:** the 96 worlds of 20 years, and how hard both challenges should be.
 - **5.3 Tired soil.** Fields used every year yield less, and rest restores them.
   _Done when_ some villages wear out their land and others don't, for reasons the chronicle can name.
 - **5.4 Fish.** A stock in the river that can be overfished.

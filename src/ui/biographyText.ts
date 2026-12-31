@@ -239,6 +239,9 @@ export function biography(
           );
         break;
       }
+      case 'sawYield':
+        add(lived, `what a ${entry.crop} that people make brings`);
+        break;
       case 'sawIll':
         add(seen, `that ${foodName(entry.food)} can make people ill (${person(entry.neighbourId)})`);
         break;

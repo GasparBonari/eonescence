@@ -101,6 +101,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
     run: noteWhoIsLeft,
   },
   52: { what: 'A felled tree is gone, and grows back within some years.', run: letTreesFall },
+  53: { what: 'People can clear fields and plant berry bushes, and find out what they bring.', run: letThemPlant },
 };
 
 /**
@@ -227,6 +228,18 @@ function noteWhoIsLeft(world: World): void {
 function letTreesFall(world: World): void {
   world.felled = [];
   world.terrain.undergrowth = [...world.terrain.woodcuts];
+}
+
+/** Nobody has dug for a field or a bush yet. Where they could, the village finds out the next morning (planting.ts). */
+function letThemPlant(world: World): void {
+  const fact = (): Fact => ({ mean: 0, count: 0 });
+  Object.assign(world, { planting: true });
+  for (const village of world.villages) village.digging = { field: null, bush: null };
+  for (const { mind, timeSpent } of world.villagers) {
+    mind.beliefs.planting = { field: fact(), bush: fact() };
+    Object.assign(mind.beliefs.workTicks, { clearField: fact(), plantBush: fact() });
+    Object.assign(timeSpent, { clearField: 0, plantBush: 0 });
+  }
 }
 
 /**

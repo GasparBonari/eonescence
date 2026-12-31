@@ -3,6 +3,7 @@ import {
   ADULT_YEARS,
   COTTAGE_CAPACITY,
   COTTAGE_WOOD,
+  DIG_TRIPS,
   FIRE_WOOD_CAPACITY,
   GRANARY_WOOD,
   TENT_CAPACITY,
@@ -12,9 +13,11 @@ import { gravesNow } from './burial';
 import { housedShare } from './homes';
 import { headcount, survivors, villagerById } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
-import { partOf } from './terrain';
+import { FIELD_DEPTH, FIELD_WIDTH, partOf } from './terrain';
 import {
+  CROPS,
   HERBS,
+  type Crop,
   type DeathCause,
   type HerbKind,
   type Home,
@@ -44,6 +47,10 @@ export interface VillageStats {
   campfire: { wood: number; capacity: number; burning: boolean };
   /** Ripe grain in each field (VillagePlaces.fields order). */
   fields: number[];
+  /** Bushes and fields that its people made. */
+  planted: Record<Crop, number>;
+  /** Ground they have begun to dig: how far they are, and where it is (a rectangle of cells). */
+  digging: { crop: Crop; cell: number; width: number; depth: number; work: number; trips: number }[];
   /** Tents in VillagePlaces.tents order: standing or taken down, and how whole (0–1). */
   tents: { active: boolean; condition: number; residents: number; capacity: number }[];
   /** Cottage plots in VillagePlaces.plots order. */
@@ -93,7 +100,8 @@ function villageStats(world: World): VillageStats[] {
   const residents = world.homes.map(() => 0);
   for (const v of world.villagers) if (v.alive) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const graves = gravesNow(world);
-  return world.villages.map(({ name, places, granary, campfire, fields, plots }, village) => {
+  return world.villages.map(({ name, places, granary, campfire, fields, plots, digging }, village) => {
+    const home = partOf(world.terrain, places.plaza);
     const homes = world.homes.flatMap((h, index) =>
       h.village === village ? [{ ...h, residents: residents[index] ?? 0 }] : [],
     );
@@ -107,7 +115,7 @@ function villageStats(world: World): VillageStats[] {
       herbs: { know: knowHerb(world, people) },
       ages: agesOf(world, people),
       housed: { cottage: living('cottage'), tent: living('tent') },
-      food: edibleCounts(world, partOf(world.terrain, places.plaza)),
+      food: edibleCounts(world, home),
       granary: {
         built: granary.built,
         ruin: isRuin(granary),
@@ -118,6 +126,15 @@ function villageStats(world: World): VillageStats[] {
       },
       campfire: { wood: campfire.wood, capacity: FIRE_WOOD_CAPACITY, burning: campfire.burning },
       fields: fields.map((f) => f.grain),
+      planted: {
+        field: fields.filter((f) => f.planted).length,
+        bush: world.patches.filter((p) => p.planted && partOf(world.terrain, p.cell) === home).length,
+      },
+      digging: CROPS.flatMap((crop) => {
+        const { cell, work } = digging[crop] ?? { cell: 0, work: 0 };
+        const [width, depth] = crop === 'field' ? [FIELD_WIDTH, FIELD_DEPTH] : [1, 1];
+        return work > 0 ? [{ crop, cell, width, depth, work, trips: DIG_TRIPS[crop] }] : [];
+      }),
       tents: homes
         .filter((h) => h.kind === 'tent')
         .map(({ active, condition, residents }) => ({ active, condition, residents, capacity: TENT_CAPACITY })),

@@ -149,6 +149,8 @@ describe('villagers tell each other what they learned', () => {
   });
 
   it('a newcomer picks up in days what took the village weeks to find out, without hearing it all over again', () => {
+    // What a bush that people planted brings, nobody can know so early.
+    const topics = TOPICS.filter((t) => t !== 'berries' && t !== 'planting');
     const joined = (talking: boolean) => {
       const world = createWorld('meadow-3', { talk: talking });
       while (world.tick < 40 * TICKS_PER_DAY) step(world);
@@ -158,11 +160,11 @@ describe('villagers tell each other what they learned', () => {
       expect(nova.name).toBe('Nova');
       while (world.tick < 50 * TICKS_PER_DAY) step(world);
       expect(nova.learning.heard.violet.times).toBeLessThan(25);
-      return TOPICS.filter((t) => t !== 'berries' && factsOn(nova.mind.beliefs, t).some((f) => f.count > 0)).length;
+      return topics.filter((t) => factsOn(nova.mind.beliefs, t).some((f) => f.count > 0)).length;
     };
     const heard = joined(true);
     // All of them, or all but one: people tell what is news to the most, so now and then a topic has to wait.
-    expect(heard).toBeGreaterThanOrEqual(TOPICS.length - 2);
+    expect(heard).toBeGreaterThanOrEqual(topics.length - 1);
     expect(joined(false)).toBeLessThan(heard - 2);
   });
 

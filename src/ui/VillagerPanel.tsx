@@ -157,7 +157,7 @@ export function VillagerPanel() {
   // Stays when another villager is shown, so the same thing can be compared between them.
   const [chosenTab, setTab] = useState<Tab>('overview');
   const world = useAppStore((s) => s.world);
-  const patches = useAppStore((s) => s.patches);
+  const patches = useAppStore((s) => s.ground?.patches);
   const selectedId = useAppStore((s) => s.selectedId);
   const detail = useAppStore((s) => s.selected);
   const following = useAppStore((s) => s.following);
@@ -267,7 +267,7 @@ export function VillagerPanel() {
               ? babyText(inLife, nameOf)
               : inLife && inLife.fedBy !== null
                 ? `Being fed by ${nameOf(inLife.fedBy)}`
-                : taskText(detail, patches, world.terrain, nameOf))}
+                : taskText(detail, patches ?? [], world.terrain, nameOf))}
           {inLife &&
             inLife.holds !== null &&
             inLife.task.kind !== 'feed' &&

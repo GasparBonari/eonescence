@@ -1,16 +1,15 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Matrix4, type InstancedMesh } from 'three';
-import { cellX, cellZ, type Terrain } from '../sim';
+import { cellX, cellZ, PATCH_CAPACITY, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
-import { useAppStore } from '../state/store';
 import type { PatchInfo } from '../worker/protocol';
 import { useKit } from './kit';
 import { fitScale, KitInstances, setInstances } from './KitInstances';
 import { BERRY, BREAD, BUSH, CRATE } from './palette';
 import { placement } from './util';
 
-const MAX_SLOTS = 1200;
+const MAX_SLOTS = 2400;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
@@ -20,6 +19,9 @@ interface Slot {
   matrix: Matrix4;
   colour: string;
 }
+
+/** How big a bush is for how much it can bear: one that was planted grows. */
+const sizeOf = (p: PatchInfo) => 0.35 + 0.65 * Math.min(1, p.capacity / PATCH_CAPACITY);
 
 /** Where each portion sits: berries spiral over the bush; bread is stacked on the crate. */
 function slotsFor(terrain: Terrain, patches: PatchInfo[]): Slot[] {
@@ -48,6 +50,7 @@ function slotsFor(terrain: Terrain, patches: PatchInfo[]): Slot[] {
           colour: BREAD,
         });
       } else {
+        const size = sizeOf(p);
         const t = (k + 0.5) / p.capacity;
         const y = 0.25 + t * 0.55;
         const r = 0.46 * Math.sqrt(1 - ((y - 0.38) / 0.6) ** 2);
@@ -55,7 +58,7 @@ function slotsFor(terrain: Terrain, patches: PatchInfo[]): Slot[] {
         slots.push({
           patch: p.id,
           index: k,
-          matrix: placement(x + Math.cos(angle) * r, y, z + Math.sin(angle) * r, 0, 0.09),
+          matrix: placement(x + Math.cos(angle) * r * size, y * size, z + Math.sin(angle) * r * size, 0, 0.09),
           colour: BERRY[p.kind],
         });
       }
@@ -64,9 +67,8 @@ function slotsFor(terrain: Terrain, patches: PatchInfo[]): Slot[] {
   return slots.slice(0, MAX_SLOTS);
 }
 
-export function Food({ terrain }: { terrain: Terrain }) {
+export function Food({ terrain, patches }: { terrain: Terrain; patches: PatchInfo[] }) {
   const frames = useFrames();
-  const patches = useAppStore((s) => s.patches);
   const portionsMesh = useRef<InstancedMesh>(null);
   const crateMeshes = useRef<InstancedMesh[]>([]);
   const bush = useKit('bush');
@@ -78,7 +80,9 @@ export function Food({ terrain }: { terrain: Terrain }) {
     () =>
       patches
         .filter((p) => p.kind === 'amber' || p.kind === 'violet')
-        .map((p) => placement(cellX(terrain, p.cell), 0, cellZ(terrain, p.cell), p.id, fitScale(bush.size, 1.05))),
+        .map((p) =>
+          placement(cellX(terrain, p.cell), 0, cellZ(terrain, p.cell), p.id, fitScale(bush.size, 1.05 * sizeOf(p))),
+        ),
     [terrain, patches, bush],
   );
   const drops = useMemo(() => patches.filter((p) => p.kind === 'drop'), [patches]);

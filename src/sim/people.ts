@@ -10,7 +10,7 @@
 import { BODY_GONE_TICKS, KEPT_EVENTS } from './constants';
 import { networkValues } from './learning';
 import { pack, unpack } from './pack';
-import { mainWork } from './skills';
+import { createTimeSpent, mainWork } from './skills';
 import { closest } from './ties';
 import {
   HERBS,
@@ -93,9 +93,8 @@ export function lifeOf(world: World, v: Villager): Life {
 
 export function lifeOfAncestor(world: World, a: Ancestor): Life {
   const life = unpack(a.life, world.shapes) as Life;
-  // Nobody visited anyone yet when those buried before engine version 37 lived, fed a baby before 42, or stayed with someone as a child before 43.
-  const { visit = 0, feed = 0, follow = 0, move = 0 } = life.timeSpent as Partial<Life['timeSpent']>;
-  return { ...life, timeSpent: { ...life.timeSpent, visit, feed, follow, move } };
+  // Whoever was buried by an older version never did what people have only learned to do since.
+  return { ...life, timeSpent: { ...createTimeSpent(), ...life.timeSpent } };
 }
 
 const heardIn = (id: number, diary: readonly DiaryEntry[]): Pupil[] =>

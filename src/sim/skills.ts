@@ -98,7 +98,7 @@ export function roleFor(traits: Traits): VillagerRole {
 /** The activities of each job. Wood for a building and for the fire is one job, with one talent. */
 export const JOB_WORK: Readonly<Record<Job, readonly ActivityKind[]>> = {
   building: ['buildCottage', 'buildGranary', 'gatherWood'],
-  farming: ['harvest'],
+  farming: ['harvest', 'clearField', 'plantBush'],
   healing: ['heal'],
   foraging: ['scout'],
 };

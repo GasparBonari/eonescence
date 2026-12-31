@@ -70,10 +70,27 @@ const figures = (lastDay: number, alive: number): ChronicleEntry => ({
     campfire: 0,
     grain: 0,
     land: 0,
+    planting: 0,
   },
 });
 
 describe('the chronicle in words', () => {
+  it('tells which fields were cleared and who dug, and in the year how many', () => {
+    const field = { kind: 'planted', crop: 'field', food: null, village: 'Riverbend' } as const;
+    const entries: ChronicleEntry[] = [
+      { tick: day(3), kind: 'planted', crop: 'bush', food: 'amber', by: [1], village: 'Riverbend' },
+      { ...field, tick: day(5), by: [0, 1] },
+      { ...field, tick: day(9), by: [0, 1, 2, 0, 1, 2] },
+    ];
+    const [lines] = texts(entries, 20);
+    expect(lines!.filter((l) => /^(Cleared|Planted)/.test(l))).toEqual([
+      expect.stringMatching(/^Cleared: a field.* on day 9: .+, .+, .+ and 3 others dug for it$/),
+      expect.stringMatching(/^Cleared: a field.* on day 5: .+ and .+ dug for it$/),
+      expect.stringMatching(/^Planted: the first bush, of amber berries,.* on day 3: .+ dug for it$/),
+    ]);
+    expect(inText(yearsOf(entries, 20)[0]!.big)).toContain('Cleared: 2 fields');
+  });
+
   it('tells who moved, who was the last to live in a village, and who came back to it', () => {
     const moved = { kind: 'moved', from: 'Riverbend', to: 'Oakford', again: false } as const;
     expect(

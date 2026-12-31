@@ -197,7 +197,7 @@ export interface VillagerDetail extends LifeDetail {
 }
 
 /** The land's cells and what each of them is called, and every village's places, as they are now. A village gets no place without a cell changing. */
-export type Ground = Pick<Terrain, 'cells' | 'regions'> & Pick<StaticWorld, 'villages'>;
+export type Ground = Pick<Terrain, 'cells' | 'regions'> & Pick<StaticWorld, 'villages' | 'patches'>;
 
 /** Per-frame data for one experiment branch. */
 export interface BranchFrame {
@@ -259,7 +259,6 @@ export type WorkerMessage =
       /** One sample per branch at the fork and at the end of each day. */
       history: { a: BranchSample; b: BranchSample }[];
     }
-  | { type: 'patchAdded'; patch: PatchInfo }
   /** Who founded each village, by its number (null if nobody's diary tells): when a world opens, and when another is founded. */
   | { type: 'foundings'; foundings: (Founding | null)[] }
   /** Someone new in the running world: born, or added by the player (Create a villager), and then sent before the command's result. */

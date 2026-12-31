@@ -1,5 +1,7 @@
 import {
   BERRY_PATCH_COUNT,
+  BUSH_APART,
+  BUSH_FROM_PLAZA,
   CHALLENGES,
   GRANARY_CAPACITY,
   DECISION_INTERVAL_TICKS,
@@ -76,6 +78,8 @@ export interface WorldOptions {
   learner?: Learner;
   /** Villagers cut wood, build and stock the granary. Always on in the app; false only for headless comparisons. */
   building?: boolean;
+  /** Villagers clear fields and plant bushes. Always on in the app; false only for headless comparisons. */
+  planting?: boolean;
   /** There is a campfire. Always on in the app; false only for headless comparisons. */
   fire?: boolean;
   /** Practice makes villagers better at work. Always on in the app; false only for headless comparisons. */
@@ -194,6 +198,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     homes: pitchedTents(0, places),
     fire: options.fire ?? true,
     building: options.building ?? true,
+    planting: options.planting ?? true,
     skills: options.skills ?? true,
     sameTalents,
     results: options.results ?? true,
@@ -250,8 +255,8 @@ function placePatches(terrain: Terrain, places: VillagePlaces, rng: RngState): F
         const c = corner + Math.floor(k / PART_SIZE) * terrain.size + (k % PART_SIZE);
         if (terrain.cells[c] !== Cell.Grass || !reachable[c] || isWestOfRiver(terrain, c) !== onWest || doors.has(c))
           continue;
-        if (cellDistance(terrain, c, site) < 7) continue;
-        if (cells.some((p) => cellDistance(terrain, p.cell, c) < 4.5)) continue;
+        if (cellDistance(terrain, c, site) < BUSH_FROM_PLAZA) continue;
+        if (cells.some((p) => cellDistance(terrain, p.cell, c) < BUSH_APART)) continue;
         cells.push({ cell: c, colour });
         colour = colour === 'amber' ? 'violet' : 'amber';
         placed++;
