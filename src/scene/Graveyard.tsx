@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { ExtrudeGeometry, IcosahedronGeometry, Matrix4, Shape, type InstancedMesh } from 'three';
-import { Cell, cellX, cellZ, nextFloat, type VillageStats } from '../sim';
+import { cellJ, cellX, cellZ, nextFloat, type VillageStats } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
 import { KitInstances, setInstances } from './KitInstances';
@@ -51,8 +51,8 @@ export function Graveyard({ terrain, places, village, seed }: VillageProps & { s
     for (let j = 0; j < depth; j++) {
       const z = z0 + j + 0.5;
       fences.push(placement(x0 + width, 0, z, Math.PI / 2, fx, fy, 0.5));
-      // The paths come in from the west.
-      if (terrain.cells[cell + j * terrain.size] !== Cell.Path)
+      // Open to the west along the rows that graves are dug from.
+      if (!graves.some((g) => cellJ(terrain, g.spot) === cellJ(terrain, cell) + j))
         fences.push(placement(x0, 0, z, Math.PI / 2, fx, fy, 0.5));
     }
     const rng = decorRng(seed, 'graves');

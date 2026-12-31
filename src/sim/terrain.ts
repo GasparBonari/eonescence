@@ -33,8 +33,10 @@ type Site = readonly [east: number, south: number];
 const BACK_STREET = -7;
 const FARM_ROAD = 7;
 const FIRE: Site = [-2, -2];
-/** Trodden ground this far round the campfire: the village square. */
+/** Open ground this far round the campfire, where neither tents nor houses go: the village square. */
 const SQUARE_RADIUS = 2.3;
+/** The plan's roads keep to streets and bridges, as if a cell of them took only this much of the time. */
+const ROAD_COST = 0.6;
 const GRANARY: Site = [2, 2];
 const MILL: Site = [9, FARM_ROAD - 2];
 /** The two fields lie south of the farm road, either side of the lane. */
@@ -209,8 +211,11 @@ export function markOut(land: Land, plaza: number, fits: (cell: number, type: nu
   layStreets(land, plaza, plots, campfire, FARM_ROAD);
   for (const c of clearing) if (stands(c) && cells[c] === Cell.Grass && !crowds(land, c)) cells[c] = wild[c]!;
   const graveyard = layGraveyard(land, at);
-  // A bush stays where it is, and the street goes past it.
-  for (let c = 0; c < cells.length; c++) if (cells[c] !== wild[c] && !fits(c, cells[c]!)) cells[c] = wild[c]!;
+  // A bush stays where it is. Paths there are only where people have trodden them.
+  for (let c = 0; c < cells.length; c++) {
+    if (cells[c] !== wild[c] && !fits(c, cells[c]!)) cells[c] = wild[c]!;
+    if (cells[c] === Cell.Path && wild[c] !== Cell.Path) cells[c] = Cell.Grass;
+  }
   const graves = graveyard.graves.filter(({ x, z }) => cells[cellAt(land, x, z)] === Cell.Grave);
   return {
     plaza,
@@ -228,6 +233,8 @@ export interface FieldSite {
   cell: number;
   width: number;
   depth: number;
+  /** It is one of the plan's places: a path there is no hindrance. */
+  planned: boolean;
   /** The cells of the field, and those round it. */
   cells: number[];
   round: number[];
@@ -243,13 +250,21 @@ export function fieldSites(land: Land, plaza: number): FieldSite[] {
     const inside = (c: number) =>
       cellI(land, c) >= i && cellI(land, c) < i + width && cellJ(land, c) >= j && cellJ(land, c) < j + depth;
     return [
-      { cell: cellIndex(land, i, j), width, depth, cells: all.filter(inside), round: all.filter((c) => !inside(c)) },
+      {
+        planned: true,
+        cell: cellIndex(land, i, j),
+        width,
+        depth,
+        cells: all.filter(inside),
+        round: all.filter((c) => !inside(c)),
+      },
     ];
   });
 }
 
 /** Where a building may go up: its cells, and those round it, its door among them. */
 export interface BuildingSite extends Building {
+  planned: boolean;
   cells: number[];
   round: number[];
 }
@@ -259,19 +274,24 @@ export function* buildingSites(land: Land, plaza: number, kind: 'granary' | 'cot
   const near: number[] = [];
   for (let c = 0; c < land.cells.length; c++) if (cellDistance(land, c, plaza) <= BUILDINGS_REACH) near.push(c);
   near.sort((a, b) => cellDistance(land, a, plaza) - cellDistance(land, b, plaza) || a - b);
-  const plan = kind === 'granary' ? [GRANARY] : MORE_COTTAGES;
-  for (const cell of [...plan.map(from(land, plaza)), ...near]) {
+  const at = from(land, plaza);
+  const plan = (kind === 'granary' ? [GRANARY] : MORE_COTTAGES).map(at);
+  for (const [k, cell] of [...plan, ...near].entries()) {
     const cells = footprint(land, cell);
     const round = within(land, cellI(land, cell) - 1, cellJ(land, cell) - 1, 4, 4).filter((c) => !cells.includes(c));
-    if (round.length === 12) yield { cell, door: cell + 2 * land.size, cells, round };
+    const planned = k < plan.length;
+    if (!planned && round.some((c) => cellDistance(land, c, at(FIRE)) <= SQUARE_RADIUS)) continue;
+    if (round.length === 12) yield { cell, door: cell + 2 * land.size, planned, cells, round };
   }
 }
 
 const footprint = ({ size }: Land, cell: number) => [cell, cell + 1, cell + size, cell + size + 1];
 
-/** Ground a village keeps for its fields and cottages, those yet to come among them: nobody plants a bush there. */
-export function keptGround(land: Land, plaza: number): number[] {
+/** Ground a village keeps for its fields and cottages, those yet to come among them, and before doors and graves: nobody plants a bush there. */
+export function keptGround(land: Land, { plaza, mill, granary, plots, tents, graveyard }: VillagePlaces): number[] {
   return [
+    ...[mill, granary, ...plots, ...tents].flatMap((b) => (b ? [b.door] : [])),
+    ...graveyard.graves.map((g) => g.spot),
     ...fieldSites(land, plaza).flatMap((s) => s.cells),
     ...MORE_COTTAGES.map(from(land, plaza)).flatMap((cell) => [...footprint(land, cell), cell + 2 * land.size]),
   ];
@@ -427,7 +447,10 @@ function fillRect(land: Land, i0: number, j0: number, w: number, d: number, type
  */
 export function* pitches(land: Land, campfire: number): Generator<Pitch> {
   const candidates: number[] = [];
-  for (let c = 0; c < land.cells.length; c++) if (cellDistance(land, c, campfire) <= 12) candidates.push(c);
+  for (let c = 0; c < land.cells.length; c++) {
+    const far = cellDistance(land, c, campfire);
+    if (far > SQUARE_RADIUS && far <= 12) candidates.push(c);
+  }
   candidates.sort((a, b) => cellDistance(land, a, campfire) - cellDistance(land, b, campfire) || a - b);
   for (const cell of candidates)
     if (canPitch(land, cellI(land, cell), cellJ(land, cell))) yield { cell, door: cell + land.size };
@@ -458,15 +481,21 @@ function canPitch(land: Land, i: number, j: number): boolean {
   return true;
 }
 
-/** Treads a route into the grass. */
+/** Draws a route into the grass, the corner of each diagonal step too. */
 function markPath(land: Land, route: number[] | null): void {
   const { cells } = land;
-  for (const c of trodden(land, route ?? [])) if (cells[c] === Cell.Grass) cells[c] = Cell.Path;
+  route?.forEach((c, k) => {
+    const corner = k === 0 ? c : cellIndex(land, cellI(land, c), cellJ(land, route[k - 1]!));
+    for (const x of [corner, c]) if (cells[x] === Cell.Grass) cells[x] = Cell.Path;
+  });
 }
 
-/** The cells of a route. Where it steps diagonally the corner is trodden too, so paths never touch only at a corner. */
-export const trodden = (land: Land, route: readonly number[]): number[] =>
-  route.flatMap((c, k) => (k === 0 ? [c] : [cellIndex(land, cellI(land, c), cellJ(land, route[k - 1]!)), c]));
+/** The plan's streets keep trees and bushes off. Once those stand, the streets are grass: people tread their own paths (paths.ts). */
+export function leaveUntrodden(cells: Uint8Array): void {
+  cells.forEach((type, c) => {
+    if (type === Cell.Path) cells[c] = Cell.Grass;
+  });
+}
 
 /** A straight street between two cells of a row or a column. */
 function street(land: Land, from: number, to: number): void {
@@ -490,9 +519,9 @@ function layStreets(land: Land, plaza: number, buildings: Building[], campfire: 
 /** The road over each part's bridge, and on to the part east of it or nearly to the end of the map. */
 function layRoads(land: Land, parts: Part[]): void {
   parts.forEach(({ i, site, bridge }, k) => {
-    markPath(land, findPath(land, site, bridge[0]!));
+    markPath(land, findPath(land, site, bridge[0]!, ROAD_COST));
     const eastEnd = bridge[bridge.length - 1]!;
-    if (i + PART_SIZE < land.size) markPath(land, findPath(land, eastEnd, parts[k + 1]!.site));
+    if (i + PART_SIZE < land.size) markPath(land, findPath(land, eastEnd, parts[k + 1]!.site, ROAD_COST));
     else street(land, eastEnd, cellIndex(land, land.size - 5, cellJ(land, eastEnd)));
   });
 }

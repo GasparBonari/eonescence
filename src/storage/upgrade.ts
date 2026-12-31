@@ -5,6 +5,7 @@
  * fails until both are there.
  */
 import {
+  Cell,
   chronicleFromRecords,
   createAge,
   createCompanySense,
@@ -28,6 +29,7 @@ import {
   TICKS_PER_DAY,
   unpack,
   villageName,
+  WEAR_MOST,
   villageOf,
   YEAR_DAYS,
   type Ancestor,
@@ -114,6 +116,15 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'A village can have up to 24 cottages. Homes take in more people than they have beds, and people find out what that costs.',
     run: ({ villagers }) => {
       for (const { mind } of villagers) mind.beliefs.restShared = { mean: 0, count: 0 };
+    },
+  },
+  58: {
+    what: 'Where many walk a path forms, and walking is faster there. Paths that nobody uses grow over, the old streets too.',
+    run: (world) => {
+      const { cells } = world.terrain;
+      world.trodden = cells.map((type) => (type === Cell.Path ? WEAR_MOST : 0));
+      for (const { mind } of world.villagers)
+        mind.beliefs.pace = { path: { mean: 0, count: 0 }, open: { mean: 0, count: 0 } };
     },
   },
 };

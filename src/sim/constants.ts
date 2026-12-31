@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 58;
+export const ENGINE_VERSION = 59;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -120,7 +120,17 @@ export const FAR_AWAY = 48;
 
 // ── Villagers ───────────────────────────────────────────────────────────────
 export const VILLAGER_COUNT = 50;
-export const WALK_SPEED_PER_SECOND = 1.8;
+/** On open ground. On a path or a bridge people get on this much faster. */
+export const WALK_SPEED_PER_SECOND = 1.6;
+export const PATH_PACE = 1.25;
+/**
+ * How worn a cell of ground is, in days it takes to grow back: what a step adds, the most there can be, when a path
+ * comes of it, and below what it is grass again.
+ */
+export const STEP_WEARS = 3;
+export const WEAR_MOST = 80;
+export const PATH_AT = 40;
+export const PATH_GONE_AT = 20;
 /** Patches within this distance are seen and remembered. */
 export const PERCEPTION_RADIUS = 7;
 /** Villagers start out knowing food sites within this distance of home (plus one at random). */

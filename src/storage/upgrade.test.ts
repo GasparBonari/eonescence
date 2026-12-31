@@ -8,6 +8,7 @@ import {
   FISH_CAPACITY,
   OLD_YEARS,
   PART_SIZE,
+  PATH_GONE_AT,
   YEAR_DAYS,
   yearsOld,
   everyDeath,
@@ -29,6 +30,7 @@ import {
   TRAIT_KEYS,
   treeOf,
   VILLAGER_COUNT,
+  WEAR_MOST,
   validActions,
   worldStats,
   worthSoFar,
@@ -434,6 +436,31 @@ describe('fish in a village from before there were any', () => {
   });
 });
 
+describe('streets in a village from before people trod their own paths', () => {
+  it('are there still, and grow over from now on where nobody walks', async () => {
+    const world = await kept('58-room');
+    const streets = () => world.terrain.cells.reduce((n, type) => n + Number(type === Cell.Path), 0);
+    const drawn = streets();
+    bringUpToDate(world);
+    expect(streets()).toBe(drawn);
+    const nothing = { mean: 0, count: 0 };
+    for (const { mind } of world.villagers) expect(mind.beliefs.pace).toEqual({ path: nothing, open: nothing });
+    const was = world.terrain.cells.slice();
+    live(world, WEAR_MOST - PATH_GONE_AT + 1);
+    const { cells } = world.terrain;
+    // The road beyond the villages first of all, but not all of the streets.
+    const left = was.reduce((n, type, c) => n + Number(type === Cell.Path && cells[c] === Cell.Path), 0);
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(drawn / 2);
+  });
+
+  it('have none left in a kept save, only what people have trodden', async () => {
+    const world = await kept('59-trodden-paths');
+    expect(world.terrain.cells).toContain(Cell.Path);
+    expect(world.villagers.some((v) => v.mind.beliefs.pace.path.count > 0)).toBe(true);
+  });
+});
+
 describe('a village from before homes could be too full', () => {
   it('gets a plot more once all it had have a cottage, and nobody knows what sharing a bed costs', async () => {
     const world = await kept('57-catching');
@@ -554,11 +581,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('58-room');
+    const world = await kept('59-trodden-paths');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 59)).toThrow('No step from engine version 58 to 59');
+    expect(() => bringUpToDate(world, {}, 60)).toThrow('No step from engine version 59 to 60');
   });
 });
 

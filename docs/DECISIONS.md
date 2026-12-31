@@ -2,6 +2,84 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-31 · Trodden paths (brief revision 77, engine version 59)
+
+Task 5.7 of the plan. Until now every street was drawn before anybody had come, and stayed as it was for good. Nobody walked faster on it, yet a fixed rule made everybody's route follow it, as if a cell of street took only 0.6 of the time.
+
+**The rule.**
+
+- A new world has no paths, and a new village has none either. The plan of streets only says where trees, bushes and houses are kept off, as before.
+- Every step wears the grass down by as much as grows back in three days. Forty days' worth makes a path, and it is grass again when less than twenty are left. So a path forms where somebody passes more often than once in three days, and an unused one is gone within 60 days. Whoever goes diagonally wears one of the two cells beside the way too, so paths hang together.
+- People walk 1.6 cells a second on open ground and 2 on a path or a bridge. Until now it was 1.8 everywhere, or really 1.67, as every step ended in the middle of a cell. Now what is left of a step goes on to the next cell.
+- **Nobody is told that a path is faster, and the rule that made them follow streets is gone.** Everyone finds out how fast they get on from their own steps, on a path and on open ground, and takes the way that is quickest by that. Whoever hasn't walked on both takes all ground to be alike.
+- Fields and cottages of the plan can be built across a path. Other buildings keep off paths, and tents and houses keep off the ground round the campfire.
+
+**Measured first,** in a copy of the engine, on worlds the judging doesn't use (`p57-…`). A walk here is one that people really set out on in the last ten days, timed over three versions of the land: as it is, without any path, and with the streets we used to draw.
+
+| Version (two worlds, after 120 days)                 | Cells of path | Not where a street was drawn | Steps on paths | Walks against open ground | Against the drawn streets |
+| ---------------------------------------------------- | ------------- | ---------------------------- | -------------- | ------------------------- | ------------------------- |
+| Streets drawn at first, a step wears two days' worth | 163           | 44%                          | 43%            | −9.9%                     | −5.0%                     |
+| The same, three days' worth                          | 256           | 58%                          | 51%            | −10.5%                    | −6.0%                     |
+| No streets, two days' worth                          | 124           | 64%                          | 37%            | −7.5%                     | −2.8%                     |
+| **No streets, three days' worth**                    | 247           | 73%                          | 48%            | −9.7%                     | −4.6%                     |
+| The same, and paths 40% faster instead of 25%        | 247           | 71%                          | 65%            | −17.7%                    | −9.7%                     |
+
+- Without drawn streets the paths people make are as good as those they made out of ours, and after a month already better than ours were. So nothing is drawn any more.
+- With 1.8 cells a second on open ground, and rounded steps, a sensible player won 33 of 40 games of The Long Dry instead of 21 with paths 25% faster, and 34 with 40%. Of The Long Winter it was 33 and 38 instead of 29. With 1.6 and 2, and steps that carry over, it is 25 and 29.
+
+**The goals, written down before the code.** Judged on new worlds, `h59-…`.
+
+|                      | Goal                                                                                                                                                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where people go      | after a year, over 20 worlds, paths are at most 5% of the land and carry at least 4 of 10 steps. At least half of them lie where no street was drawn, in 18 of 20 worlds                                                               |
+| Shorter walks        | the walks people make at the end of the first and of the second year take at least 8% less time than over open ground, and at least 3% less than over the streets we used to draw. In every world they take less than over open ground |
+| They grow over       | a path nobody uses is gone within 60 days. A village that has stood empty for a year has none left but those that others walk                                                                                                          |
+| They find it out     | at the start nobody expects anything of a path, and takes the same way as if there were none. Whoever has walked on both expects a path to be as much faster as it is, to within 2%                                                    |
+| Villages live on     | after two years at most 3 fewer are alive on average than with the engine of 5.6                                                                                                                                                       |
+| Room                 | every village of 40 new worlds and of every kept save still finds places for 24 cottages with doors that can be reached, and so does every village after ten years of walking                                                          |
+| Challenges           | over 40 seeds each, a sensible player wins at most 4 more or fewer of either, and doing nothing wins The Long Dry at most 4 times more                                                                                                 |
+| The page             | a village of 100 still runs at 60 FPS (median) at 1920 × 1080 at 4×, and 95% of frames take at most 20 ms though paths change every day. A villager's panel says what they know of paths, and How it learns explains it                |
+| Cost, older villages | at most 3% more time for the same number of people. All kept saves open and live on, and one of today's is kept                                                                                                                        |
+
+**Results,** on 20 new worlds (`h59-1` to `h59-20`) over two years with both engines, eight of them for ten years with the new one, and 40 games of each challenge. Two goals are missed: The Long Winter got easier than allowed, and the slowest frames can't be judged fairly yet.
+
+|                              | Measured                                                                                                                                                                                                                                             |        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Where people go              | after a year paths are 2.8% of the open land (at most 3.9%) and carry 54% of all steps. 73% of them lie where no street was drawn, and at least 66% in every world                                                                                   | met    |
+| Shorter walks                | 10.8% less time than over open ground after a year and 9.3% after two, and 6.4% less in the world where they help least. Against the streets we used to draw 4.8% and 4.4%                                                                           | met    |
+| They grow over               | a path at its most worn is gone on the 60th day (unit test). In three older saves the four villages that stood empty had 114 cells of street each, and 61 days later 0, 0, 0 and 5                                                                   | met    |
+| They find it out             | unit tests: nobody knows anything of paths at the start, and goes straight past one. Everyone who has walked on both expects exactly the 25% it is                                                                                                   | met    |
+| Villages live on             | 48.5 people alive after two years instead of 48.7 (−0.2 ± 1.6)                                                                                                                                                                                       | met    |
+| Room                         | all 160 villages of 40 new worlds, all 63 of the kept saves and all 31 of eight worlds after ten years find 24 places with doors in reach                                                                                                            | met    |
+| The Long Dry                 | a sensible player wins 28 of 40 games instead of 27, and doing nothing 7 instead of 15                                                                                                                                                               | met    |
+| The Long Winter              | won in 35 of 40 games instead of 29, with 1.4 ± 0.7 more survivors. The goal was at most 4 more                                                                                                                                                      | missed |
+| The page, half of all frames | villages of 107 and 150 people run at 59.9 FPS (median) at 1920 × 1080, at 4×. The panel, How it learns and villages of 1, 31 and 1,213 days were looked at in Chrome                                                                                | met    |
+| The page, slowest frames     | 95% of frames take at most 33 ms, and the goal was 20. The laptop ran on battery by then, and the version before this one took 33 ms as well, measured in turns. A change of paths causes no more frames over 50 ms than there were (1 to 3 in 15 s) | missed |
+| Cost                         | 0.5 ± 1.4% more time per person alive, over 9 worlds, measured in both orders                                                                                                                                                                        | met    |
+| Older villages               | all kept saves open and live on, and `59-trodden-paths` is kept                                                                                                                                                                                      | met    |
+
+**What it shows.**
+
+- One path leads to the next: whoever knows that a path is faster goes a little out of the way for it and wears it further. So the ways most people need stay, and the others grow over. Nobody decides where a path goes.
+- The bigger a village gets, the more its own paths are worth. After ten years, with 115 people, 83% of the paths lie where nothing was drawn, and walks take 11.6% less time than over open ground and 8.2% less than over our streets.
+- Only 27% of the paths lie where we had drawn a street. In the villages I looked at, people trod the most to the bridge, the graveyard, the granary and between the cottages.
+- A new world opens on open grass, with tents and marked plots. The first paths show after some ten days, and after a month they reach from the tents to the bridge.
+- The Long Winter gets easier because its paths are there by the time the cold comes. On the worlds used for tuning it was won 29 times with either engine. How hard both challenges should be is judged at the end of phase 10, as said under 5.2 and 5.4.
+
+| Decision                                                                   | Reason                                                                                                                                                               |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No street is drawn any more, not even at the start.**                    | Drawn ones steer where people walk, for years. Without them the paths are as good after a month. The plan still keeps trees off, so every world has the land it had. |
+| **The rule that made people follow streets is gone.**                      | It made them go round for nothing, as streets weren't faster. Now they are, and everybody finds that out.                                                            |
+| **1.6 cells a second on open ground, and 2 on a path.**                    | With 1.8 on open ground as before, both challenges got much easier.                                                                                                  |
+| **What is left of a step goes on to the next cell.**                       | Until now every cell took whole ticks. A path 25% faster would have been 14% to 20% faster, depending on the direction.                                              |
+| **Worn a little by every step, and the same amount grown back every day.** | So ground is either used often enough, and becomes a path, or it isn't. There is nothing to choose for each path, and a cell needs one number.                       |
+| **No path where a bush stands.**                                           | Everyone who eats there steps on it. It would stand on bare earth.                                                                                                   |
+| **The plan's fields and cottages may be built across a path.**             | Otherwise a path in the wrong place would take a village its field or its cottages for good. People find another way.                                                |
+
+**Built in.** How fast people get on, how the ground wears and grows back, that people see from afar where paths are, and that they look for the quickest way at all. Nothing makes them use a path.
+
+**Not looked at.** When people reckon how long a walk will take, they still count the straight line at the pace of open ground, so they think of places along a path as a little further than they are. Neither snow nor rain changes how fast they walk.
+
 ## 2026-12-31 · Room to live, and 45 survivors in The Long Dry (brief revision 76, engine version 58)
 
 Task 5.6 of the plan, and a goal the user raised.

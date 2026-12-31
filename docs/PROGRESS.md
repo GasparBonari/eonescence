@@ -2,6 +2,35 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 · Session 96: trodden paths ✅
+
+Task 5.7 of [the plan](ROADMAP.md#phase-5--food-that-can-grow), the last one of phase 5 (details in DECISIONS.md; brief revision 77, **engine version 59**).
+
+**Done**
+
+- Streets are no longer drawn. Every step wears the grass down a little, and where people keep walking a path comes of it. One that nobody uses is gone within 60 days.
+- People get on a quarter faster on a path or a bridge. Nobody is told: everyone finds it out from their own steps and takes the quickest way they know of. The fixed rule that made everybody follow the streets is gone.
+- On the page: the paths as they come and go, what a villager knows of them in its panel, and a section in How it learns.
+- Older villages keep their streets where people use them. A save is kept (`59-trodden-paths`).
+
+**Measured** on 20 new worlds: after a year paths carry 54% of all steps, 73% of them lie where we had drawn nothing, and walks take 10.8% less time than over open ground and 4.8% less than over the old streets. After ten years it is 11.6% and 8.2%. As many people are alive as before. The cost is 0.5 ± 1.4% more time per person.
+
+**Missed**
+
+- The Long Winter is won in 35 of 40 games instead of 29. At most 4 more were allowed. The Long Dry is as hard as before.
+- 95% of frames take up to 33 ms instead of 20 in a village of 107. The laptop ran on battery, and the version before took as long, so this has to be measured again with `bench`. Half of all frames are at 60 FPS.
+
+**Changed on the way:** with the old pace on open ground both challenges got much easier, so people now walk 1.6 cells a second there instead of 1.8, and 2 on a path. And a step no longer ends at the middle of each cell, which had rounded every pace to whole ticks.
+
+**Verified**
+
+- Types, lint, and 561 unit tests in 52 files, among them all kept saves. 10 are new. Three older ones needed another world or more days: a Long Dry that is won, one that is still going on day 13, and a walk back home from another village. Two more now ask for paths instead of streets.
+- Room for 24 cottages in all 254 villages tried, 31 of them after ten years of walking.
+- In Chrome, without errors: a new world on days 1 and 31, a village of 107 after ten years, the panel, and How it learns at phone size.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** the end of phase 5: all unit tests and the browser tests, and the goals they can answer.
+
 ## 2026-12-31 · Session 95: room to live ✅
 
 Task 5.6 of [the plan](ROADMAP.md#phase-5--food-that-can-grow), and a new goal for The Long Dry (details in DECISIONS.md; brief revision 76, **engine version 58**).

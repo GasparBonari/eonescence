@@ -1,6 +1,6 @@
 /**
- * Land that changes while the world runs: grass becomes a street, a house or a
- * field, a tree is cut down. A world's cells are always its land as it is now,
+ * Land that changes while the world runs: grass becomes a house or a field, a
+ * tree is cut down. Paths, which cut nothing off, come and go in paths.ts. A world's cells are always its land as it is now,
  * so a save keeps it, and the page is sent it whenever it has changed.
  */
 import { Cell, cellAt, isWalkableType, isWoodType } from './grid';

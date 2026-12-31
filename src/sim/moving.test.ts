@@ -169,7 +169,7 @@ describe('going', () => {
 
     const home = partOf(world.terrain, world.villages[0]!.places.plaza);
     for (const v of movers) knows(world, v, home, -90, 0);
-    live(world, 14);
+    live(world, 20);
     for (const v of people.filter((v) => v.alive)) expect(villageNumber(world, v)).toBe(0);
     // A tent stays up if whoever lived there last died.
     const diedIn = people.filter((v) => !v.alive).map((v) => v.home);

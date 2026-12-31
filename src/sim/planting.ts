@@ -27,7 +27,7 @@ import { changeLand } from './land';
 import { findPath, reachableFrom } from './pathfinding';
 import { villagerById } from './people';
 import { deriveRng, nextFloat } from './rng';
-import { buildingSites, fieldSites, keptGround, trodden, type BuildingSite, type FieldSite } from './terrain';
+import { buildingSites, fieldSites, keptGround, type BuildingSite, type FieldSite } from './terrain';
 import {
   BERRY_COLOURS,
   CROPS,
@@ -160,7 +160,7 @@ function makeField(world: World, village: Village, { cell, by }: Digging): boole
     // Nothing stands so close that nobody could get past.
     ...round
       .filter((c) => !bushes.has(c))
-      .map((c) => ({ cell: c, type: isWild(terrain.cells[c]) ? Cell.Grass : Cell.Path, region: Region.Fields })),
+      .map((c) => ({ cell: c, type: terrain.cells[c] === Cell.Path ? Cell.Path : Cell.Grass, region: Region.Fields })),
   ]);
   if (made) {
     noteMade(world, village, 'field', by, null);
@@ -212,7 +212,7 @@ function markPlot(world: World, village: Village): void {
   plots.push(createPlot());
 }
 
-/** Clears a plot for a building of this village, with a path from its door to the nearest one there is. Null if there is no room. */
+/** Clears a plot for a building of this village. Null if there is no room. */
 function makeRoom(world: World, { places: { plaza } }: Village, kind: 'granary' | 'cottage'): Building | null {
   const { terrain, patches } = world;
   const { cells } = terrain;
@@ -227,14 +227,6 @@ function makeRoom(world: World, { places: { plaza } }: Village, kind: 'granary' 
       ...cleared.map((c) => ({ cell: c, type: Cell.Grass })),
     ];
     if (!changeLand(world, changes, [door])) continue;
-    const route = [door, ...findPath(terrain, door, plaza)!];
-    const way = trodden(terrain, route.slice(0, route.findIndex((c) => cells[c] === Cell.Path) + 1));
-    changeLand(
-      world,
-      [...new Set(way)]
-        .filter((c) => cells[c] === Cell.Grass && !bushes.has(c))
-        .map((c) => ({ cell: c, type: Cell.Path })),
-    );
     return { cell, door };
   }
   return null;
@@ -272,7 +264,7 @@ const isWild = (type: number | undefined) => type === Cell.Grass || type === Cel
 /** Open land for all of it without a bush, and a way round it. */
 function isFree({ terrain: { cells }, patches }: World, site: FieldSite | BuildingSite): boolean {
   return (
-    site.cells.every((c) => isWild(cells[c])) &&
+    site.cells.every((c) => isWild(cells[c]) || (site.planned && cells[c] === Cell.Path)) &&
     site.round.every((c) => isWild(cells[c]) || cells[c] === Cell.Path) &&
     !patches.some((p) => p.active && site.cells.includes(p.cell))
   );
@@ -283,9 +275,10 @@ const fieldFits = (world: World, { places }: Village, cell: number) =>
 const nextField = (world: World, { places }: Village) =>
   fieldSites(world.terrain, places.plaza).find((s) => isFree(world, s))?.cell;
 
-/** Whether a bush can go to a cell: grass, as far from other bushes and the plaza as wild ones are, and not where a field or a cottage could go. */
-function roomForBush({ terrain, patches }: World, { places: { plaza } }: Village): (cell: number) => boolean {
-  const kept = new Set(keptGround(terrain, plaza));
+/** Whether a bush can go to a cell: grass, as far from other bushes and the plaza as wild ones are, and not on ground that is kept free. */
+function roomForBush({ terrain, patches }: World, { places }: Village): (cell: number) => boolean {
+  const { plaza } = places;
+  const kept = new Set(keptGround(terrain, places));
   const bushes = patches.filter((p) => p.active && cellDistance(terrain, p.cell, plaza) < BUSH_REACH + BUSH_APART);
   return (cell) => {
     if (terrain.cells[cell] !== Cell.Grass || kept.has(cell)) return false;

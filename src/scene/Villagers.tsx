@@ -138,7 +138,7 @@ const gripOf = (carrying: number) =>
           : 'none',
   );
 
-/** Walking at WALK_SPEED_PER_SECOND (1.8) gives about 9 radians of stride per second, as before. */
+/** Walking gives 8 radians of stride a second on open ground, and 10 on a path. */
 const STRIDE_PER_UNIT = 5;
 /** A jump larger than this between frames (a resumed save, a new world) isn't walking. */
 const MAX_STEP_DISTANCE = 2;

@@ -1038,6 +1038,9 @@ export interface PortionChoice {
   ate: boolean;
 }
 
+/** What somebody walks on. */
+export type Ground = 'path' | 'open';
+
 /** What a villager has learned about the world from its own experience and what it saw. */
 export interface Beliefs {
   /** Per food trip: hunger relieved (0 when it failed), how long it took, points of illness it brought on. Own and seen. */
@@ -1055,6 +1058,8 @@ export interface Beliefs {
   hungerPerTick: Fact;
   restPerTick: Fact;
   activePerTick: Fact;
+  /** Cells it gets on in a tick, on a path (or a bridge) and on open ground. Own. */
+  pace: Record<Ground, Fact>;
   /** Per tick: energy gained resting in a home with too few beds for all who live there. Own. */
   restShared: Fact;
   /** How long one round of each kind of work takes. Own. */
@@ -1494,6 +1499,8 @@ export interface World {
   readonly terrain: Terrain;
   /** The trees that are growing back, in the order they were felled. */
   felled: Felled[];
+  /** How worn the ground is by walking, by cell, from 0 to WEAR_MOST (paths.ts). */
+  trodden: Uint8Array;
   readonly roles: Record<BerryColour, BerryRole>;
   /** How villagers choose what to forage. The app always uses 'learning'; 'random' is the baseline. */
   readonly policy: ChoicePolicy;

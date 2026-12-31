@@ -1,8 +1,6 @@
 import { Cell, cellI, cellIndex, cellJ, inBounds, isWalkableType, type Land } from './grid';
 
 const DIAGONAL = 1.4142135623730951;
-/** Paths are cheaper to walk, so routes follow them where sensible. */
-const PATH_COST = 0.6;
 
 const NEIGHBOURS: readonly (readonly [number, number, number])[] = [
   [1, 0, 1],
@@ -23,11 +21,12 @@ let closed = new Uint8Array(0);
 let heap: MinHeap | null = null;
 
 /**
- * A* over the cell grid with 8 directions and no corner cutting.
+ * A* over the cell grid with 8 directions and no corner cutting. `pathCost`: how long a cell of path takes, against 1
+ * for open ground.
  * Returns the cells after `from` up to and including `to`, [] if already there,
  * or null if `to` can't be reached. Deterministic: ties break by insertion order.
  */
-export function findPath(land: Land, from: number, to: number): number[] | null {
+export function findPath(land: Land, from: number, to: number, pathCost = 1): number[] | null {
   const { cells } = land;
   const count = cells.length;
   if (from === to) return [];
@@ -45,11 +44,12 @@ export function findPath(land: Land, from: number, to: number): number[] | null 
   heap.clear();
   const ti = cellI(land, to);
   const tj = cellJ(land, to);
+  const least = Math.min(1, pathCost);
   const heuristic = (c: number): number => {
     const di = Math.abs(cellI(land, c) - ti);
     const dj = Math.abs(cellJ(land, c) - tj);
     // Octile distance scaled by the cheapest step cost, so it never overestimates.
-    return PATH_COST * (Math.max(di, dj) + (DIAGONAL - 1) * Math.min(di, dj));
+    return least * (Math.max(di, dj) + (DIAGONAL - 1) * Math.min(di, dj));
   };
 
   g[from] = 0;
@@ -78,7 +78,7 @@ export function findPath(land: Land, from: number, to: number): number[] | null 
         )
           continue;
       }
-      const cost = (g[current] ?? 0) + length * (type === Cell.Path || type === Cell.Bridge ? PATH_COST : 1);
+      const cost = (g[current] ?? 0) + length * (type === Cell.Path || type === Cell.Bridge ? pathCost : 1);
       if (cost < (g[next] ?? Infinity)) {
         g[next] = cost;
         parent[next] = current;

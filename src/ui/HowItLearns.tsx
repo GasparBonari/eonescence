@@ -54,6 +54,9 @@ import {
   GROUND_HOLDS_DAYS,
   MUTATION_CHANCE,
   OLD_YEARS,
+  PATH_AT,
+  PATH_GONE_AT,
+  PATH_PACE,
   PLOTS_MOST,
   HIDDEN_UNITS,
   HIGH_HUNGER,
@@ -65,6 +68,7 @@ import {
   SEEN_WEIGHT,
   SKILL_BONUS,
   SKILL_RATE,
+  STEP_WEARS,
   SENSES,
   REGROWTH_YEARS,
   RUIN_TICKS,
@@ -89,6 +93,7 @@ import {
   REWARD_PER_URGENT_HUNGER_REDUCED,
   URGENT_HUNGER,
   VILLAGE_SHARE,
+  WEAR_MOST,
 } from '../sim';
 import { FRIEND_POINTS, RIVAL_POINTS } from './tieText';
 import { useAppStore } from '../state/store';
@@ -478,6 +483,19 @@ export function HowItLearns() {
             further for its logs. Nobody tells people that either: they learn how long a trip takes from their own, and
             weigh building by it. Built in is that they see from afar which trees are standing, go to one of the four
             nearest, and leave a tree to whoever is on the way to it first.
+          </p>
+        </section>
+
+        <section data-testid="paths-explained">
+          <h3>Paths</h3>
+          <p>
+            Nobody draws the paths. Every step wears the grass down by as much as grows back in {STEP_WEARS} days, and
+            after {PATH_AT} days&apos; worth there is a path. One that nobody uses any more is gone within{' '}
+            {WEAR_MOST - PATH_GONE_AT} days. On a path, and on a bridge, people get on {share(PATH_PACE - 1)} faster.
+            Nobody is told that. Everyone finds it out from their own steps, and from then on takes the way that is
+            quickest by what they know, also when a path goes a little round. So where some have walked others follow,
+            and the ways most people need wear in. Built in is that they see from afar where paths are, and which way
+            leads where.
           </p>
         </section>
 

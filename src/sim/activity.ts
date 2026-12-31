@@ -180,6 +180,7 @@ export function createBeliefs(tick: number, lands: LandFacts[] = []): Beliefs {
     hungerPerTick: fact(),
     restPerTick: fact(),
     restShared: fact(),
+    pace: { path: fact(), open: fact() },
     activePerTick: fact(),
     workTicks: {
       buildCottage: fact(),

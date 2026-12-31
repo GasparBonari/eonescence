@@ -28,7 +28,7 @@ import { isCatching } from './catching';
 import { createPools } from './fish';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
-import { generateTerrain, partOf } from './terrain';
+import { generateTerrain, leaveUntrodden, partOf } from './terrain';
 import { createAge } from './ages';
 import { letGo } from './babies';
 import { rememberBabyhood } from './childhood';
@@ -176,6 +176,8 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   });
   // Last of all, so that they change nothing else about a seed.
   patches.push(...createPools(terrain, places.plaza, patches, seed));
+  // The plan's streets have kept trees and bushes off. Nobody has walked there yet.
+  leaveUntrodden(terrain.cells);
 
   return {
     engineVersion: ENGINE_VERSION,
@@ -183,6 +185,7 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     tick: 0,
     terrain,
     felled: [],
+    trodden: new Uint8Array(terrain.cells.length),
     roles,
     policy: options.policy ?? 'learning',
     socialLearning: options.socialLearning ?? true,

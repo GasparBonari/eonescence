@@ -10,7 +10,7 @@ import {
   TICKS_PER_DAY,
 } from './constants';
 import { foundVillage, openSites } from './founding';
-import { Cell, cellDistance, cellX, cellZ } from './grid';
+import { Cell, cellDistance, cellX, cellZ, isWalkableType } from './grid';
 import { reachableFrom } from './pathfinding';
 import { dig, diggingFor, diggingWorth, tendGround } from './planting';
 import { step } from './step';
@@ -209,7 +209,7 @@ describe('a plot for another cottage', () => {
     expect(plots).toHaveLength(PLOT_COUNT + 1);
     expect(plots.at(-1)).toMatchObject({ wood: 0, built: false });
     expect(world.terrain.cells[places.plots.at(-1)!.cell]).toBe(Cell.Building);
-    expect(world.terrain.cells[places.plots.at(-1)!.door]).toBe(Cell.Path);
+    expect(isWalkableType(world.terrain.cells[places.plots.at(-1)!.door]!)).toBe(true);
   });
 
   it('is found in every village, also among bushes, and can always be reached', () => {

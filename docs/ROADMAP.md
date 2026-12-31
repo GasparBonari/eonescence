@@ -243,8 +243,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **5.6 Room to live.** Plots for 20 cottages or more in a village, and food stores to match.
   _Done when_ a village of 100 has a bed for everyone, and runs at 60 FPS (median, 1080p) on the target laptop.
   _Result:_ both, but for one village. There is room for 24 cottages, marked out one at a time. After ten years 104 people are alive instead of 44, and 8 of 10 villages reached 100 within twelve. On that day 7 of the 8 had a bed for everyone. In the eighth ten people took turns, and five days later there were enough. A village of 100 runs at 60 FPS. Nobody is told to build: a home takes in up to two people more than it has beds, all who live there rest more slowly, and whoever has felt that finds another cottage worth its logs. No bigger granary was needed, as it hardly gets emptier with 100 people. The Long Dry asks for 45 survivors now: doing nothing wins 9 of 40 games, a sensible player 25.
-- **5.7 Trodden paths.** Where many walk, walking gets faster, and unused paths grow over.
+- ✅ **5.7 Trodden paths.** Where many walk, walking gets faster, and unused paths grow over.
   _Done when_ paths form where people go, not where we drew them, and they shorten daily trips.
+  _Result:_ both. No street is drawn any more: a world begins on open grass, and after a year paths carry 54% of all steps. 73% of them lie where we had drawn nothing. Walks take 11% less time than over open ground, and 5% less than over our streets. Nobody is told that a path is faster, and the fixed rule that made people follow streets is gone. As many people are alive after two years. One goal beyond these is missed: The Long Winter is easier, won in 35 of 40 games instead of 29. **Still to be judged:** the slowest frames, as the laptop ran on battery (with `bench`), and how hard both challenges should be (at the end of phase 10).
 
 ### Phase 6 · Between villages
 

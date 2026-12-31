@@ -167,10 +167,12 @@ describe('a wide land', () => {
   it('leaves a challenge the map it has always had, so that a link still opens the same valley', () => {
     const sum = (cells: Iterable<number>) => [...cells].reduce((h, c) => (h * 31 + c) % 1000003, 7);
     const { terrain, patches } = createWorld('riverbend', { challenge: 'longDry' });
+    const plan = generateTerrain(deriveRng('riverbend', 'world-gen')).terrain.cells;
     // From engine 46, before the land grew.
-    expect([sum(terrain.cells), sum(patches.filter((p) => p.kind !== 'fish').map((p) => p.cell))]).toEqual([
-      375228, 612924,
-    ]);
+    expect([sum(plan), sum(patches.filter((p) => p.kind !== 'fish').map((p) => p.cell))]).toEqual([375228, 612924]);
+    // Since engine 59 it has no streets before anybody has walked there.
+    expect(plan).toContain(Cell.Path);
+    expect(terrain.cells).toEqual(plan.map((type) => (type === Cell.Path ? Cell.Grass : type)));
   });
 });
 

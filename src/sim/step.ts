@@ -12,6 +12,7 @@ import { learnFromBodies, learnFromDay } from './activity';
 import { noteAge, noteSafe } from './diary';
 import { notePreference } from './learning';
 import { thinkOfLeaving } from './moving';
+import { wearPaths } from './paths';
 import { layToRest } from './people';
 import { tendGround } from './planting';
 import { noteShaped } from './shaping';
@@ -42,6 +43,7 @@ export function step(world: World): void {
   restSoil(world);
   growFields(world);
   growTrees(world);
+  wearPaths(world);
   tendGround(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   spreadFromBodies(world);

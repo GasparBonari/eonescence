@@ -285,6 +285,10 @@ function learnedFacts(
     );
   }
   begin('The land');
+  if (has(b.pace.path) && has(b.pace.open))
+    facts.push(
+      `On a path or a bridge it gets on about ${Math.round((b.pace.path.mean / b.pace.open.mean - 1) * 100)}% faster than over open ground.`,
+    );
   b.lands.forEach(({ berries, days }, part) => {
     const seen = SEASONS.filter((s) => has(berries[s]));
     if (seen.length > 0)

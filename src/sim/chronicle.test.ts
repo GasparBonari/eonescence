@@ -285,7 +285,7 @@ describe('a village and its chronicle', () => {
   });
 
   it('tells of the drought that The Long Dry brings by itself, and of the rain bursts in between', () => {
-    const world = createWorld('riverbend', { challenge: 'longDry' });
+    const world = createWorld('alpha', { challenge: 'longDry' });
     for (let i = 0; i < 10 * TICKS_PER_DAY; i++) step(world);
     expect(applyCommand(world, { type: 'rainBurst' })).toEqual({ ok: true });
     for (let i = 0; i < 3 * TICKS_PER_DAY; i++) step(world);
