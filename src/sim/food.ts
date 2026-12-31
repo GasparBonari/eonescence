@@ -11,20 +11,80 @@ import {
   PATCH_CAPACITY,
   PATCH_REGROWTH_PER_DAY,
   SEASON_RULES,
+  SOIL_ENOUGH,
+  SOIL_PORTIONS,
+  SOIL_REST_YEARS,
   TICKS_PER_DAY,
+  WORN_FIELD,
+  YEAR_DAYS,
 } from './constants';
 import { catchIllness } from './illness';
 import { nextFloat } from './rng';
 import { seasonRules } from './seasons';
 import { partOf } from './terrain';
-import type { BerryColour, BerryRole, FoodKind, FoodPatch, Season, Village, Villager, World } from './types';
+import type {
+  BerryColour,
+  BerryRole,
+  FieldState,
+  FoodKind,
+  FoodPatch,
+  Season,
+  Village,
+  Villager,
+  World,
+} from './types';
 
 /** Food drops and grain are always nourishing. */
 export function roleOf(world: World, kind: FoodKind): BerryRole {
   return kind === 'drop' || kind === 'grain' ? 'nourishing' : world.roles[kind];
 }
 
-/** Grain ripens in normal weather (and during a rain burst), at the season's rate; in a drought fields don't grow. */
+/** How much grows on a field of what grows on fresh ground, 0–1. */
+export const bears = ({ soil }: FieldState) => Math.min(1, soil / SOIL_ENOUGH);
+
+/** Takes grain from a field, and that much out of its soil. Nobody is told that it tires. */
+export function reap(world: World, village: Village, index: number, portions: number): void {
+  const field = village.fields[index]!;
+  field.grain -= portions;
+  field.reaped.portions += portions;
+  if (field.planted) field.planted.brought += portions;
+  field.soil = Math.max(0, field.soil - portions / SOIL_PORTIONS);
+  if (!field.worn && bears(field) < WORN_FIELD) noteSoil(world, village, index, true);
+}
+
+/** The soil of every field comes back a little, in any weather and season, whether it is reaped or not. */
+export function restSoil(world: World): void {
+  for (const village of world.villages)
+    village.fields.forEach((field, index) => {
+      field.soil = Math.min(1, field.soil + 1 / (SOIL_REST_YEARS * YEAR_DAYS * TICKS_PER_DAY));
+      if (field.worn && bears(field) === 1) noteSoil(world, village, index, false);
+      if (field.soil === 1) Object.assign(field.reaped, { since: world.tick, portions: 0 });
+    });
+}
+
+/** A field is worn out, or bears as much as ever again: the chronicle has what was reaped there, and how the village lived then. */
+function noteSoil(world: World, village: Village, index: number, worn: boolean): void {
+  const { tick, terrain, chronicle, villagers, homes, patches } = world;
+  const { name, places, fields } = village;
+  const field = fields[index]!;
+  const n = world.villages.indexOf(village);
+  const home = partOf(terrain, places.plaza);
+  chronicle.entries.push({
+    tick,
+    kind: 'soil',
+    worn,
+    cell: places.fields[index]!.cell,
+    ...field.reaped,
+    people: villagers.filter((v) => v.alive && homes[v.home]!.village === n).length,
+    fields: fields.length,
+    bushes: patches.filter((p) => p.planted && partOf(terrain, p.cell) === home).length,
+    village: name,
+  });
+  field.worn = worn;
+  field.reaped = { since: tick, portions: 0 };
+}
+
+/** Grain ripens in normal weather (and during a rain burst), at the season's rate and as its soil allows; in a drought fields don't grow. */
 export function growFields(world: World): void {
   if (world.weather === 'drought') return;
   const { grain } = seasonRules(world);
@@ -33,7 +93,7 @@ export function growFields(world: World): void {
       field.growth = 0;
       continue;
     }
-    field.growth += (FIELD_GRAIN_PER_DAY * grain) / TICKS_PER_DAY;
+    field.growth += (FIELD_GRAIN_PER_DAY * bears(field) * grain) / TICKS_PER_DAY;
     if (field.growth >= 1) {
       field.grain += 1;
       field.growth -= 1;
@@ -52,7 +112,8 @@ export function regrowthMultiplier(world: World, colour: BerryColour): number {
 export function foodGrowth(world: World, { places, fields }: Village): number {
   const { terrain } = world;
   const home = partOf(terrain, places.plaza);
-  let portions = world.weather === 'drought' ? 0 : fields.length * FIELD_GRAIN_PER_DAY * seasonRules(world).grain;
+  const ground = fields.reduce((sum, f) => sum + bears(f), 0);
+  let portions = world.weather === 'drought' ? 0 : ground * FIELD_GRAIN_PER_DAY * seasonRules(world).grain;
   for (const patch of world.patches)
     if ((patch.kind === 'amber' || patch.kind === 'violet') && partOf(terrain, patch.cell) === home)
       portions += PATCH_REGROWTH_PER_DAY * bearing(patch) * regrowthMultiplier(world, patch.kind);

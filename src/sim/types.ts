@@ -1331,6 +1331,12 @@ export interface FieldState {
   grain: number;
   /** Fractional growth carried between ticks. */
   growth: number;
+  /** What is left in its soil of what fresh ground has, 0–1. How much grows on it: bears (food.ts). */
+  soil: number;
+  /** It has come to bear less than WORN_FIELD, and doesn't bear all it can again yet. */
+  worn: boolean;
+  /** Portions reaped here since its soil was last full, it was worn out or it had rested. */
+  reaped: { since: number; portions: number };
   /** Villagers cleared it. */
   planted?: Planted;
 }
@@ -1390,6 +1396,19 @@ export type ChronicleEntry =
   | ({ tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number } & InVillage)
   /** A field that people cleared, or the first bush they planted there: who dug for it. */
   | { tick: number; kind: 'planted'; crop: Crop; food: BerryColour | null; by: number[]; village: string }
+  /** The field at `cell` is worn out, or bears as much as fresh ground again: what was reaped there since when, and what the village had then. */
+  | {
+      tick: number;
+      kind: 'soil';
+      worn: boolean;
+      cell: number;
+      since: number;
+      portions: number;
+      people: number;
+      fields: number;
+      bushes: number;
+      village: string;
+    }
   | ({ tick: number; kind: 'born'; id: number; parents: readonly [number, number] } & InVillage)
   /** A baby with nobody left to look after it, and who took it in. */
   | ({ tick: number; kind: 'takenIn'; id: number; by: number } & InVillage)

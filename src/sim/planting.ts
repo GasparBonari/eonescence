@@ -39,7 +39,7 @@ import {
   type Villager,
   type World,
 } from './types';
-import { villageOf } from './village';
+import { createField, villageOf } from './village';
 
 export const cropOf = (kind: 'clearField' | 'plantBush'): Crop => (kind === 'clearField' ? 'field' : 'bush');
 
@@ -149,7 +149,7 @@ function makeField(world: World, village: Village, { cell, by }: Digging): boole
   const { width, depth, cells, round } = fieldSites(terrain, village.places.plaza).find((s) => s.cell === cell)!;
   const bushes = new Set(patches.filter((p) => p.active).map((p) => p.cell));
   village.places.fields.push({ cell, width, depth, edges: [] });
-  village.fields.push({ grain: 0, growth: 0, planted: { tick, by, brought: 0 } });
+  village.fields.push({ ...createField(tick, 0), planted: { tick, by, brought: 0 } });
   const made = changeLand(world, [
     ...cells.map((c) => ({ cell: c, type: Cell.Field, region: Region.Fields })),
     // Nothing stands so close that nobody could get past.

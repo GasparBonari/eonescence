@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useMemo, useRef } from 'react';
-import { Color, type InstancedMesh, type Matrix4, type MeshLambertMaterial } from 'three';
+import { Color, Matrix4, type InstancedMesh, type MeshLambertMaterial } from 'three';
 import { cellX, cellZ, FIELD_CAPACITY, nextFloat } from '../sim';
 import { useFrames } from './frameSource';
 import { useKit } from './kit';
@@ -8,9 +8,14 @@ import { KitInstances, setInstances } from './KitInstances';
 import { TIMBER, WHEAT, WHEAT_DRY } from './palette';
 import { decorRng, placement, type VillageProps } from './util';
 
+const NOTHING = new Matrix4().makeScale(0, 0, 0);
+/** Which of ten places in a field go bare first: spread over it, so that it thins out evenly. */
+const BARE_ORDER = [3, 8, 0, 6, 2, 9, 5, 1, 7, 4];
+
 /**
  * Fenced wheat fields. Ripe wheat stands in proportion to the grain left in
- * each field; harvested ground shows stubble. The wheat fades in a drought.
+ * each field; harvested ground shows stubble. On tired soil less of it grows,
+ * and bare earth shows. The wheat fades in a drought.
  */
 export function Fields({ terrain, places, village, seed }: VillageProps & { seed: string }) {
   const frames = useFrames();
@@ -62,11 +67,15 @@ export function Fields({ terrain, places, village, seed }: VillageProps & { seed
   }, []);
 
   useFrame(() => {
-    const grain = frames.works?.villages[village]?.fields;
-    if (grain && grain.join() !== shownGrain.current) {
-      shownGrain.current = grain.join();
+    const { fields: grain, bears } = frames.works?.villages[village] ?? {};
+    // In tenths, so that it isn't drawn again with every change.
+    const grows = bears?.map((b) => Math.ceil(b * 10));
+    const now = `${grain?.join()} ${grows?.join()}`;
+    if (grain && grows && now !== shownGrain.current) {
+      shownGrain.current = now;
       setInstances(wheatMeshes.current, fieldOf.length, (k) => {
         const { field, index, count } = fieldOf[k] ?? { field: 0, index: 0, count: 1 };
+        if (BARE_ORDER[(index + Math.floor(index / 10)) % 10]! >= (grows[field] ?? 10)) return NOTHING;
         const ripe = index < Math.round((count * (grain[field] ?? 0)) / FIELD_CAPACITY);
         return (ripe ? tufts[k] : stubble[k]) as Matrix4;
       });

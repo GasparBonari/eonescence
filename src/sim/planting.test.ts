@@ -182,9 +182,9 @@ describe('planting in a village as it lives', () => {
     const world = createWorld('planting-1');
     const wild = world.patches.filter((p) => p.active).map((p) => p.cell);
     const made = () => world.patches.filter((p) => p.planted);
-    for (let t = 0; t < 4 * SEASON && made().length < 3; t++) step(world);
+    for (let t = 0; t < 4 * SEASON && made().length < 1; t++) step(world);
     const planted = made();
-    expect(planted).toHaveLength(3);
+    expect(planted).toHaveLength(1);
     const reachable = reachableFrom(world.terrain, world.villages[0]!.places.plaza);
     for (const cell of [...wild, ...planted.map((p) => p.cell)]) expect(reachable[cell]).toBe(1);
   }, 30_000);

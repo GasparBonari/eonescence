@@ -231,8 +231,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - 🟡 **5.2 Planting.** Clearing fields and planting bushes. What it is worth is learned. A village that was founded gets its first field, and a granary, this way.
   _Done when_ villages that can plant grow clearly past today's 45 people within 20 years, over 96 worlds.
   _Result so far:_ built, and it helps a lot: after ten years 49 people are alive instead of 33, and 6% of the trips for food come to nothing instead of 37%. Nobody is told to plant. But there are beds for only 50, so they can't grow clearly past 45 before 5.6. Villages mostly stop planting because there is no room left for another bush, and a sensible player wins 66 of 120 games of The Long Winter instead of 77. **Still to be judged at the end of phase 10:** the 96 worlds of 20 years, and how hard both challenges should be.
-- **5.3 Tired soil.** Fields used every year yield less, and rest restores them.
+- ✅ **5.3 Tired soil.** Fields used every year yield less, and rest restores them.
   _Done when_ some villages wear out their land and others don't, for reasons the chronicle can name.
+  _Result:_ both. 18 of 24 villages wear out a field, nearly all in their second year, and six never do. What decides is how much they still reap in that year: 96 portions in half a year against 55. The chronicle tells of each field, with what was reaped there, and again when it has rested, which half of them have after two and a half years. Nobody is told how the soil is. 1.6 ± 1.0 fewer people are alive after four years, and both challenges are as hard as before. From the third year on people live off their bushes, so fields and their soil hardly matter then.
 - **5.4 Fish.** A stock in the river that can be overfished.
   _Done when_ fishing feeds people without ending hunger for good, and an overfished river recovers when left alone.
 - **5.5 Illness between people.** Whether keeping apart pays is learned.

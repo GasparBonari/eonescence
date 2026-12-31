@@ -256,6 +256,14 @@ export function agesText({ child, adult, old }: WorldStats['ages']): string {
   return `${plural(child, 'child', 'children')}, ${adult} grown up, ${old} old`;
 }
 
+/** What stands ripe on these villages' fields, and how much their soil still bears if it is tired. */
+export function fieldsText(villages: readonly Pick<VillageStats, 'fields' | 'bears'>[]): string {
+  const ripe = villages.flatMap((v) => v.fields).reduce((sum, grain) => sum + grain, 0);
+  const all = villages.flatMap((v) => v.bears);
+  const bears = Math.round((100 * all.reduce((sum, b) => sum + b, 0)) / all.length);
+  return `${ripe} grain ripe${bears < 100 ? ` · tired soil bears ${bears}%` : ''}`;
+}
+
 /** What the people of these villages have made, and where they are digging now. Null if there is nothing to say. */
 export function plantingText(villages: readonly Pick<VillageStats, 'planted' | 'digging'>[]): string | null {
   const [bushes, fields] = (['bush', 'field'] as const).map((crop) =>

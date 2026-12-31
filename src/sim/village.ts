@@ -11,7 +11,16 @@
  * again. After a year its buildings fall. Its graves are kept for good.
  */
 import { COTTAGE_WOOD, FIELD_CAPACITY, GRANARY_WOOD, RUIN_TICKS, RUIN_WOOD } from './constants';
-import type { GranaryState, PlotState, Village, VillagePlaces, Villager, World } from './types';
+import type { FieldState, GranaryState, PlotState, Village, VillagePlaces, Villager, World } from './types';
+
+/** A field on fresh ground. */
+export const createField = (tick: number, grain: number): FieldState => ({
+  grain,
+  growth: 0,
+  soil: 1,
+  worn: false,
+  reaped: { since: tick, portions: 0 },
+});
 
 /** Nothing is built, the fields are ripe and the fire is out. `granaryPatch` is its granary's food site. */
 export function createVillage(name: string, places: VillagePlaces, granaryPatch: number): Village {
@@ -19,7 +28,7 @@ export function createVillage(name: string, places: VillagePlaces, granaryPatch:
     name,
     places,
     granary: { patchId: granaryPatch, wood: 0, built: false, builtTick: null, stored: 0, eaten: 0 },
-    fields: places.fields.map(() => ({ grain: FIELD_CAPACITY, growth: 0 })),
+    fields: places.fields.map(() => createField(0, FIELD_CAPACITY)),
     plots: places.plots.map(() => ({ wood: 0, built: false, builtTick: null, builders: [] })),
     digging: { field: null, bush: null },
     campfire: { wood: 0, burning: false, burnsUntil: 0, burnt: 0, brought: 0 },

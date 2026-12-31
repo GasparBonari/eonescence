@@ -18,6 +18,7 @@ import { HowItLearnsButton } from './HowItLearns';
 import {
   agesText,
   challengeWeatherText,
+  fieldsText,
   dayOf,
   herbText,
   plantingText,
@@ -259,7 +260,6 @@ export function WorldCard() {
   // The Long Dry is played entirely in summer.
   const seasons = challenge?.kind !== 'longDry';
   const { herbs } = stats;
-  const fields = (shown ? [shown] : stats.villages).flatMap((v) => v.fields);
   const planting = plantingText(shown ? [shown] : stats.villages);
   const founding = shown && foundings[stats.villages.indexOf(shown)];
   const people = (shown ? [shown] : stats.villages).flatMap((v) => v.people);
@@ -440,7 +440,7 @@ export function WorldCard() {
           <dt>
             <FoodIcon /> Fields
           </dt>
-          <dd>{fields.reduce((t, g) => t + g, 0)} grain ripe</dd>
+          <dd data-testid="fields">{fieldsText(shown ? [shown] : stats.villages)}</dd>
           {planting && (
             <>
               <dt>

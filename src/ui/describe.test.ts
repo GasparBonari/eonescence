@@ -26,6 +26,7 @@ import {
   familyText,
   mainWorkReason,
   mainWorkText,
+  fieldsText,
   plantingText,
   preferenceSummary,
   resemblanceText,
@@ -127,6 +128,16 @@ describe('fields and bushes that people make, in words', () => {
     expect(plantingText([{ planted: { bush: 5, field: 0 }, digging }, other])).toBe(
       '7 bushes and 1 field · 3 of 16 trips dug for a field',
     );
+  });
+});
+
+describe('the fields on the card', () => {
+  it('says what stands ripe, and what tired soil bears', () => {
+    expect(fieldsText([{ fields: [], bears: [] }])).toBe('0 grain ripe');
+    expect(fieldsText([{ fields: [12, 3], bears: [1, 1] }])).toBe('15 grain ripe');
+    const tired = { fields: [2, 0], bears: [0.5, 0.6] };
+    expect(fieldsText([tired])).toBe('2 grain ripe · tired soil bears 55%');
+    expect(fieldsText([tired, { fields: [12], bears: [1] }])).toBe('14 grain ripe · tired soil bears 70%');
   });
 });
 

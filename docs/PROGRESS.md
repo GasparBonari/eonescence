@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 · Session 92: tired soil ✅
+
+Task 5.3 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 73, **engine version 55**). Asked whether to keep the two starting guesses about planting from 5.2, the user went on to 5.3, so they stay.
+
+**Done**
+
+- Every portion reaped takes something out of a field's soil, and it comes back slowly. Fresh ground stands a year of hard use, and after that about 40 portions a year. Used harder, a field bears less until it has rested.
+- Nobody is told, and no choice reads the soil. Villagers notice that less grows, that trips bring less and that their own fields bring less.
+- On the page: wheat stands thin on worn soil. The card says how much tired soil bears, the chronicle tells when a field is worn out or has rested, with what was reaped there, and How it learns explains it.
+- Older villages begin on fresh ground. A save is kept (`55-soil`).
+
+**Measured** on 24 new worlds: 18 villages wear out a field, nearly all in their second year, because they still reap a lot then. 28 of 29 worn fields recover. After four years 1.6 ± 1.0 fewer people are alive. All 80 games of the challenges end as before.
+
+**Changed on the way:** a first version, in which even fresh ground bore less from the first basket on, missed two goals (3.9 fewer people alive, and 15 of 40 games of The Long Winter won instead of 23). Now fresh ground has a reserve, and the new version was judged on other worlds.
+
+**Verified**
+
+- Types, lint, and 405 unit tests in 38 files: fields, planting, what uses the parts that changed, the interface, and all 30 older saves, which open and live on. 7 are new. One older test looked for three planted bushes in one certain world within a year and now looks for one, as that world plants later than before. Over 48 worlds there is no clear difference in when people plant.
+- In Chrome: a village with two worn fields and the same one with rested fields; the card, the chronicle and, at phone size, How it learns.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** 5.4, fish: a stock in the river that can be overfished.
+
 ## 2026-12-30 · Session 91: planting 🟡
 
 Task 5.2 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 72, **engine version 54**).

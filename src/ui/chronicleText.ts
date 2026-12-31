@@ -191,6 +191,21 @@ function plantedText(e: Entry<'planted'>, telling: Telling): string {
   return `${what}${inVillage(e, telling)} on day ${dayOf(e.tick)}: ${who} dug for it`;
 }
 
+/**
+ * "a field in Oakford on day 203: 190 portions had been reaped there since day 14, and it bears half as much as fresh
+ * ground. 41 people lived there with 2 fields, and had planted no bushes". Or, when it is whole again, how little was reaped.
+ */
+function soilText(e: Entry<'soil'>, telling: Telling): string {
+  const field = `${telling.name.spot(e.cell, 'a field')}${inVillage(e, telling)} on day ${dayOf(e.tick)}`;
+  const since = `reaped there since day ${dayOf(e.since)}`;
+  if (!e.worn)
+    return `${field}: only ${plural(e.portions, 'portion was', 'portions were')} ${since}, and it bears as much as fresh ground again`;
+  const planted = e.bushes === 0 ? 'no bushes' : plural(e.bushes, 'bush', 'bushes');
+  return `${field}: ${plural(e.portions, 'portion', 'portions')} had been ${since}, and it bears half as much as fresh ground. ${plural(e.people, 'person', 'people')} lived there with ${plural(e.fields, 'field', 'fields')}, and had planted ${planted}`;
+}
+
+const soilLabel = (worn: boolean) => (worn ? 'Wore out' : 'Rested');
+
 function actionText({ command }: Entry<'you'>, { people, name }: Telling): string {
   switch (command.type) {
     case 'placeFood':
@@ -398,6 +413,10 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
       const label = e.food ? 'Planted' : 'Cleared';
       return { tick: e.tick, label, tone: 'good', text: plantedText(e, telling), subject: 'buildings' };
     }),
+    ...only(inIt, 'soil').map((e): Dated => {
+      const tone = e.worn ? 'bad' : 'good';
+      return { tick: e.tick, label: soilLabel(e.worn), tone, text: soilText(e, telling), subject: 'buildings' };
+    }),
     ...only(inIt, 'outbreak').map((e): Dated => {
       return { tick: e.tick, label: 'Ill', tone: 'bad', text: outbreakText(e), subject: 'disasters' };
     }),
@@ -502,6 +521,10 @@ function bigLines(seasons: readonly Season[], telling: Telling): ChronicleLine[]
   const fields = planted.filter((e) => e.crop === 'field').length;
   if (fields > 0) add('buildings', 'Cleared', 'good', plural(fields, 'field', 'fields'));
   for (const e of planted) if (e.food) add('buildings', 'Planted', 'good', plantedText(e, telling));
+  for (const worn of [true, false]) {
+    const tired = only(entries, 'soil').filter((e) => e.worn === worn).length;
+    if (tired > 0) add('buildings', soilLabel(worn), worn ? 'bad' : 'good', plural(tired, 'field', 'fields'));
+  }
   const found = only(entries, 'discovery');
   if (found.length > 0) add('knowledge', 'First', 'good', `to ${listText(found.map(discoveryText))}`);
   const done = together(only(entries, 'you'), (e) => actionText(e, telling));

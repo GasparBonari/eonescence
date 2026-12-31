@@ -375,6 +375,27 @@ describe('planting in a village from before people did', () => {
   });
 });
 
+describe('fields in a village from before they tired', () => {
+  it('begin on fresh ground, and tire from today on', async () => {
+    const world = await kept('54-planting');
+    bringUpToDate(world);
+    const fields = () => world.villages.flatMap((v) => v.fields);
+    expect(fields().length).toBeGreaterThan(0);
+    for (const f of fields())
+      expect(f).toMatchObject({ soil: 1, worn: false, reaped: { since: world.tick, portions: 0 } });
+    for (const f of fields()) f.grain = 12;
+    const { granary } = world.villages[0]!;
+    world.patches[granary.patchId]!.portions = 0;
+    live(world, 3);
+    expect(Math.min(...fields().map((f) => f.soil))).toBeLessThan(1);
+  });
+
+  it('has a kept save in which one is tired', async () => {
+    const world = await kept('55-soil');
+    expect(Math.min(...world.villages.flatMap((v) => v.fields).map((f) => f.soil))).toBeLessThan(0.9);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -462,11 +483,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('54-planting');
+    const world = await kept('55-soil');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 55)).toThrow('No step from engine version 54 to 55');
+    expect(() => bringUpToDate(world, {}, 56)).toThrow('No step from engine version 55 to 56');
   });
 });
 

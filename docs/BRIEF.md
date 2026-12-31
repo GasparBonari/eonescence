@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 72 · 2026-12-30. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 73 · 2026-12-31. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -93,7 +93,7 @@ The first material, the first crop and the first working building. The player ne
 | Work | A fourth goal next to food, rest and wander, scored by a fixed utility (40, above wandering's 35) whenever there is work a villager can do. Fed, rested villagers work instead of strolling, and keep at it like any other goal. |
 | Which work | Fixed order: deliver what it carries; cut wood while the granary is unbuilt; once built, harvest ripe grain while the granary has room (120 grain; 40 until revision 20). |
 | Cutting wood | Walk to a free spot next to a tree, cut for half a day, carry one log to the plot. The tree is gone with it, and grows back in 3 to 6 years (revision 71; until then trees were not used up). |
-| Grain | The wheat fields start ripe (12 grain each) and ripen 2 more a day each, up to 12; nothing ripens in a drought. Grain is not eaten in the field: a villager harvests up to 4 at a time and carries them to the granary. |
+| Grain | The wheat fields start ripe (12 grain each) and ripen 2 more a day each, up to 12; nothing ripens in a drought. Grain is not eaten in the field: a villager harvests up to 4 at a time and carries them to the granary. **Tired soil (revision 73):** every portion reaped takes something out of a field's soil, 200 of them all there is, and five years bring all of it back. A field bears all it can until half is gone, and then in proportion. Below half of what it could bear it is worn out, which the chronicle tells. Nobody is told how the soil is. |
 | Eating from the granary | A new learned option next to amber, violet and explore. Anyone may eat from it (revision 17; contributors only from revision 14 to 16). It is an option at any hunger for whoever last saw, or heard of, grain in the granary (revision 59; only from hunger 60 before). Before choosing, a villager weighs a portion: what it would spare itself now, against the starving it may spare somebody later if it stays, by what it has learned of starving, of the seasons and of its neighbours. If that is worth more, it leaves the grain. Grain is nourishing and relieves 30 hunger, between the hardy berry (25) and the nourishing one (35). An empty granary is not rechecked until the villager sees grain in it again. Two new senses: how near the granary is and whether it had grain when last seen. |
 | Learning | Unchanged: the granary option is learned like the berries, from the reward of each meal. Neighbours learn from seeing grain eaten since revision 59. When to work and what work comes from rules, not learning: a contextual bandit can't credit work whose payoff comes days later. Say so in the interface. |
 

@@ -91,6 +91,26 @@ describe('the chronicle in words', () => {
     expect(inText(yearsOf(entries, 20)[0]!.big)).toContain('Cleared: 2 fields');
   });
 
+  it('tells which fields wore out and rested, and what was reaped there', () => {
+    const field = { kind: 'soil', cell: 0, village: 'Riverbend', people: 41, fields: 2 } as const;
+    const entries: ChronicleEntry[] = [
+      { ...field, tick: day(9), worn: true, since: day(2), portions: 190, bushes: 0 },
+      { ...field, tick: day(19), worn: false, since: day(9), portions: 1, bushes: 3 },
+    ];
+    const [lines] = texts(entries, 20);
+    expect(lines!.filter((l) => /^(Wore out|Rested)/.test(l))).toEqual([
+      expect.stringMatching(
+        /^Rested: a field.* on day 19: only 1 portion was reaped there since day 9, and it bears as much as fresh ground again$/,
+      ),
+      expect.stringMatching(
+        /^Wore out: a field.* on day 9: 190 portions had been reaped there since day 2, and it bears half as much as fresh ground\. 41 people lived there with 2 fields, and had planted no bushes$/,
+      ),
+    ]);
+    const big = inText(yearsOf(entries, 20)[0]!.big);
+    expect(big).toContain('Wore out: 1 field');
+    expect(big).toContain('Rested: 1 field');
+  });
+
   it('tells who moved, who was the last to live in a village, and who came back to it', () => {
     const moved = { kind: 'moved', from: 'Riverbend', to: 'Oakford', again: false } as const;
     expect(

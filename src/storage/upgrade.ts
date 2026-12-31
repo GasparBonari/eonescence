@@ -102,6 +102,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
   },
   52: { what: 'A felled tree is gone, and grows back within some years.', run: letTreesFall },
   53: { what: 'People can clear fields and plant berry bushes, and find out what they bring.', run: letThemPlant },
+  54: { what: 'Fields that are reaped a lot tire and bear less, until they have rested.', run: letSoilTire },
 };
 
 /**
@@ -240,6 +241,12 @@ function letThemPlant(world: World): void {
     Object.assign(mind.beliefs.workTicks, { clearField: fact(), plantBush: fact() });
     Object.assign(timeSpent, { clearField: 0, plantBush: 0 });
   }
+}
+
+/** Every field starts on fresh ground today. */
+function letSoilTire({ villages, tick }: World): void {
+  for (const { fields } of villages)
+    for (const f of fields) Object.assign(f, { soil: 1, worn: false, reaped: { since: tick, portions: 0 } });
 }
 
 /**

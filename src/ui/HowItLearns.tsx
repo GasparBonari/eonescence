@@ -66,6 +66,8 @@ import {
   TALENT_MAX,
   TALENT_MIN,
   TALK_INTERVAL_TICKS,
+  SOIL_PORTIONS,
+  SOIL_REST_YEARS,
   TICKS_PER_DAY,
   TIES_KEPT,
   TOLD_WEIGHT,
@@ -453,6 +455,14 @@ export function HowItLearns() {
             bush plants the berry it thinks more of. Built in is that they hope at first for as much as one person eats,
             that they count what a year will bring, and that a village digs in one place at a time for each, the nearest
             where there is room.
+          </p>
+          <p data-testid="soil-explained">
+            Fields tire. Every portion reaped takes something out of the soil, and it comes back slowly. Fresh ground
+            has enough for about a year of hard use. After that a field stands about {SOIL_PORTIONS / SOIL_REST_YEARS}{' '}
+            portions a year, and bears less if more is taken, until it has rested. Nobody tells villagers that, and none
+            of them knows how the soil is. They notice that less grows, that a trip for grain brings less, and that the
+            fields they cleared bring less in a season. The chronicle tells when a field bears less than half, what had
+            been reaped there, and when it has rested.
           </p>
         </section>
 

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './commands';
-import { PATCH_REGROWTH_PER_DAY, TICKS_PER_DAY } from './constants';
-import { regrowPatches } from './food';
+import {
+  FIELD_CAPACITY,
+  FIELD_GRAIN_PER_DAY,
+  PATCH_REGROWTH_PER_DAY,
+  SOIL_ENOUGH,
+  SOIL_PORTIONS,
+  SOIL_REST_YEARS,
+  TICKS_PER_DAY,
+  WORN_FIELD,
+  YEAR_DAYS,
+} from './constants';
+import { foodGrowth, growFields, reap, regrowPatches, restSoil } from './food';
 import { cellX, cellZ } from './grid';
 import type { BerryColour, Illness, World } from './types';
 import { resolveClaims } from './villager';
@@ -91,5 +101,69 @@ describe('food', () => {
     }
     expect(caught.nourishing).toBe(0);
     expect(caught.hardy).toBeGreaterThan(0);
+  });
+});
+
+describe('the soil of a field', () => {
+  const YEAR = YEAR_DAYS * TICKS_PER_DAY;
+  const begun = () => {
+    const world = createWorld('riverbend', { startSeason: 'summer' });
+    const village = world.villages[0]!;
+    return {
+      world,
+      village,
+      field: village.fields[0]!,
+      told: () => world.chronicle.entries.filter((e) => e.kind === 'soil'),
+    };
+  };
+  const rest = (world: World, ticks: number) => {
+    for (let t = 0; t < ticks; t++) {
+      world.tick += 1;
+      restSoil(world);
+    }
+  };
+
+  it('tires with every portion reaped, and once the reserve is gone less grows there', () => {
+    const { world, village, field } = begun();
+    const fresh = foodGrowth(world, village);
+    const reserve = (1 - SOIL_ENOUGH) * SOIL_PORTIONS;
+    reap(world, village, 0, reserve);
+    expect(field.soil).toBeCloseTo(SOIL_ENOUGH);
+    expect(foodGrowth(world, village)).toBeCloseTo(fresh);
+    reap(world, village, 0, reserve / 2);
+    expect(fresh - foodGrowth(world, village)).toBeCloseTo(FIELD_GRAIN_PER_DAY / 2);
+    field.grain = 0;
+    for (let t = 0; t < 4 * TICKS_PER_DAY; t++) growFields(world);
+    expect(field.grain + field.growth).toBeCloseTo(4 * FIELD_GRAIN_PER_DAY * 0.5);
+    // The other one is as it was.
+    expect(village.fields[1]).toMatchObject({ grain: FIELD_CAPACITY, soil: 1 });
+  });
+
+  it('comes back by itself, in a drought too, and never gets better than fresh ground', () => {
+    const { world, field } = begun();
+    world.weather = 'drought';
+    field.soil = 0.5;
+    rest(world, YEAR);
+    expect(field.soil).toBeCloseTo(0.5 + 1 / SOIL_REST_YEARS);
+    rest(world, SOIL_REST_YEARS * YEAR);
+    expect(field.soil).toBe(1);
+  });
+
+  it('is told of once when it is worn out, with what was reaped, and once when it has rested', () => {
+    const { world, village, field, told } = begun();
+    rest(world, 10);
+    const enough = (1 - SOIL_ENOUGH * WORN_FIELD) * SOIL_PORTIONS;
+    reap(world, village, 0, enough);
+    expect(told()).toEqual([]);
+    reap(world, village, 0, 3);
+    reap(world, village, 0, 4);
+    const { cell } = village.places.fields[0]!;
+    const { name } = village;
+    const lived = { people: 50, fields: 2, bushes: 0, village: name, cell };
+    expect(told()).toEqual([{ tick: 10, kind: 'soil', worn: true, since: 10, portions: enough + 3, ...lived }]);
+    rest(world, SOIL_REST_YEARS * YEAR);
+    expect(told()).toHaveLength(2);
+    expect(told()[1]).toMatchObject({ kind: 'soil', worn: false, since: 10, portions: 4, cell });
+    expect(field).toMatchObject({ soil: 1, worn: false, reaped: { since: world.tick, portions: 0 } });
   });
 });

@@ -6,7 +6,7 @@ import { keepCompany, wakeUp } from './company';
 import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
 import { advanceCampfires } from './fire';
 import { liveTogether } from './families';
-import { growFields, regrowPatches } from './food';
+import { growFields, regrowPatches, restSoil } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
 import { noteAge, noteSafe } from './diary';
 import { notePreference } from './learning';
@@ -38,6 +38,7 @@ export function step(world: World): void {
   thinkOfLeaving(world);
   if (world.tick % TICKS_PER_DAY === 0) writeDiaries(world);
   regrowPatches(world);
+  restSoil(world);
   growFields(world);
   growTrees(world);
   tendGround(world);

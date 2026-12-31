@@ -1,4 +1,4 @@
-import { edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
+import { bears, edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import {
   ADULT_YEARS,
   COTTAGE_CAPACITY,
@@ -47,6 +47,8 @@ export interface VillageStats {
   campfire: { wood: number; capacity: number; burning: boolean };
   /** Ripe grain in each field (VillagePlaces.fields order). */
   fields: number[];
+  /** How much grows on each, of what grows on fresh ground. */
+  bears: number[];
   /** Bushes and fields that its people made. */
   planted: Record<Crop, number>;
   /** Ground they have begun to dig: how far they are, and where it is (a rectangle of cells). */
@@ -126,6 +128,7 @@ function villageStats(world: World): VillageStats[] {
       },
       campfire: { wood: campfire.wood, capacity: FIRE_WOOD_CAPACITY, burning: campfire.burning },
       fields: fields.map((f) => f.grain),
+      bears: fields.map(bears),
       planted: {
         field: fields.filter((f) => f.planted).length,
         bush: world.patches.filter((p) => p.planted && partOf(world.terrain, p.cell) === home).length,

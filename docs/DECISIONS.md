@@ -2,6 +2,64 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-31 · Soil that tires (brief revision 73, engine version 55)
+
+Task 5.3 of the plan. Until now a field bore the same however much was taken from it.
+
+**The rule.** Every portion reaped takes something out of a field's soil, and the soil comes back slowly by itself. After 200 portions without a pause nothing is left in it, and from there it takes five years to be full again. The first half of it is a reserve: a field bears all it can until that is gone, and then in proportion to what is left. So fresh ground stands a year of hard use, and after that about 40 portions a year. A field that bears less than half counts as worn out, and the chronicle says so, with what was reaped there and how the village lived; it says so again when the field bears all it can.
+
+**Nobody is told.** No choice reads the soil. People notice it as they notice everything about food: less grain stands ripe, a trip brings less, less grows from day to day, and the fields they cleared bring less in a season.
+
+**Measured first,** in a copy of the engine, on worlds the judging doesn't use (`p53-…`).
+
+- Fields matter for about a year and a half. In the first year 120 to 180 portions are reaped from each of the two old ones. Then the bushes feed people, the granary is full, and from the third year on most fields stand ripe all year.
+- If a field wears out with 100 portions and rests within 20 months, every village wears out both in its first summer, and 5.7 ± 1.6 fewer people are alive after two years (12 worlds). With 150 and two and a half years it is still every village. Such a rule separates nobody.
+- With 250 portions and five years, one year of hard use brings a field to about 62%, and only the second decides: in 9 of 24 villages a field falls below half. The four worst had planted no bush after a year.
+- If the ground under planted bushes tires too, 7 to 10 of about 45 bushes are worn out after six years, in every village alike, and no clear difference in how many people live. So it stays with fields, as the plan says.
+- If everyone knew the soil and always reaped the field that is best rested, it would hardly help even in the harshest version: 328 portions reach the granary in two years instead of 320. So there is nothing for people to gain by learning which field to spare, and no belief was added for it.
+
+**A first version was judged and changed.** It had no reserve: a field bore less from the first basket on, and 250 portions wore it out completely. On 24 worlds (`h54-…`) 9 villages wore out a field, for reasons the chronicle named, but two goals were missed: 3.9 ± 1.9 fewer people were alive after four years, most of them lost in the first (3.0 ± 0.9), and a sensible player won 15 of 40 games of The Long Winter instead of 23. That wasn't what the plan asks for either: fields used _every year_ yield less, not those used once. With the reserve, on the tuning worlds, the granary gets 23 portions fewer in three years instead of 76, 1.1 ± 1.1 fewer people are alive, 7 of 12 villages wear out a field, all in the second year or later, and 40 games of The Long Winter end exactly as they did. The goals below are the first ones, unchanged. The second version was judged on other new worlds.
+
+**The goals, written down before the code.** Judged on new worlds, `h55-…`, against the engine of 5.2.
+
+|                          | Goal                                                                                                                                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Some do, others don't    | over 24 worlds of four years, between 5 and 19 of the first villages wear out a field                                                                                                                                            |
+| For reasons one can name | the chronicle tells of every worn field, and its numbers are those counted from the field itself. What it names is what differs: villages that wear out a field have fewer bushes on day 180, or have reaped more, beyond chance |
+| Rest restores            | after six years at least half of the worn fields are whole again                                                                                                                                                                 |
+| By themselves            | nothing they choose by reads the soil, and in the year after a field is worn out at most half as much is reaped there as in the year before                                                                                      |
+| People                   | after four years at most 3 fewer are alive on average                                                                                                                                                                            |
+| Challenges               | over 40 seeds each, a sensible player wins at most 4 fewer of either, and at most 1 fewer survives on average                                                                                                                    |
+| The page                 | a worn field can be told from a fresh one, and the card says how the soil is                                                                                                                                                     |
+| Cost, older villages     | at most 1% more time. All kept saves open and live on, and one of today's is kept                                                                                                                                                |
+
+| Decision                                                                                                                | Reason                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Fresh ground has a reserve,** half of all that is in the soil.                                                        | Without it the first winter had less grain, and people died of it (above).                                                                                           |
+| **Only fields tire,** not the ground under bushes.                                                                      | It is what the plan asks for. Tried with bushes, every village wore out as many of them as the next. This is worth another look when villages get larger (task 5.6). |
+| **The soil comes back all the time,** also while a field is reaped.                                                     | One number says it all: a field stands about 40 portions a year. "Resting" needs no rule of its own.                                                                 |
+| **No belief about soil.**                                                                                               | Nothing would be gained by it, as measured above. That less grows reaches people through what they already learn from.                                               |
+| **The chronicle tells of a field, not of a village,** and names what was reaped, the people, the fields and the bushes. | These are counted, so they are true of that field. What they mean for the village the reader can see.                                                                |
+
+**The results: every goal is met**
+
+|                          | Measured                                                                                                                                                                                                                                                                                                      |                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Some do, others don't    | 18 of 24 villages wore out a field, 17 of them in the second year and one in the third. Six never did                                                                                                                                                                                                         | met, though most do |
+| For reasons one can name | all 57 entries of the chronicle agree with a count made apart from the engine. In the first half of the second year villages that wear out a field reap 96 portions from the two old ones, the others 55 (41 ± 13 more). **How many bushes they had planted by then makes no clear difference** (3 ± 6 fewer) | met                 |
+| Rest restores            | 28 of 29 worn fields bear all they can again within the six years, half of them within 310 days, which is two and a half years here                                                                                                                                                                           | met                 |
+| By themselves            | nothing they choose by reads the soil. In the year after a field is worn out 39 portions are reaped there, in the year before it 131                                                                                                                                                                          | met                 |
+| People                   | after four years 39.5 are alive instead of 41.0 (1.6 ± 1.0 fewer), after one year 0.8 ± 0.3 fewer                                                                                                                                                                                                             | met                 |
+| Challenges               | all 80 games end exactly as before: 34 of 40 won of The Long Dry and 24 of 40 of The Long Winter. Both are over before the reserve is gone                                                                                                                                                                    | met                 |
+| The page                 | wheat stands thin on worn soil and thick on rested soil, seen in Chrome. The card says "tired soil bears 31%"                                                                                                                                                                                                 | met                 |
+| Cost, older villages     | 0.4% more of a year's time. All 30 older saves open and live on, and `55-soil` is kept                                                                                                                                                                                                                        | met                 |
+
+**What it shows**
+
+- It is the second year that decides. In the first one everybody lives on the two old fields and 14 wild bushes, and reaps all that grows. Whoever still needs that much grain in the next spring and summer wears them out.
+- That fields then rest isn't wisdom. Villagers don't know that rest helps. They reap less because less stands ripe, because their bushes feed them by then, and because the granary is full.
+- From the third year on fields hardly matter to anybody: bushes have fed nearly everyone since task 5.2. So tired soil is a matter of a village's first years today. That may change with more people to a village (task 5.6).
+
 ## 2026-12-30 · Fields and bushes that people plant (brief revision 72, engine version 54)
 
 Task 5.2 of the plan. Until now all food came with the land: 14 wild bushes to each part of it, and the two fields of the first village. However many people there were, no more grew.

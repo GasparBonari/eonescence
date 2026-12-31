@@ -67,7 +67,7 @@ import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './b
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
 import { noteDanger, noteDeath, record } from './diary';
-import { eat } from './food';
+import { eat, reap } from './food';
 import { giveHerbs, holdHerbs, updateIllness } from './illness';
 import {
   beginChoice,
@@ -1915,8 +1915,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
     const field = fields[v.task.field];
     const taken = field ? Math.min(loadOf(abilityFor(v, 'farming', world.tick), 'grain'), field.grain) : 0;
     if (field && taken > 0) {
-      field.grain -= taken;
-      if (field.planted) field.planted.brought += taken;
+      reap(world, villageOf(world, v), v.task.field, taken);
       v.carrying = 'grain';
       v.carryCount = taken;
       if (fields.every((f) => f.grain < 1)) wordOfWork(world, v, 'farming');

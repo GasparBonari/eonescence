@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 54;
+export const ENGINE_VERSION = 55;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -236,6 +236,13 @@ export const GRANARY_CAPACITY = 120;
 /** Grain in each field: ripe at the start, it grows back in normal weather and not at all in a drought. */
 export const FIELD_CAPACITY = 12;
 export const FIELD_GRAIN_PER_DAY = 2;
+/** Reaping this many portions without a pause would take everything out of a field's soil, and this is how long all of it takes to come back. */
+export const SOIL_PORTIONS = 200;
+export const SOIL_REST_YEARS = 5;
+/** With this much in its soil a field bears all it can; with less, in proportion. */
+export const SOIL_ENOUGH = 0.5;
+/** A field that bears less than this, of what it could, is worn out. */
+export const WORN_FIELD = 0.5;
 export const GRAIN_HUNGER_RELIEF = 30;
 /** Reaping one basket of grain. */
 export const HARVEST_TICKS = 10;
