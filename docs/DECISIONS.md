@@ -2,6 +2,83 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-31 · Illness between people (brief revision 75, engine version 57)
+
+Task 5.5 of the plan. Until now only berries, cold and unburied bodies made people ill, never another person.
+
+**The rule.** In half of all worlds illness passes between people, and in the other half it doesn't. The seed decides, and nobody is told: not the villagers, and the page doesn't say so either. Where it does, whoever keeps an ill person company, and is well, catches it about twice for every day they spend together, 20 points each time. Walking past or sleeping in the same tent passes nothing on.
+
+**How they find out.** Everyone keeps in mind how much illness a day in an ill person's company has brought. At the end of each day they learn from it, and so, by less, does whoever sees them. They tell each other. When somebody falls ill for no other reason, it was from the ill person they were with. When they had also eaten a berry that made them ill, they can't be sure which of the two it was. They divide it by how likely each has seemed so far. So in the first days, when nobody knows the bad berry yet, people suspect each other in every world, rightly or wrongly.
+
+**What they do with it.** When somebody turns to one of those near them, or thinks of visiting someone, they set what that company does for them against the health it may cost. Both they have learned. No rule tells them to keep away from the ill.
+
+**Measured first,** in a copy of the engine, on worlds the judging doesn't use (`p55-…`), 4 to 8 worlds each. "Keep away" is how often somebody who would have turned to an ill person turned to someone else, or to nobody, because of the illness.
+
+| Version                                                                          | Keep away where it spreads | Keep away where it doesn't                  |
+| -------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------- |
+| Caught once a day; a berry is blamed only for as much as it is known to make ill | 61% to 70%                 | 14% to 18% for half a year: they don't stop |
+| Both suspects are weighed against each other                                     | 59% to 71%                 | 17%, then 8% to 11%                         |
+| Company is worth what it will be a day from now, not only now                    | 45% to 58%                 | 10%, then 2% to 4%                          |
+| **The same, caught twice a day**                                                 | 73%, then about 80%        | the same                                    |
+
+- In the second version most of those who still kept away needed no company at that moment, so the smallest suspicion decided. A day later they would have needed some.
+- Caught twice a day, people pass on 118 illnesses in the first month if they don't go by what they have learned, and 30 if they do. In the third month it is 108 against 13.
+- Of 40 games of each challenge 39 are won instead of 39, and 24 instead of 26.
+
+**The goals, written down before the code.** Judged on 24 new worlds, `h57-…`, over 180 days: each once with illness that spreads and once without.
+
+|                      | Goal                                                                                                                                                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where it spreads     | from day 90 on people keep away from the ill at least two times in three, and at least every second time in 20 of 24 villages                                                                                                |
+| Where it doesn't     | they begin to (at least 5% in the first 30 days) and stop: from day 90 on at most 5%, and at most 10% in 22 of 24 villages                                                                                                   |
+| It pays              | where it spreads, at most half as many fall ill from somebody else as in the same villages when nobody goes by what they have learned                                                                                        |
+| Nobody is told       | at the start nobody expects anything of the ill, and somebody who has learned nothing yet chooses company as before. No choice reads whether illness spreads in this world                                                   |
+| Villages live on     | after 180 days at most 3 fewer are alive where it spreads than where it doesn't, on average                                                                                                                                  |
+| Challenges           | over 40 seeds each, a sensible player wins at most 4 more or fewer of either                                                                                                                                                 |
+| The page             | a villager's panel says from whom they keep away and what they expect of it; diaries and the chronicle tell who caught an illness from whom; nothing on the page says whether illness spreads before somebody has caught one |
+| Cost, older villages | at most 3% more time. All kept saves open and live on, and one of today's is kept                                                                                                                                            |
+
+**Results,** on 24 new worlds over 180 days (`h57-…`), and 40 games of each challenge against the engine of 5.4. All goals are met but one, which one village too many misses.
+
+|                                   | Measured                                                                                                                                                                                                             |        |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Where it spreads                  | from day 90 on they keep away 81% of the time, and in every village more often than not (61% to 89%). In the first 30 days it is 71%                                                                                 | met    |
+| Where it doesn't, on average      | 13% in the first 30 days, 4.7% from day 90 on                                                                                                                                                                        | met    |
+| Where it doesn't, in each village | at most 10% in 21 of 24 villages. In the other three it is 11%, 11% and 13%. The goal was 22                                                                                                                         | missed |
+| It pays                           | 63 people a village fall ill from somebody else within 180 days, against 435 when nobody goes by what they have learned. And 4.6 ± 1.4 more are alive                                                                | met    |
+| Nobody is told                    | unit tests: nobody expects anything at the start, whoever has learned nothing chooses as before, and until the first illness is passed on a village lives exactly the same life whether illness spreads there or not | met    |
+| Villages live on                  | 44.2 people alive where it spreads, 45.3 where it doesn't (−1.2 ± 0.9)                                                                                                                                               | met    |
+| Challenges                        | The Long Dry is won in 39 of 40 games instead of 38, The Long Winter in 33 instead of 32                                                                                                                             | met    |
+| The page                          | seen in Chrome: the panel, the facts somebody knows, the chronicle, How it learns at phone size                                                                                                                      | met    |
+| Cost                              | 1.9 ± 0.8% more time per person alive, over 9 worlds, measured in both orders                                                                                                                                        | met    |
+| Older villages                    | all kept saves open and live on, and `57-catching` is kept                                                                                                                                                           | met    |
+
+**What it shows.**
+
+- People find out by themselves which kind of world they live in. Where illness spreads they expect 41 points of illness a day in the company of the ill after half a year, and 40 is right. Where it doesn't, they expect 3 in the first month and 0.4 after half a year.
+- They begin to suspect each other in every world, because of the bad berries of the first days. Where nothing comes of it they stop. Where it is true they go on.
+- A little suspicion stays where illness doesn't spread. A third to a half of those who still keep away need no company at that moment, so they lose nothing by it.
+- Keeping away means not keeping somebody company and not visiting them. People still walk past each other, sleep in the same tent and treat the ill. Whether they would learn to sleep elsewhere hasn't been tried.
+
+| Decision                                                                                    | Reason                                                                                                                          |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Whether illness spreads is decided for each world, half and half.**                       | It is the test of whether villagers learn it: a built-in habit would look the same in both.                                     |
+| **Only company passes it on.**                                                              | It is what villagers choose. Nobody chooses who sleeps in their tent or walks past, so they could learn nothing from that.      |
+| **A bad berry and an ill neighbour can both be suspected; cold and dead bodies are known.** | Without any doubt nobody would ever suspect the ill where they are harmless, and "they stop" would mean nothing.                |
+| **They weigh both suspects by how likely each has seemed.**                                 | Blaming the ill for whatever the berry didn't explain kept a suspicion alive for good.                                          |
+| **The page doesn't say which kind of world it is.**                                         | As with the berries, whoever watches finds out with the villagers. The chronicle tells of the first illness that was passed on. |
+
+**Open: The Long Dry's goal.** Since fish (5.4) it is won by doing nothing, in 32 of 40 games with today's engine. Nothing has been changed yet, as the goal of 40 survivors is part of the brief. What a higher one would do, from the same 80 games:
+
+| Survivors needed | Won by doing nothing | Won by a sensible player |
+| ---------------- | -------------------- | ------------------------ |
+| 40 (today)       | 32 of 40             | 39 of 40                 |
+| 43               | 22                   | 35                       |
+| 45               | 11                   | 31                       |
+| 46               | 7                    | 27                       |
+
+**Built in.** What can be suspected, as above, and that a day's company is judged by the illness of the same day. No rule says whether or when to keep away from anyone.
+
 ## 2026-12-31 · Fish (brief revision 74, engine version 56)
 
 Task 5.4 of the plan. Until now nobody could eat anything from the river.
@@ -48,25 +125,25 @@ Task 5.4 of the plan. Until now nobody could eat anything from the river.
 
 **Results,** on 24 new worlds (`h56-…`) over two years and 40 games of each challenge, against the engine of 5.3. Of the eleven lines below eight are met, two are missed, and one can't be told from its limit.
 
-|                                | Measured                                                                                                                                                                     |        |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Fish feed people               | 6.4% of the portions eaten in the first year (2,053 of 32,065), about 3% in the second                                                                                       | met    |
-| Without ending hunger          | at most 16% in any village and year. Alive after two years 40.0 against 40.9 (−0.9 ± 1.2)                                                                                    | met    |
-| It can be overfished           | in 9 of 24 villages, between day 23 and day 107                                                                                                                              | met    |
-| It recovers, left alone        | with 2 fish left it is three quarters full within a year (unit test)                                                                                                         | met    |
-| It recovers by itself          | 5 of 9 pools within a year, after 53 to 114 days. Three more took 121, 126 and 172 days, and one was still low when the two years ended, 133 days later. The goal was 3 of 4 | missed |
-| People turn away by themselves | from the 20th to the 30th day after, 168 trips against 473 in the same villages with a full pool. In the first ten days it was 315 against 346                               | met    |
-| Nobody is told                 | on the first day nobody in 12 worlds knows a pool, and fish are worth exactly 0 to everyone                                                                                  | met    |
-| Challenges                     | The Long Dry is won in 38 of 40 games instead of 33, with 1.9 ± 0.4 more survivors; The Long Winter in 27 instead of 21, with 1.7 ± 0.5 more. The goal was at most 4 more    | missed |
-| The page                       | seen in Chrome: a full pool, a nearly empty one and one in a drought, the card, the chronicle, a villager's panel, How it learns                                             | met    |
-| Cost                           | 2.8 ± 1.1% more time per person alive, over 18 worlds of 240 days. That is at the limit of 3%, and can't be told from it. `bench` says more at the end of phase 10           | open   |
-| Older villages                 | all kept saves open and live on, and `56-fish` is kept                                                                                                                       | met    |
+|                                | Measured                                                                                                                                                                                                                                                                                                                      |        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Fish feed people               | 6.4% of the portions eaten in the first year (2,053 of 32,065), about 3% in the second                                                                                                                                                                                                                                        | met    |
+| Without ending hunger          | at most 16% in any village and year. Alive after two years 40.0 against 40.9 (−0.9 ± 1.2)                                                                                                                                                                                                                                     | met    |
+| It can be overfished           | in 9 of 24 villages, between day 23 and day 107                                                                                                                                                                                                                                                                               | met    |
+| It recovers, left alone        | with 2 fish left it is three quarters full within a year (unit test)                                                                                                                                                                                                                                                          | met    |
+| It recovers by itself          | 5 of 9 pools within a year, after 53 to 114 days. Three more took 121, 126 and 172 days, and one was still low when the two years ended, 133 days later. The goal was 3 of 4                                                                                                                                                  | missed |
+| People turn away by themselves | from the 20th to the 30th day after, 168 trips against 473 in the same villages with a full pool. In the first ten days it was 315 against 346                                                                                                                                                                                | met    |
+| Nobody is told                 | on the first day nobody in 12 worlds knows a pool, and fish are worth exactly 0 to everyone                                                                                                                                                                                                                                   | met    |
+| Challenges                     | The Long Dry is won in 38 of 40 games instead of 33, with 1.9 ± 0.4 more survivors; The Long Winter in 27 instead of 21, with 1.7 ± 0.5 more. The goal was at most 4 more                                                                                                                                                     | missed |
+| The page                       | seen in Chrome: a full pool, a nearly empty one and one in a drought, the card, the chronicle, a villager's panel, How it learns                                                                                                                                                                                              | met    |
+| Cost                           | 2.2 ± 1.6% more time per person alive, over 9 worlds. That can't be told from the limit of 3%. `bench` says more at the end of phase 10. (First written down as 2.8 ± 1.1%. The script that measured it made whichever engine ran first look 2.6% slower, which came out during 5.5, so it was measured again in both orders) | open   |
+| Older villages                 | all kept saves open and live on, and `56-fish` is kept                                                                                                                                                                                                                                                                        | met    |
 
 **What it shows.**
 
 - People overfish without knowing it, and then stop by themselves because their trips bring nothing. No rule tells them to spare the pool, and none makes them.
 - Why four of nine pools took longer than a year to recover hasn't been looked into. Fish breed more slowly in the cold, and people still go there now and then, so both may play a part. The rule stays as it is.
-- Both challenges are a little easier. How hard they should be is judged at the end of phase 10 anyway, together with planting, which made The Long Winter harder.
+- **The Long Dry hardly needs a player any more** (found during 5.5; this said "both challenges are a little easier"). The judging had only looked at a sensible player. Doing nothing at all now wins 35 of 40 games; with the engines of 5.1 to 5.3 it was 6 to 8. A full pool feeds the village through the 30 days. The Long Winter still can't be won by doing nothing (1 of 39). See the open question under 5.5.
 - Fish matter mostly in a village's first year. In an older village that is well fed, a handful of people know of the pool and hardly anybody tries it: in one kept save, one person once in 150 days.
 
 **Built in.** The first guess about a pool is the same as about a bush: a full one has food. Whoever has caught a fish goes on until they have had enough, as with grain and food drops. No rule says when, whether or how much to fish.

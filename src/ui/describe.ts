@@ -325,6 +325,7 @@ export const TOPIC_WORDS: Record<Topic, string> = {
   illness: 'illness',
   herbs: 'herbs',
   bodies: 'unburied bodies',
+  catching: 'keeping the ill company',
   storms: 'storms',
   coldSpells: 'cold spells',
   campfire: 'the campfire',
@@ -481,6 +482,8 @@ export function eventText(
       return 'Fell ill from the cold';
     case 'caughtFromBody':
       return `Fell ill from being near ${nameOf(e.bodyId)}'s body, left unburied`;
+    case 'caughtFromPerson':
+      return `Fell ill from keeping ${nameOf(e.from)} company`;
     case 'buried':
       return `Buried ${nameOf(e.bodyId)}`;
     case 'wasBuried':

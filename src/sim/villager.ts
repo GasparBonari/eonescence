@@ -64,6 +64,7 @@ import {
   noteMealEaten,
   observe,
 } from './activity';
+import { suspect } from './catching';
 import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './burial';
 import { addLogs, homeDoor, homeOf, moveIn, nextPlot, plotRegion } from './homes';
 import { updateWarmth } from './weather';
@@ -1791,7 +1792,10 @@ export function resolveClaims(world: World): void {
       noteMealEaten(world, v, food, effect.hungerRelief, effect.illness);
       const { by } = v.task;
       if (by !== undefined) experience(v, by, 'fed', effect.hungerRelief);
-      if (food === 'amber' || food === 'violet') learnFromPortion(world, v, food, effect.hungerRelief, effect.illness);
+      if (food === 'amber' || food === 'violet') {
+        suspect(v, food, effect.illness);
+        learnFromPortion(world, v, food, effect.hungerRelief, effect.illness);
+      }
       record(v, {
         tick: world.tick,
         kind: 'ate',

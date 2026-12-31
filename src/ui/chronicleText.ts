@@ -169,6 +169,8 @@ export function discoveryText(e: Entry<'discovery'>): string {
       return 'find out what an illness costs';
     case 'bodies':
       return 'find out that an unburied body makes people ill';
+    case 'catching':
+      return 'catch an illness from somebody else';
     case 'herb':
       return `find out that ${e.herb} heals`;
   }
@@ -337,11 +339,12 @@ function weatherText(weather: readonly Entry<'weather'>[]): string {
 }
 
 function figures(e: Entry<'season'>, { name }: Telling): ChronicleLine[] {
-  const { food, cold, body } = e.fellIll ?? { food: 0, cold: 0, body: 0 };
+  const { food, cold, body, person } = e.fellIll ?? { food: 0, cold: 0, body: 0, person: 0 };
   const from = [
     food > 0 && `${food} from food`,
     cold > 0 && `${cold} from the cold`,
     body > 0 && `${body} from an unburied body`,
+    person > 0 && `${person} from each other`,
   ].filter((x) => x !== false);
   const heal = e.knows.herbs > 0 ? `. ${e.knows.herbs} of ${e.alive} knew which herb heals` : '';
   const lines: ChronicleLine[] = [
@@ -359,7 +362,7 @@ function figures(e: Entry<'season'>, { name }: Telling): ChronicleLine[] {
     lines.push({ label: 'Lived', tone: 'plain', text: lived, subject: 'people' });
   }
   if (from.length > 0) {
-    const text = `${plural(food + cold + body, 'time', 'times')}: ${listText(from)}`;
+    const text = `${plural(food + cold + body + person, 'time', 'times')}: ${listText(from)}`;
     lines.push({ label: 'Ill', tone: 'bad', text, subject: 'disasters' });
   }
   return lines;

@@ -145,6 +145,13 @@ export function companionText(
   return `${who}, whose company does it no good${perDay < 0 ? `: it costs about ${-perDay} points a day` : ''}.`;
 }
 
+/** Whom it would be with now if they weren't ill, and what it fears from that. */
+export function shunsText({ shuns, mind }: Pick<VillagerDetail, 'shuns' | 'mind'>, nameOf: NameOf) {
+  if (shuns === null) return null;
+  const points = Math.max(1, Math.round(mind.beliefs.catching.mean));
+  return `Would keep ${nameOf(shuns)} company, but they are ill: it thinks a day together would bring on about ${plural(points, 'point', 'points')} of sickness.`;
+}
+
 /** What it has found that being alone does to it, and being with people. */
 export function dayCompanyText({ alone, anyone }: Beliefs['company']): string {
   const does = (f: Fact) =>

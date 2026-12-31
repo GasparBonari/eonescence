@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 56;
+export const ENGINE_VERSION = 57;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -428,6 +428,9 @@ export const BODY_ILLNESS_RADIUS = 3;
 /** Chance a day that someone well falls ill there, and by how many points. */
 export const BODY_ILLNESS_CHANCE_PER_DAY = 0.3;
 export const ILLNESS_PER_BODY = 20;
+/** Where illness passes between people: how many times a day in an ill person's company makes someone well ill, on average, and by how much. */
+export const CATCHING_PER_DAY = 2;
+export const ILLNESS_PER_PERSON = 20;
 /** What laying a neighbour to rest is worth in itself, in points × sociability, besides the illness it spares the village. */
 export const BURIAL_CARE = 8;
 

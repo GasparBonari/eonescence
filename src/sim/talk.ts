@@ -85,6 +85,8 @@ function listFacts(b: Beliefs, topic: Topic): Fact[] {
       return HERBS.map((herb) => b.herbRelief[herb]);
     case 'bodies':
       return [b.bodyIllness];
+    case 'catching':
+      return [b.catching];
     case 'storms':
       return [...spells('storm'), b.skyTicks.clouds];
     case 'coldSpells':

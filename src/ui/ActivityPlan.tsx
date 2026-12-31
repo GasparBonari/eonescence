@@ -210,6 +210,15 @@ function learnedFacts(
       `Once a body left unburied begins to make people ill, it brings on about ${Math.round(b.bodyIllness.mean)} points of sickness a day around it.`,
       b.bodyIllness,
     );
+  if (has(b.catching)) {
+    const points = Math.round(b.catching.mean);
+    add(
+      points > 0
+        ? `A day in the company of somebody ill brings on about ${plural(points, 'point', 'points')} of sickness.`
+        : 'Being with somebody ill makes nobody else ill.',
+      b.catching,
+    );
+  }
   if (has(b.recoverResting) || has(b.recoverActive)) {
     const perDay = (f: Fact) => Math.round(f.mean * TICKS_PER_DAY);
     const parts = [

@@ -5,6 +5,7 @@ import {
   asFriend,
   careText,
   companionText,
+  shunsText,
   dayCompanyText,
   experiencesOf,
   lossText,
@@ -152,6 +153,16 @@ describe('company, in words', () => {
     expect(companionText(withBaby, nameOf, () => true)).toBe(
       'With Halle, whose company does it good: about 35 points a day.',
     );
+  });
+
+  it('says whom someone keeps no company because they are ill, and what it fears', () => {
+    const keeps = (shuns: number | null, points: number) =>
+      shunsText({ shuns, mind: { beliefs: { catching: fact(points) } } } as unknown as VillagerDetail, nameOf);
+    expect(keeps(null, 40)).toBeNull();
+    expect(keeps(1, 40.2)).toBe(
+      'Would keep Nico company, but they are ill: it thinks a day together would bring on about 40 points of sickness.',
+    );
+    expect(keeps(1, 0.3)).toContain('about 1 point of sickness');
   });
 
   it('says what being alone and being with people does to it', () => {

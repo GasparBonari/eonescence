@@ -23,6 +23,7 @@ import {
   HERB_DOSES,
   HERBS,
   ILLNESS_FELT_COST,
+  ILLNESS_PER_PERSON,
   LONG_HORIZON_DAYS,
   LONG_WINTER,
   MAIN_WORK_MIN_DAYS,
@@ -34,6 +35,7 @@ import {
   BUILDING_HORIZON_DAYS,
   BUSH_LEARNING_RATE,
   CARE_POINTS,
+  CATCHING_PER_DAY,
   ELDER_COUNT,
   FAILED_TRIP_PENALTY,
   FIRE_RADIUS,
@@ -246,9 +248,33 @@ export function HowItLearns() {
             lowers it, by about {HERB_CURE} points a dose, more or less by how good at it the giver is; which one,
             villagers have to find out. Whoever sets out to heal takes {HERB_DOSES} doses along: a good healer makes
             several people better with them, a poor one hardly one. Whoever heals sees to the seriously ill first.
-            Illness does not spread from one villager to another, but it does from the dead: a body left unburied for{' '}
-            {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to make people within {BODY_ILLNESS_RADIUS} cells ill, and
-            goes on doing so until, after {BODY_GONE_TICKS / TICKS_PER_DAY} days, nothing is left of it.
+            Illness also comes from the dead: a body left unburied for {BODY_SAFE_TICKS / TICKS_PER_DAY} days begins to
+            make people within {BODY_ILLNESS_RADIUS} cells ill, and goes on doing so until, after{' '}
+            {BODY_GONE_TICKS / TICKS_PER_DAY} days, nothing is left of it.
+          </p>
+        </section>
+
+        <section data-testid="catching-explained">
+          <h3>Illness between people</h3>
+          <p>
+            In half of all worlds illness passes from one person to another, and in the other half it doesn&apos;t. The
+            world&apos;s seed decides, and nobody is told: not the villagers, and not you. Where it does, somebody well
+            who keeps an ill person company catches it about {CATCHING_PER_DAY} times for every day they spend together,{' '}
+            {ILLNESS_PER_PERSON} points each time. Walking past or sleeping in the same tent passes nothing on.
+          </p>
+          <p>
+            Villagers remember how much illness a day with the ill has brought, to themselves and, by less, to those
+            they see, and tell each other. When a berry made somebody ill on a day they had also been with an ill
+            person, they can&apos;t be sure which of the two it was, and divide it by how likely each has seemed so far.
+            So in the first days, when nobody knows the bad berry yet, people suspect each other in every world. Where
+            nothing ever comes of it, they stop.
+          </p>
+          <p>
+            Nothing tells them to keep away from the ill. They set what someone&apos;s company does for them against the
+            health it may cost, by what they have learned of both. So somebody lonely may sit with an ill friend all the
+            same. They may still walk side by side. The villager panel says whom somebody keeps no company for that
+            reason, and what they fear. Built in is only what they can suspect: berries and the ill people they were
+            with. That cold or a dead body made them ill, they know.
           </p>
         </section>
 

@@ -28,6 +28,7 @@ import {
 } from './constants';
 import { known, observe, WALK_PER_TICK } from './activity';
 import { isBaby } from './ages';
+import { dreadOf, sitWithIll } from './catching';
 import { isChild, sizeOf } from './childhood';
 import { noteCompany } from './diary';
 import { cellsApart } from './grid';
@@ -100,7 +101,7 @@ export function expectedCompany(world: World, v: Villager, other: Villager): num
   return known(own ?? company.anyone, known(company.anyone));
 }
 
-/** Of those near it, whom it turns to: whoever it expects most of, or nobody if it would rather be alone; now and then anyone, to see. */
+/** Of those near it, whom it turns to: whoever it expects most of, less what it fears from the ill, or nobody if it would rather be alone; now and then anyone, to see. */
 function turnTo(world: World, v: Villager, near: readonly Villager[]): Villager | null {
   if (near.length === 0) return null;
   if (v.task.kind === 'visit') {
@@ -111,12 +112,21 @@ function turnTo(world: World, v: Villager, near: readonly Villager[]): Villager 
   if (nextFloat(v.companyRng) < RANDOM_TRY_CHANCE) return near[nextInt(v.companyRng, near.length)]!;
   let best: Villager | null = null;
   let most = known(v.mind.beliefs.company.alone);
+  // And whom, if nobody were ill.
+  let liked: Villager | null = null;
+  let likes = most;
   for (const n of near) {
-    const expected = expectedCompany(world, v, n);
+    const does = expectedCompany(world, v, n);
+    if (does > likes || (!liked && does === likes)) {
+      liked = n;
+      likes = does;
+    }
+    const expected = does - dreadOf(world, v, n);
     if (expected < most || (best && expected === most)) continue;
     best = n;
     most = expected;
   }
+  if (liked?.sick && liked !== best) v.shuns = liked.id;
   return best;
 }
 
@@ -124,6 +134,7 @@ function turnTo(world: World, v: Villager, near: readonly Villager[]): Villager 
 export function keepCompany(world: World, v: Villager): void {
   if (!world.company || (world.tick + v.id) % COMPANY_INTERVAL_TICKS !== 0) return;
   v.companion = null;
+  v.shuns = null;
   if (isAsleep(v)) return;
   const other = turnTo(
     world,
@@ -136,6 +147,7 @@ export function keepCompany(world: World, v: Villager): void {
     ),
   );
   v.companion = other?.id ?? null;
+  if (other?.sick && !v.sick) sitWithIll(world, v, other, COMPANY_INTERVAL_TICKS / TICKS_PER_DAY);
   const perDay = other ? companyOf(world, v, other) + other.mood * COMPANY_MOOD_PER_DAY : -alonePerDay(world, v);
   const before = v.company;
   const days = COMPANY_INTERVAL_TICKS / TICKS_PER_DAY;
@@ -178,7 +190,7 @@ export interface Visit {
   walk: number;
 }
 
-/** Whom it would go and see: where it expects most for its time, the walk included. Null if there is nobody. */
+/** Whom it would go and see: where it expects most for its time, the walk and what it fears from the ill included. Null if there is nobody. */
 export function bestVisit(world: World, v: Villager): Visit | null {
   const usual = known(v.mind.beliefs.company.usual);
   let best: Visit | null = null;
@@ -187,7 +199,7 @@ export function bestVisit(world: World, v: Villager): Visit | null {
     if (!canVisit(world, v, host)) continue;
     const walk = cellsApart(world.terrain, v, host) / WALK_PER_TICK;
     const expected = expectedCompany(world, v, host);
-    const worth = ((expected - usual) * VISIT_TICKS) / (walk + VISIT_TICKS);
+    const worth = ((expected - dreadOf(world, v, host) - usual) * VISIT_TICKS) / (walk + VISIT_TICKS);
     if (worth <= most) continue;
     best = { host, expected, walk };
     most = worth;

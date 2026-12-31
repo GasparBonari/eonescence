@@ -135,6 +135,8 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
             : `Got over an illness for the first time: it cost ${n} health`;
         case 'bodies':
           return `Found out that a body left unburied makes people ill: ${who ?? 'a neighbour'}’s did`;
+        case 'catching':
+          return `Found out that illness passes from one person to another: it caught one from ${who ?? 'a neighbour'}`;
         case 'herbs':
           return `Saw ${who ?? 'a neighbour'} give ${e.herb ?? 'a herb'}: it took away ${plural(n, 'point', 'points')} of illness`;
       }

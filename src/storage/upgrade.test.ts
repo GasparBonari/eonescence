@@ -16,6 +16,7 @@ import {
   homePart,
   inherit,
   isBaby,
+  isCatching,
   isInside,
   JOBS,
   lifeOf,
@@ -433,6 +434,21 @@ describe('fish in a village from before there were any', () => {
   });
 });
 
+describe('illness between people in a village from before there was any', () => {
+  it('passes on or doesn’t, as in a new world of the same seed, and nobody expects it', async () => {
+    const world = await kept('56-fish');
+    bringUpToDate(world);
+    expect(world.catching).toBe(isCatching(world.seed));
+    for (const { mind } of world.villagers) expect(mind.beliefs.catching).toEqual({ mean: 0, count: 0 });
+    expect(world.chronicle.fellIll).toMatchObject({ person: 0 });
+    // Where it does, they come to learn of it.
+    Object.assign(world, { catching: true });
+    live(world, 30);
+    expect(world.villagers.some((v) => v.mind.beliefs.catching.mean > 0)).toBe(true);
+    expect(world.chronicle.entries.some((e) => e.kind === 'discovery' && e.what === 'catching')).toBe(true);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -520,11 +536,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('56-fish');
+    const world = await kept('57-catching');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 57)).toThrow('No step from engine version 56 to 57');
+    expect(() => bringUpToDate(world, {}, 58)).toThrow('No step from engine version 57 to 58');
   });
 });
 

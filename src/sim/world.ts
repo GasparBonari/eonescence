@@ -24,6 +24,7 @@ import {
 } from './constants';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { freshName, VILLAGER_NAMES, villageName } from './names';
+import { isCatching } from './catching';
 import { createPools } from './fish';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
@@ -107,6 +108,10 @@ export interface WorldOptions {
   healing?: boolean;
   /** Villagers bury the dead. Always on in the app; false only for headless comparisons. */
   burial?: boolean;
+  /** Illness passes between people. The seed decides in the app; set only in headless comparisons. */
+  catching?: boolean;
+  /** Villagers go by what they have learned of keeping the ill company. Always on in the app; false only for headless comparisons. */
+  wary?: boolean;
   /** Bodies left unburied make people ill. Always on in the app; false only for headless comparisons. */
   bodiesSpread?: boolean;
   /** Villagers need company. Always on in the app; false only for headless comparisons. */
@@ -215,12 +220,19 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     healing: options.healing ?? true,
     burial: options.burial ?? true,
     bodiesSpread: options.bodiesSpread ?? true,
+    catching: options.catching ?? isCatching(seed),
+    wary: options.wary ?? true,
     company: options.company ?? true,
     shuffledTies: options.shuffledTies ?? false,
     careByTie: options.careByTie ?? true,
     told: options.told ?? [],
     herbs: createHerbs(seed),
-    streams: { claims: deriveRng(seed, 'claims'), sky, bodies: deriveRng(seed, 'bodies') },
+    streams: {
+      claims: deriveRng(seed, 'claims'),
+      sky,
+      bodies: deriveRng(seed, 'bodies'),
+      people: deriveRng(seed, 'people'),
+    },
   };
 }
 
@@ -432,6 +444,8 @@ function newVillager(seed: string, sameTalents: boolean, who: Arrival): Villager
     warmth: 100,
     company: 100,
     companion: null,
+    shuns: null,
+    withIll: { days: 0, points: 0 },
     sick: null,
     alive: true,
     task: who.task,

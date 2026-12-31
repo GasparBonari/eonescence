@@ -58,6 +58,7 @@ const FOUND: Record<Discovery, (world: World, v: Villager) => boolean> = {
   collapse: (_, { mind }) => lived(mind.beliefs.collapseTicks),
   illness: (_, { mind }) => mind.beliefs.illnessCost.some(lived),
   bodies: (_, { mind }) => lived(mind.beliefs.bodyIllness) && mind.beliefs.bodyIllness.mean > 0,
+  catching: (_, v) => v.sick?.cause === 'person',
   herb: (world) => world.herbs.doses[world.herbs.heals] > 0,
 };
 
@@ -227,7 +228,7 @@ describe('the chronicle against the world it tells of', () => {
         firewood: all((v) => v.campfire.wood),
       });
       expect(s.knows.herbs).toBe(then.herbs.know);
-      expect(s.fellIll!.food + s.fellIll!.cold + s.fellIll!.body).toBe(seen.fellIll[i]);
+      expect(s.fellIll!.food + s.fellIll!.cold + s.fellIll!.body + s.fellIll!.person).toBe(seen.fellIll[i]);
     });
   });
 

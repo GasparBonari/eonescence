@@ -200,6 +200,7 @@ function villagerDetail(w: World, v: Villager): VillagerDetail {
     warmth: v.warmth,
     company: v.company,
     companion: v.companion,
+    shuns: v.shuns,
     sick: v.sick,
     home: home ? { kind: home.kind, condition: home.condition } : null,
     partner: v.partner,

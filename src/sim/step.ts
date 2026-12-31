@@ -1,6 +1,7 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
 import { isUp } from './ages';
 import { spreadFromBodies } from './burial';
+import { learnFromTheIll } from './catching';
 import { writeChronicle } from './chronicle';
 import { keepCompany, wakeUp } from './company';
 import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
@@ -45,6 +46,7 @@ export function step(world: World): void {
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   spreadFromBodies(world);
   learnFromBodies(world);
+  learnFromTheIll(world);
   for (const v of world.villagers) if (v.alive) keepCompany(world, v);
   for (const v of world.villagers) if (v.alive) talk(world, v);
   for (const v of world.villagers) if (isUp(v, world.tick) && world.tick >= v.nextDecisionTick) decide(world, v);

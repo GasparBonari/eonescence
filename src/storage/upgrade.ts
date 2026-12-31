@@ -16,6 +16,7 @@ import {
   ENGINE_VERSION,
   genesBehind,
   isBaby,
+  isCatching,
   isChild,
   layBabyDown,
   layToRest,
@@ -105,6 +106,10 @@ export const STEPS: Readonly<Record<number, Step>> = {
   53: { what: 'People can clear fields and plant berry bushes, and find out what they bring.', run: letThemPlant },
   54: { what: 'Fields that are reaped a lot tire and bear less, until they have rested.', run: letSoilTire },
   55: { what: 'There are fish in the river. People can find out whether going fishing is worth it.', run: bringFish },
+  56: {
+    what: 'In some valleys illness passes from one person to another. Whether it does here, people have to find out.',
+    run: letIllnessPass,
+  },
 };
 
 /**
@@ -268,6 +273,18 @@ function letThemPlant(world: World): void {
 function letSoilTire({ villages, tick }: World): void {
   for (const { fields } of villages)
     for (const f of fields) Object.assign(f, { soil: 1, worn: false, reaped: { since: tick, portions: 0 } });
+}
+
+/** Whether illness passes between people here the seed decides, as in a new world. Nobody expects anything of the ill yet. */
+function letIllnessPass(world: World): void {
+  Object.assign(world, { catching: isCatching(world.seed), wary: true });
+  world.streams.people = deriveRng(world.seed, 'people');
+  for (const v of world.villagers) {
+    Object.assign(v, { shuns: null, withIll: { days: 0, points: 0 } });
+    v.mind.beliefs.catching = { mean: 0, count: 0 };
+  }
+  const { chronicle } = world;
+  for (const e of [chronicle, ...chronicle.entries]) if ('fellIll' in e && e.fellIll) e.fellIll.person = 0;
 }
 
 /**

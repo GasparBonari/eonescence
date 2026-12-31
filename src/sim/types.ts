@@ -351,6 +351,8 @@ export type VillagerEvent =
   | { tick: number; kind: 'tentDamaged' }
   /** Fell ill from being near a body left unburied. */
   | { tick: number; kind: 'caughtFromBody'; bodyId: number }
+  /** Fell ill from keeping an ill person company. */
+  | { tick: number; kind: 'caughtFromPerson'; from: number }
   /** It buried someone; and, for the dead, who buried them. */
   | { tick: number; kind: 'buried'; bodyId: number }
   | { tick: number; kind: 'wasBuried'; neighbourId: number };
@@ -402,12 +404,12 @@ export type DiaryEntry =
   /**
    * The first time it learned one of these from its own life, or (`of`) from what it saw become of a neighbour. `value`:
    * health starving costs a day, ticks of rest after a collapse, health an illness cost, points of illness a body
-   * brought on in a day, or points of illness a dose of `herb` took away (`of`: who gave it).
+   * brought on in a day or an ill person's company did, or points of illness a dose of `herb` took away (`of`: who gave it).
    */
   | {
       tick: number;
       kind: 'foundOut';
-      topic: 'starving' | 'collapse' | 'illness' | 'bodies' | 'herbs';
+      topic: 'starving' | 'collapse' | 'illness' | 'bodies' | 'catching' | 'herbs';
       value: number;
       of: number | null;
       herb: HerbKind | null;
@@ -467,7 +469,7 @@ export interface Pupil {
   entry: Extract<DiaryEntry, { kind: 'toldFact' | 'toldBerry' | 'toldSeason' }>;
 }
 
-export type IllnessCause = 'food' | 'cold' | 'body';
+export type IllnessCause = 'food' | 'cold' | 'body' | 'person';
 
 /** An illness in progress. */
 export interface Illness {
@@ -622,6 +624,10 @@ export interface Villager extends Person {
   company: number;
   /** Whom it is with, by id, or null. */
   companion: number | null;
+  /** Of those near it, whoever it would have turned to if they weren't ill. */
+  shuns: number | null;
+  /** Today, in the company of the ill while it was well: for how many days, and the points of illness it lays on that (catching.ts). */
+  withIll: { days: number; points: number };
   /** Null while well. */
   sick: Illness | null;
   alive: boolean;
@@ -952,6 +958,7 @@ export const TOPICS = [
   'illness',
   'herbs',
   'bodies',
+  'catching',
   'storms',
   'coldSpells',
   'campfire',
@@ -1086,6 +1093,8 @@ export interface Beliefs {
   withoutFire: Record<'cold' | 'storm', Fact>;
   /** Points of illness a body left unburied brings on in a day. Own (it fell ill from it) and seen. */
   bodyIllness: Fact;
+  /** Points of illness a day in the company of somebody ill brings on. Own (as far as it can tell, catching.ts) and seen. */
+  catching: Fact;
   /** The hunger at which it began to lose health, and the health starving costs a day. Own, and seen when a neighbour starves to death. */
   starvingAt: Fact;
   starvingPerDay: Fact;
@@ -1374,10 +1383,10 @@ export interface LoggedCommand {
 
 /**
  * What someone was the first in the village to find out, or to do: that a berry makes ill, that grain feeds, or a fish does, to light the
- * campfire, what starving, a collapse or an illness costs, that an unburied body makes people ill, and the herb that heals.
+ * campfire, what starving, a collapse or an illness costs, that an unburied body makes people ill or somebody ill does, and the herb that heals.
  */
 export type Discovery =
-  'berry' | 'grain' | 'fish' | 'campfire' | 'starving' | 'collapse' | 'illness' | 'bodies' | 'herb';
+  'berry' | 'grain' | 'fish' | 'campfire' | 'starving' | 'collapse' | 'illness' | 'bodies' | 'catching' | 'herb';
 
 /** The village something happened in: that of whoever it happened to or did it. Not kept at first, nor known of what is told from diaries. */
 interface InVillage {
@@ -1547,6 +1556,10 @@ export interface World {
   readonly burial: boolean;
   /** Bodies left unburied make people ill. Always true in the app; false only for headless comparisons. */
   readonly bodiesSpread: boolean;
+  /** Whether illness passes between people here. The seed decides. No villager is told and none reads it. */
+  readonly catching: boolean;
+  /** Villagers go by what they have learned of keeping the ill company. Always true in the app; false only for headless comparisons. */
+  readonly wary: boolean;
   /** Villagers need company (company.ts). Always true in the app; false only for headless comparisons. */
   readonly company: boolean;
   /** Each goes by what it learned of somebody else than whom it is dealing with. Always false in the app; true only for headless comparisons. */
@@ -1572,5 +1585,7 @@ export interface World {
     sky: RngState;
     /** Who falls ill near an unburied body. */
     bodies: RngState;
+    /** Who catches an illness from whoever it keeps company. */
+    people: RngState;
   };
 }

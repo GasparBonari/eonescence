@@ -6,8 +6,8 @@
  * rests, and at once when a healer gives it the herb that heals, which
  * villagers have to find out (herbsToGive). A serious one
  * (SERIOUS_ILLNESS) doesn't fall without herbs: rest only keeps it from
- * getting worse. The living don't pass it on; a body left unburied makes people
- * near it ill (burial.ts).
+ * getting worse. A body left unburied makes people near it ill (burial.ts),
+ * and in some worlds whoever keeps an ill person company catches it (catching.ts).
  *
  * What an illness costs and how much rest helps are facts villagers learn,
  * from their own illnesses and from neighbours they see get over theirs or die

@@ -88,6 +88,7 @@ import {
 import { isBaby } from './ages';
 import { babyHeldBy, feedingOf, mealSpares, needsHands, nextToFeed, walkTo } from './babies';
 import { expectedCare, isChild, leaderOf, whomToFollow } from './childhood';
+import { riskOf } from './catching';
 import { bestVisit, createCompanySense, expectedCompany, lonelinessCost } from './company';
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
@@ -197,6 +198,7 @@ export function createBeliefs(tick: number, lands: LandFacts[] = []): Beliefs {
     withFire: { cold: fact(), storm: fact() },
     withoutFire: { cold: fact(), storm: fact() },
     bodyIllness: fact(),
+    catching: fact(),
     starvingAt: fact(),
     starvingPerDay: fact(),
     grainRelief: fact(),
@@ -989,6 +991,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     const change = usual * (H - restTicks - together) + (visit?.expected ?? 0) * together;
     const company = clamp100(v.company + change / TICKS_PER_DAY);
     needs += (lonelinessCost(v.company) - lonelinessCost(company)) * v.traits.sociability;
+    // And what being with them may cost it, if they are ill.
+    if (visit) needs -= (riskOf(world, v, visit.host) * together) / TICKS_PER_DAY;
   }
 
   // Longer-term payoffs.

@@ -1549,6 +1549,7 @@ const TOPIC_LABELS: Record<FactTopic, string> = {
   illness: 'What an illness costs',
   herbs: 'Which herb heals',
   bodies: 'What an unburied body does',
+  catching: 'What the company of the ill brings',
   storms: 'What storms do',
   coldSpells: 'What cold spells do',
   campfire: 'How fast the campfire burns',

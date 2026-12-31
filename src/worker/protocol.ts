@@ -141,6 +141,8 @@ export interface VillagerDetail extends LifeDetail {
   company: number;
   /** Whom it is with, by id. */
   companion: number | null;
+  /** Whom it would be with if they weren't ill. */
+  shuns: number | null;
   /** Null while well. */
   sick: Illness | null;
   /** Its home, and whether the weather reaches it where it is now. */

@@ -118,9 +118,9 @@ describe('The Long Dry', () => {
   });
 
   it('can be won and lost through play', () => {
-    // From the balance report: balance-2 is won by the sensible plan, and lost with no interventions.
-    expect(playChallenge('longDry', 'balance-2', sensiblePlan).status).toBe('won');
-    expect(playChallenge('longDry', 'balance-2', noInterventions).status).toBe('lost');
+    // balance-6 is won by the sensible plan, and lost with no interventions.
+    expect(playChallenge('longDry', 'balance-6', sensiblePlan).status).toBe('won');
+    expect(playChallenge('longDry', 'balance-6', noInterventions).status).toBe('lost');
   });
 
   it('replays a challenge with its interventions identically', () => {

@@ -27,7 +27,7 @@ import {
 } from './types';
 import { villageOf } from './village';
 
-const nobodyIll = () => ({ food: 0, cold: 0, body: 0 });
+const nobodyIll = () => ({ food: 0, cold: 0, body: 0, person: 0 });
 
 function founding(settlers: readonly Person[]): ChronicleEntry {
   return { tick: 0, kind: 'founded', people: settlers.length, elders: settlers.filter((p) => p.elder).length };

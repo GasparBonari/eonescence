@@ -42,7 +42,7 @@ import {
 } from './icons';
 import { traitEffects } from './CreateVillager';
 import { orDead, TiesSection, tiesOf } from './Ties';
-import { asFriend, companionText, lossText, tiesText } from './tieText';
+import { asFriend, companionText, lossText, shunsText, tiesText } from './tieText';
 import { familiesOf, fullName } from './family';
 import { FamilySection } from './FamilySection';
 import { FoodChoices, LearnedPreferences } from './LearnedPreferences';
@@ -82,6 +82,7 @@ const ILLNESS_CAUSES: Record<IllnessCause, string> = {
   food: 'from bad berries',
   cold: 'from the cold',
   body: 'from a body left unburied',
+  person: 'caught from somebody it was with',
 };
 
 function Need({ label, icon, value, invert }: { label: string; icon: ReactNode; value: number; invert?: boolean }) {
@@ -323,6 +324,11 @@ export function VillagerPanel() {
                         : 'Rest and the herb that heals help.'}
                     </Alert>
                   </>
+                )}
+                {inLife.shuns !== null && (
+                  <p className="fine-print" data-testid="shuns">
+                    {shunsText(inLife, nameOf)}
+                  </p>
                 )}
                 {companion && (
                   <p className="fine-print" data-testid="companion">

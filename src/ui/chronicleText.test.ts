@@ -57,7 +57,7 @@ const figures = (lastDay: number, alive: number): ChronicleEntry => ({
   berries: { amber: 40, violet: 30 },
   grain: 12,
   firewood: 3,
-  fellIll: { food: 2, cold: 0, body: 1 },
+  fellIll: { food: 2, cold: 0, body: 1, person: 1 },
   knows: {
     berries: 5,
     starving: 0,
@@ -65,6 +65,7 @@ const figures = (lastDay: number, alive: number): ChronicleEntry => ({
     illness: 0,
     herbs: 3,
     bodies: 0,
+    catching: 0,
     storms: 0,
     coldSpells: 0,
     campfire: 0,
@@ -190,7 +191,7 @@ describe('the chronicle in words', () => {
     expect(texts(entries, 35)).toEqual([
       [
         'At its end: 2 of 4 lived in cottages. Food left: 40 amber and 30 violet berries, and 12 grain in the granary. 3 of 4 knew which herb heals',
-        'Ill: 3 times: 2 from food and 1 from an unburied body',
+        'Ill: 4 times: 2 from food, 1 from an unburied body and 1 from each other',
         'Died: of cold: Ed (day 20)',
         'Built: the granary on day 9: Bo brought the last logs',
         'First: to fall ill from amber berries: Ada, on day 3',

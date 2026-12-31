@@ -31,7 +31,16 @@ import type { DeathCause, DiaryEntry, Fact, HerbKind, Place, Topic, Villager, Vi
 type FoundOut = Extract<DiaryEntry, { kind: 'foundOut' }>['topic'];
 
 /** Everyone sees the campfire's pile and the first grain eaten: hearing about them is no news worth keeping. */
-const TOLD_TOPICS: readonly Topic[] = ['starving', 'collapse', 'illness', 'herbs', 'bodies', 'storms', 'coldSpells'];
+const TOLD_TOPICS: readonly Topic[] = [
+  'starving',
+  'collapse',
+  'illness',
+  'herbs',
+  'bodies',
+  'catching',
+  'storms',
+  'coldSpells',
+];
 
 export function record(v: Villager, event: VillagerEvent): void {
   v.events.push(event);

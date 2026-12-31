@@ -227,6 +227,7 @@ export function biography(
         // The body that made it ill is somebody's, but the illness was its own.
         if (entry.topic === 'bodies')
           add(lived, `that an unburied body makes people ill${entry.of === null ? '' : ` (${person(entry.of)}’s)`}`);
+        else if (entry.topic === 'catching') add(lived, `that illness passes from one person to another${who}`);
         else if (entry.topic === 'herbs') add(seen, `that ${entry.herb} heals${who}`);
         else
           add(

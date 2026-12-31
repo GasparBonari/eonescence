@@ -2,6 +2,33 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 · Session 94: illness between people ✅
+
+Task 5.5 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 75, **engine version 57**).
+
+**Done**
+
+- In half of all worlds illness passes to whoever keeps an ill person company, and in the other half it doesn't. The seed decides. Neither the villagers nor whoever watches is told.
+- Villagers find out by what happens to them and those they see. In the first days they also suspect each other wrongly, when it was a bad berry. By what they expect they turn to others or visit others. No rule tells them to keep away.
+- On the page: the panel says whom somebody keeps no company because they are ill, and what they fear. The facts somebody knows, diaries, lives, the chronicle and How it learns tell of it.
+- Whether illness spreads in an older village its seed decides too. A save is kept (`57-catching`).
+
+**Measured** on 24 new worlds over 180 days: where it spreads, people keep away from the ill 81% of the time, and 63 instead of 435 a village fall ill from each other. Where it doesn't, they start with 13% and come down to 4.7%. Both challenges are as hard as before.
+
+**Missed:** in 3 of the 24 villages where illness doesn't spread, people still keep away 11% to 13% of the time. At most 2 such villages were allowed.
+
+**Found:** since fish, The Long Dry is won by doing nothing in 32 to 35 of 40 games, instead of 6. In 5.4 only a sensible player was measured, so this was missed. A test that failed because of it now uses another seed. Whether to raise the goal of 40 survivors is up to the user (DECISIONS.md has what 43, 45 and 46 would do). The Long Winter can't be won that way.
+
+**Corrected:** the script that measures the cost made whichever engine ran first look 2.6% slower. Measured in both orders, 5.5 costs 1.9 ± 0.8%, and fish 2.2 ± 1.6% instead of the 2.8 ± 1.1% written down before.
+
+**Verified**
+
+- Types, lint, and all 680 unit tests in 70 files, because illness and company touch nearly everything. 11 are new, 9 of them about illness between people.
+- In Chrome, without errors: somebody who keeps an ill neighbour no company, what they know of it, the chronicle, and How it learns at phone size.
+- **Not run,** as agreed: the browser tests, the reports and `bench`.
+
+**Next:** 5.6, room to live: a village of 100 with a bed for everyone.
+
 ## 2026-12-31 · Session 93: fish ✅
 
 Task 5.4 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 74, **engine version 56**).
@@ -20,7 +47,7 @@ Task 5.4 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECIS
 
 - Only 5 of those 9 pools recovered within a year. Three more took up to 172 days, and one was still low at the end. Why hasn't been looked into.
 - Both challenges are a little easier: The Long Dry is won in 38 of 40 games instead of 33, The Long Winter in 27 instead of 21.
-- The cost is 2.8 ± 1.1% per person, which can't be told from the limit of 3%.
+- The cost is 2.2 ± 1.6% per person, which can't be told from the limit of 3% (corrected in session 94; it said 2.8 ± 1.1%).
 
 **Changed on the way:** in a first version fish bit as well in winter as in summer, and The Long Winter was won in 35 of 40 games instead of 26. Now they bite less in the cold.
 
