@@ -14,6 +14,7 @@ import { Plots, Tents } from './Homes';
 import { CameraRig } from './CameraRig';
 import { ExperimentBranch } from './ExperimentBranch';
 import { Fields } from './Fields';
+import { Fish } from './Fish';
 import { Food } from './Food';
 import { FramesContext } from './frameSource';
 import { Graveyard } from './Graveyard';
@@ -148,6 +149,7 @@ export const WorldContent = memo(function WorldContent({
       })}
       <Vegetation terrain={terrain} cells={cells} seed={seed} />
       <Food terrain={terrain} patches={patches} />
+      <Fish terrain={terrain} patches={patches} seed={seed} />
       <Villagers />
       <Weather seed={seed} />
     </Suspense>

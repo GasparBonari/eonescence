@@ -22,7 +22,7 @@ import { beginChoice, chooseAction } from './learning';
 import { learnFromStarved, learnFromStarving, observe } from './activity';
 import { FAR_AWAY, TALK_INTERVAL_TICKS } from './constants';
 import { talk } from './talk';
-import { decide, knownColours, sense, startForaging, validActions, walkTolls } from './villager';
+import { decide, knownWild, sense, startForaging, validActions, walkTolls } from './villager';
 
 const DAY = TICKS_PER_DAY;
 
@@ -207,12 +207,12 @@ describe('learning which bush to walk to', () => {
     const { world, v } = alone();
     const bush = bushesOf(world, v, 'amber')[0]!;
     v.memory = [{ patchId: bush.id, portionsSeen: 0, tickSeen: world.tick }];
-    expect(knownColours(world, v)).toEqual([]);
+    expect(knownWild(world, v)).toEqual([]);
     v.memory[0]!.tickSeen = world.tick - DAY / 4;
-    expect(knownColours(world, v)).toEqual(['amber']);
+    expect(knownWild(world, v)).toEqual(['amber']);
     expect(expectsBerries(world, v, 'amber')).toBe(true);
     v.mind.beliefs.bushes.amber.start = 0.2;
-    expect(knownColours(world, v)).toEqual(['amber']);
+    expect(knownWild(world, v)).toEqual(['amber']);
     expect(expectsBerries(world, v, 'amber')).toBe(false);
   });
 

@@ -171,7 +171,9 @@ describe('going', () => {
     for (const v of movers) knows(world, v, home, -90, 0);
     live(world, 14);
     for (const v of people.filter((v) => v.alive)) expect(villageNumber(world, v)).toBe(0);
-    expect(world.homes.some((h) => h.village === 1 && h.active)).toBe(false);
+    // A tent stays up if whoever lived there last died.
+    const diedIn = people.filter((v) => !v.alive).map((v) => v.home);
+    expect(world.homes.some((h, i) => h.village === 1 && h.active && !diedIn.includes(i))).toBe(false);
   });
 
   it('stops halfway when it changes its mind', () => {

@@ -27,8 +27,8 @@ const sizeOf = (p: PatchInfo) => 0.35 + 0.65 * Math.min(1, p.capacity / PATCH_CA
 function slotsFor(terrain: Terrain, patches: PatchInfo[]): Slot[] {
   const slots: Slot[] = [];
   for (const p of patches) {
-    // The granary's grain is drawn with the granary (Granary.tsx).
-    if (p.kind === 'granary') continue;
+    // The granary's grain is drawn with the granary (Granary.tsx), and fish in the river (Fish.tsx).
+    if (p.kind === 'granary' || p.kind === 'fish') continue;
     const x = cellX(terrain, p.cell);
     const z = cellZ(terrain, p.cell);
     for (let k = 0; k < p.capacity; k++) {

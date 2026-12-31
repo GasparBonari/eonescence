@@ -38,6 +38,7 @@ import {
   CrateIcon,
   FamilyIcon,
   FireIcon,
+  FishIcon,
   FlowerIcon,
   FoodIcon,
   GlobeIcon,
@@ -328,11 +329,16 @@ export function WorldCard() {
         <Item icon={<IllIcon />} testId="sick-count">
           {figures.sick} ill
         </Item>
+      </ul>
+      <ul className="strip">
         <Item icon={<BerriesIcon />} kind="amber" testId="amber">
           {food.amber} amber
         </Item>
         <Item icon={<BerriesIcon />} kind="violet" testId="violet">
           {food.violet} violet
+        </Item>
+        <Item icon={<FishIcon />} testId="fish">
+          {food.fish} fish
         </Item>
       </ul>
       {stats.alive === 0 && !challenge && (

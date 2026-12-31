@@ -9,6 +9,7 @@ import { villagerById } from './people';
 import { findSpots, partOf } from './terrain';
 import { HOME_KNOWLEDGE_RADIUS, MEMORY_SIZE, SCOUTED_SITES } from './constants';
 import { bearerOf, letGo } from './babies';
+import { isBush } from './bushes';
 import { isChild } from './childhood';
 import { foundVillage, openSites } from './founding';
 import { cellDistance, cellX, cellZ } from './grid';
@@ -35,11 +36,13 @@ export function twoVillages(seed: string, options: Omit<WorldOptions, 'home' | '
     terrain.regions[c] = other.terrain.regions[c]!;
   }
   // The bushes there move to where they leave room for the village.
-  const bushes = other.patches.filter((p) => p.kind !== 'granary' && there(p.cell));
-  for (const p of patches.filter((p) => p.kind !== 'granary' && there(p.cell))) {
+  const bushes = other.patches.filter((p) => isBush(p) && there(p.cell));
+  for (const p of patches.filter((p) => isBush(p) && there(p.cell))) {
     const { cell, kind } = bushes.pop() ?? p;
     Object.assign(p, { cell, kind, active: terrain.cells[cell] === 0 });
   }
+  const pool = (w: World) => w.patches.find((p) => p.kind === 'fish' && there(p.cell))!;
+  Object.assign(pool(world), { cell: pool(other).cell });
   const store = patches.find((p) => p.kind === 'granary')!;
   patches.push({ ...store, id: patches.length, cell: places.granary!.door });
   villages.push(createVillage('Otherham', places, patches.length - 1));
@@ -72,7 +75,7 @@ export function foundByHand(world: World, size: number, site = openSites(world)[
     const [v] = adults.splice(nextInt(rng, adults.length), 1);
     if (!households.flat().includes(v!)) households.push(householdOf(world, v!));
   }
-  const bushes = patches.filter((p) => p.active && partOf(terrain, p.cell) === partOf(terrain, site));
+  const bushes = patches.filter((p) => isBush(p) && partOf(terrain, p.cell) === partOf(terrain, site));
   const near = bushes.filter((p) => cellDistance(terrain, p.cell, site) <= HOME_KNOWLEDGE_RADIUS);
   const further = bushes.filter((p) => !near.includes(p));
   for (const v of households.flat()) {

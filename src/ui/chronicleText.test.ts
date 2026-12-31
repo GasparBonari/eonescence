@@ -111,6 +111,26 @@ describe('the chronicle in words', () => {
     expect(big).toContain('Rested: 1 field');
   });
 
+  it('tells which pools were fished out and recovered, and what was caught there', () => {
+    const pool = { kind: 'pool', cell: 0, village: 'Riverbend', people: 41 } as const;
+    const entries: ChronicleEntry[] = [
+      { tick: day(3), kind: 'discovery', what: 'fish', by: 1, village: 'Riverbend' },
+      { ...pool, tick: day(9), few: true, since: day(1), portions: 71 },
+      { ...pool, tick: day(19), few: false, since: day(9), portions: 1 },
+      { ...pool, tick: day(19), few: true, since: day(1), portions: 50, village: null, people: 0 },
+    ];
+    const [lines] = texts(entries, 20);
+    expect(lines).toContainEqual(expect.stringMatching(/^First: to catch a fish: .+ on day 3$/));
+    expect(lines!.filter((l) => /^(Fished out|Recovered)/.test(l)).sort()).toEqual([
+      'Fished out: the pool by Riverbend on day 9: 71 fish had been caught there since day 1, and a quarter of what it holds was left. 41 people lived in the village',
+      'Fished out: the pool where nobody lives on day 19: 50 fish had been caught there since day 1, and a quarter of what it holds was left',
+      'Recovered: the pool by Riverbend on day 19: only 1 fish was caught there since day 9, and it is three quarters full again',
+    ]);
+    const big = inText(yearsOf(entries, 20)[0]!.big);
+    expect(big).toContain('Fished out: 2 pools in the river');
+    expect(big).toContain('Recovered: 1 pool in the river');
+  });
+
   it('tells who moved, who was the last to live in a village, and who came back to it', () => {
     const moved = { kind: 'moved', from: 'Riverbend', to: 'Oakford', again: false } as const;
     expect(
@@ -469,7 +489,7 @@ describe('the chronicle of a real village in words', () => {
     const partsOf = (e: ChronicleEntry): string[] => {
       const { village } = e as { village?: string };
       const at = village ? [link.village(village)] : [];
-      const plot = (n: number) => world.villages.find((v) => v.name === village)!.places.plots[n]!.cell;
+      const places = () => world.villages.find((v) => v.name === village)!.places;
       switch (e.kind) {
         case 'founded':
           return [link.village(world.villages[0]!.name)];
@@ -492,11 +512,13 @@ describe('the chronicle of a real village in words', () => {
           return [link.person(e.id), ...at];
         case 'discovery':
           return [link.person(e.by), ...at];
+        case 'pool':
+          return [link.spot(e.cell, ''), ...at];
         case 'built':
           return [
             link.person(e.by),
             ...at,
-            link.spot(e.what === 'cottage' ? plot(e.plot) : world.villages[0]!.places.granary!.cell, ''),
+            link.spot(e.what === 'cottage' ? places().plots[e.plot]!.cell : places().granary!.cell, ''),
           ];
         case 'you':
           if (e.command.type === 'placeFood') return [link.spot(e.command.cell, '')];

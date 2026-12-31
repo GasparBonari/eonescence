@@ -13,28 +13,35 @@
  * for whoever is still on the way (docs/DECISIONS.md).
  */
 import { mealTicks, forWatchers, seenWeight, WALK_PER_TICK } from './activity';
-import { BUSH_LEARNING_RATE, DECISION_INTERVAL_TICKS, PATCH_CAPACITY, TICKS_PER_DAY } from './constants';
+import { BUSH_LEARNING_RATE, DECISION_INTERVAL_TICKS, FISH_CAPACITY, PATCH_CAPACITY, TICKS_PER_DAY } from './constants';
 import { cellAt, cellDistance } from './grid';
-import type { BerryColour, BushSense, FoodPatch, Memory, Villager, World } from './types';
+import type { BerryColour, BushSense, FoodPatch, Memory, Villager, WildFood, World } from './types';
 
 export function isBush(patch: FoodPatch | undefined): patch is FoodPatch & { kind: BerryColour } {
   return patch?.kind === 'amber' || patch?.kind === 'violet';
 }
 
-/** Its plain guess: a full bush has food, an empty one is as likely as not to have grown some, and time makes no difference. */
-export function createBushSense(): Record<BerryColour, BushSense> {
-  const guess = (): BushSense => ({ start: 0.5, berries: 0.5, time: 0, own: 0, seen: 0 });
-  return { amber: guess(), violet: guess() };
+/** A bush or a pool. What a villager learns of trips to the one, it learns of trips to the other. */
+export function isWild(patch: FoodPatch | undefined): patch is FoodPatch & { kind: WildFood } {
+  return isBush(patch) || patch?.kind === 'fish';
 }
 
+/** Its plain guess: a full bush has food, an empty one is as likely as not to have grown some, and time makes no difference. */
+export function createBushSense(): Record<WildFood, BushSense> {
+  const guess = (): BushSense => ({ start: 0.5, berries: 0.5, time: 0, own: 0, seen: 0 });
+  return { amber: guess(), violet: guess(), fish: guess() };
+}
+
+export const roomFor = (kind: WildFood) => (kind === 'fish' ? FISH_CAPACITY : PATCH_CAPACITY);
+
 /** What it goes by, each 0–1: how full the bush was, and how long ago that was (0.5 after a day, toward 1). */
-function signs(portions: number, age: number): { full: number; stale: number } {
-  return { full: Math.min(1, portions / PATCH_CAPACITY), stale: age / (age + TICKS_PER_DAY) };
+function signs(portions: number, age: number, room = PATCH_CAPACITY): { full: number; stale: number } {
+  return { full: Math.min(1, portions / room), stale: age / (age + TICKS_PER_DAY) };
 }
 
 /** The chance (0–1) expected of eating at a bush last seen with `portions`, `age` ticks before it gets there. */
-export function bushChance(s: BushSense, portions: number, age: number): number {
-  const { full, stale } = signs(portions, age);
+export function bushChance(s: BushSense, portions: number, age: number, room?: number): number {
+  const { full, stale } = signs(portions, age, room);
   return Math.max(0, Math.min(1, s.start + s.berries * full + s.time * stale));
 }
 
@@ -59,9 +66,9 @@ export function learnFromTrip(world: World, v: Villager, ate: boolean): void {
     lastBush.ate = ate;
   if (!world.judging) return;
   const patch = world.patches[patchId];
-  if (!isBush(patch)) return;
+  if (!isWild(patch)) return;
   const { kind } = patch;
-  const { full, stale } = signs(seen.portionsSeen, world.tick - seen.tickSeen);
+  const { full, stale } = signs(seen.portionsSeen, world.tick - seen.tickSeen, roomFor(kind));
   const own = v.mind.beliefs.bushes[kind];
   learn(own, full, stale, ate, BUSH_LEARNING_RATE);
   own.own += 1;
@@ -83,7 +90,7 @@ export interface BushOption {
 }
 
 /** The bushes of a colour it remembers, the one where it expects to eat soonest first. One it sees empty right now is no option. */
-export function bushOptions(world: World, v: Villager, colour: BerryColour): BushOption[] {
+export function bushOptions(world: World, v: Villager, colour: WildFood): BushOption[] {
   const here = cellAt(world.terrain, v.x, v.z);
   const again = mealTicks(v.mind.beliefs);
   const options: BushOption[] = [];
@@ -98,10 +105,10 @@ export function bushOptions(world: World, v: Villager, colour: BerryColour): Bus
 }
 
 /** It thinks it more likely than not that it can eat at one of the bushes of this colour it remembers. */
-export function expectsBerries(world: World, v: Villager, colour: BerryColour): boolean {
+export function expectsBerries(world: World, v: Villager, colour: WildFood): boolean {
   return v.memory.some((memory) => {
     const patch = world.patches[memory.patchId];
-    return isBush(patch) && patch.kind === colour && expectsToEat(world, v, memory, patch);
+    return isWild(patch) && patch.kind === colour && expectsToEat(world, v, memory, patch);
   });
 }
 
@@ -110,7 +117,7 @@ export function expectsToEat(
   world: World,
   v: Villager,
   memory: Memory,
-  patch: FoodPatch & { kind: BerryColour },
+  patch: FoodPatch & { kind: WildFood },
 ): boolean {
   if (seesEmpty(world, memory)) return false;
   return (
@@ -130,7 +137,7 @@ function seesEmpty(world: World, memory: Memory): boolean {
 }
 
 /** The chance it expects of eating at a bush it remembers, by the time it has walked there. */
-function chanceThere(world: World, v: Villager, colour: BerryColour, memory: Memory, distance: number): number {
+function chanceThere(world: World, v: Villager, colour: WildFood, memory: Memory, distance: number): number {
   const age = world.tick - memory.tickSeen + distance / WALK_PER_TICK;
-  return bushChance(v.mind.beliefs.bushes[colour], memory.portionsSeen, age);
+  return bushChance(v.mind.beliefs.bushes[colour], memory.portionsSeen, age, roomFor(colour));
 }

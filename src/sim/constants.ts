@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 55;
+export const ENGINE_VERSION = 56;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -137,6 +137,9 @@ export const KEPT_EVENTS = 5;
 export const OUTBREAK_SHARE = 0.5;
 export const OUTBREAK_OVER_SHARE = 0.25;
 export const OUTBREAK_PEOPLE = 5;
+/** A pool with this share of its fish or less is nearly fished out, and has recovered once it has as many as the other again. */
+export const FEW_FISH = 0.25;
+export const MANY_FISH = 0.75;
 // The diary (diary.ts). What is written, never what a villager does.
 /** Health below this is a close call, over once it is back at SAFE_HEALTH. */
 export const CLOSE_CALL_HEALTH = 25;
@@ -203,6 +206,14 @@ export const HARDY_SICKNESS_CHANCE = 0.7;
 export const DROUGHT_REGROWTH_NOURISHING = 0.2;
 export const DROUGHT_REGROWTH_HARDY = 0.8;
 export const FOOD_DROP_PORTIONS = 12;
+/** Fish in a pool at most (fish.ts). */
+export const FISH_CAPACITY = 60;
+/** With few fish in it, a pool gains this share of them a day; less, the fuller it is. */
+export const FISH_GROWTH_PER_DAY = 0.1;
+/** With this share of its fish a pool gives one to whoever tries, in the warm seasons; with fewer it fails more often, in proportion. */
+export const FISH_ENOUGH = 0.5;
+/** How long it takes to catch a fish, or to give up. */
+export const FISH_TICKS = 20;
 /** Villagers within this distance notice a food drop as soon as it lands. */
 export const FOOD_DROP_NOTICE_RADIUS = 10;
 

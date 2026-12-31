@@ -18,9 +18,11 @@ import { trusts } from './childhood';
 import { record } from './diary';
 import { hearOfBerry, knowsBerryBetter } from './learning';
 import {
+  BERRY_COLOURS,
   HERBS,
   SEASONS,
   TOPICS,
+  WILD_FOODS,
   type Beliefs,
   type Fact,
   type HerbKind,
@@ -29,8 +31,6 @@ import {
   type World,
 } from './types';
 import { inEarshot, isAsleep, sense } from './villager';
-
-const BERRIES = ['amber', 'violet'] as const;
 
 /** A villager's facts on a topic, and the places in that list of those it may still be told about. */
 interface TopicFacts {
@@ -70,7 +70,11 @@ function listFacts(b: Beliefs, topic: Topic): Fact[] {
   ];
   switch (topic) {
     case 'berries':
-      return BERRIES.flatMap((food) => [b.portion[food].relief, b.portion[food].illChance, b.portion[food].illness]);
+      return BERRY_COLOURS.flatMap((food) => [
+        b.portion[food].relief,
+        b.portion[food].illChance,
+        b.portion[food].illness,
+      ]);
     case 'starving':
       return [b.starvingAt, b.starvingPerDay];
     case 'collapse':
@@ -123,7 +127,7 @@ function hasNews({ facts, open }: TopicFacts, mine: readonly Fact[], knows: read
 
 function tell(world: World, v: Villager, n: Villager, topic: Topic): void {
   v.mind.factsTold += 1;
-  const better = topic === 'berries' ? BERRIES.filter((food) => knowsBerryBetter(v, n, food)) : [];
+  const better = topic === 'berries' ? WILD_FOODS.filter((food) => knowsBerryBetter(v, n, food)) : [];
   for (const food of better) hearOfBerry(world, n, v, food, sense(world, n));
   const mine = factsOn(v.mind.beliefs, topic);
   let from = v.id;
@@ -178,7 +182,7 @@ export function talk(world: World, v: Villager): void {
   for (const n of near) {
     const theirs = factsOf(n.mind.beliefs);
     for (const { topic, facts, knows, listeners } of topics) {
-      const better = topic === 'berries' && (knowsBerryBetter(v, n, 'amber') || knowsBerryBetter(v, n, 'violet'));
+      const better = topic === 'berries' && WILD_FOODS.some((food) => knowsBerryBetter(v, n, food));
       if (better || hasNews(theirs[topic], facts, knows)) listeners.push(n);
     }
   }

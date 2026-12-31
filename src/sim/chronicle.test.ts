@@ -51,6 +51,7 @@ const lived = (f: Fact) => f.count > 0 && !f.told;
 const FOUND: Record<Discovery, (world: World, v: Villager) => boolean> = {
   berry: (_, v) => v.learning.eaten.amber.ill + v.learning.eaten.violet.ill > 0,
   grain: (world) => world.villages[0]!.granary.eaten > 0,
+  fish: (world) => world.patches.some((p) => p.caught && p.caught.portions > 0),
   // Lit in this tick; it shows as burning from the next.
   campfire: (world) => world.villages[0]!.campfire.burnsUntil > 0,
   starving: (_, { mind }) => lived(mind.beliefs.starvingPerDay),

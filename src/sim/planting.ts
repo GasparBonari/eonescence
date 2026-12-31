@@ -19,6 +19,7 @@ import {
   TICKS_PER_DAY,
 } from './constants';
 import { record } from './diary';
+import { isBush } from './bushes';
 import { regrowthMultiplier } from './food';
 import { Cell, cellAt, cellDistance, cellI, cellIndex, cellJ, inBounds, isWoodType } from './grid';
 import { changeLand } from './land';
@@ -204,7 +205,7 @@ function markGranary(world: World, village: Village): void {
 
 /** A planted bush grows when berries do, and bears more the bigger it is (food.ts). */
 function grow(world: World, patch: FoodPatch): void {
-  if (patch.kind === 'drop' || patch.kind === 'granary') return;
+  if (!isBush(patch)) return;
   learnFromCrop(world, 'bush', patch.planted);
   if (patch.young === undefined) return;
   patch.young += regrowthMultiplier(world, patch.kind) / BUSH_GROWS_DAYS;

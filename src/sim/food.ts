@@ -19,6 +19,7 @@ import {
   YEAR_DAYS,
 } from './constants';
 import { catchIllness } from './illness';
+import { fishGrowth, notePool } from './fish';
 import { nextFloat } from './rng';
 import { seasonRules } from './seasons';
 import { partOf } from './terrain';
@@ -34,9 +35,9 @@ import type {
   World,
 } from './types';
 
-/** Food drops and grain are always nourishing. */
+/** Food drops, grain and fish are always nourishing. */
 export function roleOf(world: World, kind: FoodKind): BerryRole {
-  return kind === 'drop' || kind === 'grain' ? 'nourishing' : world.roles[kind];
+  return kind === 'amber' || kind === 'violet' ? world.roles[kind] : 'nourishing';
 }
 
 /** How much grows on a field of what grows on fresh ground, 0–1. */
@@ -137,10 +138,15 @@ export function regrowPatches(world: World): void {
       patch.regrowth = 0;
       continue;
     }
-    patch.regrowth += (PATCH_REGROWTH_PER_DAY * bearing(patch) * regrowthMultiplier(world, patch.kind)) / TICKS_PER_DAY;
+    const perDay =
+      patch.kind === 'fish'
+        ? fishGrowth(world, patch)
+        : PATCH_REGROWTH_PER_DAY * bearing(patch) * regrowthMultiplier(world, patch.kind);
+    patch.regrowth += perDay / TICKS_PER_DAY;
     if (patch.regrowth >= 1) {
       patch.portions += 1;
       patch.regrowth -= 1;
+      notePool(world, patch);
     }
   }
 }
@@ -160,16 +166,17 @@ export function eat(world: World, villager: Villager, kind: FoodKind): { hungerR
   return { hungerRelief: relief, illness };
 }
 
-/** On the map: bushes and drops. The granary's stock is counted apart (WorldStats.granary). */
+/** On the map: bushes, drops and pools. The granary's stock is counted apart (WorldStats.granary). */
 export interface FoodCounts {
   amber: number;
   violet: number;
   drop: number;
+  fish: number;
 }
 
 /** What there is to eat out on the land, all of it or one part. */
 export function edibleCounts(world: World, part?: number): FoodCounts {
-  const counts: FoodCounts = { amber: 0, violet: 0, drop: 0 };
+  const counts: FoodCounts = { amber: 0, violet: 0, drop: 0, fish: 0 };
   for (const patch of world.patches)
     if (patch.active && patch.kind !== 'granary' && (part === undefined || partOf(world.terrain, patch.cell) === part))
       counts[patch.kind] += patch.portions;

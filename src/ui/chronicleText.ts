@@ -157,6 +157,8 @@ export function discoveryText(e: Entry<'discovery'>): string {
       return `fall ill from ${foodName(e.food)}`;
     case 'grain':
       return 'eat grain';
+    case 'fish':
+      return 'catch a fish';
     case 'campfire':
       return 'light the campfire';
     case 'starving':
@@ -205,6 +207,21 @@ function soilText(e: Entry<'soil'>, telling: Telling): string {
 }
 
 const soilLabel = (worn: boolean) => (worn ? 'Wore out' : 'Rested');
+
+/**
+ * "the pool by Oakford on day 44: 71 fish had been caught there since day 5, and a quarter of what it holds was left.
+ * 41 people lived in the village". Or, when it has recovered, how few were caught.
+ */
+function poolText(e: Entry<'pool'>, { name }: Telling): string {
+  const pool = `${name.spot(e.cell, 'the pool')} ${e.village === null ? 'where nobody lives' : `by ${name.village(e.village)}`} on day ${dayOf(e.tick)}`;
+  const since = `caught there since day ${dayOf(e.since)}`;
+  if (!e.few)
+    return `${pool}: only ${plural(e.portions, 'fish was', 'fish were')} ${since}, and it is three quarters full again`;
+  const lived = e.village === null ? '' : `. ${plural(e.people, 'person', 'people')} lived in the village`;
+  return `${pool}: ${e.portions} fish had been ${since}, and a quarter of what it holds was left${lived}`;
+}
+
+const poolLabel = (few: boolean) => (few ? 'Fished out' : 'Recovered');
 
 function actionText({ command }: Entry<'you'>, { people, name }: Telling): string {
   switch (command.type) {
@@ -333,7 +350,7 @@ function figures(e: Entry<'season'>, { name }: Telling): ChronicleLine[] {
       tone: 'plain',
       text:
         `${e.inCottages} of ${e.alive} lived in cottages. Food left: ${e.berries.amber} amber and ` +
-        `${e.berries.violet} violet berries, and ${e.grain} grain in the granary${heal}`,
+        `${e.berries.violet} violet berries, ${e.fish === undefined ? '' : `${e.fish} fish `}and ${e.grain} grain in the granary${heal}`,
       subject: null,
     },
   ];
@@ -416,6 +433,10 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
     ...only(inIt, 'soil').map((e): Dated => {
       const tone = e.worn ? 'bad' : 'good';
       return { tick: e.tick, label: soilLabel(e.worn), tone, text: soilText(e, telling), subject: 'buildings' };
+    }),
+    ...only(inIt, 'pool').map((e): Dated => {
+      const tone = e.few ? 'bad' : 'good';
+      return { tick: e.tick, label: poolLabel(e.few), tone, text: poolText(e, telling), subject: 'buildings' };
     }),
     ...only(inIt, 'outbreak').map((e): Dated => {
       return { tick: e.tick, label: 'Ill', tone: 'bad', text: outbreakText(e), subject: 'disasters' };
@@ -524,6 +545,14 @@ function bigLines(seasons: readonly Season[], telling: Telling): ChronicleLine[]
   for (const worn of [true, false]) {
     const tired = only(entries, 'soil').filter((e) => e.worn === worn).length;
     if (tired > 0) add('buildings', soilLabel(worn), worn ? 'bad' : 'good', plural(tired, 'field', 'fields'));
+    const pools = only(entries, 'pool').filter((e) => e.few === worn).length;
+    if (pools > 0)
+      add(
+        'buildings',
+        poolLabel(worn),
+        worn ? 'bad' : 'good',
+        plural(pools, 'pool in the river', 'pools in the river'),
+      );
   }
   const found = only(entries, 'discovery');
   if (found.length > 0) add('knowledge', 'First', 'good', `to ${listText(found.map(discoveryText))}`);

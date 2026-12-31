@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-31 · Session 93: fish ✅
+
+Task 5.4 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 74, **engine version 56**).
+
+**Done**
+
+- The river of each part of the land has a pool with up to 60 fish. Whoever fishes there takes a third of a day and catches one or nothing. Fish come from fish, so a pool can be emptied, and left alone it fills up again.
+- Nobody is told. People find the pool, learn what fishing brings as they do with a berry, and hear of it from others.
+- On the page: fish swim and leap in the pool, more or fewer as there are. The card counts them, the panel shows what a villager thinks of fishing, the chronicle tells of the first catch, of a pool fished out and of one that has recovered, and How it learns explains it.
+- The card has food on a line of its own.
+- Older villages get their pools. A save is kept (`56-fish`).
+
+**Measured** on 24 new worlds over two years: 6% of what is eaten in the first year is fish, and as many people are alive as before. 9 villages fish their pool down to a quarter, and then go there a third as often as they would to a full one.
+
+**Missed**
+
+- Only 5 of those 9 pools recovered within a year. Three more took up to 172 days, and one was still low at the end. Why hasn't been looked into.
+- Both challenges are a little easier: The Long Dry is won in 38 of 40 games instead of 33, The Long Winter in 27 instead of 21.
+- The cost is 2.8 ± 1.1% per person, which can't be told from the limit of 3%.
+
+**Changed on the way:** in a first version fish bit as well in winter as in summer, and The Long Winter was won in 35 of 40 games instead of 26. Now they bite less in the cold.
+
+**Verified**
+
+- Types, lint, and 373 unit tests in 36 files: fish, bushes, learning, talking, the chronicle, the interface, the scene and all kept saves. The new file about fish has 9.
+- In Chrome, without errors: a full pool, a nearly empty one and one in a drought; the card, the chronicle and its link to the pool, a villager who fishes, and How it learns at desktop and phone size.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** 5.5, illness between people: whether keeping apart pays is learned.
+
 ## 2026-12-31 · Session 92: tired soil ✅
 
 Task 5.3 of [the plan](ROADMAP.md#phase-5--food-that-can-grow) (details in DECISIONS.md; brief revision 73, **engine version 55**). Asked whether to keep the two starting guesses about planting from 5.2, the user went on to 5.3, so they stay.

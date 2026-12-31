@@ -2,6 +2,75 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2026-12-31 · Fish (brief revision 74, engine version 56)
+
+Task 5.4 of the plan. Until now nobody could eat anything from the river.
+
+**The rule.** The river of every part of the land has one pool where fish gather, on a bank within walking distance of its village. It holds at most 60 portions. Someone who goes there fishes for a third of a day and catches one, or nothing. While the pool is at least half full a cast is sure in spring and summer; below that it fails more often, in proportion to what is left. In the cold fish bite less: 60% as often in autumn, half as often in winter, and a quarter in The Long Winter. Fish come from fish: a pool gains up to a tenth of what is in it a day, less the fuller it is, less in the cold and nothing in a drought. A few always come down the river, so an empty one isn't lost. A fish is as filling as a portion of the good berry and never makes ill.
+
+**Nobody is told.** Nobody knows of the pool until they come by and see it, or what a trip there brings. They find that out as they do with a berry: fish are one more thing their network gives a value to, and how likely a trip is to end with food they learn from how full the pool looked. They see neighbours eat there or leave with nothing, and tell each other what fish are worth.
+
+**Measured first,** in a copy of the engine, on worlds the judging doesn't use (`p54-…`): 8 worlds over two years, and 40 games of each challenge.
+
+| Version                                                           | Fish in the first year | Lowest the pool gets, on average | The Long Winter won (26 without fish) |
+| ----------------------------------------------------------------- | ---------------------- | -------------------------------- | ------------------------------------- |
+| Fish bite and breed the same all year, fewer the emptier the pool | 10% of all portions    | 30 of 60                         | 35, 5.2 ± 0.8 more survive            |
+| They breed as berries grow                                        | not measured           | not measured                     | 31, 3.8 ± 0.8 more                    |
+| They hardly bite in the cold either                               | 7%                     | 35                               | 26, 0.5 ± 0.5 more                    |
+| **The same, and a cast is sure while the pool is half full**      | 7%                     | 23                               | 27, 1.7 ± 0.7 more                    |
+| The same with 40 fish instead of 60                               | 5%                     | 12 of 40                         | 25, 0.9 ± 0.6 more                    |
+
+- With the version chosen, 5 of 8 villages fish their pool down to between 2 and 9 fish in the first year, and a year later all five pools hold 54 to 60 again.
+- Is it the empty pool that turns people away, or only other food getting ripe? In 10 villages whose pool was down to a quarter, the same village lived on once as it was and once with a pool that was always full. From the 20th to the 30th day after that they went fishing 170 times, against 507 with the full pool.
+- From the second year on fish are only 2% of what people eat, because the bushes they planted stand closer.
+
+**The goals, written down before the code.** Judged on new worlds, `h56-…`, against the engine of 5.3.
+
+|                                | Goal                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fish feed people               | over 24 worlds, at least 5% of the portions eaten in the first year are fish                                                                                                   |
+| Without ending hunger          | in no village and no year are more than a quarter of the portions fish, and after two years the number alive is at most 3 higher or lower than before on average               |
+| It can be overfished           | in at least 8 of 24 villages the pool falls to a quarter or less within two years                                                                                              |
+| It recovers                    | left alone, a pool with 2 fish is three quarters full within a year. By itself, at least 3 of 4 pools that fell to a quarter are that full again within a year                 |
+| People turn away by themselves | nothing tells them to. In villages whose pool is down to a quarter they go fishing at most half as often, 20 to 30 days later, as the same village with a full pool            |
+| Nobody is told                 | nobody knows a pool on the first day unless it is in sight of where they start, and an untried fish is worth nothing to them                                                   |
+| Challenges                     | over 40 seeds each, a sensible player wins at most 4 more or fewer of either                                                                                                   |
+| The page                       | the pool and roughly how many fish are in it can be seen, the card counts them, and the chronicle tells of the first catch, of a pool fished out and of one that has recovered |
+| Cost, older villages           | at most 3% more time. All kept saves open and live on, and one of today's is kept                                                                                              |
+
+| Decision                                                    | Reason                                                                                                   |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Fish are a food to choose, not a job.**                   | So everything people do to find out about berries works for fish too, and no new rule says when to fish. |
+| **One pool to a part, with one stock.**                     | It is the simplest thing that can be used up by many. Everyone who fishes takes from everyone else.      |
+| **A pool gives no warning until it is half empty.**         | As with the soil: people can take more than grows back before they notice.                               |
+| **Fish bite less in the cold.**                             | They don't in nature, and otherwise The Long Winter is won by fishing.                                   |
+| **What people know of a place to live doesn't count fish.** | Whoever thinks of moving still weighs its berries, and how a day there went for those who live there.    |
+
+**Results,** on 24 new worlds (`h56-…`) over two years and 40 games of each challenge, against the engine of 5.3. Of the eleven lines below eight are met, two are missed, and one can't be told from its limit.
+
+|                                | Measured                                                                                                                                                                     |        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Fish feed people               | 6.4% of the portions eaten in the first year (2,053 of 32,065), about 3% in the second                                                                                       | met    |
+| Without ending hunger          | at most 16% in any village and year. Alive after two years 40.0 against 40.9 (−0.9 ± 1.2)                                                                                    | met    |
+| It can be overfished           | in 9 of 24 villages, between day 23 and day 107                                                                                                                              | met    |
+| It recovers, left alone        | with 2 fish left it is three quarters full within a year (unit test)                                                                                                         | met    |
+| It recovers by itself          | 5 of 9 pools within a year, after 53 to 114 days. Three more took 121, 126 and 172 days, and one was still low when the two years ended, 133 days later. The goal was 3 of 4 | missed |
+| People turn away by themselves | from the 20th to the 30th day after, 168 trips against 473 in the same villages with a full pool. In the first ten days it was 315 against 346                               | met    |
+| Nobody is told                 | on the first day nobody in 12 worlds knows a pool, and fish are worth exactly 0 to everyone                                                                                  | met    |
+| Challenges                     | The Long Dry is won in 38 of 40 games instead of 33, with 1.9 ± 0.4 more survivors; The Long Winter in 27 instead of 21, with 1.7 ± 0.5 more. The goal was at most 4 more    | missed |
+| The page                       | seen in Chrome: a full pool, a nearly empty one and one in a drought, the card, the chronicle, a villager's panel, How it learns                                             | met    |
+| Cost                           | 2.8 ± 1.1% more time per person alive, over 18 worlds of 240 days. That is at the limit of 3%, and can't be told from it. `bench` says more at the end of phase 10           | open   |
+| Older villages                 | all kept saves open and live on, and `56-fish` is kept                                                                                                                       | met    |
+
+**What it shows.**
+
+- People overfish without knowing it, and then stop by themselves because their trips bring nothing. No rule tells them to spare the pool, and none makes them.
+- Why four of nine pools took longer than a year to recover hasn't been looked into. Fish breed more slowly in the cold, and people still go there now and then, so both may play a part. The rule stays as it is.
+- Both challenges are a little easier. How hard they should be is judged at the end of phase 10 anyway, together with planting, which made The Long Winter harder.
+- Fish matter mostly in a village's first year. In an older village that is well fed, a handful of people know of the pool and hardly anybody tries it: in one kept save, one person once in 150 days.
+
+**Built in.** The first guess about a pool is the same as about a bush: a full one has food. Whoever has caught a fish goes on until they have had enough, as with grain and food drops. No rule says when, whether or how much to fish.
+
 ## 2026-12-31 · Soil that tires (brief revision 73, engine version 55)
 
 Task 5.3 of the plan. Until now a field bore the same however much was taken from it.

@@ -16,11 +16,10 @@ import {
   HUNGER_BANDS,
   isBaby,
   MAIN_WORK_MIN_DAYS,
-  PATCH_CAPACITY,
   RANDOM_TRY_CHANCE,
   REGIONS,
+  roomFor,
   TICKS_PER_DAY,
-  type BerryColour,
   type BushChoice,
   type BushSense,
   type ChallengeState,
@@ -58,13 +57,14 @@ import {
   type VillageStats,
   type WorldStats,
   type VillagerEvent,
+  type WildFood,
 } from '../sim';
 import type { AncestorDetail, LifeDetail, PatchInfo, VillagerDetail } from '../worker/protocol';
 
 export function foodName(kind: FoodKind | PatchKind): string {
   if (kind === 'drop') return 'the food drop';
   if (kind === 'granary') return 'the granary';
-  if (kind === 'grain') return 'grain';
+  if (kind === 'grain' || kind === 'fish') return kind;
   return `${kind} berries`;
 }
 
@@ -94,6 +94,8 @@ export function taskText(
     case 'forage': {
       const patch = patches[task.patchId];
       if (!patch) return 'Going for food';
+      if (patch.kind === 'fish')
+        return `${v.route.length > 0 ? 'Going fishing' : 'Fishing'} ${placePhrase(terrain, patch.cell)}`;
       const what = `${foodName(patch.kind)} ${placePhrase(terrain, patch.cell)}`;
       return v.route.length > 0 ? `Walking to ${what}` : `Reaching for ${what}`;
     }
@@ -394,6 +396,7 @@ export function eventText(
     case 'leftBerries':
       return `Left the rest of the ${foodName(e.food)} ${where}: getting ill would cost it more than its hunger`;
     case 'emptyPatch':
+      if (e.food === 'fish') return `Caught no fish ${where}`;
       return `Found ${foodName(e.food)} ${where} already eaten`;
     case 'found':
       return `Spotted ${foodName(e.food)} ${where}`;
@@ -578,6 +581,7 @@ export const ACTION_LABELS: Record<ForageAction, string> = {
   explore: 'Explore',
   granary: 'Granary',
   drop: 'Food drop',
+  fish: 'Fish',
 };
 /** What each of the network's inputs is, in words. */
 export const SENSE_LABELS: Record<Sense, string> = {
@@ -594,6 +598,8 @@ export const SENSE_LABELS: Record<Sense, string> = {
   granaryNear: 'how near the granary is',
   granaryHadFood: 'granary had grain',
   dropNear: 'how near a food drop is',
+  fishNear: 'how near the fish are',
+  fishLikely: 'how likely it is to catch one',
 };
 /** Parts smaller than this are not named. */
 const NOTABLE_PART = 0.05;
@@ -603,6 +609,7 @@ const OPTION_NAMES: Record<ForageAction, string> = {
   explore: 'searching for new food',
   granary: 'grain from the granary',
   drop: 'the food drop',
+  fish: 'fish',
 };
 const CHOICE_NAMES: Record<ForageAction, string> = {
   amber: 'amber berries',
@@ -610,6 +617,7 @@ const CHOICE_NAMES: Record<ForageAction, string> = {
   explore: 'to search for new food',
   granary: 'grain from the granary',
   drop: 'the food drop',
+  fish: 'to go fishing',
 };
 
 /** A value in reward points with an explicit sign, e.g. +0.8 or −2.1. */
@@ -629,7 +637,7 @@ export function plural(n: number, one: string, many: string): string {
 
 function knownText(valid: readonly ForageAction[]): string {
   const colours = valid.filter((a) => a === 'amber' || a === 'violet');
-  const others = `${valid.includes('granary') ? '; the granary had grain' : ''}${valid.includes('drop') ? '; there was a food drop' : ''}`;
+  const others = `${valid.includes('granary') ? '; the granary had grain' : ''}${valid.includes('drop') ? '; there was a food drop' : ''}${valid.includes('fish') ? '; there were fish in the river' : ''}`;
   if (colours.length === 0) return `knew of no bush to try${others}`;
   if (colours.length === 1) return `knew of ${colours[0]} bushes only${others}`;
   return `knew of amber and violet bushes${others}`;
@@ -643,9 +651,9 @@ export function leftGrainText(name: string, grain: GrainChoice | null | undefine
 
 type Lessons = Pick<LifeDetail['learning'], 'tries' | 'seen' | 'seenFailed' | 'heard'>;
 
-/** Times neighbours told it about an option: they only talk about berries. */
+/** Times neighbours told it about an option: they only talk about berries and fish. */
 export function timesTold(heard: Lessons['heard'], a: ForageAction): number {
-  return a === 'amber' || a === 'violet' ? heard[a].times : 0;
+  return a === 'amber' || a === 'violet' || a === 'fish' ? heard[a].times : 0;
 }
 
 /** Own trips, neighbours' meals, searches and failed trips seen, and what neighbours told it: all that taught the network about an option. */
@@ -708,10 +716,10 @@ export function berryRecord(eaten: { portions: number; ill: number }, mealsSeen 
   return `So far: ill after ${eaten.ill} of ${plural(eaten.portions, 'portion', 'portions')}`;
 }
 
-/** What it knows of food in the granary or a food drop: the meals it had there, or those it saw. */
-export function mealRecord(own: number, mealsSeen: number, failedSeen: number): string {
+/** What it knows of food in the granary, of a food drop or of fish: the meals it had there, or those it saw or was told of. */
+export function mealRecord(own: number, mealsSeen: number, failedSeen: number, told = 0): string {
   if (own > 0) return `Went there ${own === 1 ? 'once' : `${own} times`}`;
-  return berryRecord({ portions: 0, ill: 0 }, mealsSeen, 0, failedSeen).replace('Not eaten', 'Not tried');
+  return berryRecord({ portions: 0, ill: 0 }, mealsSeen, told, failedSeen).replace('Not eaten', 'Not tried');
 }
 
 /** What it knows searching from: its own searches, or else those it saw neighbours make. */
@@ -770,7 +778,7 @@ export function updateText(
     const of = u.action === 'explore' ? '' : ` of ${OPTION_NAMES[u.action]}`;
     const seenWhat =
       u.outcome === 'failed'
-        ? `Saw ${who} ${u.action === 'explore' ? 'search for food and find nothing' : `go for ${OPTION_NAMES[u.action]} and find none`} (−1 for a wasted trip)`
+        ? `Saw ${who} ${u.action === 'explore' ? 'search for food and find nothing' : u.action === 'fish' ? 'go fishing and catch nothing' : `go for ${OPTION_NAMES[u.action]} and find none`} (−1 for a wasted trip)`
         : u.outcome === 'died'
           ? `Saw ${who} die after eating ${portions}${of}`
           : u.sickness > 0
@@ -787,7 +795,7 @@ export function updateText(
       what =
         u.action === 'explore'
           ? 'Found no new food (−1 for a wasted trip)'
-          : 'The food was gone (−1 for a wasted trip)';
+          : `${u.action === 'fish' ? 'Caught nothing' : 'The food was gone'} (−1 for a wasted trip)`;
       break;
     case 'died':
       what = 'Died before it was over';
@@ -811,27 +819,40 @@ function daysBefore(ticks: number): string {
   return days < 0.05 ? 'just before' : `${days.toFixed(1)} days before`;
 }
 
-/** The last bush it set out for: what it had seen there, the chance it expected, and how the trip ended. */
+/** The last bush or pool it set out for: what it had seen there, the chance it expected, and how the trip ended. */
 export function bushText(name: string, b: BushChoice, onItsWay: boolean): string {
-  const seen = b.portionsSeen > 0 ? plural(b.portionsSeen, 'portion', 'portions') : 'nothing';
-  const nearer = b.nearer === null ? '' : ` It went past a nearer bush, where it expected ${percent(b.nearer)}.`;
+  const fish = b.food === 'fish';
+  const seen =
+    b.portionsSeen > 0
+      ? fish
+        ? `${b.portionsSeen} of them`
+        : plural(b.portionsSeen, 'portion', 'portions')
+      : 'nothing';
+  const nearer =
+    b.nearer === null
+      ? ''
+      : ` It went past a nearer ${fish ? 'pool' : 'bush'}, where it expected ${percent(b.nearer)}.`;
   const end =
     b.ate === true
       ? 'It ate there.'
       : b.ate === false
-        ? 'The bush turned out to be empty.'
+        ? fish
+          ? 'It caught nothing.'
+          : 'The bush turned out to be empty.'
         : onItsWay
           ? 'It is on its way.'
           : 'It broke off the trip.';
   return `${name} set out for ${foodName(b.food)} ${REGIONS[b.region].phrase}, where it had seen ${seen} ${daysBefore(b.age)}. It expected a ${percent(b.chance)} chance of eating there.${nearer} ${end}`;
 }
 
-/** What it has learned of trips to one berry's bushes, from its own weights; null before the first trip it learned from. */
-export function bushSenseText(food: BerryColour, s: BushSense): string | null {
+/** What it has learned of trips to one berry's bushes, or to fish, from its own weights; null before the first trip it learned from. */
+export function bushSenseText(food: WildFood, s: BushSense): string | null {
   if (s.own + s.seen === 0) return null;
+  const room = roomFor(food);
   const chances = (portions: number) =>
-    `${percent(bushChance(s, portions, 0))}, or ${percent(bushChance(s, portions, 2 * TICKS_PER_DAY))} two days later`;
-  return `${ACTION_LABELS[food]}: at a full bush it expects to eat ${chances(PATCH_CAPACITY)}; with 2 portions left, ${chances(2)}. Learned from ${plural(s.own, 'trip', 'trips')} of its own and ${s.seen} it saw.`;
+    `${percent(bushChance(s, portions, 0, room))}, or ${percent(bushChance(s, portions, 2 * TICKS_PER_DAY, room))} two days later`;
+  const [place, left] = food === 'fish' ? ['pool', 'fish'] : ['bush', 'portions'];
+  return `${ACTION_LABELS[food]}: at a full ${place} it expects to eat ${chances(room)}; with ${room / 4} ${left} left, ${chances(room / 4)}. Learned from ${plural(s.own, 'trip', 'trips')} of its own and ${s.seen} it saw.`;
 }
 
 // ── The challenges ────────────────────────────────────────────────────────────

@@ -24,6 +24,7 @@ import {
 } from './constants';
 import { Cell, cellDistance, cellI, cellIndex, cellJ, cellX, cellZ, inBounds, isWalkableType } from './grid';
 import { freshName, VILLAGER_NAMES, villageName } from './names';
+import { createPools } from './fish';
 import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain, partOf } from './terrain';
@@ -168,6 +169,8 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     regrowth: 0,
     active: false,
   });
+  // Last of all, so that they change nothing else about a seed.
+  patches.push(...createPools(terrain, places.plaza, patches, seed));
 
   return {
     engineVersion: ENGINE_VERSION,

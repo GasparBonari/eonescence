@@ -20,6 +20,7 @@ export const WATER = '#2f8fb0';
 export const WATER_SHALLOW = '#6fcfca';
 export const FOAM = '#f2fbf8';
 export const ICE = '#dcecf5';
+export const FISH = '#f3e3cf';
 export const REED = '#8fa84a';
 export const REED_HEAD = '#7a4a2a';
 export const REED_DRY = '#c2a35c';

@@ -63,7 +63,7 @@ function fromDiary(world: World, id: number, e: DiaryEntry): FromDiary | null {
       return { tick, kind: 'built', what: 'cottage', by: id, plot: plot ?? -1 };
     }
     case 'ate':
-      if (e.food === 'grain') return { tick, kind: 'discovery', what: 'grain', by: id };
+      if (e.food === 'grain' || e.food === 'fish') return { tick, kind: 'discovery', what: e.food, by: id };
       if (e.food !== 'drop' && e.illness > 0) return { tick, kind: 'discovery', what: 'berry', by: id, food: e.food };
       return null;
     case 'litFire':
@@ -173,7 +173,7 @@ const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
 export function standing(world: World): SeasonFigures {
   const { chronicle, herbs, villages } = world;
   const living = world.villagers.filter((v) => v.alive);
-  const { amber, violet } = edibleCounts(world);
+  const { amber, violet, fish } = edibleCounts(world);
   const knowing = (topic: Topic) =>
     living.filter(({ mind: { beliefs } }) =>
       topic === 'herbs' ? beliefs.herbRelief[herbs.heals].count > 0 : factsOn(beliefs, topic).some((f) => f.count > 0),
@@ -189,6 +189,7 @@ export function standing(world: World): SeasonFigures {
     cottages: sum(villages.map((v) => v.plots.filter((p) => p.built).length)),
     inCottages: living.filter((v) => homeOf(world, v)?.kind === 'cottage').length,
     berries: { amber, violet },
+    fish,
     grain: sum(villages.map((v) => world.patches[v.granary.patchId]?.portions ?? 0)),
     firewood: sum(villages.map((v) => v.campfire.wood)),
     fellIll: chronicle.fellIll,

@@ -1,4 +1,4 @@
-import { FORAGE_ACTIONS, type ForageAction } from '../sim';
+import { FORAGE_ACTIONS, WILD_FOODS, type ForageAction } from '../sim';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
 import {
   ACTION_LABELS,
@@ -84,8 +84,8 @@ export function LearnedPreferences({
           const note =
             a === 'explore'
               ? searchRecord(own, watched, failed)
-              : a === 'granary' || a === 'drop'
-                ? `${mealRecord(own, watched, failed)}${available ? '' : a === 'granary' && grain ? ' · leaves the grain there now' : ' · knows of none now'}`
+              : a === 'granary' || a === 'drop' || a === 'fish'
+                ? `${mealRecord(own, watched, failed, told)}${available ? '' : a === 'granary' && grain ? ' · leaves the grain there now' : ' · knows of none now'}`
                 : `${berryRecord(eaten[a], watched, told, failed)}${available ? '' : ' · no bush to try now'}`;
           return (
             <li
@@ -125,17 +125,17 @@ export function LearnedPreferences({
       <p className="fine-print">
         Learned from {count(ownTrips, 'trip')} of its own, from {count(mealsSeen, 'meal')},{' '}
         {count(failedSeen, 'failed trip')} and {count(searchesSeen, 'search', 'searches')} it saw neighbours make, and
-        told about berries {count(timesHeard, 'time')}.
+        told about berries and fish {count(timesHeard, 'time')}.
       </p>
       <details>
         <summary>How to read the bars</summary>
         <p className="fine-print">
           They show what {name}&apos;s network {alive ? 'expects' : 'expected'} each choice to bring{' '}
           {alive ? 'right now' : 'in the end'}, from what it {alive ? 'senses' : 'sensed'}: hunger, health, energy, the
-          food sites, granary and food drop it {alive ? 'knows' : 'knew'} and whether the land {alive ? 'is' : 'was'}{' '}
-          dry. Right is better, left is worse. For food too far away for the network to tell how far, {name}{' '}
-          {alive ? 'takes' : 'took'} off what it {alive ? 'reckons' : 'reckoned'} starving on the way would cost, from
-          what it {alive ? 'has' : 'had'} learned of starving.
+          food sites, granary, food drop and fish it {alive ? 'knows' : 'knew'} and whether the land{' '}
+          {alive ? 'is' : 'was'} dry. Right is better, left is worse. For food too far away for the network to tell how
+          far, {name} {alive ? 'takes' : 'took'} off what it {alive ? 'reckons' : 'reckoned'} starving on the way would
+          cost, from what it {alive ? 'has' : 'had'} learned of starving.
         </p>
       </details>
       {lastSeen && fromNeighbour && (
@@ -159,9 +159,9 @@ export function FoodChoices({ name, detail }: { name: string; detail: VillagerDe
   // The newest own update belongs to the last decision only if it came after it.
   const outcome = lastDecision && !pending && last && last.tick >= lastDecision.tick ? updateText(last) : null;
   const choice = lastDecision ? choiceText(name, lastDecision) : null;
-  const bushes = (['amber', 'violet'] as const)
-    .map((food) => bushSenseText(food, detail.mind.beliefs.bushes[food]))
-    .filter((text) => text !== null);
+  const bushes = WILD_FOODS.map((food) => bushSenseText(food, detail.mind.beliefs.bushes[food])).filter(
+    (text) => text !== null,
+  );
   const onItsWay = detail.task.kind === 'forage' && detail.task.patchId === lastBush?.patchId;
   return (
     <section aria-label="Its food choices">
@@ -186,7 +186,10 @@ export function FoodChoices({ name, detail }: { name: string; detail: VillagerDe
 
       {(lastBush || bushes.length > 0) && (
         <div className="card" data-testid="bush">
-          <h4>Which bush?{lastBush && ` · Day ${dayOf(lastBush.tick)}`}</h4>
+          <h4>
+            {lastBush?.food === 'fish' ? 'Worth going fishing?' : 'Which bush?'}
+            {lastBush && ` · Day ${dayOf(lastBush.tick)}`}
+          </h4>
           {lastBush && <p>{bushText(name, lastBush, onItsWay)}</p>}
           {bushes.map((text) => (
             <p key={text} className="muted">

@@ -10,6 +10,7 @@ import {
   createCompanySense,
   createLands,
   createNature,
+  createPools,
   deriveRng,
   ELDER_YEARS,
   ENGINE_VERSION,
@@ -103,6 +104,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
   52: { what: 'A felled tree is gone, and grows back within some years.', run: letTreesFall },
   53: { what: 'People can clear fields and plant berry bushes, and find out what they bring.', run: letThemPlant },
   54: { what: 'Fields that are reaped a lot tire and bear less, until they have rested.', run: letSoilTire },
+  55: { what: 'There are fish in the river. People can find out whether going fishing is worth it.', run: bringFish },
 };
 
 /**
@@ -180,32 +182,51 @@ function bringUpChildren(world: World): void {
   }
 }
 
-/** A food drop is a choice of its own, which nobody has learned anything about, and trips to the granary can be seen to fail. */
-function chooseFood(world: World): void {
-  const add = ({ tries, seen, seenFailed }: Pick<Villager['learning'], 'tries' | 'seen' | 'seenFailed'>) => {
-    for (const table of [tries.low, tries.high, seen.low, seen.high]) table.drop = 0;
-    Object.assign(seenFailed, { granary: 0, drop: 0 });
+type FoodLessons = Pick<Villager['learning'], 'tries' | 'seen' | 'seenFailed' | 'heard'>;
+
+/** One more thing to go for, which nobody has learned anything about: every network gets an output for it, and so many more senses. */
+function addOption(world: World, option: 'drop' | 'fish', senses: number, also: (lessons: FoodLessons) => void): void {
+  const add = (lessons: FoodLessons) => {
+    const { tries, seen, seenFailed } = lessons;
+    for (const table of [tries.low, tries.high, seen.low, seen.high, seenFailed]) table[option] = 0;
+    also(lessons);
   };
+  const none = (count: number) => new Array<number>(count).fill(0);
   for (const { learning } of world.villagers) {
     add(learning);
-    learning.values.low.drop = learning.values.high.drop = 0;
+    learning.values.low[option] = learning.values.high[option] = 0;
     const net = learning.network;
     const w1: number[] = [];
-    for (let h = 0; h < net.hidden; h++) w1.push(...net.w1.slice(h * net.inputs, (h + 1) * net.inputs), 0);
+    for (let h = 0; h < net.hidden; h++)
+      w1.push(...net.w1.slice(h * net.inputs, (h + 1) * net.inputs), ...none(senses));
     Object.assign(net, {
-      inputs: net.inputs + 1,
+      inputs: net.inputs + senses,
       outputs: net.outputs + 1,
       w1,
-      w2: [...net.w2, ...new Array<number>(net.hidden).fill(0)],
+      w2: [...net.w2, ...none(net.hidden)],
       b2: [...net.b2, 0],
     });
   }
   for (const a of world.ancestors) {
     const life = unpack(a.life, world.shapes) as Life;
     add(life.learning);
-    life.learning.now.values.drop = 0;
+    life.learning.now.values[option] = 0;
     (a as { life: string }).life = pack(life, world.shapes);
   }
+}
+
+/** A food drop is a choice of its own, and trips to the granary can be seen to fail. */
+function chooseFood(world: World): void {
+  addOption(world, 'drop', 1, ({ seenFailed }) => (seenFailed.granary = 0));
+}
+
+/** Every river has pools full of fish today, and nobody has been fishing yet. */
+function bringFish(world: World): void {
+  addOption(world, 'fish', 2, ({ heard }) => (heard.fish = { times: 0, by: null }));
+  for (const { mind } of world.villagers)
+    mind.beliefs.bushes.fish = { start: 0.5, berries: 0.5, time: 0, own: 0, seen: 0 };
+  const { terrain, villages, patches, seed, tick } = world;
+  patches.push(...createPools(terrain, villages[0]!.places.plaza, patches, seed, tick));
 }
 
 /** Nobody has thought of living elsewhere yet, or knows what any part of the land is like: they begin to find out. */

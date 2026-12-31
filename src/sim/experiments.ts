@@ -23,7 +23,7 @@ export const CONTROLLED_CAPACITY = 12 * PATCH_CAPACITY;
  */
 export function setUpEqualAccess(world: World): void {
   for (const patch of world.patches) {
-    if (patch.kind === 'drop') continue;
+    if (patch.kind === 'drop' || patch.kind === 'fish') continue;
     (patch as { capacity: number }).capacity = CONTROLLED_CAPACITY;
     patch.portions = CONTROLLED_CAPACITY;
   }
@@ -98,7 +98,7 @@ export function followTrips(
     for (const v of world.villagers) {
       const now = v.learning.lastBush;
       for (const trip of [latest.get(v.id), now]) {
-        if (!trip || trip.ate === null || counted.has(trip)) continue;
+        if (!trip || trip.food === 'fish' || trip.ate === null || counted.has(trip)) continue;
         counted.add(trip);
         onEnd(trip);
       }

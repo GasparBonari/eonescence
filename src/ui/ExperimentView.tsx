@@ -7,7 +7,7 @@ import { PeopleIcon } from './icons';
 import { useWindowWidth } from './useWindowWidth';
 
 function food(stats: WorldStats): number {
-  return stats.food.amber + stats.food.violet + stats.food.drop;
+  return stats.food.amber + stats.food.violet + stats.food.drop + stats.food.fish;
 }
 
 function BranchLabel({ side, stats, labels }: { side: 'a' | 'b'; stats: WorldStats; labels: BranchLabels }) {

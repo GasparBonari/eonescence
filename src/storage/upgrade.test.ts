@@ -5,6 +5,7 @@ import {
   createNature,
   ELDER_YEARS,
   ENGINE_VERSION,
+  FISH_CAPACITY,
   OLD_YEARS,
   PART_SIZE,
   YEAR_DAYS,
@@ -21,18 +22,21 @@ import {
   lifeOfAncestor,
   middle,
   networkValues,
+  sense,
   step,
   TICKS_PER_DAY,
   TRAIT_KEYS,
   treeOf,
   VILLAGER_COUNT,
+  validActions,
   worldStats,
   worthSoFar,
   type Villager,
   type World,
 } from '../sim';
-import { Cell } from '../sim/grid';
+import { Cell, cellX, cellZ } from '../sim/grid';
 import { careFor } from '../sim/ties';
+import { perceive } from '../sim/villager';
 import { fell } from '../sim/woods';
 import { addNewborn } from '../sim/world';
 import { worldFromText, worldToText } from './kept/format';
@@ -396,6 +400,39 @@ describe('fields in a village from before they tired', () => {
   });
 });
 
+describe('fish in a village from before there were any', () => {
+  it('fill a pool in every part of the land, and whoever sees one can go fishing', async () => {
+    const world = await kept('55-soil');
+    const before = world.villagers.map((v) => networkValues(v.learning, sense(world, v)));
+    bringUpToDate(world);
+    const pools = world.patches.filter((p) => p.kind === 'fish');
+    expect(pools).toHaveLength(1 + world.terrain.wilds.length);
+    for (const p of pools) {
+      expect(p.portions).toBe(FISH_CAPACITY);
+      expect(world.terrain.cells[p.cell]).toBe(Cell.Grass);
+      expect(world.patches.filter((o) => o.active && o.cell === p.cell)).toEqual([p]);
+      expect(world.patches[p.id]).toBe(p);
+    }
+    // What they think of the rest is as it was.
+    world.villagers.forEach((v, k) => {
+      const now = networkValues(v.learning, sense(world, v));
+      expect(now.fish).toBe(0);
+      for (const a of ['amber', 'violet', 'explore', 'granary', 'drop'] as const)
+        expect(now[a]).toBeCloseTo(before[k]![a]);
+    });
+    const v = world.villagers.find((v) => v.alive && !isBaby(v, world.tick))!;
+    expect(validActions(world, v)).not.toContain('fish');
+    Object.assign(v, { x: cellX(world.terrain, pools[0]!.cell), z: cellZ(world.terrain, pools[0]!.cell) });
+    perceive(world, v);
+    expect(validActions(world, v)).toContain('fish');
+  });
+
+  it('has a kept save in which some have been caught', async () => {
+    const world = await kept('56-fish');
+    expect(world.patches.some((p) => p.caught && p.caught.portions > 0)).toBe(true);
+  });
+});
+
 describe('families in a village from before there were any', () => {
   it('begin with the friends it has, and nobody’s parents are known', async () => {
     const world = await kept('39-caring');
@@ -483,11 +520,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('55-soil');
+    const world = await kept('56-fish');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 56)).toThrow('No step from engine version 55 to 56');
+    expect(() => bringUpToDate(world, {}, 57)).toThrow('No step from engine version 56 to 57');
   });
 });
 

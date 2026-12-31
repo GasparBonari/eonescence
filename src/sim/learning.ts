@@ -59,10 +59,11 @@ import type {
   ValueTable,
   Villager,
   WalkTolls,
+  WildFood,
   World,
 } from './types';
 
-const zeros = (): Record<ForageAction, number> => ({ amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 });
+const zeros = (): Record<ForageAction, number> => ({ amber: 0, violet: 0, explore: 0, granary: 0, drop: 0, fish: 0 });
 
 function zeroTable(): ValueTable {
   return { low: zeros(), high: zeros() };
@@ -81,7 +82,7 @@ export function createLearning(seed: string, id: number): Learning {
     decisions: 0,
     lastBush: null,
     lastPortion: null,
-    heard: { amber: { times: 0, by: null }, violet: { times: 0, by: null } },
+    heard: { amber: { times: 0, by: null }, violet: { times: 0, by: null }, fish: { times: 0, by: null } },
     eaten: { amber: { portions: 0, ill: 0 }, violet: { portions: 0, ill: 0 } },
     rng: deriveRng(seed, `choices/${id}`),
     network: createNetwork(SENSES.length, HIDDEN_UNITS, FORAGE_ACTIONS.length, deriveRng(seed, `network/${id}`)),
@@ -162,6 +163,8 @@ const PREFERENCE_PROBE: Readonly<Record<Sense, number>> = {
   granaryNear: 0,
   granaryHadFood: 0,
   dropNear: 0,
+  fishNear: 0,
+  fishLikely: 0,
 };
 
 /** What it expects of either berry at that moment. */
@@ -187,7 +190,7 @@ export function chooseAction(
   v: Villager,
   valid: readonly ForageAction[],
   senses: readonly number[],
-  expected: readonly BerryColour[],
+  expected: readonly WildFood[],
   tolls: WalkTolls = {},
   grain: GrainChoice | null = null,
 ): ForageDecision {
@@ -256,7 +259,7 @@ export function noteMeal(v: Villager, food: FoodKind, illness: number): void {
     v.learning.pending.food = food;
     v.learning.pending.sickness += illness;
   }
-  if (food === 'drop' || food === 'grain') return;
+  if (food === 'drop' || food === 'grain' || food === 'fish') return;
   v.learning.eaten[food].portions += 1;
   if (illness > 0) v.learning.eaten[food].ill += 1;
 }
@@ -430,7 +433,7 @@ function witnessMeal(
       before,
       after,
     };
-    if (seen.sickness <= 0 || food === 'granary' || food === 'drop') continue;
+    if (seen.sickness <= 0 || food === 'granary' || food === 'drop' || food === 'fish') continue;
     record(w, { tick: world.tick, kind: 'sawIll', neighbourId: eater.id, food, region });
   }
 }
@@ -486,13 +489,13 @@ export function endChoice(world: World, v: Villager): void {
  * Meals of a berry it has learned from, as far as they count (FACT_MEMORY): its own, and at
  * SEEN_WEIGHT those it saw and those it was told of, since either moves its network as much.
  */
-function mealsLearnedFrom({ tries, seen, heard }: Learning, food: BerryColour): number {
+function mealsLearnedFrom({ tries, seen, heard }: Learning, food: WildFood): number {
   const own = tries.low[food] + tries.high[food];
   return Math.min(FACT_MEMORY, own + SEEN_WEIGHT * (seen.low[food] + seen.high[food] + heard[food].times));
 }
 
 /** Whether the teller has learned from so many more meals of this berry that the listener believes it. */
-export function knowsBerryBetter(teller: Villager, listener: Villager, food: BerryColour): boolean {
+export function knowsBerryBetter(teller: Villager, listener: Villager, food: WildFood): boolean {
   const theirs = mealsLearnedFrom(teller.learning, food);
   return theirs >= 1 && theirs >= LISTEN_TO_EXPERIENCE * mealsLearnedFrom(listener.learning, food);
 }
@@ -506,7 +509,7 @@ export function hearOfBerry(
   world: World,
   v: Villager,
   teller: Villager,
-  food: BerryColour,
+  food: WildFood,
   senses: readonly number[],
 ): void {
   const band = hungerBand(v.hunger);

@@ -91,7 +91,7 @@ import { expectedCare, isChild, leaderOf, whomToFollow } from './childhood';
 import { bestVisit, createCompanySense, expectedCompany, lonelinessCost } from './company';
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
-import { bushChance, createBushSense, isBush } from './bushes';
+import { bushChance, createBushSense, isWild, roomFor } from './bushes';
 import { canLightFire } from './fire';
 import { cellAt, cellDistance } from './grid';
 import { foodGrowth } from './food';
@@ -1043,8 +1043,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     let sites = 0;
     for (const m of v.memory) {
       const patch = world.patches[m.patchId];
-      if (world.judging && isBush(patch))
-        sites += bushChance(b.bushes[patch.kind], m.portionsSeen, world.tick - m.tickSeen);
+      if (world.judging && isWild(patch))
+        sites += bushChance(b.bushes[patch.kind], m.portionsSeen, world.tick - m.tickSeen, roomFor(patch.kind));
       else if (m.portionsSeen > 0) sites += 1;
     }
     const trip = known(b.foodShortage) * known(b.mealRelief) * 0.5;

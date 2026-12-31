@@ -194,6 +194,11 @@ export const BerriesIcon = () => (
     <circle cx="17.3" cy="16.3" r="4.6" />
   </Icon>
 );
+export const FishIcon = () => (
+  <Icon {...SMALL}>
+    <path d="M3 12c3-5 10-6 14 0-4 6-11 5-14 0zM17 12l4-4v8zM7.5 11h.01" />
+  </Icon>
+);
 export const CrateIcon = () => (
   <Icon {...SMALL}>
     <path d="M4 7h16v13H4zM4 11.5h16M4 15.7h16M8 7v13M16 7v13" />

@@ -168,7 +168,9 @@ describe('a wide land', () => {
     const sum = (cells: Iterable<number>) => [...cells].reduce((h, c) => (h * 31 + c) % 1000003, 7);
     const { terrain, patches } = createWorld('riverbend', { challenge: 'longDry' });
     // From engine 46, before the land grew.
-    expect([sum(terrain.cells), sum(patches.map((p) => p.cell))]).toEqual([375228, 612924]);
+    expect([sum(terrain.cells), sum(patches.filter((p) => p.kind !== 'fish').map((p) => p.cell))]).toEqual([
+      375228, 612924,
+    ]);
   });
 });
 

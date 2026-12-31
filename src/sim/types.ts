@@ -105,10 +105,13 @@ export interface VillagePlaces {
 // ── Food ────────────────────────────────────────────────────────────────────
 
 export type BerryColour = 'amber' | 'violet';
+/** Food that comes back by itself, so that what someone last saw there is only a guess: bushes, and the pool in a part's river where its fish gather (fish.ts). */
+export const WILD_FOODS = ['amber', 'violet', 'fish'] as const;
+export type WildFood = (typeof WILD_FOODS)[number];
 /** Grain is only eaten from the granary. */
-export type FoodKind = BerryColour | 'drop' | 'grain';
-/** What a food site is: a berry bush, a food drop, or the granary (which holds berries of both colours). */
-export type PatchKind = BerryColour | 'drop' | 'granary';
+export type FoodKind = WildFood | 'drop' | 'grain';
+/** What a food site is: a berry bush, a pool with fish, a food drop, or the granary. */
+export type PatchKind = WildFood | 'drop' | 'granary';
 export const BERRY_COLOURS = ['amber', 'violet'] as const;
 /** Hidden from villagers: which colour nourishes and which is hardy but harmful. */
 export type BerryRole = 'nourishing' | 'hardy';
@@ -122,11 +125,13 @@ export interface FoodPatch {
   capacity: number;
   /** Fractional regrowth carried between ticks. */
   regrowth: number;
-  /** Food drops are removed from play once empty; berry patches stay. */
+  /** Food drops are removed from play once empty; bushes and pools stay. */
   active: boolean;
   /** Villagers planted it; and until it is as big as a wild bush, how far it is (0–1). */
   planted?: Planted;
   young?: number;
+  /** Of a pool: caught there since when, and whether few are left (fish.ts). */
+  caught?: { since: number; portions: number; few: boolean };
 }
 
 /** What villagers dig ground for (planting.ts). */
@@ -209,6 +214,8 @@ export type Task =
       seen: Pick<Memory, 'portionsSeen' | 'tickSeen'>;
       /** Whose news it goes by. */
       by?: number;
+      /** Fishing: when it catches one, or gives up. */
+      untilTick?: number;
     }
   /** A search for food that gives up at `giveUpTick`. */
   | { kind: 'explore'; destination: number; giveUpTick: number }
@@ -293,7 +300,7 @@ export type VillagerEvent =
   /** A neighbour told it something about the world it didn't know, and who had found that out. `herb`: that this one heals (not kept at first). */
   | { tick: number; kind: 'toldFact'; neighbourId: number; topic: Topic; from: number; herb?: HerbKind }
   /** A neighbour told it what a berry is worth, in reward points: what the neighbour's own network expects of it. */
-  | { tick: number; kind: 'toldBerry'; neighbourId: number; food: BerryColour; value: number }
+  | { tick: number; kind: 'toldBerry'; neighbourId: number; food: WildFood; value: number }
   | { tick: number; kind: 'died'; cause: DeathCause }
   /** Consecutive deliveries of the same thing are counted in one event. */
   | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' | 'campfire' }
@@ -704,9 +711,9 @@ export interface Ancestor extends Person {
 // ── Learning (a value for each food choice; one that fails leads on to the next) ─
 
 /** What a villager can choose to do when it looks for food. */
-export type ForageAction = BerryColour | 'explore' | 'granary' | 'drop';
+export type ForageAction = WildFood | 'explore' | 'granary' | 'drop';
 /** In the order of the network's outputs: a new one goes last. */
-export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore', 'granary', 'drop'];
+export const FORAGE_ACTIONS: readonly ForageAction[] = ['amber', 'violet', 'explore', 'granary', 'drop', 'fish'];
 /** The learning state: below or at/above HIGH_HUNGER. */
 export type HungerBand = 'low' | 'high';
 export const HUNGER_BANDS: readonly HungerBand[] = ['low', 'high'];
@@ -734,6 +741,8 @@ export const SENSES = [
   'granaryNear',
   'granaryHadFood',
   'dropNear',
+  'fishNear',
+  'fishLikely',
 ] as const;
 export type Sense = (typeof SENSES)[number];
 /** A network value split exactly into a part per sense (SENSES order) plus a baseline, in reward points. */
@@ -765,8 +774,8 @@ export interface ForageDecision {
   valid: ForageAction[];
   /** How it weighed the grain it knew of, if it did. */
   grain?: GrainChoice;
-  /** The berry colours it thought it knew food of. A search doesn't count finding those. */
-  expected: BerryColour[];
+  /** The berries it thought it knew food of, and fish. A search doesn't count finding those. */
+  expected: WildFood[];
   /** The villager's values for this hunger band at the moment of choosing, less what it reckoned a long walk would cost it. */
   values: Record<ForageAction, number>;
   /** What that took off, if anything. */
@@ -844,8 +853,8 @@ export interface Learning {
   lastSeen: LearningUpdate | null;
   /** Foraging choices made so far. */
   decisions: number;
-  /** How often neighbours told it what each berry is worth, and who did last. */
-  heard: Record<BerryColour, { times: number; by: number | null }>;
+  /** How often neighbours told it what each berry or fish is worth, and who did last. */
+  heard: Record<WildFood, { times: number; by: number | null }>;
   /** The last bush it chose to walk to, or null. */
   lastBush: BushChoice | null;
   /** The last time it weighed another portion of a berry, or null. */
@@ -996,7 +1005,7 @@ export interface BushSense {
 /** A bush it set out for, and why that one (bushes.ts). */
 export interface BushChoice {
   tick: number;
-  food: BerryColour;
+  food: WildFood;
   patchId: number;
   region: RegionId;
   /** What it had last seen there, and how many ticks before. */
@@ -1063,7 +1072,7 @@ export interface Beliefs {
   /** What a portion of each berry does. Own and seen. */
   portion: Record<BerryColour, PortionFacts>;
   /** How likely a trip to a bush of each berry is to end with food. Own trips and seen. */
-  bushes: Record<BerryColour, BushSense>;
+  bushes: Record<WildFood, BushSense>;
   /** Points a mild illness falls per tick, resting and up and about. Own. */
   recoverResting: Fact;
   recoverActive: Fact;
@@ -1364,10 +1373,11 @@ export interface LoggedCommand {
 }
 
 /**
- * What someone was the first in the village to find out, or to do: that a berry makes ill, that grain feeds, to light the
+ * What someone was the first in the village to find out, or to do: that a berry makes ill, that grain feeds, or a fish does, to light the
  * campfire, what starving, a collapse or an illness costs, that an unburied body makes people ill, and the herb that heals.
  */
-export type Discovery = 'berry' | 'grain' | 'campfire' | 'starving' | 'collapse' | 'illness' | 'bodies' | 'herb';
+export type Discovery =
+  'berry' | 'grain' | 'fish' | 'campfire' | 'starving' | 'collapse' | 'illness' | 'bodies' | 'herb';
 
 /** The village something happened in: that of whoever it happened to or did it. Not kept at first, nor known of what is told from diaries. */
 interface InVillage {
@@ -1409,6 +1419,17 @@ export type ChronicleEntry =
       bushes: number;
       village: string;
     }
+  /** The pool at `cell` is nearly fished out, or has recovered: what was caught there since when, and how many people lived in the village of that part, if there is one. */
+  | {
+      tick: number;
+      kind: 'pool';
+      few: boolean;
+      cell: number;
+      since: number;
+      portions: number;
+      people: number;
+      village: string | null;
+    }
   | ({ tick: number; kind: 'born'; id: number; parents: readonly [number, number] } & InVillage)
   /** A baby with nobody left to look after it, and who took it in. */
   | ({ tick: number; kind: 'takenIn'; id: number; by: number } & InVillage)
@@ -1428,6 +1449,8 @@ export type ChronicleEntry =
       cottages: number;
       inCottages: number;
       berries: Record<BerryColour, number>;
+      /** Fish in the pools (not kept before version 56). */
+      fish?: number;
       grain: number;
       firewood: number;
       fellIll: Record<IllnessCause, number> | null;

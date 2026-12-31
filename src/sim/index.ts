@@ -33,7 +33,7 @@ export {
   type BranchSample,
   type ExperimentScenario,
 } from './branches';
-export { bushChance } from './bushes';
+export { bushChance, roomFor } from './bushes';
 export { unmatched } from './diary';
 export { expectations, momentOf, shapingDay, type Expectation } from './shaping';
 export { companyOf, createCompanySense, createNature, expectedCompany, lonelinessCost, worthOf } from './company';
@@ -45,6 +45,7 @@ export { areRelated, mayHaveChild } from './families';
 export { GENE_KEYS, genesBehind, inherit, middle, settlerRange, shownBy, type Shown } from './genes';
 export { varietyByChance } from './kinship';
 export { chronicleFromRecords, standing } from './chronicle';
+export { createPools } from './fish';
 export { roleOf, regrowthMultiplier, edibleCounts, type FoodCounts } from './food';
 export { isWalking, regionAt, currentCell, storedGrain, validActions, sense, knowsFood, walkTolls } from './villager';
 export {

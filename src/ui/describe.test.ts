@@ -21,6 +21,7 @@ import {
   ageText,
   babyText,
   bornSinceText,
+  bushSenseText,
   epitaph,
   eventText,
   familyText,
@@ -223,13 +224,33 @@ describe('what a child has in common with its parents, in words', () => {
   });
 });
 
+describe('fishing, in words', () => {
+  it('says what came of it', () => {
+    const where = { tick: 0, region: 0 } as const;
+    expect(eventText({ ...where, kind: 'ate', food: 'fish', hungerRelief: 35, illness: 0 })).toMatch(
+      /^Ate fish .*\(hunger −35\)$/,
+    );
+    expect(eventText({ ...where, kind: 'emptyPatch', food: 'fish' })).toMatch(/^Caught no fish /);
+    expect(eventText({ tick: 0, kind: 'toldBerry', neighbourId: 1, food: 'fish', value: 2 })).toBe(
+      'Heard from a neighbour that fish are worth eating (+2.0 points)',
+    );
+  });
+
+  it('says how likely someone thinks a catch is, by how full the pool looked', () => {
+    const sense = { start: 0, berries: 1, time: 0, own: 3, seen: 1 };
+    expect(bushSenseText('fish', sense)).toBe(
+      'Fish: at a full pool it expects to eat 100%, or 100% two days later; with 15 fish left, 25%, or 25% two days later. Learned from 3 trips of its own and 1 it saw.',
+    );
+  });
+});
+
 describe('what a villager expects of food, in words', () => {
-  const none = { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 };
+  const none = { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0, fish: 0 };
   const learned = (values: Partial<typeof none>, tries = { ...none, amber: 2, violet: 1 }) => ({
     tries: { low: tries, high: none },
     seen: { low: none, high: none },
-    seenFailed: { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0 },
-    heard: { amber: { times: 0, by: null }, violet: { times: 0, by: null } },
+    seenFailed: { amber: 0, violet: 0, explore: 0, granary: 0, drop: 0, fish: 0 },
+    heard: { amber: { times: 0, by: null }, violet: { times: 0, by: null }, fish: { times: 0, by: null } },
     now: { values: { ...none, ...values } },
   });
 
@@ -246,7 +267,7 @@ describe('what a villager expects of food, in words', () => {
 });
 
 describe('a long walk for food, in words', () => {
-  const values = { amber: -31.5, violet: 0, explore: 1.2, granary: 0, drop: 0 };
+  const values = { amber: -31.5, violet: 0, explore: 1.2, granary: 0, drop: 0, fish: 0 };
   const choice = { hunger: 65, valid: ['amber', 'explore'], values, action: 'explore', random: false } as const;
 
   it('says what starving on the way was reckoned to cost, behind the value it was taken off', () => {
@@ -269,7 +290,7 @@ describe('a long walk for food, in words', () => {
 });
 
 describe('grain and food drops, in words', () => {
-  const values = { amber: 1, violet: 0, explore: -1, granary: 0, drop: 0 };
+  const values = { amber: 1, violet: 0, explore: -1, granary: 0, drop: 0, fish: 0 };
   const choice = {
     hunger: 42,
     valid: ['amber', 'explore', 'drop'],

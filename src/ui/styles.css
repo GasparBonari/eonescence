@@ -403,6 +403,9 @@ button.link.small {
   background: #b98a5a;
   border-radius: 2px;
 }
+.dot.fish {
+  background: #4fb3d1;
+}
 .progress-list {
   list-style: none;
   margin: 0;

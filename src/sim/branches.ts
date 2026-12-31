@@ -64,7 +64,7 @@ export function sampleBranch(world: World): BranchSample {
   const counts = edibleCounts(world);
   return {
     alive: living.length,
-    food: counts.amber + counts.violet + counts.drop,
+    food: counts.amber + counts.violet + counts.drop + counts.fish,
     hunger: living.length ? living.reduce((s, v) => s + v.hunger, 0) / living.length : 0,
   };
 }

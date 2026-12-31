@@ -37,6 +37,8 @@ import {
   ELDER_COUNT,
   FAILED_TRIP_PENALTY,
   FIRE_RADIUS,
+  FISH_CAPACITY,
+  FISH_ENOUGH,
   FIRE_WOOD_PER_DAY,
   FAR_AWAY,
   GRANARY_WOOD,
@@ -197,9 +199,10 @@ export function HowItLearns() {
             Every villager has its own small neural network. When it goes for food, the network takes {SENSES.length}{' '}
             things it senses: its hunger (and how far above 50), health and energy; how near the amber and violet bushes
             it would go to are, and how likely it thinks it is to eat there; how near the granary is, and whether it
-            last had grain; how near a food drop is; how many food sites it knows; and whether the land is dry. It
-            passes them through {HIDDEN_UNITS} hidden units and gives a value for seeking amber berries, violet berries,
-            grain from the granary, a food drop, or exploring for something new. Every value starts at 0.
+            last had grain; how near a food drop is; how many food sites it knows; whether the land is dry; and how near
+            a pool with fish is, and how likely it thinks it is to catch one. It passes them through {HIDDEN_UNITS}{' '}
+            hidden units and gives a value for seeking amber berries, violet berries, grain from the granary, a food
+            drop, or fish, or exploring for something new. Every value starts at 0.
           </p>
           <p>
             One berry is nourishing; the other is hardy (it keeps growing in a drought) but makes villagers ill. Which
@@ -463,6 +466,27 @@ export function HowItLearns() {
             of them knows how the soil is. They notice that less grows, that a trip for grain brings less, and that the
             fields they cleared bring less in a season. The chronicle tells when a field bears less than half, what had
             been reaped there, and when it has rested.
+          </p>
+        </section>
+
+        <section data-testid="fish-explained">
+          <h3>Fish</h3>
+          <p>
+            The river has one pool with fish near each village, and at most {FISH_CAPACITY} portions live in it. Whoever
+            fishes there takes a third of a day over it and catches one or nothing. While the pool is at least{' '}
+            {share(FISH_ENOUGH)} full, a catch is sure in spring and summer; below that it gets rarer with every fish
+            taken. In the cold they bite less: {share(SEASON_RULES.autumn.berries)} as often in autumn and{' '}
+            {share(SEASON_RULES.winter.berries)} in winter. Fish come from fish, so a pool that has nearly been emptied
+            takes long to fill up again, and in a drought nothing is added. A fish is as filling as the good berry and
+            never makes ill.
+          </p>
+          <p>
+            Nobody is told any of this, nor that there are fish at all. Villagers know a pool once they have seen it or
+            heard of it, and learn what fishing brings as they do with a berry: from their own trips, from what
+            neighbours catch there and from what they are told. Nothing tells them to spare the pool. They go there less
+            when their trips have ended with nothing. Built in is their first guess, the same as for a bush, and that
+            someone who has caught a fish fishes on until they have had enough. The chronicle tells when a pool is
+            nearly empty and when it has recovered.
           </p>
         </section>
 
