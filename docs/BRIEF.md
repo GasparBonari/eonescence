@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 78 · 2027-01-01. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 79 · 2027-01-01. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -183,7 +183,7 @@ Proved headless in section 8 of the learning comparison report: learning village
 
 **The dead (built in revision 24).** Someone who dies lies where they fell until a neighbour carries the body to the village **graveyard** and digs a grave. Anyone may do it, and it costs days of walking and digging. A body left unburied for three days is a **threat**: it makes people near it ill. The **remedy** is to bury it in time. Once every grave is taken, the oldest makes room for the next (revision 40); whoever lay there keeps their record. Of a body nobody buries nothing is left after a year, and it has no grave (revision 61). What a body does to people near it is learned, and nothing else makes burying worth it (revision 25; in revision 24 a small wish to bury a neighbour was built in). A grave shows who lies there, how, where and when they died, and what they did for others, only from recorded events. Not chosen, though offered: mourning, and flowers on the graves. Measured in [the burials report](reports/burials.md).
 
-**The land (built in revision 56).** The sandbox has 96 × 96 cells of land: four parts of 48 × 48, each with a stretch of river, a bridge, woods with herbs, 14 bushes, and open ground where a village could stand. The seed decides which part the first village stands in. Its settlers know the bushes of that part only, and find out for themselves what lies beyond. Two rivers run from north to south, with a bridge over each in every part. There are no paths until people tread them (revision 77). Challenges, and villages from before revision 56, are on one part alone.
+**The land (built in revision 56).** The sandbox has 96 × 96 cells of land: four parts of 48 × 48, each with a stretch of river, a bridge, woods with herbs, 14 bushes, and open ground where a village could stand. The seed decides which part the first village stands in. A new world begins with a second one in the opposite corner (revision 79): 25 settlers come to each. They know nobody in the other village and the bushes of their own part only, and find out for themselves what lies beyond. Two rivers run from north to south, with a bridge over each in every part. There are no paths until people tread them (revision 77). Challenges, and villages from before revision 56, are on one part alone.
 
 **Paths (built in revision 77).** Nobody draws them. Every step wears the grass down by as much as grows back in three days. Forty days' worth makes a path, which grows over again below twenty, within 60 days if nobody uses it any more. People walk 1.6 cells a second on open ground and a quarter faster on a path or a bridge. Nobody is told: everyone learns their pace on both from their own steps, and takes the way that is quickest by that. Until revision 76 the streets were drawn from the start, stayed for good, were no faster, and a fixed rule made everybody follow them.
 

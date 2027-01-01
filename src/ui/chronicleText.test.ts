@@ -497,9 +497,12 @@ describe('the chronicle of a real village in words', () => {
         case 'newVillage':
           return [
             link.village(e.name),
-            ...foundingsOf(world)
-              .find((f) => f?.tick === e.tick)!
-              .by.map(link.person),
+            // Of the villages there from the start, only how many came.
+            ...(e.tick === 0
+              ? []
+              : foundingsOf(world)
+                  .find((f) => f?.tick === e.tick)!
+                  .by.map(link.person)),
           ];
         case 'moved':
           return [link.person(e.id), link.village(e.from), link.village(e.to)];

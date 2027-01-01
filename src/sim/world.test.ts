@@ -12,7 +12,10 @@ import {
   TICKS_PER_SECOND,
   VILLAGER_COUNT,
   createWorld,
+  foundingsOf,
   step,
+  villageNumber,
+  type VillagePlaces,
   type World,
 } from './index';
 
@@ -60,9 +63,9 @@ describe('world generation', () => {
     const seeds = [...SEEDS, ...Array.from({ length: 60 }, (_, i) => `plan-${i}`)];
     // On a valley of its own, and in each of the parts of a wide land.
     for (const [across, seed, home] of [1, 2].flatMap((n) => seeds.map((s, i) => [n, s, i % (n * n)] as const))) {
-      const { terrain, places } = generateTerrain(deriveRng(seed, 'world-gen'), { across, home });
+      const { terrain, places } = generateTerrain(deriveRng(seed, 'world-gen'), { across, homes: [home] });
       const { cells, bridge } = terrain;
-      const { plaza, fields, mill, granary, plots, tents, graveyard } = places;
+      const { plaza, fields, mill, granary, plots, tents, graveyard } = places[0]!;
       const count = (type: number) => cells.reduce((n, c) => n + (c === type ? 1 : 0), 0);
       // 2×2 buildings, one-cell tents and the campfire, all in cells of their own; and the rivers whole.
       expect(count(Cell.Building), seed).toBe(4 * (plots.length + 2) + tents.length + 1);
@@ -213,5 +216,62 @@ describe('headless simulation', () => {
     const moved = world.villagers.filter((v, i) => v.x !== start[i]?.[0] || v.z !== start[i]?.[1]);
     expect(moved.length).toBeGreaterThan(VILLAGER_COUNT * 0.9);
     expect(meals).toBeGreaterThan(50);
+  });
+});
+
+describe('a world that begins with two villages', () => {
+  const worlds = SEEDS.flatMap((seed) => [0, 1, 2, 3].map((home) => createWorld(seed, { home, villages: 2 })));
+
+  it('has them in opposite corners, each with all a village has and in reach of the other', () => {
+    for (const { seed, terrain, villages, homes, patches } of worlds) {
+      const [first, second] = villages.map((v) => v.places) as [VillagePlaces, VillagePlaces];
+      expect(partOf(terrain, first.plaza) + partOf(terrain, second.plaza), seed).toBe(3);
+      expect(new Set(villages.map((v) => v.name)).size, seed).toBe(2);
+      expect(new Set(villages.map((v) => patches[v.granary.patchId]!.cell)).size, seed).toBe(2);
+      const reachable = reachableFrom(terrain, first.plaza);
+      villages.forEach(({ places, fields }, n) => {
+        const { mill, granary, plots, tents, graveyard, campfire } = places;
+        expect([plots.length, tents.length, fields.length], seed).toEqual([PLOT_COUNT, TENT_COUNT, 2]);
+        expect(homes.filter((h) => h.village === n).length, seed).toBe(TENT_COUNT);
+        expect(graveyard.graves.length, seed).toBeGreaterThanOrEqual(VILLAGER_COUNT + MAX_CREATED_VILLAGERS);
+        const doors = [mill!, granary!, ...plots, ...tents].map((b) => b.door);
+        const edges = places.fields.map((f) => f.edges[0]!);
+        for (const cell of [...doors, ...edges, ...campfire.spots, graveyard.graves[0]!.spot])
+          expect([reachable[cell], partOf(terrain, cell)], seed).toEqual([1, partOf(terrain, places.plaza)]);
+      });
+    }
+  });
+
+  it('has half the settlers in each, who know nobody in the other and nothing there', () => {
+    for (const world of worlds) {
+      const { terrain, villagers, villages, patches } = world;
+      const people = villages.map((_, n) => villagers.filter((v) => villageNumber(world, v) === n));
+      expect(people.map((p) => p.length)).toEqual([VILLAGER_COUNT / 2, VILLAGER_COUNT / 2]);
+      people.forEach((own, n) => {
+        const part = partOf(terrain, villages[n]!.places.plaza);
+        for (const v of own) {
+          expect(partOf(terrain, cellAt(terrain, v.x, v.z)), world.seed).toBe(part);
+          expect(v.memory.length, world.seed).toBeGreaterThan(0);
+          for (const m of v.memory) expect(partOf(terrain, patches[m.patchId]!.cell), world.seed).toBe(part);
+          expect(v.mind.beliefs.ties).toEqual([]);
+          expect(v.mind.beliefs.lands.every((l) => Object.values(l.days).every((d) => d.count === 0))).toBe(true);
+        }
+      });
+    }
+  });
+
+  it('tells of both from the first day', () => {
+    const world = worlds[0]!;
+    const { name } = world.villages[1]!;
+    const even = Array.from({ length: VILLAGER_COUNT / 2 }, (_, i) => 2 * i);
+    expect(foundingsOf(world)).toEqual([
+      { tick: 0, by: even, coming: 0 },
+      { tick: 0, by: even.map((id) => id + 1), coming: 0 },
+    ]);
+    expect(world.chronicle.entries).toMatchObject([
+      { tick: 0, kind: 'founded', people: 25 },
+      { tick: 0, kind: 'newVillage', name, people: 25 },
+    ]);
+    expect(world.villagers[1]!.diary).toEqual([{ tick: 0, kind: 'arrived', village: name }]);
   });
 });

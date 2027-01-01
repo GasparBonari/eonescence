@@ -132,7 +132,9 @@ export interface WorldOptions {
   startSeason?: Season;
   /** How wide the land is: 'wide' in the sandbox, four parts of which one has the village, and 'part', that one alone, in challenges. */
   land?: 'part' | 'wide';
-  /** Which part of a wide land has the village, counted along the rows. The seed decides in the app; set only in headless comparisons. */
+  /** How many villages the settlers come to, on a wide land: two in the app's sandbox, where nobody knows anyone in the other, and one in headless comparisons. */
+  villages?: 1 | 2;
+  /** Which part of a wide land has the first village, counted along the rows. The seed decides in the app; set only in headless comparisons. */
   home?: number;
 }
 
@@ -154,7 +156,9 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   const wide = (options.land ?? (options.challenge ? 'part' : 'wide')) === 'wide';
   // Its own stream, so that which part it is changes nothing else about a seed.
   const home = wide ? (options.home ?? nextInt(deriveRng(seed, 'home'), WIDE_ACROSS * WIDE_ACROSS)) : 0;
-  const { terrain, places } = generateTerrain(gen, { across: wide ? WIDE_ACROSS : 1, home });
+  // The second in the opposite corner: villages closer together soon become one (docs/DECISIONS.md, brief revision 79).
+  const homes = wide && options.villages === 2 ? [home, WIDE_ACROSS * WIDE_ACROSS - 1 - home] : [home];
+  const { terrain, places } = generateTerrain(gen, { across: wide ? WIDE_ACROSS : 1, homes });
   const amberNourishes = nextFloat(gen) < 0.5;
   const roles = {
     amber: amberNourishes ? 'nourishing' : 'hardy',
@@ -162,20 +166,18 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
   } as const;
   const patches = placePatches(terrain, places, gen);
   const sameTalents = options.sameTalents ?? false;
-  const villagers = createVillagers(seed, terrain, places, patches, gen, options.elders ?? ELDER_COUNT, sameTalents);
+  const names = [villageName(seed)];
+  if (places.length > 1) names.push(villageName(`village-1/${seed}`, names));
+  const elders = options.elders ?? ELDER_COUNT;
+  const villagers = createVillagers(seed, terrain, places, names, patches, gen, elders, sameTalents);
   // The granary's food site comes after the berry bushes; inactive until built.
-  const granaryPatch = patches.length;
-  patches.push({
-    id: granaryPatch,
-    kind: 'granary',
-    cell: places.granary!.door,
-    portions: 0,
-    capacity: GRANARY_CAPACITY,
-    regrowth: 0,
-    active: false,
+  const villages = places.map((its, n) => {
+    const store = { kind: 'granary', portions: 0, capacity: GRANARY_CAPACITY, regrowth: 0, active: false } as const;
+    return createVillage(names[n]!, its, patches.push({ id: patches.length, ...store, cell: its.granary!.door }) - 1);
   });
+  const peopleOf = (n: number) => villagers.filter((v) => v.id % names.length === n);
   // Last of all, so that they change nothing else about a seed.
-  patches.push(...createPools(terrain, places.plaza, patches, seed));
+  patches.push(...createPools(terrain, places[0]!.plaza, patches, seed));
   // The plan's streets have kept trees and bushes off. Nobody has walked there yet.
   leaveUntrodden(terrain.cells);
 
@@ -203,10 +205,13 @@ export function createWorld(seed: string, options: WorldOptions = {}): World {
     shapes: [],
     deaths: [],
     commandLog: [],
-    chronicle: createChronicle(villagers),
+    chronicle: createChronicle(
+      peopleOf(0),
+      names.slice(1).map((name, k) => ({ name, people: peopleOf(k + 1).length })),
+    ),
     challenge: options.challenge ? createChallenge(options.challenge) : null,
-    villages: [createVillage(villageName(seed), places, granaryPatch)],
-    homes: pitchedTents(0, places),
+    villages,
+    homes: places.flatMap((its, n) => pitchedTents(n, its)),
     fire: options.fire ?? true,
     building: options.building ?? true,
     planting: options.planting ?? true,
@@ -247,23 +252,21 @@ function isWestOfRiver(terrain: Terrain, cell: number): boolean {
   return true;
 }
 
-/** Berry patches in every part, the village's first: on both banks, more of them across the bridge, colours alternating. */
-function placePatches(terrain: Terrain, places: VillagePlaces, rng: RngState): FoodPatch[] {
-  const reachable = reachableFrom(terrain, places.plaza);
+/** Berry patches in every part, the first village's first: on both banks, more of them across the bridge, colours alternating. */
+function placePatches(terrain: Terrain, places: readonly VillagePlaces[], rng: RngState): FoodPatch[] {
+  const { plaza } = places[0]!;
+  const reachable = reachableFrom(terrain, plaza);
   const eastCount = Math.ceil(BERRY_PATCH_COUNT * 0.55);
   const targets = [
     { onWest: false, count: eastCount },
     { onWest: true, count: BERRY_PATCH_COUNT - eastCount },
   ];
   const cells: { cell: number; colour: BerryColour }[] = [];
-  const doors = new Set([
-    places.mill!.door,
-    places.granary!.door,
-    ...places.plots.map((c) => c.door),
-    ...places.tents.map((t) => t.door),
-  ]);
+  const doors = new Set(
+    places.flatMap(({ mill, granary, plots, tents }) => [mill!, granary!, ...plots, ...tents].map((b) => b.door)),
+  );
 
-  for (const site of [places.plaza, ...terrain.wilds.map((w) => w.site)]) {
+  for (const site of [plaza, ...terrain.wilds.map((w) => w.site)]) {
     const corner = site - (cellI(terrain, site) % PART_SIZE) - (cellJ(terrain, site) % PART_SIZE) * terrain.size;
     for (const { onWest, count } of targets) {
       let colour: BerryColour = nextFloat(rng) < 0.5 ? 'amber' : 'violet';
@@ -306,16 +309,18 @@ function randomWalkableNear(terrain: Terrain, centre: number, radius: number, rn
 function createVillagers(
   seed: string,
   terrain: Terrain,
-  places: VillagePlaces,
+  villages: readonly VillagePlaces[],
+  names: readonly string[],
   allPatches: FoodPatch[],
   gen: RngState,
   elders: number,
   sameTalents: boolean,
 ): Villager[] {
   const villagers: Villager[] = [];
-  // They came in through this part of the land, and know nothing of the others.
-  const here = partOf(terrain, places.plaza);
-  const patches = allPatches.filter((p) => partOf(terrain, p.cell) === here);
+  // They came in through the part of the land their village is in, and know nothing of the others.
+  const bushesOf = villages.map(({ plaza }) =>
+    allPatches.filter((p) => partOf(terrain, p.cell) === partOf(terrain, plaza)),
+  );
   // Stamina, sociability and restfulness have their own stream, so adding them left the world's layout as it was.
   const traits = deriveRng(seed, 'traits');
   // So do strength and intelligence, added later.
@@ -323,15 +328,19 @@ function createVillagers(
   // Sites each settler scouted on the way in: their own stream, so the rest of the world is drawn as before.
   const scouting = deriveRng(seed, 'scouting');
   // Who is an elder: their own stream too. They remember years like the ones here.
-  const remembered = yearGrowth(patches.length, places.fields.length);
+  const remembered = villages.map(({ fields }, n) => yearGrowth(bushesOf[n]!.length, fields.length));
   const oldestFirst = shuffledIds(deriveRng(seed, 'elders'));
   const elderIds = new Set(oldestFirst.slice(0, elders));
   // As many are old however many remember, so that comparing villages with and without elders compares memory alone.
   const oldIds = new Set(oldestFirst.slice(0, ELDER_COUNT));
   for (let id = 0; id < VILLAGER_COUNT; id++) {
-    // They fill the tents in turn.
-    const home = id % places.tents.length;
-    const door = places.tents[home]?.door ?? places.plaza;
+    // They take turns between the villages, and fill the tents of each in turn.
+    const n = id % villages.length;
+    const places = villages[n]!;
+    const patches = bushesOf[n]!;
+    const tent = Math.floor(id / villages.length) % places.tents.length;
+    const home = (n === 0 ? 0 : villages[0]!.tents.length) + tent;
+    const door = places.tents[tent]?.door ?? places.plaza;
     const start = randomWalkableNear(terrain, door, 3, gen);
     // Settlers know the sites near the camp, one further afield, and SCOUTED_SITES more seen on the way in.
     const known = patches.filter(
@@ -377,8 +386,8 @@ function createVillagers(
         task: { kind: 'idle', untilTick: nextInt(gen, 20) },
         nextDecisionTick: id % DECISION_INTERVAL_TICKS,
         memory,
-        diary: [{ tick: 0, kind: 'arrived' }],
-        mind: createMind(seed, id, 0, createLands(terrain), elderIds.has(id) ? remembered : undefined),
+        diary: [{ tick: 0, kind: 'arrived', ...(n > 0 && { village: names[n]! }) }],
+        mind: createMind(seed, id, 0, createLands(terrain), elderIds.has(id) ? remembered[n] : undefined),
       }),
     );
   }

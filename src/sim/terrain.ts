@@ -114,8 +114,8 @@ export function partOf(map: GridMap, cell: number): number {
 /**
  * Generates the land: a square of `across` × `across` parts, each with its own
  * stretch of a river winding north–south, a bridge, woods and rocks, and an old
- * road over the bridges from part to part. In the part `home` is Riverbend, west
- * of the river: a square round the campfire, the settlers' tents, plots for
+ * road over the bridges from part to part. In each of the parts `homes` is a village,
+ * west of the river: a square round the campfire, the settlers' tents, plots for
  * cottages along the streets, the granary's plot, and a farm of two fenced
  * fields with the mill between them and the river. Last comes the graveyard in a
  * clearing, which draws nothing from the stream. The plan is fixed; the seed
@@ -123,8 +123,8 @@ export function partOf(map: GridMap, cell: number): number {
  */
 export function generateTerrain(
   rng: RngState,
-  { across = 1, home = 0 } = {},
-): { terrain: Terrain; places: VillagePlaces } {
+  { across = 1, homes = [0] } = {},
+): { terrain: Terrain; places: VillagePlaces[] } {
   const size = across * PART_SIZE;
   const cells = new Uint8Array(size * size); // all grass
   const land: Land = { size, cells };
@@ -136,44 +136,41 @@ export function generateTerrain(
     const bridge = buildBridge(land, j, river, rng);
     return { i, j, river, bridge, site: chooseSite(land, i, river, bridge, rng) };
   });
-  const { site: plaza, bridge } = parts[home]!;
-  const at = from(land, plaza);
-  const fields = FIELDS.map((site) => ({ cell: at(site), width: FIELD_WIDTH, depth: FIELD_DEPTH }));
-  for (const f of fields) fillRect(land, cellI(land, f.cell), cellJ(land, f.cell), f.width, f.depth, Cell.Field);
-  const mill = build(land, at(MILL));
-  const granary = build(land, at(GRANARY));
-  const plots = chooseSites(rng)
-    .map((site) => build(land, at(site)))
-    // Nearest the plaza first: the order they are built in.
-    .sort((a, b) => cellDistance(land, a.door, plaza) - cellDistance(land, b.door, plaza) || a.cell - b.cell);
-  const campfire = at(FIRE);
-  layStreets(land, plaza, [mill, granary, ...plots], campfire, FARM_ROAD + FIELD_DEPTH + 1);
+  const plans = homes.map((home) => {
+    const plaza = parts[home]!.site;
+    const at = from(land, plaza);
+    const fields = FIELDS.map((site) => ({ cell: at(site), width: FIELD_WIDTH, depth: FIELD_DEPTH, edges: [] }));
+    for (const f of fields) fillRect(land, cellI(land, f.cell), cellJ(land, f.cell), f.width, f.depth, Cell.Field);
+    const mill = build(land, at(MILL));
+    const granary = build(land, at(GRANARY));
+    const plots = chooseSites(rng)
+      .map((site) => build(land, at(site)))
+      // Nearest the plaza first: the order they are built in.
+      .sort((a, b) => cellDistance(land, a.door, plaza) - cellDistance(land, b.door, plaza) || a.cell - b.cell);
+    const campfire = { cell: at(FIRE), spots: [] };
+    layStreets(land, plaza, [mill, granary, ...plots], campfire.cell, FARM_ROAD + FIELD_DEPTH + 1);
+    return { plaza, plots, mill, fields, granary, campfire };
+  });
   layRoads(land, parts);
-  const tents = pitchTents(land, campfire);
+  const tents = plans.map((p) => pitchTents(land, p.campfire.cell));
   const clusters = plantTrees(land, parts, rng);
   placeRocks(land, parts.length, rng);
-  const graveyard = layGraveyard(land, at);
-  const regions = assignRegions(land, parts, home, mill, clusters, graveyard);
+  const places = plans.map((p, k): VillagePlaces => ({
+    ...p,
+    tents: tents[k]!,
+    graveyard: layGraveyard(land, from(land, p.plaza)),
+  }));
+  const regions = assignRegions(land, parts, homes, places, clusters);
   const terrain: Terrain = {
     size,
     cells,
     regions,
-    bridge,
-    wilds: parts.filter((_, k) => k !== home).map((p) => ({ site: p.site, bridge: p.bridge })),
+    bridge: parts[homes[0]!]!.bridge,
+    wilds: parts.filter((_, k) => k !== homes[0]).map((p) => ({ site: p.site, bridge: p.bridge })),
     woodcuts: [],
     undergrowth: [],
   };
-  const places: VillagePlaces = {
-    plaza,
-    tents,
-    plots,
-    mill,
-    fields: fields.map((f) => ({ ...f, edges: [] })),
-    granary,
-    campfire: { cell: campfire, spots: [] },
-    graveyard,
-  };
-  findSpots(terrain, [places], reachableFrom(land, plaza));
+  findSpots(terrain, places, reachableFrom(land, places[0]!.plaza));
   return { terrain, places };
 }
 
@@ -611,34 +608,38 @@ function countNear(land: Land, c: number, radius: number, type: number): number 
 function assignRegions(
   land: Land,
   parts: Part[],
-  home: number,
-  mill: Building,
+  homes: number[],
+  villages: VillagePlaces[],
   clusters: Cluster[],
-  graveyard: VillagePlaces['graveyard'],
 ): Uint8Array {
   const { cells } = land;
   const regions = new Uint8Array(cells.length);
-  const { site: plaza, bridge } = parts[home]!;
-  const oldBridges = parts.flatMap((p, k) => (k === home ? [] : p.bridge));
-  const millCentre = cellIndex(land, cellI(land, mill.cell) + 1, cellJ(land, mill.cell) + 1);
+  const [bridges, oldBridges] = [true, false].map((lived) =>
+    parts.flatMap((p, k) => (homes.includes(k) === lived ? p.bridge : [])),
+  ) as [number[], number[]];
+  const mills = villages.map(({ mill }) => mill!.cell + 1 + land.size);
+  const inGraveyard = (i: number, j: number) =>
+    villages.some(({ graveyard: g }) => {
+      const [gi, gj] = [i - cellI(land, g.cell), j - cellJ(land, g.cell)];
+      return gi >= 0 && gi < g.width && gj >= 0 && gj < g.depth;
+    });
   for (let c = 0; c < cells.length; c++) {
     const i = cellI(land, c);
     const j = cellJ(land, c);
     const part = partOf(land, c);
     let region: number = Region.None;
-    const [gi, gj] = [i - cellI(land, graveyard.cell), j - cellJ(land, graveyard.cell)];
-    if (gi >= 0 && gi < graveyard.width && gj >= 0 && gj < graveyard.depth) region = Region.Graveyard;
-    else if (bridge.some((b) => cellDistance(land, c, b) <= 2)) region = Region.Bridge;
+    if (inGraveyard(i, j)) region = Region.Graveyard;
+    else if (bridges.some((b) => cellDistance(land, c, b) <= 2)) region = Region.Bridge;
     else if (oldBridges.some((b) => cellDistance(land, c, b) <= 2)) region = Region.OldBridge;
     else if (cells[c] === Cell.Water) region = Region.River;
-    else if (cellDistance(land, c, millCentre) <= 3.5) region = Region.Mill;
+    else if (mills.some((m) => cellDistance(land, c, m) <= 3.5)) region = Region.Mill;
     else if (countNear(land, c, 2, Cell.Field) > 0) region = Region.Fields;
     else if (countNear(land, c, 2, Cell.Water) > 0) region = Region.RiverBank;
     else if (cells[c] === Cell.Tree || countNear(land, c, 2, Cell.Tree) >= 4) region = Region.Woods;
     else if (clusters.some((k) => cellDistance(land, c, k.centre) <= k.radius)) region = Region.Woods;
-    else if (part !== home) region = Region.FarMeadow;
-    else if (i > parts[home]!.river[j]!) region = Region.EastMeadow;
-    else if (cellDistance(land, c, plaza) <= 11) region = Region.Village;
+    else if (!homes.includes(part)) region = Region.FarMeadow;
+    else if (i > parts[part]!.river[j]!) region = Region.EastMeadow;
+    else if (cellDistance(land, c, parts[part]!.site) <= 11) region = Region.Village;
     regions[c] = region;
   }
   return regions;

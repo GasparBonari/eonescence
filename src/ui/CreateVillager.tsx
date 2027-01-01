@@ -116,6 +116,8 @@ export function CreateVillager() {
   const setOpen = useAppStore((s) => s.setCreateVillagerOpen);
   const addVillager = useAppStore((s) => s.addVillager);
   const world = useAppStore((s) => s.world);
+  // Of several villages, it goes to whichever has most room.
+  const several = useAppStore((s) => (s.stats?.villages.filter((v) => v.people.length > 0).length ?? 0) > 1);
   const villageName = useAppStore((s) => s.village?.name ?? 'the village');
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
@@ -285,7 +287,7 @@ export function CreateVillager() {
         </p>
         <div className="world-actions">
           <button type="submit" className="primary small" disabled={busy}>
-            Add to {villageName}
+            Add to {several ? 'the valley' : villageName}
           </button>
           <span className="muted">
             {MAX_CREATED_VILLAGERS - added} of {MAX_CREATED_VILLAGERS} places left in this world

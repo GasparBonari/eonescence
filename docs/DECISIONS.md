@@ -2,6 +2,91 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-01 · Trade: measured first, and not built (no new version)
+
+Task 6.2 of the plan: people carry grain, wood or berries to where they get more for them. I measured first whether there is anything to trade, in worlds that begin with two villages (`p62-…`).
+
+**There is nothing one village lacks and the other has plenty of.** In six worlds over three years, how many days one granary had under 12 of its 120 portions and the other 60 or more, and the same of firewood (under 4 and 20 or more of 40):
+
+| Worlds                               | Grain       | Firewood | Alive in each village |
+| ------------------------------------ | ----------- | -------- | --------------------- |
+| As they are                          | 0% in all 6 | 0–0.3%   | 21–37                 |
+| With nothing growing on one's fields | 8–46%       | 0–0.3%   | 7–43                  |
+
+Even the villages without grain had as many people as the others: 31 on average, against 27. Their bushes feed them.
+
+**And a load is worth far less than the walk.** What people themselves would put on it, by what they have learned, every five days over two years in four worlds. In two of them one village had no grain, hardly a berry and hardly a fish.
+
+|                                                      | Points           |
+| ---------------------------------------------------- | ---------------- |
+| A load of grain at home, in an empty granary         | 5–9 (95%: 11–19) |
+| A load of firewood at home                           | 2–9 (95%: 14–27) |
+| A load of logs for a cottage                         | 0–1 (95%: 0–5)   |
+| The walk there and back, 70 cells each way, as today | about 800        |
+| The same with 48 cells, as between neighbours        | about 330        |
+| The same with 25 cells                               | about 60         |
+
+- One load pays for the walk on no day at 70 or 48 cells, and on 0.1% of days at most at 25. Ten loads at once pay on 0.1% of days at most at 70 cells, and on 59–69% at 25.
+- The walk is reckoned as people do it when they think of moving, without eating on the way, so it is on the high side. But those who really moved between neighbours put 71 to 103 points on going one way. The gap stays more than tenfold.
+- Somebody who walks for two weeks eats about four portions. That is a basket.
+
+**Why I stopped here.** Traders would have to be made to go, or the numbers made up, and both are against the main goal. Trade needs villages that have different things, and a way between them that takes a day or two, while villages that close become one. That changes the world itself, so it is for the user to decide.
+
+## 2027-01-01 · New worlds begin with two villages (brief revision 79, engine version 61)
+
+Asked for by the user after task 6.1: "start new worlds with two villages". The rest of phase 6 (trade, roads, disputes, customs) needs worlds in which two villages last, and only those did whose people don't know each other at first.
+
+**Measured first:** how far apart the two should be, on worlds the judging doesn't use (`p62-1` to `p62-6`), over three years, with 25 people in each.
+
+| Where the second village is | Between the squares | Both lived in after three years | What they had to do with each other     |
+| --------------------------- | ------------------- | ------------------------------- | --------------------------------------- |
+| Beside the first            | 43–50 cells         | 0 of 6                          | 6–197 visits, 25–62 people moved        |
+| Above or below it           | 45–52 cells         | 1 of 6                          | 1–63 visits, 9–48 people moved          |
+| In the opposite corner      | 66–74 cells         | 6 of 6, with 20–37 people each  | 0, 0, 0, 1, 4 and 42 visits, 0–12 moved |
+
+- **Neighbours become one village, mostly within a year.** I split the reasons of those who moved in the first 120 days. Better land brought them 31 to 106 points a year and company 65 to 193, though they knew nobody there yet. The company is a guess: until somebody has lived in a place, they expect as much of the strangers there as of as many people at home, so 25 strangers and whoever comes along promise more than staying.
+- **Correcting that guess doesn't keep neighbours apart.** I tried it with nobody expecting more company elsewhere than they have at home. Then 4 of 12 pairs of neighbours last instead of 1. Living with few people is lonely, so whoever goes makes it lonelier for the others, and they follow. That is their own choice.
+- **Nor does it help villages in opposite corners.** In twelve other worlds (`p62-7` to `p62-18`) both are still lived in after six years in 7 with it and in 8 without. So the guess stays as it was.
+
+**The rule.**
+
+- The settlers of a new world in the sandbox come to two villages in opposite corners of the land, in turns: 25 to each. Each village has its own square, tents, plots, fields, mill and graveyard, and they build a granary of their own.
+- Nobody knows anyone in the other village, nor any bush there. What is there they find out as they always have: by coming by, or by hearing it.
+- Nothing keeps the two apart or brings them together. Anyone may move, as before.
+- Challenges keep one village, and so do the headless comparisons and reports unless they ask for two. Older saves keep what they have.
+
+**The goals, written down before the judging.** Judged on 24 new worlds, `h61-…`, over four years, against the same worlds with one village of 50.
+
+|                      | Goal                                                                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two that last        | both villages are still lived in by at least 5 people after four years in at least 18 of the 24 worlds                                          |
+| As many people       | at most 3 fewer are alive on average after four years than with one village                                                                     |
+| Strangers at first   | nobody knows anyone or any bush of the other village on the first day, in any of the worlds                                                     |
+| Nothing else changes | a world with one village is the same as before, tick for tick, and so are both challenges                                                       |
+| The page             | the map, the card, the Chronicle, the diaries and the life stories tell of both villages from the first day. Looked at in Chrome, on phones too |
+| Cost, older villages | at most 5% more time for the same number of people. All kept saves open and live on, and one of today's is kept                                 |
+
+**Results,** on those 24 worlds. One goal is missed.
+
+|                      | Measured                                                                                                                                                                           |                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Two that last        | after four years both have at least 5 people in 17 worlds, and were to have in 18. After one year it was 24, then 22 and 19. In the other 7 one village had emptied into the other | missed by one world |
+| As many people       | 62.3 after four years against 58.3 with one village (+4.0 ± 3.6)                                                                                                                   | met                 |
+| Strangers at first   | in all 24                                                                                                                                                                          | met                 |
+| Nothing else changes | two worlds with one village and a game of each challenge are the same after 200 days, down to the last number                                                                      | met                 |
+| The page             | the map, the card, the Chronicle, and the diary and life story of somebody of the second village were looked at in Chrome without errors, all but the map at phone size too        | met                 |
+| Cost                 | 9.2 ± 3.0% less time per person, over 9 worlds with one and with two villages in turns, day by day                                                                                 | met                 |
+| Older villages       | all kept saves open and live on, and `61-two-villages` is kept                                                                                                                     | met                 |
+
+**What it shows.**
+
+- There is far more between two villages than before: 24 visits a world in four years instead of 1.4, in 17 of 24 worlds instead of 10.
+- About one pair in twelve is lost every year. In the twelve worlds over six years, both villages were still lived in by at least 5 people in 12, 11, 10, 9, 8 and 8 of them, year by year. So in an old world there is often one village left, by people's own choice.
+- The first tests found that the Chronicle, the graphs and the story of how a world ended counted only the first village's settlers. With 25 dead it would have said that nobody was left. All three now count everyone who came on the first day.
+- "Add to Riverbend" sent a created villager to whichever village had most room. With several villages the button now says "Add to the valley".
+
+**For the end of phase 10:** all reports still measure worlds with one village.
+
 ## 2027-01-01 · Visits and news (brief revision 78, engine version 60)
 
 Task 6.1 of the plan. Until now somebody could only go and see people within 10 cells. What one village found out reached another only when somebody moved there, or came by looking for food.

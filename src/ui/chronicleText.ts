@@ -82,6 +82,10 @@ type Entry<K extends ChronicleEntry['kind']> = Extract<ChronicleEntry, { kind: K
 export const only = <K extends ChronicleEntry['kind']>(entries: readonly ChronicleEntry[], kind: K) =>
   entries.filter((e): e is Entry<K> => e.kind === kind);
 
+/** How many came with the world, by this entry: to the first village, or to another that was there from the start. */
+export const settlersIn = (e: ChronicleEntry): number =>
+  e.kind === 'founded' || (e.kind === 'newVillage' && e.tick === 0) ? e.people : 0;
+
 /** When it happened. Seasons end and the ill are counted once a day is over, when the tick is already the next day's. */
 export const at = (e: ChronicleEntry) => (e.kind === 'season' || e.kind === 'outbreak' ? e.tick - 1 : e.tick);
 
@@ -136,7 +140,7 @@ function newVillageText(e: Entry<'newVillage'>, { villages, foundings, name }: T
   const by = foundings[villages.findIndex((v) => v.name === e.name)]?.by ?? [];
   const more = e.people - by.length;
   const who =
-    by.length === 0
+    by.length === 0 || e.tick === 0
       ? plural(e.people, 'person', 'people')
       : `${listText(by.map(name.person))}${more > 0 ? `, with ${more} more on their way there,` : ''}`;
   return `${name.village(e.name)}, by ${who} on day ${dayOf(e.tick)}`;
@@ -404,7 +408,7 @@ function seasonOf(index: number, inIt: ChronicleEntry[], before: number, telling
   const now = index === seasonThen(tick, firstYearDay);
   const deaths = only(inIt, 'died');
   const births = only(inIt, 'born');
-  const atStart = before + (only(inIt, 'founded')[0]?.people ?? 0);
+  const atStart = before + inIt.reduce((n, e) => n + settlersIn(e), 0);
   const joined = only(inIt, 'you').filter((e) => e.command.type === 'addVillager').length;
   // As it was counted at the end of the season, if it was.
   const people = only(inIt, 'season')[0]?.alive ?? atStart + joined + births.length - deaths.length;

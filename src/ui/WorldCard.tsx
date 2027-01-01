@@ -136,10 +136,10 @@ function Progress({
 }
 
 /** Who founded a village: the first settlers, or people whose panel a click opens. */
-function FoundedBy({ founding: { tick, by, coming }, first }: { founding: Founding; first: boolean }) {
+function FoundedBy({ founding: { tick, by, coming } }: { founding: Founding }) {
   const world = useAppStore((s) => s.world)!;
   const select = useAppStore((s) => s.select);
-  if (first) return `On day 1, by the first ${by.length} settlers`;
+  if (tick === 0) return `On day 1, by the first ${by.length} settlers`;
   const families = familiesOf(world.villagers, world.seed);
   const who: ReactNode[] = by.flatMap((id) => {
     const person = world.villagers[id];
@@ -468,7 +468,7 @@ export function WorldCard() {
                 <ChronicleIcon /> Founded
               </dt>
               <dd data-testid="founded">
-                <FoundedBy founding={founding} first={shown === stats.villages[0]} />
+                <FoundedBy founding={founding} />
               </dd>
             </>
           )}

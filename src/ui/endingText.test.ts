@@ -83,6 +83,12 @@ describe('the end of a village', () => {
     expect(told(atOnce!)![1]).toBe('From 2 people to nobody on day 5, in year 1: 2 died of old age. Nobody was born');
   });
 
+  it('counts the settlers of both villages where there were two from the start', () => {
+    const other: ChronicleEntry = { tick: 0, kind: 'newVillage', name: 'Oakford', people: 1 };
+    expect(endingAt([founded(1), other, died(0, 5)])).toBeNull();
+    expect(told([founded(1), other, died(0, 5), died(1, 9)])![0]).toContain('Here lived 2 people');
+  });
+
   it('says of several villages when each was left for good, and leads to them and their people', () => {
     const emptied = (village: string, on: number): ChronicleEntry => {
       return { tick: day(on), kind: 'emptied', village, last: [] };

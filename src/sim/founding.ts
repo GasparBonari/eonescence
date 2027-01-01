@@ -67,19 +67,22 @@ export interface Founding {
 }
 
 /**
- * How each village began, by its number: the first with those who came with the world, and any other as its founders'
- * diaries tell, or null if none does. Reads the whole life of everyone there has ever been, so not for every tick.
+ * How each village began, by its number: with those who came there with the world, or as its founders' diaries tell, or
+ * null if none does. Reads the whole life of everyone there has ever been, so not for every tick.
  */
 export function foundingsOf(world: World): (Founding | null)[] {
   const settlers = everyone(world).filter((p) => !p.parents && !p.created);
-  const begun = [
+  const diaries = [
     ...world.ancestors.map((a) => ({ id: a.id, diary: lifeOfAncestor(world, a).diary })),
     ...world.villagers,
-  ]
-    .flatMap(({ id, diary }) => diary.flatMap((e) => (e.kind === 'settled' && e.founded ? [{ ...e, id }] : [])))
-    .sort((a, b) => a.id - b.id);
+  ].sort((a, b) => a.id - b.id);
+  const begun = diaries.flatMap(({ id, diary }) =>
+    diary.flatMap((e) => (e.kind === 'settled' && e.founded ? [{ ...e, id }] : [])),
+  );
+  const came = new Map(diaries.map(({ id, diary }) => [id, diary.find((e) => e.kind === 'arrived')?.village]));
   return world.villages.map(({ name }, village) => {
-    if (village === 0) return { tick: 0, by: settlers.map((p) => p.id), coming: 0 };
+    const by = settlers.map((p) => p.id).filter((id) => came.get(id) === (village === 0 ? undefined : name));
+    if (village === 0 || by.length > 0) return { tick: 0, by, coming: 0 };
     const founders = begun.filter((e) => e.village === name);
     const [first] = founders;
     if (!first) return null;

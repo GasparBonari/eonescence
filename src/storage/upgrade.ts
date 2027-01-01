@@ -137,6 +137,7 @@ export const STEPS: Readonly<Record<number, Step>> = {
       }
     },
   },
+  60: { what: 'New worlds begin with two villages. This one keeps those it has.', run: () => {} },
 };
 
 /**

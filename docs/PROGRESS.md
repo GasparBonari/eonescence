@@ -2,6 +2,33 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-01 · Session 98: two villages from the start ✅, trade measured ⏸
+
+Asked for after task 6.1, and task 6.2 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 79, **engine version 61**).
+
+**Done**
+
+- A new world in the sandbox begins with two villages in opposite corners, with 25 settlers in each who know nobody and nothing in the other. Challenges, headless comparisons and older saves keep what they had.
+- The Chronicle, the cards, the diaries and the life stories tell of both from the first day. The Chronicle's years, the graphs and the story of how a world ended count the settlers of both.
+- With several villages, the button for a created villager says "Add to the valley", as it goes to whichever has most room.
+- A save is kept (`61-two-villages`).
+
+**Measured** on 24 new worlds over four years: 62.3 people are alive against 58.3 with one village (+4.0 ± 3.6), there are 24 visits a world instead of 1.4, and it takes 9% less time per person. Villages next to each other become one within a year or two (1 of 12 pairs lasts three years), so they are in opposite corners.
+
+**Missed**
+
+- Both villages are still lived in after four years in 17 worlds instead of 18. About one pair in twelve is lost every year.
+
+**Trade: measured, not built.** In six worlds over three years neither village ever lacked grain that the other had plenty of, and firewood on at most 0.3% of days. A load is worth up to 9 points to people, and the walk there and back costs them hundreds. What to do about it is for the user to decide.
+
+**Verified**
+
+- Types, lint and the unit tests of everything touched, all kept saves among them. Four tests are new.
+- In Chrome, without errors: the map, the card and the Chronicle of a new world, and the panel of somebody of the second village, all but the map at phone size too.
+- **Not run,** as agreed: the browser tests (20 of their lines were adapted to 25 people a village and two names), the other unit tests, the reports and `bench`.
+
+**Next:** the user's decision on trade, then 6.3. The end of phase 5 (all unit tests and the browser tests) is still to be done.
+
 ## 2027-01-01 · Session 97: visits and news 🟡
 
 Task 6.1 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 78, **engine version 60**).

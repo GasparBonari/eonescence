@@ -8,6 +8,7 @@ import {
   only,
   seasonName,
   seasonThen,
+  settlersIn,
   together,
   yearOf,
   type ChronicleLine,
@@ -44,8 +45,7 @@ export function endingOf(
   const path: { tick: number; alive: number }[] = [];
   const sent = only(entries, 'you').filter((e) => e.command.type === 'addVillager');
   for (const e of entries) {
-    const by =
-      e.kind === 'founded' ? e.people : e.kind === 'died' ? -1 : e.kind === 'born' || sent.some((s) => s === e) ? 1 : 0;
+    const by = settlersIn(e) || (e.kind === 'died' ? -1 : e.kind === 'born' || sent.some((s) => s === e) ? 1 : 0);
     const before = path.at(-1);
     const alive = (before?.alive ?? 0) + by;
     if (before?.tick === e.tick) before.alive = alive;
@@ -64,7 +64,7 @@ export function endingOf(
 
   const most = Math.max(...path.map((p) => p.alive));
   const lastWith = (people: number) => path.filter((p) => p.alive >= people).at(-1)!;
-  const settlers = only(entries, 'founded').reduce((n, e) => n + e.people, 0);
+  const settlers = entries.reduce((n, e) => n + settlersIn(e), 0);
   const lines = [
     line(
       'Here lived',

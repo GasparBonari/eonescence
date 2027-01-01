@@ -41,7 +41,7 @@ export const summaryOf = (world: World) => ({
 /** The record of a world that isn't saved yet. */
 export function newVillage(world: World, others: readonly SavedVillage[], now: number): SavedVillage {
   const mode = modeOf(world);
-  const names = others.map((v) => v.name);
+  const names = [...others, ...world.villages.slice(1)].map((v) => v.name);
   return {
     id: newId(),
     name: mode === 'sandbox' ? villageName(world.seed, names) : '',

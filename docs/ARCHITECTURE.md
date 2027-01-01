@@ -199,7 +199,7 @@ A choice opens a `PendingChoice` on the villager (saved with the world). It reso
 
 ## Villages
 
-A world has a list of villages (`world.villages`). It begins with one, and people who choose to leave found the others (Moving away below). The land (`terrain`) keeps only what belongs to nobody.
+A world has a list of villages (`world.villages`). In the app's sandbox it begins with two in opposite corners (`createWorld`'s `villages: 2`), in challenges and headless comparisons with one. People who choose to leave found the others (Moving away below). Of the first day's villages, the first is in the Chronicle's `founded` and the other a `newVillage` of tick 0, so whoever counts the settlers uses `settlersIn` (`chronicleText.ts`). The land (`terrain`) keeps only what belongs to nobody.
 
 - **Founding** (`founding.ts`): `openSites` lists the spots that have room for a village, one to each part of the land without one. `foundVillage(world, households, site)` marks it out (`markOut` in `terrain.ts`: the plan of the first village without the farm), changes the land with `changeLand` and settles the households. `settle(world, household, village)` is how anyone comes to live in another village, as a founder or later: a home with enough free beds, or else a tent pitched by the fire (`pitches`). They drop what they were doing. Both refuse, and change nothing, where there is no room. `foundByHand` in `twoVillages.ts` puts people there, for tests and measurements only.
 - **A founded village has no farm:** `places.mill` and `places.granary` are null, `fields` is empty and `granary.patchId` is -1, until its people clear a field (Planting below). Tents are added to `places.tents` as people come, and fields to `places.fields`; everything else keeps its place.

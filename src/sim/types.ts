@@ -90,7 +90,7 @@ export interface VillagePlaces {
   tents: Pitch[];
   /** Cottage plots near the plaza: marked from the start, built by villagers. */
   plots: Building[];
-  /** Only the first village has one: it came with the land. */
+  /** Villages that were there from the start have one: it came with the land. */
   mill: Building | null;
   /** Fenced field rectangles: top-left cell, width and depth in cells; `edges`: walkable cells beside it, where it is harvested. */
   fields: { cell: number; width: number; depth: number; edges: number[] }[];
@@ -417,8 +417,8 @@ export type DiaryEntry =
           | 'wasBuried';
       }
     >
-  /** Came with the settlers. */
-  | { tick: number; kind: 'arrived' }
+  /** It came with the first settlers. `village`: to which, if that wasn't the first. */
+  | { tick: number; kind: 'arrived'; village?: string }
   /**
    * The first time it learned one of these from its own life, or (`of`) from what it saw become of a neighbour. `value`:
    * health starving costs a day, ticks of rest after a collapse, health an illness cost, points of illness a body

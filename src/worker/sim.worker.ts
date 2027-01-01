@@ -361,7 +361,7 @@ async function start(from: Start): Promise<void> {
       return;
     }
     const seed = from.kind === 'latest' ? from.fresh : from.seed;
-    w = createWorld(seed, from.mode === 'sandbox' ? {} : { challenge: from.mode });
+    w = createWorld(seed, from.mode === 'sandbox' ? { villages: 2 } : { challenge: from.mode });
   }
   world = w;
   village = opened?.village ?? (from.kind === 'watch' ? null : newVillage(w, villages, Date.now()));

@@ -1,65 +1,25 @@
 /**
- * For tests only: a world with two villages, the second placed by hand, and
- * people put on open land to found one. In the app nobody is ever put anywhere:
- * a village comes about where people settle.
+ * For tests only: a world with two villages, and people put on open land to
+ * found one. In the app nobody is ever put anywhere: after the first day a
+ * village comes about where people settle.
  */
-import { reachableFrom } from './pathfinding';
 import { everyDeath } from './burial';
 import { villagerById } from './people';
-import { findSpots, partOf } from './terrain';
+import { partOf } from './terrain';
 import { HOME_KNOWLEDGE_RADIUS, MEMORY_SIZE, SCOUTED_SITES } from './constants';
 import { bearerOf, letGo } from './babies';
 import { isBush } from './bushes';
 import { isChild } from './childhood';
 import { foundVillage, openSites } from './founding';
 import { cellDistance, cellX, cellZ } from './grid';
-import { householdOf, pitchedTents } from './homes';
+import { householdOf } from './homes';
 import { deriveRng, nextInt } from './rng';
 import type { Villager, World } from './types';
-import { createVillage, villageNumber } from './village';
-import { createWorld, type WorldOptions } from './world';
+import { villageNumber } from './village';
+import { createWorld } from './world';
 
-/** The part of the land each village stands in: the first and the last. */
-const PARTS = [0, 3] as const;
-
-/** Of a seed's settlers, those with an even id live in the first village and the others in the second. */
-export function twoVillages(seed: string, options: Omit<WorldOptions, 'home' | 'land' | 'challenge'> = {}): World {
-  // Which part has the village changes neither rivers, bridges nor people, so the second is taken from the same world with it there.
-  const world = createWorld(seed, { ...options, home: PARTS[0] });
-  const other = createWorld(seed, { ...options, home: PARTS[1] });
-  const { terrain, patches, villages, homes } = world;
-  const { places } = other.villages[0]!;
-  const there = (cell: number) => partOf(terrain, cell) === PARTS[1];
-  for (let c = 0; c < terrain.cells.length; c++) {
-    if (!there(c)) continue;
-    terrain.cells[c] = other.terrain.cells[c]!;
-    terrain.regions[c] = other.terrain.regions[c]!;
-  }
-  // The bushes there move to where they leave room for the village.
-  const bushes = other.patches.filter((p) => isBush(p) && there(p.cell));
-  for (const p of patches.filter((p) => isBush(p) && there(p.cell))) {
-    const { cell, kind } = bushes.pop() ?? p;
-    Object.assign(p, { cell, kind, active: terrain.cells[cell] === 0 });
-  }
-  const pool = (w: World) => w.patches.find((p) => p.kind === 'fish' && there(p.cell))!;
-  Object.assign(pool(world), { cell: pool(other).cell });
-  const store = patches.find((p) => p.kind === 'granary')!;
-  patches.push({ ...store, id: patches.length, cell: places.granary!.door });
-  villages.push(createVillage('Otherham', places, patches.length - 1));
-  const firstTent = homes.length;
-  homes.push(...pitchedTents(1, places));
-  const near = villages.map((v) => v.places);
-  findSpots(terrain, near, reachableFrom(terrain, near[0]!.plaza));
-  for (const v of world.villagers.filter((v) => v.id % 2 === 1)) {
-    const { home, x, z, memory } = other.villagers[v.id]!;
-    const known = memory.flatMap((m) => {
-      const site = patches.find((p) => p.active && p.cell === other.patches[m.patchId]!.cell);
-      return site ? [{ ...m, patchId: site.id }] : [];
-    });
-    Object.assign(v, { home: firstTent + home, x, z, memory: known });
-  }
-  return world;
-}
+/** A world that begins with two villages, in the first and the last part of the land. Settlers with an even id come to the first. */
+export const twoVillages = (seed: string): World => createWorld(seed, { home: 0, villages: 2 });
 
 /**
  * About `size` people of the first village, whole households picked by the seed, are put at an open site and found a village. They know the

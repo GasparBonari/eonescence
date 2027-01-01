@@ -1,6 +1,6 @@
 /** The village's figures over time, for the graphs: from what the chronicle has, and how the village stands now. */
 import { DEATH_CAUSES, type Chronicle, type DeathCause, type SeasonFigures } from '../sim';
-import { at, seasonName, seasonThen, yearOf } from './chronicleText';
+import { at, seasonName, seasonThen, settlersIn, yearOf } from './chronicleText';
 
 /**
  * With more years than this, a season would be too narrow to see, and a year is one step.
@@ -22,7 +22,7 @@ export interface Step {
 }
 
 export interface History {
-  /** How many founded the first village. */
+  /** How many came with the world. */
   founders: number;
   by: 'season' | 'year';
   /** Oldest first. */
@@ -46,7 +46,7 @@ export function historyOf({ entries }: Chronicle, now: SeasonFigures, firstYearD
   for (const e of entries) {
     const season = seasons[seasonThen(at(e), firstYearDay) - first];
     if (!season) continue;
-    if (e.kind === 'founded') founders = e.people;
+    founders += settlersIn(e);
     if (e.kind === 'born') season.births += 1;
     if (e.kind === 'died') season.deaths[e.cause] += 1;
     if (e.kind === 'you' && e.command.type === 'addVillager') season.joined += 1;

@@ -80,7 +80,12 @@ describe('going to see someone in another village', () => {
     const { world, a, b } = apart();
     const { stay } = bestTrip(world, a)!;
     setOut(world, a);
-    expect(a.task).toMatchObject({ kind: 'visit', hostId: b.id, untilTick: null, away: { village: 'Otherham' } });
+    expect(a.task).toMatchObject({
+      kind: 'visit',
+      hostId: b.id,
+      untilTick: null,
+      away: { village: world.villages[1]!.name },
+    });
     expect(a.mind.trip).toBe(world.tick);
     expect(a.path.at(-1)).toBe(homeDoor(world, b));
     // Asleep, or away: it can't know before it is there.
@@ -96,7 +101,7 @@ describe('going to see someone in another village', () => {
     expect(a.task).toMatchObject({ hostId: b.id });
     expect((a.task as { untilTick: number }).untilTick).toBeGreaterThanOrEqual(world.tick + VISIT_TICKS);
     expect(stay).toBeGreaterThan(3 * TICKS_PER_DAY);
-    const went = { kind: 'visited', neighbourId: b.id, village: 'Otherham' };
+    const went = { kind: 'visited', neighbourId: b.id, village: world.villages[1]!.name };
     expect(a.diary.filter((e) => e.kind === 'visited')).toEqual([expect.objectContaining(went)]);
   });
 
@@ -203,7 +208,7 @@ describe('the dead', () => {
 
 describe('in worlds with two villages', () => {
   it('whoever is left alone in one sets out to see friends in the other by itself, and finds out what that is worth', () => {
-    const world = twoVillages('two-1');
+    const world = twoVillages('two-5');
     const last = world.villagers.filter((v) => homePart(world, v) === 0).slice(0, 4);
     world.villagers = world.villagers.filter((v) => homePart(world, v) !== 0 || last.includes(v));
     const friends = world.villagers.filter((v) => !last.includes(v));

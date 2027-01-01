@@ -41,7 +41,7 @@ async function show(page: Page, name: string): Promise<void> {
  * these are worked out, and a rule that gives the village another life needs no new names.
  */
 function peopleOfRiverbend() {
-  const world = createWorld('riverbend');
+  const world = createWorld('riverbend', { villages: 2 });
   const live = (until: number) => {
     while (world.tick < until) step(world);
   };
@@ -107,7 +107,7 @@ test('opens straight into a moving village without errors', async ({ page }) => 
 
   await page.goto('/');
   // The first load builds the world and compiles shaders in software rendering: allow for a busy machine.
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await expect(page.getByText('Try a drought. Can the village still find food?')).toBeVisible();
   // The granary starts unbuilt: villagers cut the wood for it.
   await expect(page.getByTestId('granary')).toContainText(/Granary \d+ of (20 logs|120 grain)/);
@@ -147,20 +147,20 @@ test('Space pauses and resumes the world', async ({ page }) => {
 
 test('a seed in the URL changes the world', async ({ page }) => {
   await page.goto('/?seed=dry-summer');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
 });
 
 test('any village is two clicks away: up to see the whole valley, and down on a name', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   const names = page.locator('.village-tag:visible');
   await expect(names).toHaveCount(0);
   // From wherever the camera is, also with somebody's panel open.
   await page.getByRole('button', { name: 'Meet a villager' }).click();
   await page.getByRole('button', { name: 'The whole valley' }).click();
-  await expect(names).toHaveText(/^Riverbend 50$/);
+  await expect(names).toHaveText([/^Riverbend 25$/, /^Barleybrook 25$/]);
   await expect(page.getByRole('complementary')).toHaveCount(0);
-  await names.click();
+  await names.first().click();
   await expect(names).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'The whole valley' })).toHaveAttribute('aria-pressed', 'false');
 });
@@ -186,7 +186,7 @@ test('drought changes regrowth immediately, and rain restores it', async ({ page
 
 test('the opening prompt starts the drought it suggests', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await page.getByRole('button', { name: 'Start a drought' }).click();
   await expect(page.getByTestId('weather')).toHaveText(/^Drought/);
   await expect(page.getByText('Try a drought.')).toBeHidden();
@@ -196,14 +196,14 @@ test('your villager wears the chosen colours, can be found again, and comes back
   test.setTimeout(120_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await page.getByRole('button', { name: 'Create a villager' }).click();
   let dialog = page.getByRole('dialog', { name: 'Create a villager' });
   await expect(dialog.getByRole('heading', { name: 'Bring back one of your villagers' })).toBeHidden();
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Ottilie');
   await dialog.getByRole('radio', { name: 'Rose' }).check();
   await dialog.getByRole('radio', { name: 'Blond' }).check();
-  await dialog.getByRole('button', { name: 'Add to Riverbend' }).click();
+  await dialog.getByRole('button', { name: 'Add to the valley' }).click();
   const panel = page.getByRole('complementary', { name: 'Selected villager: Ottilie' });
   await expect(panel).toBeVisible();
 
@@ -217,13 +217,13 @@ test('your villager wears the chosen colours, can be found again, and comes back
   await panel.getByRole('button', { name: 'Close (Escape)' }).click();
   await page.getByRole('button', { name: 'New world' }).click();
   await expect(page.getByRole('group', { name: 'Your villagers' })).toBeHidden();
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await page.getByRole('button', { name: 'Create a villager' }).click();
   dialog = page.getByRole('dialog', { name: 'Create a villager' });
   await expect(dialog.getByText('They join knowing nothing', { exact: false })).toBeVisible();
   await dialog.getByRole('button', { name: 'Bring back Ottilie' }).click();
   await expect(panel).toBeVisible();
-  await expect(page.getByTestId('population')).toHaveText(/51 people/);
+  await expect(page.getByTestId('population')).toHaveText(/26 people/);
   await expect(page.getByRole('group', { name: 'Your villagers' })).toContainText('Ottilie');
 });
 
@@ -231,7 +231,7 @@ test('Meet a villager opens a random villager’s panel with real needs, labelle
   // Many clicks, and in software rendering each waits a second or two for its frames.
   test.setTimeout(90_000);
   await page.goto('/');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await page.getByRole('button', { name: 'Meet a villager' }).click();
   const panel = page.getByRole('complementary', { name: /^Selected villager: / });
   await expect(panel).toBeVisible();
@@ -266,7 +266,7 @@ test('the panel gives everyone’s age, and what it does to the strength of the 
   // Three people looked up one after the other, in software 3D.
   test.setTimeout(90_000);
   await page.goto('/?seed=riverbend');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await page.getByText('More about the village').click();
   await expect(page.getByTestId('ages')).toHaveText('8 children, 37 grown up, 5 old');
   await page.getByRole('button', { name: 'Meet a villager' }).click();
@@ -303,7 +303,7 @@ test('villagers can be pointed at and clicked in the 3D view, with the mouse ove
     await page.waitForTimeout(50);
   }
   await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
-  await expect(population).toHaveText(/50 people/);
+  await expect(population).toHaveText(/25 people/);
 
   // The browser hands over a mouse move once per drawn frame, and software rendering draws only one or two a second.
   // So wait for frames, not for milliseconds: otherwise the pointer skips villagers, and the tag is still a neighbour's.
@@ -378,7 +378,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   test.setTimeout(60_000);
   await page.goto('/?seed=riverbend');
   await page.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   // Paused, or later events push its joining off the list of recent ones before this gets to look.
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Resume (Space)' })).toBeVisible();
@@ -386,7 +386,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   const dialog = page.getByRole('dialog', { name: 'Create a villager' });
   await expect(dialog).toBeVisible();
 
-  const add = dialog.getByRole('button', { name: 'Add to Riverbend' });
+  const add = dialog.getByRole('button', { name: 'Add to the valley' });
   await add.click();
   await expect(dialog.getByRole('alert')).toHaveText('Give your villager a name.');
   await dialog.getByRole('textbox', { name: 'Name' }).fill('mira');
@@ -414,7 +414,7 @@ test('a created villager joins with the chosen traits, labelled and selected', a
   await panel.getByText("Ottilie's traits").click();
   await expect(panel.getByRole('region', { name: 'Traits' })).toContainText('Stamina 1.5×');
   await expect(panel.getByRole('button', { name: 'Following Ottilie' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('population')).toHaveText(/51 people/);
+  await expect(page.getByTestId('population')).toHaveText(/26 people/);
   // A created villager stays labelled when it isn't selected: it is yours.
   await panel.getByRole('button', { name: 'Close (Escape)' }).click();
   await expect(page.locator('.name-tag:not(.selected)', { hasText: 'Ottilie' })).toBeVisible();
@@ -777,7 +777,7 @@ async function openVillage(page: Page, text: string): Promise<void> {
 test('a couple has a child, who comes into the village while it is watched', async ({ page }) => {
   test.setTimeout(90_000);
   // The engine lives alone up to the evening before the first birth.
-  const world = createWorld('riverbend');
+  const world = createWorld('riverbend', { villages: 2 });
   let evening = '';
   while (!world.villagers.some((v) => v.parents)) {
     if ((world.tick + 12) % TICKS_PER_DAY === 0) evening = worldToText(world);
@@ -954,7 +954,7 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Chronicle' });
   await expect(dialog.getByRole('heading', { name: 'Spring, year 1' })).toBeVisible();
-  await expect(dialog).toContainText('Founded Riverbend, by 50 people, 5 elders among them.');
+  await expect(dialog).toContainText('Founded Riverbend, by 25 people, 4 elders among them.');
   const drought = dialog.getByText(/^You brought on a drought on day [12]\.$/);
   await expect(drought).toBeVisible();
   const mine = await drought.innerText();
@@ -1012,7 +1012,7 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
 
 test('world of the day starts The Long Dry on today’s shared world', async ({ page }) => {
   await page.goto('/?seed=riverbend');
-  await expect(page.getByTestId('population')).toHaveText(/50 people/);
+  await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await page.getByRole('button', { name: 'World of the day' }).click();
   await expect(page.getByTestId('run-kind')).toContainText('World of the day');
   await expect(page.getByTestId('goal')).toBeVisible();

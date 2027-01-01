@@ -33,8 +33,13 @@ function founding(settlers: readonly Person[]): ChronicleEntry {
   return { tick: 0, kind: 'founded', people: settlers.length, elders: settlers.filter((p) => p.elder).length };
 }
 
-export function createChronicle(settlers: readonly Person[]): Chronicle {
-  return { since: 0, entries: [founding(settlers)], going: {}, fellIll: nobodyIll() };
+/** `settlers`: who came to the first village. `others`: what other villages there are from the start, and how many came to each. */
+export function createChronicle(
+  settlers: readonly Person[],
+  others: readonly { name: string; people: number }[] = [],
+): Chronicle {
+  const more = others.map((o): ChronicleEntry => ({ tick: 0, kind: 'newVillage', ...o }));
+  return { since: 0, entries: [founding(settlers), ...more], going: {}, fellIll: nobodyIll() };
 }
 
 type FromDiary = Extract<ChronicleEntry, { kind: 'born' | 'takenIn' | 'died' | 'moved' | 'built' | 'discovery' }>;

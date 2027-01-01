@@ -121,7 +121,7 @@ describe('kept saves', () => {
       ...world.ancestors.map((a) => lifeOfAncestor(world, a)),
     ];
     expect(lives.every((life) => life.diary.length > 0)).toBe(true);
-    expect(foundingsOf(world)[0]!.by).toHaveLength(VILLAGER_COUNT);
+    expect(foundingsOf(world).flatMap((f) => (f?.tick === 0 ? f.by : []))).toHaveLength(VILLAGER_COUNT);
     // Whoever goes by the herb that heals can be followed back, however little its village wrote down.
     const { knowers } = treeOf(world, 'herbs');
     const goBy = (v: Villager) =>
@@ -599,11 +599,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('60-visits');
+    const world = await kept('61-two-villages');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 61)).toThrow('No step from engine version 60 to 61');
+    expect(() => bringUpToDate(world, {}, 62)).toThrow('No step from engine version 61 to 62');
   });
 });
 

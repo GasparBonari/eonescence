@@ -99,9 +99,10 @@ export function biography(
         from: [register, ...(joined ? own(joined) : [])],
       };
     const years = age(0);
+    const [arrived] = the('arrived');
     return {
-      text: `${name} came with the first settlers${years ? `, ${years} old` : ''}${info.elder ? ' and one of the elders' : ''}.`,
-      from: [register, ...own(...the('arrived'))],
+      text: `${name} came ${arrived?.village ? `to ${village(arrived.village)} ` : ''}with the first settlers${years ? `, ${years} old` : ''}${info.elder ? ' and one of the elders' : ''}.`,
+      from: [register, ...(arrived ? own(arrived) : [])],
     };
   };
   const homes = the('settled');

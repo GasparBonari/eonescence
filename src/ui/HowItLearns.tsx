@@ -434,7 +434,8 @@ export function HowItLearns() {
         <section data-testid="moving-explained">
           <h3>Moving away</h3>
           <p>
-            The valley has room for a village in each of its four parts. Whether anyone uses it is up to them. Whoever
+            The valley has room for a village in each of its four parts. A new world begins with two, in opposite
+            corners, and nobody knows anyone in the other. Whether the others are ever lived in is up to them. Whoever
             comes by another part, looking for food, remembers how much the bushes there held at that time of year. And
             wherever people live they find out what a day there costs their village in hunger, tiredness, loneliness and
             lost health. They tell each other about both. The first {LONG_HORIZON_DAYS} days after a move don&apos;t
