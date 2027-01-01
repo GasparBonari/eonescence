@@ -100,6 +100,12 @@ describe('the diary in words', () => {
     ]);
   });
 
+  it('tells of the first time it went to another village', () => {
+    expect(lines([{ tick: 1, kind: 'visited', neighbourId: 1, region: 0, village: 'Oakford' }])).toEqual([
+      'Went to Oakford for the first time, to see Nico',
+    ]);
+  });
+
   it('tells when it made up its mind to live elsewhere, and when it thought better of it', () => {
     const leaving = { kind: 'leaving', tick: 1 } as const;
     expect(

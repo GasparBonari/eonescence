@@ -2,6 +2,36 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-01 · Session 97: visits and news 🟡
+
+Task 6.1 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 78, **engine version 60**).
+
+**Done**
+
+- Whoever knows somebody in another village can go and see them. They weigh the days alone on the way against the company there, and find out from their own trips what one is worth. Nobody is told to go.
+- The Chronicle says under Ideas how an idea came to each village and who brought it, and where each person lived when they learned it.
+- On the page: where somebody is going and to see whom, what their trips were worth, their first visit to each village in the diary and the life story, and a section in How it learns.
+- A save is kept (`60-visits`).
+
+**Measured** on 32 new worlds: those who go are the lonely ones, and whoever had a good first trip goes again 3.6 times as often. All 5,537 steps of ideas are followed rightly. Worlds with one village and both challenges are the same as before, tick for tick. It costs no time.
+
+**Missed**
+
+- Visits happened in 6 of 8 split worlds instead of 7.
+- No idea came first from one of two old villages to the other. Ideas come with those who move.
+- 2.4 ± 1.9 fewer people are alive after four years in the 12 worlds set for it, and at most 2 were allowed. With 12 more it is 0.8 ± 1.2.
+
+**Found on the way:** the dead counted for the village they were buried in, not the one they lived in. Repaired before anyone saw it.
+
+**Verified**
+
+- Types, lint, and 393 unit tests of the files touched and those about what people choose, among them all kept saves. 17 are new.
+- In Chrome, without errors: the panel, the Chronicle and How it learns, the last two at phone size too.
+- **One older test fails, and did before this task:** `illness.test.ts`, "pick herbs, take them to the sick and make them better". People walk more slowly over open ground since 5.7, and in its world of two the patient dies before the herbs arrive. It is left for the end of phase 5.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** the user decides whether new worlds begin with two villages. The end of phase 5 (all unit tests and the browser tests) is still to be done.
+
 ## 2026-12-31 · Session 96: trodden paths ✅
 
 Task 5.7 of [the plan](ROADMAP.md#phase-5--food-that-can-grow), the last one of phase 5 (details in DECISIONS.md; brief revision 77, **engine version 59**).

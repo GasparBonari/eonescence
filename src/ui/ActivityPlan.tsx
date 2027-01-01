@@ -44,6 +44,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   move: 'Move away',
   clearField: 'Clear ground for a field',
   plantBush: 'Plant a berry bush',
+  travel: 'See someone in another village',
 };
 
 function reasonText(reason: ActivityReason, chosen: ActivityKind): string {
@@ -289,6 +290,16 @@ function learnedFacts(
     facts.push(
       `On a path or a bridge it gets on about ${Math.round((b.pace.path.mean / b.pace.open.mean - 1) * 100)}% faster than over open ground.`,
     );
+  if (has(b.trips)) {
+    const points = Math.round(b.trips.mean);
+    const worth =
+      points === 0
+        ? 'as good as a usual day at home'
+        : `about ${plural(Math.abs(points), 'point', 'points')} ${points > 0 ? 'better' : 'worse'} than a usual day at home`;
+    facts.push(
+      `On trips to see people in other villages for ${plural(Math.round(b.trips.count), 'day', 'days')} so far. A day of that was ${worth}.`,
+    );
+  }
   b.lands.forEach(({ berries, days }, part) => {
     const seen = SEASONS.filter((s) => has(berries[s]));
     if (seen.length > 0)

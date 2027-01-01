@@ -127,6 +127,16 @@ export const STEPS: Readonly<Record<number, Step>> = {
         mind.beliefs.pace = { path: { mean: 0, count: 0 }, open: { mean: 0, count: 0 } };
     },
   },
+  59: {
+    what: 'People may go to see those they know in other villages, and find out whether that is worth it.',
+    run: ({ villagers }) => {
+      for (const { mind, timeSpent } of villagers) {
+        mind.trip = null;
+        mind.beliefs.trips = { mean: 0, count: 0 };
+        timeSpent.travel = 0;
+      }
+    },
+  },
 };
 
 /**

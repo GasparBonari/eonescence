@@ -1,5 +1,5 @@
 /** The family tree of an idea in words: what somebody had from whom, as src/sim/ideas.ts reads it from the diaries. */
-import type { HerbKind, Idea, IdeaTree, Knower } from '../sim';
+import type { Coming, HerbKind, Idea, IdeaTree, Knower } from '../sim';
 import { seasonName, seasonThen, yearOf } from './chronicleText';
 import { dayOf, plural } from './describe';
 
@@ -56,7 +56,7 @@ const claim = (idea: Idea, herb: HerbKind | null) =>
 /** Who found it out, how many have known it, and who goes by it today. */
 export function ideaText(
   idea: Idea,
-  { knowers, unsureUntil }: IdeaTree,
+  { knowers, unsureUntil }: Pick<IdeaTree, 'knowers' | 'unsureUntil'>,
   herb: HerbKind | null,
   person: (id: number) => string,
 ): string[] {
@@ -84,13 +84,15 @@ export function ideaText(
 
 /** How somebody first came to know it, and when. */
 export function learnedText(
-  { how, from, tick }: Knower,
+  { how, from, tick, across }: Knower,
   idea: Idea,
   herb: HerbKind | null,
   firstYearDay: number,
   person: (id: number) => string,
+  village: (n: number) => string,
 ): string {
-  const who = from === null ? 'somebody' : person(from);
+  const who = from === null ? 'somebody' : `${person(from)}${across ? ` of ${village(across.from)}` : ''}`;
+  const met = across?.at === undefined ? '' : across.at === null ? ', on open land' : `, in ${village(across.at)}`;
   const words = {
     found: { herbs: `Tried ${herb ?? 'a herb'}, and found out`, collapse: 'Ran out of energy', starving: 'Starved' }[
       idea
@@ -101,8 +103,30 @@ export function learnedText(
     unknown: 'Knew it, but how it learned it isn’t written down',
   }[how];
   if (tick === null) return how === 'unknown' ? words : `${words}; when isn’t written down`;
+  return `${words} ${whenText(tick, firstYearDay)}${met}`;
+}
+
+function whenText(tick: number, firstYearDay: number): string {
   const season = seasonThen(tick, firstYearDay);
-  return `${words} in the ${seasonName(season).toLowerCase()} of year ${yearOf(season)}`;
+  return `in the ${seasonName(season).toLowerCase()} of year ${yearOf(season)}`;
+}
+
+/** How it came to a village: with whoever knew it and moved there, or by the first who lived there to learn it. */
+export function comingText(
+  coming: Coming | null,
+  branches: ReadonlyMap<number, Branch>,
+  idea: Idea,
+  herb: HerbKind | null,
+  firstYearDay: number,
+  person: (id: number) => string,
+  village: (n: number) => string,
+): string {
+  if (!coming) return 'Nobody who lived there has known it, as far as is written down.';
+  const { id, tick, movedFrom } = coming;
+  if (movedFrom !== null)
+    return `${person(id)} knew it, and moved there from ${village(movedFrom)} ${whenText(tick, firstYearDay)}.`;
+  const learned = learnedText(branches.get(id)!.knower, idea, herb, firstYearDay, person, village);
+  return `${person(id)} was the first there. ${learned}.`;
 }
 
 /** What has become of it: whether it is alive, and has seen for itself what it was told. */

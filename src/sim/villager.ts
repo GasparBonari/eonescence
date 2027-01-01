@@ -117,13 +117,13 @@ import {
   takeUp,
 } from './babies';
 import { leaderOf, noteAlong, whomToFollow } from './childhood';
-import { chooseHost, hostOf } from './company';
+import { bestTrip, chooseHost, hostOf, inSamePart } from './company';
 import { nextStop, settleDown } from './moving';
 import { cropOf, dig, diggingFor } from './planting';
 import { abilityFor, canDo, noteWork, practise } from './skills';
 import { fieldSites } from './terrain';
 import { experience, hungerOfWalk } from './ties';
-import { villageNumber, villageOf } from './village';
+import { sameVillage, villageAt, villageNumber, villageOf } from './village';
 import { fell, treeBeside } from './woods';
 import {
   Region,
@@ -513,7 +513,7 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
     case 'mend':
       return kind === 'mend';
     case 'visit':
-      return kind === 'visit';
+      return kind === (v.task.away ? 'travel' : 'visit');
     case 'feed':
       return kind === 'feed';
     case 'follow':
@@ -583,7 +583,7 @@ export function decide(world: World, v: Villager): void {
     followPatient(world, v);
     return;
   }
-  if (v.task.kind === 'visit' && kind === 'visit') {
+  if (v.task.kind === 'visit' && taskBelongsTo(v, kind)) {
     followHost(world, v);
     return;
   }
@@ -616,7 +616,8 @@ function startActivity(world: World, v: Villager, kind: ActivityKind): void {
       startWander(world, v);
       return;
     case 'visit':
-      startVisit(world, v);
+    case 'travel':
+      startVisit(world, v, kind);
       return;
     case 'feed':
       startFeed(world, v);
@@ -1044,36 +1045,62 @@ export function startScout(world: World, v: Villager): void {
   setRoute(v, path);
 }
 
-/** Goes to see someone (company.ts, chooseHost). */
-function startVisit(world: World, v: Villager): void {
-  const host = chooseHost(world, v);
+/** Goes to see someone near it, or in another village (company.ts). */
+function startVisit(world: World, v: Villager, kind: 'visit' | 'travel'): void {
+  const trip = kind === 'travel' ? bestTrip(world, v) : null;
+  const host = trip ? trip.host : kind === 'visit' ? chooseHost(world, v) : null;
   if (!host) {
     v.task = { kind: 'idle', untilTick: world.tick + DECISION_INTERVAL_TICKS };
     setRoute(v, []);
     return;
   }
   v.task = { kind: 'visit', hostId: host.id, destination: currentCell(world, v), untilTick: null };
+  if (trip) {
+    v.task.away = { village: villageOf(world, host).name, stay: trip.stay };
+    v.mind.trip ??= world.tick;
+  }
   setRoute(v, []);
   followHost(world, v);
 }
 
-/** Walks to whoever it is visiting and stays beside them, wherever they go, until the visit is over or they turn in. */
+/**
+ * Walks to whoever it is visiting and stays beside them, wherever they go, until the visit is over or they turn in.
+ * Someone in another village it looks for at their home, until people in that part of the land can tell it where they
+ * are; and if they are asleep it waits there.
+ */
 function followHost(world: World, v: Villager): void {
   if (v.task.kind !== 'visit') return;
-  const host = hostOf(world, v);
-  if (!host || (v.task.untilTick !== null && world.tick >= v.task.untilTick)) {
+  const { away, hostId, untilTick } = v.task;
+  const onTheWay = away !== undefined && untilTick === null;
+  const host = onTheWay ? villagerById(world, hostId) : hostOf(world, v);
+  if (!host?.alive || (untilTick !== null && world.tick >= untilTick)) {
     takeBreak(world, v);
     return;
   }
-  const there = currentCell(world, host);
-  if (cellDistance(world.terrain, there, currentCell(world, v)) <= VISIT_REACH) {
+  const found = !onTheWay || (!isAsleep(host) && inSamePart(world, v, host));
+  const there = found ? currentCell(world, host) : homeDoor(world, host);
+  const apart = cellDistance(world.terrain, there, currentCell(world, v));
+  if (apart <= VISIT_REACH) {
     setRoute(v, []);
-    if (v.task.untilTick !== null) return;
-    v.task.untilTick = world.tick + VISIT_TICKS;
-    record(v, { tick: world.tick, kind: 'visited', neighbourId: host.id, region: regionAt(world, there) });
+    if (untilTick !== null) return;
+    if (!found) {
+      v.task = { kind: 'idle', untilTick: world.tick + VISIT_TICKS / 2 };
+      return;
+    }
+    v.task.untilTick = world.tick + (away?.stay ?? VISIT_TICKS);
+    const { name } = villageOf(world, host);
+    record(v, {
+      tick: world.tick,
+      kind: 'visited',
+      neighbourId: host.id,
+      region: regionAt(world, there),
+      ...(!sameVillage(world, v, host) && villageAt(world, host) === name && { village: name }),
+    });
     return;
   }
-  if (there === v.task.destination && isWalking(v)) return;
+  // From afar it needn't look for a new way at every step they take.
+  const moved = cellDistance(world.terrain, there, v.task.destination);
+  if (isWalking(v) && moved <= (away ? apart / 4 : 0)) return;
   const path = wayTo(world, v, there);
   if (!path) {
     takeBreak(world, v);

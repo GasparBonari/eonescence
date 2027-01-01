@@ -119,6 +119,7 @@ export function WorkSection({ detail, nameOf }: { detail: LifeDetail; nameOf: (i
         <li>
           Time so far: {share(worked)} working (wood, fields and bushes, the sick and scouting), {share(timeSpent.eat)}{' '}
           seeking food, {share(timeSpent.visit)} going to see people,{' '}
+          {timeSpent.travel > 0 && `${share(timeSpent.travel)} going to see people in other villages, `}
           {timeSpent.feed > 0 && `${share(timeSpent.feed)} feeding children, `}
           {timeSpent.follow > 0 && `${share(timeSpent.follow)} staying with someone as a child, `}
           {timeSpent.move > 0 && `${share(timeSpent.move)} walking to live elsewhere, `}

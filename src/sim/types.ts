@@ -236,8 +236,14 @@ export type Task =
   | { kind: 'pickHerbs'; herbs: HerbKind[]; destination: number; untilTick: number | null }
   /** Taking herbs to a sick villager. */
   | { kind: 'treat'; patientId: number; destination: number }
-  /** Going to see someone, and staying beside them until `untilTick` (set on arrival). */
-  | { kind: 'visit'; hostId: number; destination: number; untilTick: number | null }
+  /** Going to see someone, and staying beside them until `untilTick` (set on arrival). `away`: it goes to another village for them, to stay so many ticks. */
+  | {
+      kind: 'visit';
+      hostId: number;
+      destination: number;
+      untilTick: number | null;
+      away?: { village: string; stay: number };
+    }
   /** Walking to a body that lies unburied. */
   | { kind: 'fetchBody'; bodyId: number; destination: number }
   /** Carrying a body to grave `plot` (index into the graves of its village), then digging until `untilTick` (null while walking). */
@@ -297,8 +303,19 @@ export type VillagerEvent =
   | { tick: number; kind: 'told'; neighbourId: number; food: PatchKind; region: RegionId; empty: boolean }
   /** An elder told it that less food grows in the season to come. */
   | { tick: number; kind: 'toldSeason'; neighbourId: number; season: Season }
-  /** A neighbour told it something about the world it didn't know, and who had found that out. `herb`: that this one heals (not kept at first). */
-  | { tick: number; kind: 'toldFact'; neighbourId: number; topic: Topic; from: number; herb?: HerbKind }
+  /**
+   * A neighbour told it something about the world it didn't know, and who had found that out. `herb`: that this one heals
+   * (not kept at first). `at`: the village where somebody of another one told it, or null on open land.
+   */
+  | {
+      tick: number;
+      kind: 'toldFact';
+      neighbourId: number;
+      topic: Topic;
+      from: number;
+      herb?: HerbKind;
+      at?: string | null;
+    }
   /** A neighbour told it what a berry is worth, in reward points: what the neighbour's own network expects of it. */
   | { tick: number; kind: 'toldBerry'; neighbourId: number; food: WildFood; value: number }
   | { tick: number; kind: 'died'; cause: DeathCause }
@@ -339,8 +356,8 @@ export type VillagerEvent =
   | { tick: number; kind: 'planted'; crop: Crop; food: BerryColour | null; others: number }
   /** The first time it saw what one of them brought in a season. */
   | { tick: number; kind: 'sawYield'; crop: Crop; portions: number }
-  /** It went to see someone, and was with them. */
-  | { tick: number; kind: 'visited'; neighbourId: number; region: RegionId }
+  /** It went to see someone, and was with them. `village`: theirs, if that is where they were and it lives in another. */
+  | { tick: number; kind: 'visited'; neighbourId: number; region: RegionId; village?: string }
   /** Lit the campfire, or (`fed`) put more wood on while it still burned. */
   | { tick: number; kind: 'litFire'; fed: boolean }
   | { tick: number; kind: 'caughtCold' }
@@ -392,6 +409,7 @@ export type DiaryEntry =
           | 'planted'
           | 'sawYield'
           | 'litFire'
+          | 'visited'
           | 'gaveHerbs'
           | 'tookHerbs'
           | 'buried'
@@ -895,6 +913,7 @@ export const ACTIVITIES = [
   'move',
   'clearField',
   'plantBush',
+  'travel',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
 export const WORK_KINDS = [
@@ -1132,6 +1151,8 @@ export interface Beliefs {
   ties: Tie[];
   /** How hungry and how rested it is in the morning, and how content with the company it has. Own. */
   mornings: { hunger: Fact; energy: Fact; company: Fact };
+  /** How much better a day of a visit to another village was for it than a usual one at home, in points: hunger, tiredness, health and company. Own. */
+  trips: Fact;
   /** Portions a field or a bush brought in a season, of those it dug for. Own, and told. */
   planting: Record<Crop, Fact>;
   /** What it knows of each part of the land (partOf). None where there is only one. Own, and told. */
@@ -1254,6 +1275,8 @@ export interface Mind {
   move: MoveChoice | null;
   /** When it last moved to another village, or null. */
   settled: number | null;
+  /** Since when it is away to see somebody in another village, or null. */
+  trip: number | null;
   /** Its healthLost this morning. */
   lostBefore: number;
   /** The day of staying with someone it is on, as a child: how much of it is over, and the hunger others took away. */

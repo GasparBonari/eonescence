@@ -11,6 +11,8 @@
  * again. After a year its buildings fall. Its graves are kept for good.
  */
 import { COTTAGE_WOOD, FIELD_CAPACITY, GRANARY_WOOD, RUIN_TICKS, RUIN_WOOD } from './constants';
+import { cellAt } from './grid';
+import { partOf } from './terrain';
 import type { FieldState, GranaryState, PlotState, Village, VillagePlaces, Villager, World } from './types';
 
 /** A field on fresh ground. */
@@ -46,6 +48,12 @@ export const villageOf = (world: World, v: Villager): Village => world.villages[
 /** Of one village: word of either gets round to the other. */
 export const sameVillage = (world: World, a: Villager, b: Villager): boolean =>
   villageNumber(world, a) === villageNumber(world, b);
+
+/** The name of the village in whose part of the land someone is, or null if there is none. */
+export function villageAt({ terrain, villages }: World, v: Villager): string | null {
+  const part = partOf(terrain, cellAt(terrain, v.x, v.z));
+  return villages.find((o) => partOf(terrain, o.places.plaza) === part)?.name ?? null;
+}
 
 /** Notes which villages stand empty. Runs once a tick, after everything that can end or begin a life there. */
 export function noteEmpty(world: World): void {

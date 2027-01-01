@@ -4,7 +4,17 @@ import { sendCommand } from '../state/simBridge';
 import { selectDay, useAppStore } from '../state/store';
 import { plural } from './describe';
 import { familiesOf, fullName } from './family';
-import { belowText, branchesOf, IDEA_TITLES, ideaText, learnedText, todayText, wayTo, type Branch } from './ideaText';
+import {
+  belowText,
+  branchesOf,
+  comingText,
+  IDEA_TITLES,
+  ideaText,
+  learnedText,
+  todayText,
+  wayTo,
+  type Branch,
+} from './ideaText';
 import { Linked, MARKED } from './Linked';
 
 export interface IdeaShown {
@@ -35,6 +45,8 @@ export function Ideas({ shown, onShow }: { shown: IdeaShown; onShow: (shown: Ide
 
   const { idea } = shown;
   const people = world.villagers;
+  const several = tree.villages.length > 1;
+  const village = (n: number) => useAppStore.getState().stats?.villages[n]?.name ?? 'another village';
   const families = familiesOf(people, world.seed);
   const all = [...branches.values()];
   const living = all.filter(({ knower }) => knower.now !== 'dead');
@@ -103,6 +115,26 @@ export function Ideas({ shown, onShow }: { shown: IdeaShown; onShow: (shown: Ide
           <Linked text={text} />
         </p>
       ))}
+      {several && all.length > 0 && (
+        <dl className="comings" data-testid="comings">
+          {tree.villages.map((coming, n) => (
+            <div key={n}>
+              <dt>
+                {coming ? (
+                  <button type="button" className="name-link" onClick={() => turn(coming.id)}>
+                    {village(n)}
+                  </button>
+                ) : (
+                  village(n)
+                )}
+              </dt>
+              <dd>
+                <Linked text={comingText(coming, branches, idea, herb, world.firstYearDay, MARKED.person, village)} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {way.length > 0 && (
         <>
           <label>
@@ -130,9 +162,12 @@ export function Ideas({ shown, onShow }: { shown: IdeaShown; onShow: (shown: Ide
                     <Linked text={MARKED.person(id)} />
                   </strong>
                   <p>
-                    <Linked text={`${learnedText(knower, idea, herb, world.firstYearDay, from)}.`} />
+                    <Linked text={`${learnedText(knower, idea, herb, world.firstYearDay, from, village)}.`} />
                   </p>
-                  <p className="timeline-day">{todayText(knower)}</p>
+                  <p className="timeline-day">
+                    {several && `Lived in ${village(knower.village)} then. `}
+                    {todayText(knower)}
+                  </p>
                   {list(pupils, `${had} first had it from ${plain(id)}`, next === undefined, next)}
                 </li>
               );

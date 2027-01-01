@@ -2,6 +2,75 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-01 · Visits and news (brief revision 78, engine version 60)
+
+Task 6.1 of the plan. Until now somebody could only go and see people within 10 cells. What one village found out reached another only when somebody moved there, or came by looking for food.
+
+**Measured first,** with the engine of 5.7, on worlds the judging doesn't use (`p61…`).
+
+- **Hardly anyone lives outside the first village.** In ten worlds of five years somebody did on 26% of all days, and then nearly always one person alone. Their company was at 0 to 8 of 100, and at home at 50 to 71, although nearly all of them had a friend at home.
+- **Why:** in eight worlds of four years I split what people weigh each morning into its parts. By their own reckoning, leaving everyone they know usually costs them 900 to 1,600 points a year, and better land brings 140 at the most. In the first two years 6% to 47% would go if their friends came along. But everybody has other friends, so one after the other thinks better of it, until nobody is left.
+- **Splitting a village by hand doesn't last either.** When 20 of about 50 people are put on open land after 60 days, one of the two villages is down to four people or fewer within 120 days in five of eight worlds. People move back to their friends.
+- **Two villages that are there from the beginning do last,** as nobody has friends in the other yet: in 4 of 5 worlds both are still lived in after four years. The app has no such worlds, only the tests.
+
+So I judge this task on three kinds of worlds: left alone, split by hand, and with two villages from the beginning.
+
+**The rule.**
+
+- Whoever knows somebody in another village can choose to go and see them. As with any choice it weighs what that is worth: what being alone does to it on the way there and back, and what that person's company does for it while it stays, against how much company it usually has. All of that it has learned itself.
+- It means to stay as long as the way there took. That is a guess, and it may leave sooner or stay on, as it chooses again whenever something else matters more.
+- It walks to where they live, which everyone knows. Once it is in that part of the land, people there can tell it where they are.
+- **What such a trip is worth it finds out.** Every morning away it notes how much better or worse that day was than a usual one at home: hunger, tiredness, health and company together. After 20 such days it goes by that alone, and before by both.
+- What visitors and hosts tell each other follows the rules there are. Nobody carries news on purpose.
+- The family tree of an idea says in which village somebody lived when they learned it, and for every village who brought it there: whoever moved there knowing it, whoever told somebody of that village and which of the two was visiting, or that it was found out there.
+
+**The goals, written down before the code.** Judged on new worlds, `h60-…`: 12 left alone for four years, 12 that begin with two villages for three years, and 8 split by hand after 60 days for 120 days.
+
+|                      | Goal                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| They visit           | with nobody told to, somebody is with a person of another village on a visit in at least 8 of the 12 worlds that begin with two, and in 7 of the 8 split ones                                                                 |
+| The lonely go        | whoever sets out usually had at least 10 points less company than the others who know somebody in another village                                                                                                             |
+| They find it out     | whoever's first trip was better than a usual day at home goes again at least 1.5 times as often as whoever's was worse                                                                                                        |
+| News can be followed | in all of these worlds every step of an idea from one village to another is as the engine made it, and so is who brought it to each village. In at least 6 of the 20 with two villages an idea comes to one from the other    |
+| Villages live on     | in worlds left alone at most 2 fewer are alive on average after four years than with the engine of 5.7                                                                                                                        |
+| Nothing else changes | as long as only one village has ever been founded, a world is the same as before, tick for tick, and so are both challenges                                                                                                   |
+| The page             | a villager's panel says whom they are going to see and where, and what such trips have been worth to them. The Chronicle says how an idea came to each village. How it learns explains it. Looked at in Chrome, on phones too |
+| Cost, older villages | at most 3% more time for the same number of people. All kept saves open and live on, and one of today's is kept                                                                                                               |
+
+**Results,** on those 32 worlds. Three goals are missed.
+
+|                      | Measured                                                                                                                                                                                                                                                                                                                                                                         |                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| They visit           | in 8 of the 12 worlds that begin with two villages, and in 6 of the 8 split ones instead of 7. In worlds left alone in 5 of 12 within four years                                                                                                                                                                                                                                 | missed by one world             |
+| The lonely go        | whoever sets out is used to 24 to 30 of 100 points of company, the others who know somebody elsewhere to 51 to 63                                                                                                                                                                                                                                                                | met                             |
+| They find it out     | for 76 people the first trip was better than a usual day at home, for 90 it wasn't. The first go again 1.45 times in 100 days, the others 0.40 times                                                                                                                                                                                                                             | met                             |
+| News can be followed | all 5,537 steps and all 249 arrivals of an idea in a village are as the engine made them. In 23 of the 24 worlds that weren't split, somebody brought an idea to a village by moving there. But between two villages that are both there from the beginning no idea ever came first from the other, and only 4 times did anybody first have one from somebody of another village | followed: met, 6 of 20: missed  |
+| Villages live on     | 61.1 people after four years instead of 63.5 (−2.4 ± 1.9). In 12 more worlds, added afterwards to see whether that is chance, it is +0.9, and over all 24 −0.8 ± 1.2                                                                                                                                                                                                             | missed on the worlds set for it |
+| Nothing else changes | five worlds up to the day of their second village (day 84 to 202) or day 160, and two games of each challenge, are the same down to the last number                                                                                                                                                                                                                              | met                             |
+| The page             | the panel, the Chronicle and How it learns were looked at in Chrome without errors, the last two at phone size too                                                                                                                                                                                                                                                               | met                             |
+| Cost                 | 1.1 ± 0.7% less time per person, over 9 worlds with both engines in turns, day by day                                                                                                                                                                                                                                                                                            | met                             |
+| Older villages       | all kept saves open and live on, and `60-visits` is kept                                                                                                                                                                                                                                                                                                                         | met                             |
+
+**What it shows.**
+
+- People who are lonely at home do go and see their friends, nobody tells them to, and they come to know whether it is worth it. Some turn round half-way, some meet others on the way and have company again, and some move in where they went.
+- **In a world left alone there is hardly anybody to visit.** A second village is lived in on 21% of days, mostly by one or two people.
+- **Visitors bring little news, because there is little to bring.** Two villages on the same land find out within weeks which herb heals and what starving and running out of energy do, each by itself. Ideas reach a third or fourth village with those who found it.
+- So what comes next in this phase (trade, roads, disputes, customs) needs worlds in which two villages last. Of what was measured, only villages whose people don't know each other at first do.
+- The judging found a mistake in how ideas are followed: the dead counted for the village they were buried in, which isn't always the one they lived in. Some 80 of the steps were wrong because of it. Now the chronicle says where somebody lived.
+
+| Decision                                                                              | Reason                                                                                                                       |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **A new activity, next to going to see somebody close by.**                           | A trip takes days, and a day ahead is all the plan looks at otherwise. So it is weighed over all its days, like moving away. |
+| **The guess of what it is worth gives way to what trips were worth, within 20 days.** | The guess knows nothing of hunger, cold and storms on the way. Their own days do.                                            |
+| **Mornings away don't count as usual mornings.**                                      | Otherwise a long visit would become what somebody measures visits by.                                                        |
+| **Nobody sets out to bring news.**                                                    | It would be a wish we build in. News goes along with people.                                                                 |
+| **Who was where when an idea was told is written down from now on.**                  | Without it nobody could say which of two people was the visitor.                                                             |
+
+**Built in.** That people can tell in which village somebody lives, and, in that part of the land, where somebody is. Two guesses: that a visit lasts as long as the way there, and that somebody's company there is what it was before. The first is never corrected, but nothing holds anyone to it: they choose again whenever something else matters more. Nothing makes anybody go, stay or come home.
+
+**Not looked at.** Visitors have no bed or shelter of their own in the other village. Whether people go again because the first trip was good, or because those who gain most are the loneliest anyway, can't be told apart here. A villager on the way was seen in Chrome only in the list of what it learned, and the words "Going to Otherham to see Nico" only in a unit test.
+
 ## 2026-12-31 · Trodden paths (brief revision 77, engine version 59)
 
 Task 5.7 of the plan. Until now every street was drawn before anybody had come, and stayed as it was for good. Nobody walked faster on it, yet a fixed rule made everybody's route follow it, as if a cell of street took only 0.6 of the time.

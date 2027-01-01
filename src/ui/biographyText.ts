@@ -105,6 +105,7 @@ export function biography(
     };
   };
   const homes = the('settled');
+  const visits = the('visited');
   const cottage = [...the('movedIn'), ...the('movedHome').filter((e) => e.why === 'cottage')].sort(
     (a, b) => a.tick - b.tick,
   )[0];
@@ -127,6 +128,10 @@ export function biography(
     homes.length > 0 && {
       text: `It ${listText(homes.map((e) => inYear(`${e.founded ? 'founded' : 'made its home in'} ${village(e.village)}`, e)))}.`,
       from: own(...homes),
+    },
+    visits.length > 0 && {
+      text: `It went to ${listText(visits.map((e) => inYear(`${village(e.village!)} to see ${person(e.neighbourId)}`, e)))}.`,
+      from: own(...visits),
     },
   );
 

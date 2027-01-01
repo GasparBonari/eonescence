@@ -120,7 +120,7 @@ export function taskText(
       return `Strolling ${placePhrase(terrain, task.destination)}`;
     case 'visit':
       return task.untilTick === null
-        ? `Going to see ${nameOf(task.hostId)}`
+        ? `Going to ${task.away ? `${task.away.village} to ` : ''}see ${nameOf(task.hostId)}`
         : `Keeping ${nameOf(task.hostId)} company ${placePhrase(terrain, task.destination)}`;
     case 'scout':
       return `Scouting for food ${placePhrase(terrain, task.destination)}`;
@@ -507,7 +507,7 @@ export function eventText(
     case 'tentDamaged':
       return 'The storm tore its tent';
     case 'visited':
-      return `Went to see ${nameOf(e.neighbourId)} ${where}`;
+      return `Went to see ${nameOf(e.neighbourId)} ${e.village ? `in ${e.village}` : where}`;
   }
 }
 

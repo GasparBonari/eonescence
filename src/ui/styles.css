@@ -959,6 +959,19 @@ button.link.small {
 .ideas .person-family {
   font-size: 0.72rem;
 }
+.comings {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  line-height: 1.4;
+}
+.comings > div {
+  display: contents;
+}
+.comings dd {
+  margin: 0;
+}
 /* Whoever a press leads to isn't hidden by the head. */
 .ideas .timeline > li {
   scroll-margin-top: 120px;

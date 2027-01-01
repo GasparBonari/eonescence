@@ -30,6 +30,7 @@ import {
   type Villager,
   type World,
 } from './types';
+import { sameVillage, villageAt } from './village';
 import { inEarshot, isAsleep, sense } from './villager';
 
 /** A villager's facts on a topic, and the places in that list of those it may still be told about. */
@@ -146,8 +147,16 @@ function tell(world: World, v: Villager, n: Villager, topic: Topic): void {
     f.told = { by: v.id, from: finder, seen: experienceOf(heard) };
   });
   // What it heard a berry is worth is an event of its own (hearOfBerry).
-  if (better.length === 0)
-    record(n, { tick: world.tick, kind: 'toldFact', neighbourId: v.id, topic, from, ...(herb && { herb }) });
+  if (better.length > 0) return;
+  record(n, {
+    tick: world.tick,
+    kind: 'toldFact',
+    neighbourId: v.id,
+    topic,
+    from,
+    ...(herb && { herb }),
+    ...(!sameVillage(world, v, n) && { at: villageAt(world, n) }),
+  });
 }
 
 /** Who among the living still goes by what a villager found out and told, never having seen it themselves: how many people, and about what. */

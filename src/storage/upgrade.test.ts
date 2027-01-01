@@ -461,6 +461,24 @@ describe('streets in a village from before people trod their own paths', () => {
   });
 });
 
+describe('people from before they could go and see someone in another village', () => {
+  it('have never been on such a trip, and know nothing of what one is worth', async () => {
+    const world = await kept('59-trodden-paths');
+    bringUpToDate(world);
+    for (const { mind, timeSpent } of world.villagers) {
+      expect(mind.trip).toBeNull();
+      expect(mind.beliefs.trips).toEqual({ mean: 0, count: 0 });
+      expect(timeSpent.travel).toBe(0);
+    }
+  });
+
+  it('has a kept save in which some have been on one', async () => {
+    const world = await kept('60-visits');
+    expect(world.villagers.some((v) => v.mind.beliefs.trips.count > 0)).toBe(true);
+    expect(world.villagers.some((v) => v.diary.some((e) => e.kind === 'visited' && e.village))).toBe(true);
+  });
+});
+
 describe('a village from before homes could be too full', () => {
   it('gets a plot more once all it had have a cottage, and nobody knows what sharing a bed costs', async () => {
     const world = await kept('57-catching');
@@ -581,11 +599,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('59-trodden-paths');
+    const world = await kept('60-visits');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 60)).toThrow('No step from engine version 59 to 60');
+    expect(() => bringUpToDate(world, {}, 61)).toThrow('No step from engine version 60 to 61');
   });
 });
 

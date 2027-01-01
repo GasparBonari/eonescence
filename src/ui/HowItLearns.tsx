@@ -38,6 +38,7 @@ import {
   CATCHING_PER_DAY,
   COTTAGE_CAPACITY,
   ELDER_COUNT,
+  FACT_MEMORY,
   FAILED_TRIP_PENALTY,
   FIRE_RADIUS,
   FISH_CAPACITY,
@@ -334,7 +335,8 @@ export function HowItLearns() {
             and remembers what each person&apos;s company did for it. Of anyone else it expects what people&apos;s
             company has been like so far. Of those beside it, it turns to whoever it expects most of, or keeps to itself
             if it expects more of that, and {share(RANDOM_TRY_CHANCE)} of the time to anyone. When it plans, it may also
-            go and see someone who isn&apos;t far, and stay with them for half a day.
+            go and see someone who isn&apos;t far, and stay with them for half a day. Seeing somebody in another village
+            is a longer matter, explained below.
           </p>
         </section>
 
@@ -459,6 +461,23 @@ export function HowItLearns() {
             and some stay by themselves for the rest of their lives. An empty village stays where it is, with its
             graves. After {RUIN_TICKS / TICKS_PER_DAY} days without anybody its buildings fall. Anyone can come and live
             there again, and build with the half of the wood that is still good. The chronicle tells who was the last.
+          </p>
+        </section>
+
+        <section data-testid="trips-explained">
+          <h3>Going to see people in other villages</h3>
+          <p>
+            Whoever knows somebody in another village can go and see them. It takes days, so before it sets out a
+            villager weighs all of it: being alone on the way there and back, and what that person&apos;s company has
+            done for it, against how much company it usually has. So those who are lonely at home have most reason to
+            go. Everybody knows where others live, but whether they are in, it finds out there. It means to stay for as
+            long as the way took, and may leave sooner or later.
+          </p>
+          <p>
+            Whether such a trip is worth it, it finds out. Every morning away it sets how hungry, tired, hurt and lonely
+            it is against a usual morning at home. After {FACT_MEMORY} days of that it goes by them alone. While people
+            are together they tell each other what they know, as they do at home, and so news gets from one village to
+            the next. Nobody sets out to bring any. The Chronicle shows under Ideas who brought one to each village.
           </p>
         </section>
 

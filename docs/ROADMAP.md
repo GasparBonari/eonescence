@@ -249,8 +249,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 
 ### Phase 6 · Between villages
 
-- **6.1 Visits and news.** People visit family and friends in other villages, and tell what they know.
+- 🟡 **6.1 Visits and news.** People visit family and friends in other villages, and tell what they know.
   _Done when_ something found out in one village can be followed to another through the person who carried it.
+  _Result so far:_ that works: in 23 of 24 worlds the Chronicle names who brought an idea to a village, and all 5,537 steps are right. Those who are lonely at home go and see friends elsewhere without being told to, and go again 3.6 times as often if it was worth it. **But ideas come with those who move, hardly ever with visitors**, as villages on the same land find out the same things by themselves within weeks. And in worlds left alone there is hardly anybody to visit: a second village is lived in on 21% of days, mostly by one or two people. Visits happened in 6 of 8 split worlds instead of 7. 2.4 ± 1.9 fewer people are alive after four years, and at most 2 were allowed; with 12 more worlds it is 0.8 ± 1.2. **Open, for the user to decide:** whether new worlds should begin with two villages. The rest of this phase needs two that last.
 - **6.2 Trade.** People carry grain, wood or berries to where they get more for them. What that is worth, they learn.
   _Done when_ goods go from where there is plenty to where there is little, and stop when both have enough, without a rule for either.
 - **6.3 Roads and bridges.** Well-used paths become roads. Where many people go a long way round the river, a bridge is worth building.

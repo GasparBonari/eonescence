@@ -82,6 +82,19 @@ describe('a life in a few sentences', () => {
     });
   });
 
+  it('tells which other villages it has been to, and whom it went to see', () => {
+    const visited = (year: number, neighbourId: number, village: string): DiaryEntry => ({
+      tick: spring(year),
+      kind: 'visited',
+      neighbourId,
+      region: 0,
+      village,
+    });
+    expect(told([visited(2, 3, 'Oakford'), visited(4, 5, 'Ashby')])['Its life']).toContain(
+      'It went to Oakford to see <3> (year 2) and Ashby to see <5> (year 4).',
+    );
+  });
+
   it('tells how each time as a couple ended, and whose children it had', () => {
     const couple = (year: number, neighbourId: number): DiaryEntry => ({
       tick: spring(year),

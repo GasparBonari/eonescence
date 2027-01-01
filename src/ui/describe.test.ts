@@ -81,6 +81,16 @@ describe('what has become of the dead, in words', () => {
   });
 });
 
+describe('a visit to another village, in words', () => {
+  it('says to whom, and where', () => {
+    const task = { kind: 'visit', hostId: 1, destination: 0, untilTick: null, away: { village: 'Oakford', stay: 9 } };
+    const doing = taskText({ task, alive: true } as VillagerDetail, [], {} as Terrain, () => 'Nico');
+    expect(doing).toBe('Going to Oakford to see Nico');
+    const visited = { tick: 1, kind: 'visited', neighbourId: 1, region: 0, village: 'Oakford' } as const;
+    expect(eventText(visited, () => 'Nico')).toBe('Went to see Nico in Oakford');
+  });
+});
+
 describe('babies, in words', () => {
   const names = ['Mira', 'Nico', 'Halle'];
   const nameOf = (id: number) => names[id]!;

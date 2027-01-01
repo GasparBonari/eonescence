@@ -25,17 +25,21 @@ import {
   TICKS_PER_DAY,
   VISIT_MAX_DISTANCE,
   VISIT_TICKS,
+  FACT_MEMORY,
 } from './constants';
 import { known, observe, WALK_PER_TICK } from './activity';
 import { isBaby } from './ages';
 import { dreadOf, sitWithIll } from './catching';
 import { isChild, sizeOf } from './childhood';
 import { noteCompany } from './diary';
-import { cellsApart } from './grid';
+import { cellAt, cellDistance, cellsApart } from './grid';
+import { homeDoor } from './homes';
 import { villagerById } from './people';
 import { deriveRng, nextFloat, nextInt, nextRange } from './rng';
+import { partOf } from './terrain';
 import { experience } from './ties';
 import type { Beliefs, Fact, Villager, World } from './types';
+import { villageNumber } from './village';
 import { inEarshot, isAsleep } from './villager';
 
 /** What a villager brings to company, hidden like its talents: where it stands on a circle of natures, 0–1. */
@@ -219,4 +223,58 @@ export function hostOf(world: World, v: Villager): Villager | null {
   if (v.task.kind !== 'visit') return null;
   const host = villagerById(world, v.task.hostId);
   return host?.alive && !isAsleep(host) ? host : null;
+}
+
+// ── Visits to other villages ────────────────────────────────────────────────
+
+export interface Trip extends Visit {
+  /** Ticks it means to stay. */
+  stay: number;
+  /** Points a day it expects of the whole trip, against staying at home. */
+  worth: number;
+}
+
+/** Whether two people are in the same part of the land. */
+export const inSamePart = ({ terrain }: World, a: Villager, b: Villager) =>
+  partOf(terrain, cellAt(terrain, a.x, a.z)) === partOf(terrain, cellAt(terrain, b.x, b.z));
+
+/**
+ * Whom it would go and see in another village: of those it knows, whoever the trip would do it most good for its days.
+ * Until it knows from trips of its own what those come to, it goes by what being alone does to it on the way there and
+ * back, and what they do for it in between. Where people live is known; whether they are in, only in their part of the land.
+ */
+export function bestTrip(world: World, v: Villager): Trip | null {
+  const { terrain, villages, tick } = world;
+  if (villages.length < 2) return null;
+  const own = villageNumber(world, v);
+  const { ties, company, mornings, trips } = v.mind.beliefs;
+  const usual = lonelinessCost(known(mornings.company, v.company));
+  const alone = known(company.alone);
+  const sure = Math.min(1, trips.count / FACT_MEMORY);
+  const every = TICKS_PER_DAY / 4;
+  let best: Trip | null = null;
+  for (const { id } of ties) {
+    const host = villagerById(world, id);
+    if (!host?.alive || isBaby(host, tick) || villageNumber(world, host) === own) continue;
+    const door = homeDoor(world, host);
+    const here = cellAt(terrain, v.x, v.z);
+    if (partOf(terrain, here) === partOf(terrain, door) && !inSamePart(world, v, host)) continue;
+    const walk = cellDistance(terrain, here, door) / WALK_PER_TICK;
+    // A guess: as long as the way there took.
+    const stay = Math.max(VISIT_TICKS, walk);
+    const expected = expectedCompany(world, v, host);
+    let level = v.company;
+    let gained = 0;
+    let times = 0;
+    for (let t = 0; t < walk + stay + walk; t += every) {
+      const perDay = t >= walk && t < walk + stay ? expected : alone;
+      level = Math.min(100, Math.max(0, level + (perDay * every) / TICKS_PER_DAY));
+      gained += usual - lonelinessCost(level);
+      times += 1;
+    }
+    const worth = (1 - sure) * (gained / times) * v.traits.sociability + sure * trips.mean;
+    if (best && worth <= best.worth) continue;
+    best = { host, expected, walk, stay, worth };
+  }
+  return best;
 }

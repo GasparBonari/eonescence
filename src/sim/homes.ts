@@ -136,6 +136,7 @@ function leaveBehind(v: Villager, from: Village, to: Village): void {
   if (from === to) return;
   if (v.mind.spell) v.mind.spell.burnt += to.campfire.burnt - from.campfire.burnt;
   for (const job of JOBS) v.mind.left[job].open = null;
+  v.mind.trip = null;
 }
 
 /** Gives people another home. A baby asleep in the old one is carried there, and a tent left empty is taken down. */

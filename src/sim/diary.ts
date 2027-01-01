@@ -125,6 +125,9 @@ function keep(v: Villager, e: VillagerEvent): void {
     case 'planted':
       if (!all(v, 'planted').some((x) => x.crop === e.crop)) note(v, { ...e });
       return;
+    case 'visited':
+      if (e.village !== undefined && !all(v, 'visited').some((x) => x.village === e.village)) note(v, { ...e });
+      return;
     case 'litFire':
       if (!e.fed && all(v, 'litFire').length === 0) note(v, { ...e });
       return;

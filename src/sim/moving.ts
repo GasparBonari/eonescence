@@ -83,23 +83,32 @@ function learnFromYesterday(world: World): void {
   const there: Villager[] = [];
   for (const v of world.villagers) {
     if (!v.alive || isBaby(v, tick)) continue;
-    const { mornings, lands } = v.mind.beliefs;
-    observe(mornings.hunger, v.hunger);
-    observe(mornings.energy, v.energy);
-    observe(mornings.company, v.company);
+    const { mornings, lands, trips } = v.mind.beliefs;
+    const lost = v.healthLost - v.mind.lostBefore;
+    v.mind.lostBefore = v.healthLost;
+    const away = partOf(terrain, cellAt(terrain, v.x, v.z)) !== homePart(world, v);
+    const today = pointsOf(v, v.hunger, v.energy, v.company, lost);
+    if (!away && v.mind.current !== 'travel') v.mind.trip = null;
+    if (v.mind.trip === null) {
+      observe(mornings.hunger, v.hunger);
+      observe(mornings.energy, v.energy);
+      observe(mornings.company, v.company);
+    } else {
+      const { hunger, energy, company } = mornings;
+      const usual = pointsOf(v, known(hunger, v.hunger), known(energy, v.energy), known(company, v.company), 0);
+      observe(trips, today - usual);
+    }
     for (const m of v.memory) {
       const patch = patches[m.patchId]!;
       if (isBush(patch) && tick - m.tickSeen < TICKS_PER_DAY)
         observe(lands[partOf(terrain, patch.cell)]!.berries[season], m.portionsSeen);
     }
-    const lost = v.healthLost - v.mind.lostBefore;
-    v.mind.lostBefore = v.healthLost;
     // A day spent somewhere else says nothing of either place, and nor do the first ones after a long walk.
     const { move, settled } = v.mind;
     if (move?.goes || (settled !== null && tick - settled < LONG_HORIZON_DAYS * TICKS_PER_DAY)) continue;
-    if (partOf(terrain, cellAt(terrain, v.x, v.z)) !== homePart(world, v)) continue;
+    if (away) continue;
     const day = days[villageNumber(world, v)]!;
-    day.points += wellbeing(v.hunger, v.energy, -lost, v.traits.restfulness) - lonely(v, v.company);
+    day.points += today;
     day.people += 1;
     there.push(v);
   }
@@ -112,6 +121,10 @@ function learnFromYesterday(world: World): void {
 
 /** Points a day of having this much company costs it. */
 const lonely = (v: Villager, company: number) => lonelinessCost(company) * v.traits.sociability;
+
+/** What a day comes to that ends like this and cost so much health. */
+const pointsOf = (v: Villager, hunger: number, energy: number, company: number, lost: number) =>
+  wellbeing(hunger, energy, -lost, v.traits.restfulness) - lonely(v, company);
 
 // ── Weighing it ─────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 /**
- * What a villager does now: eat, rest, shelter, wander, see someone, feed a child, stay with someone as a child, or work (build, harvest,
+ * What a villager does now: eat, rest, shelter, wander, see someone (here or in another village), feed a child, stay with someone as a child, or work (build, harvest,
  * scout, heal, mend, gather firewood, bury the dead)
  * (docs/BRIEF.md §3, learning to survive). How each is done is a built-in
  * skill (villager.ts); when to do which comes from what the villager has
@@ -89,7 +89,7 @@ import { isBaby } from './ages';
 import { babyHeldBy, feedingOf, mealSpares, needsHands, nextToFeed, walkTo } from './babies';
 import { expectedCare, isChild, leaderOf, whomToFollow } from './childhood';
 import { riskOf } from './catching';
-import { bestVisit, createCompanySense, expectedCompany, lonelinessCost } from './company';
+import { bestTrip, bestVisit, createCompanySense, expectedCompany, lonelinessCost } from './company';
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
 import { bushChance, createBushSense, isWild, roomFor } from './bushes';
@@ -217,6 +217,7 @@ export function createBeliefs(tick: number, lands: LandFacts[] = []): Beliefs {
     fedAlong: fact(),
     ties: [],
     mornings: { hunger: fact(), energy: fact(), company: fact() },
+    trips: fact(),
     planting: { field: fact(), bush: fact() },
     lands,
     sky: { since: tick, changed: null, storms: 0, coldSpells: 0, coldDays: 0, clouds: 0, cloudsThenStorm: 0 },
@@ -257,6 +258,7 @@ export function createMind(
     tried: [],
     move: null,
     settled: null,
+    trip: null,
     lostBefore: 0,
     along: { ticks: 0, points: 0 },
   };
@@ -890,6 +892,10 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
       return FIRST_GUESS_TICKS / 2;
     case 'visit':
       return (bestVisit(world, v)?.walk ?? 0) + VISIT_TICKS;
+    case 'travel': {
+      const trip = bestTrip(world, v);
+      return trip ? trip.walk + trip.stay : 0;
+    }
     case 'follow':
       return PLAN_HORIZON_TICKS;
     case 'feed': {
@@ -1080,6 +1086,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
       (illnessToll(b, known(b.bodyIllness)) * LONG_HORIZON_DAYS * villageShare(world, v) +
         (world.told.includes('graves') ? BURIAL_CARE * v.traits.sociability : 0)) /
       Math.max(1, burialTicks(world, v) / H);
+  } else if (kind === 'travel') {
+    // Being alone on the way and their company there, over all its days.
+    later = bestTrip(world, v)?.worth ?? 0;
   } else if (kind === 'move') {
     // What it goes for, spread over the days it takes to get there.
     later = moveWorth(v.mind.move) / (H / PLAN_HORIZON_TICKS);
@@ -1217,7 +1226,10 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
   if (v.hunger >= SATED_HUNGER) valid.push('eat');
   if (v.energy < RESTED_ENERGY || v.sick) valid.push('rest');
   if (world.sky.kind !== 'clear') valid.push('shelter');
-  if (world.company && v.company < COMPANY_ENOUGH && bestVisit(world, v)) valid.push('visit');
+  if (world.company && v.company < COMPANY_ENOUGH) {
+    if (bestVisit(world, v)) valid.push('visit');
+    if (bestTrip(world, v)) valid.push('travel');
+  }
   // Whoever is starving itself has nothing to give, and a child is too small to look after another.
   if (isChild(world, v)) {
     if (whomToFollow(world, v)) valid.push('follow');
@@ -1263,6 +1275,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   shelter: 'shelter',
   wander: 'wander',
   visit: 'wander',
+  travel: 'wander',
   feed: 'work',
   follow: 'wander',
   buildCottage: 'work',
