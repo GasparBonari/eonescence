@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 80 · 2027-01-01. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 81 · 2027-01-02. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -188,6 +188,8 @@ Proved headless in section 8 of the learning comparison report: learning village
 **Paths (built in revision 77).** Nobody draws them. Every step wears the grass down by as much as grows back in three days. Forty days' worth makes a path, which grows over again below twenty, within 60 days if nobody uses it any more. Where people pass more than about once a day, it gets worn further and becomes a **road** at 100 (revision 80). Above 80 the ground gives back three days' worth a day, so without them it is a path again within 15 days. People walk 1.6 cells a second on open ground a quarter faster on a path or a bridge, and half as fast again on a road. Nobody is told: everyone learns their pace on each from their own steps, and takes the way that is quickest by that. Until revision 76 the streets were drawn from the start, stayed for good, were no faster, and a fixed rule made everybody follow them.
 
 **Bridges that people build (built in revision 80).** One more bridge takes 20 logs, brought by one person or by several, and then anyone can cross there. Nobody is sent to build. Whoever walks over a bridge remembers for 30 days from where to where they went, and every five days word gets round the village where one more bridge would save its people most. Everyone weighs for themselves whether that is worth the logs: by their own ways and those of the others, as much as they care for them, at what walking costs by what they have learned. Against that they count the whole trip with the logs, by what such trips have taken them. Detours of fewer than five cells go unnoticed. Where nobody goes round, nobody builds.
+
+**The land a village lives from (built in revision 81).** Each village keeps count of where its people gather something: berries, fish, grain from its fields, wood, branches and herbs, but not what they eat from the granary. Its land is the ground within three cells of where they did so at least twice in the last 30 days. The card says how much of the valley that is, and the map can show it, each village's in its own colour. It is only measured: no villager knows of it, and no rule or choice reads it.
 
 **Woods (built in revision 71).** Whoever cuts wood for a building fells a tree. A stump is left, a young tree grows from it, and after 3 to 6 years, each at its own pace, there is a grown one again, unless a village has been laid out there. People can walk past stumps and between young trees. Branches for the fire and herbs are still found beside stumps, so only the wood of the tree itself is used up. Nobody is told that wood is further away than it was: they learn from their own trips how long one takes, and weigh building by it.
 

@@ -11,6 +11,7 @@ import {
 } from './constants';
 import { stageOf, yearsOld } from './ages';
 import { gravesNow } from './burial';
+import { landOf } from './gathering';
 import { bedsLeft, housedShare } from './homes';
 import { headcount, survivors, villagerById } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
@@ -56,6 +57,8 @@ export interface VillageStats {
   digging: { crop: Crop; cell: number; width: number; depth: number; work: number; trips: number }[];
   /** The bridge they have brought logs for: how many, and its cells from bank to bank. Null while there are none. */
   bridge: { cells: number[]; wood: number; woodNeeded: number } | null;
+  /** The land it lives from (gathering.ts): the places it lies around, and how much that is of all the land, 0–1. */
+  land: { places: number[]; share: number };
   /** Tents in VillagePlaces.tents order: standing or taken down, and how whole (0–1). */
   tents: { active: boolean; condition: number; residents: number; capacity: number }[];
   /** Cottage plots in VillagePlaces.plots order. */
@@ -105,7 +108,9 @@ function villageStats(world: World): VillageStats[] {
   const residents = world.homes.map(() => 0);
   for (const v of world.villagers) if (v.alive) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const graves = gravesNow(world);
-  return world.villages.map(({ name, places, granary, campfire, fields, plots, digging, crossing }, village) => {
+  return world.villages.map((its, village) => {
+    const { name, places, granary, campfire, fields, plots, digging, crossing } = its;
+    const land = landOf(world.terrain, its);
     const home = partOf(world.terrain, places.plaza);
     const homes = world.homes.flatMap((h, index) =>
       h.village === village ? [{ ...h, residents: residents[index] ?? 0 }] : [],
@@ -142,6 +147,7 @@ function villageStats(world: World): VillageStats[] {
         return work > 0 ? [{ crop, cell, width, depth, work, trips: DIG_TRIPS[crop] }] : [];
       }),
       bridge: crossing?.wood ? { cells: crossing.cells, wood: crossing.wood, woodNeeded: BRIDGE_WOOD } : null,
+      land: { places: land.places, share: land.cells / world.terrain.cells.length },
       tents: homes
         .filter((h) => h.kind === 'tent')
         .map(({ active, condition, residents }) => ({ active, condition, residents, capacity: TENT_CAPACITY })),

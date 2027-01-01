@@ -279,6 +279,12 @@ export function plantingText(villages: readonly Pick<VillageStats, 'planted' | '
   return [...(made.length > 0 ? [listText(made)] : []), ...dug].join(' · ') || null;
 }
 
+/** How much of the valley a village lives from. */
+export function landText({ land: { share }, people }: Pick<VillageStats, 'land' | 'people'>): string {
+  if (share === 0) return people.length > 0 ? 'Has no land it lives from yet' : 'Nobody lives from its land any more';
+  return `Lives from ${share < 0.01 ? 'less than 1' : Math.round(share * 100)}% of the valley`;
+}
+
 /** Whose child someone is, who took it in, with whom it is a couple, and what children it had. Null if there is nothing to say. */
 export function familyText(
   { parents }: Person,

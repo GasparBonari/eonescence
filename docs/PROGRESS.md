@@ -2,6 +2,26 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-02 · Session 100: the land a village lives from ✅
+
+Task 6.4 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 81, **still engine version 62**, as no rule changed).
+
+**Done**
+
+- Each village keeps count of where its people gather something. Its land is the ground within three cells of where they did so at least twice in the last 30 days. It is only measured: nobody in the village knows of it and nothing reads it.
+- The card says how much of the valley a village lives from. A button shows the land of every village on the map, each in its own colour, which its name then carries too.
+- Older villages begin to count when they are opened. A save is kept (`62-where-people-gather`).
+
+**Measured** on 20 new worlds over three years: all 98,701 trips match what a watcher from outside counted. The land holds 96% of them. Every world is exactly the same as without it. In all 14 villages that grew or shrank by half or more, so did their land. All goals are met.
+
+**Verified**
+
+- Types, lint and the unit tests of everything touched, all kept saves among them. Five tests are new.
+- In Chrome, without errors, in autumn and in snow, at desktop and phone size. 60 FPS at 1080p and 4× with the land shown.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** 6.5, help and disputes. The end of phase 5 (all unit tests and the browser tests) is still to be done.
+
 ## 2027-01-01 · Session 99: roads and bridges 🟡
 
 Task 6.3 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 80, **engine version 62**). Trade (6.2) is put aside, as the user decided.

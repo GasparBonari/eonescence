@@ -145,6 +145,12 @@ export const BridgeIcon = () => (
     <path d="M2 13c6-5 14-5 20 0M2 18c6-5 14-5 20 0M7 10.2v4.9M12 9.2v5M17 10.2v4.9" />
   </Icon>
 );
+export const LandIcon = () => (
+  <Icon {...SMALL}>
+    <path d="M5 8c2-4 7-5 10-3 4 2 6 6 4 10s-6 5-10 4-6-7-4-11z" strokeDasharray="3.2 2.6" />
+    <path d="M9.5 14v-3L12 9l2.5 2v3z" />
+  </Icon>
+);
 export const SnowIcon = () => (
   <Icon {...SMALL}>
     <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5" />

@@ -28,6 +28,7 @@ import {
   mainWorkReason,
   mainWorkText,
   fieldsText,
+  landText,
   plantingText,
   preferenceSummary,
   resemblanceText,
@@ -157,6 +158,16 @@ describe('fields and bushes that people make, in words', () => {
     expect(plantingText([{ planted: { bush: 5, field: 0 }, digging }, other])).toBe(
       '7 bushes and 1 field · 3 of 16 trips dug for a field',
     );
+  });
+});
+
+describe('the land on the card', () => {
+  it('says how much of the valley a village lives from', () => {
+    const say = (share: number, people = [1]) => landText({ land: { places: [], share }, people });
+    expect(say(0.073)).toBe('Lives from 7% of the valley');
+    expect(say(0.003)).toBe('Lives from less than 1% of the valley');
+    expect(say(0)).toBe('Has no land it lives from yet');
+    expect(say(0, [])).toBe('Nobody lives from its land any more');
   });
 });
 

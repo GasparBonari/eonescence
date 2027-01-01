@@ -4,6 +4,7 @@ import { Vector3, type Camera, type Object3D } from 'three';
 import { cellX, cellZ, WIDE_ACROSS } from '../sim';
 import { useAppStore } from '../state/store';
 import { useHtmlPortal } from './htmlPortal';
+import { LAND_COLOURS } from './palette';
 
 /** One for every village there can be. They stay mounted and are hidden instead of removed (see NameTag in Selection.tsx). */
 const SLOTS = Array.from({ length: WIDE_ACROSS * WIDE_ACROSS }, (_, k) => k);
@@ -31,6 +32,7 @@ function VillageName({ village }: { village: number }) {
   const people = useAppStore((s) => s.stats?.villages[village]?.people.length ?? 0);
   const shown = useAppStore((s) => s.zoomedOut && s.view === 'world') && name !== undefined && plaza !== undefined;
   const flyTo = useAppStore((s) => s.flyTo);
+  const landShown = useAppStore((s) => s.landShown);
   return (
     <Html
       position={terrain && plaza !== undefined ? [cellX(terrain, plaza), 1, cellZ(terrain, plaza)] : [0, 0, 0]}
@@ -51,6 +53,7 @@ function VillageName({ village }: { village: number }) {
           flyTo(village);
         }}
       >
+        {landShown && <i className="land-dot" style={{ background: LAND_COLOURS[village] }} aria-hidden="true" />}
         <span>{name}</span> <strong>{people || 'empty'}</strong>
       </button>
     </Html>

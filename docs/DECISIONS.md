@@ -2,6 +2,53 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-02 · The land a village lives from (brief revision 81, still engine version 62)
+
+Task 6.4 of the plan. Nobody can see how far a village reaches for what it lives from, whether that grows with it, and where two villages gather on the same ground. The next task, help and disputes, is about just that.
+
+**Measured first,** in eight worlds over four years that begin with two villages (`p64-…`), which the judging doesn't use. A village's people make 150 to 430 trips for something in 30 days, nine of ten of them for berries and herbs, and to 30 to 75 different places.
+
+| The land is three cells around every place where they gathered | Share of the trips it holds | Cells for each person | How closely it goes with the number of people (1 is exactly) |
+| -------------------------------------------------------------- | --------------------------- | --------------------- | ------------------------------------------------------------ |
+| at all                                                         | 100%                        | 36                    | 0.73                                                         |
+| at least **twice** within three cells                          | 96%                         | 27                    | 0.81                                                         |
+| at least three times                                           | 91%                         | 22                    | 0.85                                                         |
+| at least four times                                            | 87%                         | 19                    | 0.88                                                         |
+
+**How it is measured.**
+
+- Each village keeps the places where its people gathered something, for 30 days: where they picked berries, herbs or branches, fished, cut wood or reaped. A trip counts once, however much it brought. What comes from the granary or from a crate isn't from the land. Whoever gathers counts for the village they live in, wherever they go.
+- Its land is the ground within three cells of where they did so at least twice in the last 30 full days. Once isn't living from it. Every morning it is measured again.
+- **It is only a measurement.** No villager knows of it and no rule reads it, so nobody is kept in or out, and no world goes another way for it. That is why the engine's version stays the same, and shared runs can still be watched. Older saves begin to count on the day they are opened.
+- The card says how much of the valley that is, and a button shows the land of every village on the map, each in its own colour.
+
+**The goals, written down before the code.** Judged on 20 new worlds that begin with two villages, `h64-…`, over three years.
+
+|                       | Goal                                                                                                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It matches real trips | counted from outside, by what people do and carry, every trip of the last 30 days is in its village's list with its place, and nothing else is, in all 20 worlds                                |
+| They live from it     | it holds at least nine of ten trips on average, and eight of ten in every village of five people or more                                                                                        |
+| It grows and shrinks  | where a village had at least half as many people again at the end of one season as of another (from the third on, and three or more), its land is larger then, in at least nine of ten villages |
+| No choice reads it    | after three years all 20 worlds are exactly those of the engine without it. A test shows that a world lives on the same when the lists are mixed up                                             |
+| The page              | the card says how much land it is. The map shows that of every village, so that they can be told apart, in summer and in snow. Looked at in Chrome, on phones too                               |
+| Cost, older villages  | at most 1% more time, and the map still runs at 60 FPS (median, 1080p) while it is shown. All kept saves open and live on, and one of today's is kept                                           |
+
+**How it came out** (`h64-1` to `h64-20`, over three years):
+
+|                      | Goal                                       | Result                                                                                                                                                                                                                                                 |     |
+| -------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| It matches trips     | every trip, and nothing else               | so in all 20 worlds: 98,701 trips, compared on every day with what a watcher outside the engine counted                                                                                                                                                | ✅  |
+| They live from it    | nine of ten trips, eight of ten in each    | **96%** of trips, and at least 82% in every village of five people or more                                                                                                                                                                             | ✅  |
+| It grows and shrinks | in nine of ten villages that changed a lot | in **14 of 14**: nine that grew and five that shrank. A village lives from 7% of the valley on average (3% to 14%), 23 cells for each person                                                                                                           | ✅  |
+| No choice reads it   | the same worlds as without it              | all 20 are exactly the same after three years, and a test mixes the lists up                                                                                                                                                                           | ✅  |
+| The page             | card and map, summer and snow, phones      | there, looked at in Chrome in autumn and in snow. On phones, where a village's card hides the map, the button also goes up to the whole valley. In a challenge the land is too small for that, so there the card still hides most of it                | ✅  |
+| Cost, older villages | at most 1% more time, 60 FPS               | none that can be measured (99.7% of the time before, over 8 worlds). 60 FPS at 1080p and 4×, with the slowest frame at 16.8 ms. Ten times a second the card's figures take 0.5 to 1 ms more. All kept saves open, and `62-where-people-gather` is kept | ✅  |
+
+- Two villages often gather on the same ground: in the trial worlds 6% of the smaller one's land was also the other's. In one of them people of the second village came to bushes in the middle of the first. Help and disputes (6.5) can begin from there.
+- While working out the card's figures, every trip was first compared with every place, which took 1 ms instead of 0.1. Trips to the same place are counted together now.
+
+**Built in:** nothing. Three cells, twice and 30 days only decide what the player sees.
+
 ## 2027-01-01 · Roads and bridges (brief revision 80, engine version 62)
 
 Task 6.3 of the plan. Since 5.7 people tread their own paths. But a path that everybody uses is no better than one that two people use, and the river can only be crossed where the land came with a bridge. Trade (6.2) is put aside, as the user decided.

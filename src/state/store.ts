@@ -121,6 +121,8 @@ interface AppState {
   flight: Destination | null;
   /** The camera is so far off that villages are names. */
   zoomedOut: boolean;
+  /** The land each village lives from is on the map. */
+  landShown: boolean;
   experiment: ExperimentState | null;
   /** Which branch the single view shows (phones, or when the split view is too slow). */
   experimentSide: 'a' | 'b';
@@ -218,6 +220,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   shownVillage: 0,
   flight: null,
   zoomedOut: false,
+  landShown: false,
   experiment: null,
   experimentSide: 'b',
   experimentScenario: 'drought',

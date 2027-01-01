@@ -378,5 +378,7 @@ export function bringUpToDate(world: World, steps = STEPS, today = ENGINE_VERSIO
     (world as { engineVersion: number }).engineVersion = version + 1;
     changes.push(step.what);
   }
+  // What version 62 came to keep without a new version, as no rule changed: where people gather. Nobody knows where they did before.
+  if (world.engineVersion >= 62) for (const village of world.villages) (village as Partial<Village>).gathered ??= [[]];
   return changes;
 }

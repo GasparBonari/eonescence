@@ -38,6 +38,7 @@ export function createVillage(name: string, places: VillagePlaces, granaryPatch:
     crossing: null,
     digging: { field: null, bush: null },
     campfire: { wood: 0, burning: false, burnsUntil: 0, burnt: 0, brought: 0 },
+    gathered: [[]],
     empty: null,
   };
 }

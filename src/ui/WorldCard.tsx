@@ -2,6 +2,8 @@ import { Fragment, type ReactNode } from 'react';
 import {
   CHALLENGES,
   ENGINE_VERSION,
+  GATHERED_DAYS,
+  GATHERED_REACH,
   MAX_CREATED_VILLAGERS,
   SEASON_DAYS,
   TICKS_PER_DAY,
@@ -11,7 +13,8 @@ import {
   type Sky,
   type VillageStats,
 } from '../sim';
-import { CLOTHING, HAIR } from '../scene/palette';
+import { CLOTHING, HAIR, LAND_COLOURS } from '../scene/palette';
+import { SHEET_MAX_WIDTH } from '../scene/views';
 import { useAppStore } from '../state/store';
 import { Alert } from './Alert';
 import { HowItLearnsButton } from './HowItLearns';
@@ -21,6 +24,7 @@ import {
   fieldsText,
   dayOf,
   herbText,
+  landText,
   plantingText,
   plural,
   SEASON_NAMES,
@@ -48,6 +52,7 @@ import {
   HerbIcon,
   HouseIcon,
   IllIcon,
+  LandIcon,
   LeafIcon,
   LearnedIcon,
   NewPersonIcon,
@@ -205,6 +210,42 @@ function Stores({ granary, campfire, plots, bridge }: Pick<VillageStats, 'granar
         />
       )}
     </ul>
+  );
+}
+
+/** The land that a village lives from, or that each of them does, and the button that shows it on the map. Nothing before there is any. */
+function LivesFrom({ village }: { village: number | null }) {
+  const villages = useAppStore((s) => s.stats!.villages);
+  const landShown = useAppStore((s) => s.landShown);
+  const wide = useAppStore((s) => s.world!.terrain.wilds.length > 0);
+  const flyTo = useAppStore((s) => s.flyTo);
+  const toggle = () => {
+    useAppStore.setState({ landShown: !landShown });
+    // On phones the card of a village hides the map; that of the whole valley leaves room.
+    if (!landShown && wide && window.innerWidth <= SHEET_MAX_WIDTH) flyTo('valley');
+  };
+  if (!landShown && villages.every((v) => v.land.share === 0)) return null;
+  return (
+    <div className="lives-from" data-testid="land">
+      <p>
+        {landShown && village !== null ? (
+          <i className="land-dot" style={{ background: LAND_COLOURS[village] }} aria-hidden="true" />
+        ) : (
+          <LandIcon />
+        )}
+        <span>{village === null ? 'The land each village lives from' : landText(villages[village]!)}</span>
+        <button type="button" className="link small" onClick={toggle}>
+          {landShown ? 'Hide' : 'Show'}
+          <span className="visually-hidden"> the land each village lives from on the map</span>
+        </button>
+      </p>
+      {landShown && (
+        <p className="muted">
+          Up to {GATHERED_REACH} cells from where its people gathered something at least twice in the last{' '}
+          {GATHERED_DAYS} days. They don’t know of it, and it keeps nobody out.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -407,6 +448,7 @@ export function WorldCard() {
       </ul>
       {several && shown?.people.length === 0 && <p className="village-shown">Nobody lives here any more.</p>}
       {shown && <Stores {...shown} />}
+      <LivesFrom village={shown && stats.villages.indexOf(shown)} />
       {yours.length > 0 && (
         <div className="your-villagers" role="group" aria-label="Your villagers">
           <span className="muted">Yours</span>

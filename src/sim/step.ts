@@ -8,6 +8,7 @@ import { keepCompany, wakeUp } from './company';
 import { DROUGHT_TRANSITION_TICKS, TICKS_PER_DAY } from './constants';
 import { advanceCampfires } from './fire';
 import { liveTogether } from './families';
+import { forgetGathered } from './gathering';
 import { growFields, regrowPatches, restSoil } from './food';
 import { learnFromBodies, learnFromDay } from './activity';
 import { noteAge, noteSafe } from './diary';
@@ -47,6 +48,7 @@ export function step(world: World): void {
   wearPaths(world);
   tendGround(world);
   planBridges(world);
+  forgetGathered(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   spreadFromBodies(world);
   learnFromBodies(world);

@@ -26,6 +26,7 @@ import { RiverBanks } from './RiverBanks';
 import { Selection } from './Selection';
 import { Terrain } from './Terrain';
 import { Vegetation } from './Vegetation';
+import { VillageLands } from './VillageLand';
 import { VillageNames } from './VillageNames';
 import { Villagers } from './Villagers';
 import { FIELD_OF_VIEW, FOG_FROM, FOG_TO, NAMES_FROM, OPENING_VIEW } from './views';
@@ -195,6 +196,7 @@ export function Scene() {
           {/* Always mounted: their labels must never unmount mid-render (see ARCHITECTURE.md). */}
           <Selection />
           <VillageNames />
+          <VillageLands />
           <GroundInput />
         </FramesContext.Provider>
       )}

@@ -1430,6 +1430,8 @@ export interface Village {
   /** Where its next field and bush go, or null if there is no room. */
   digging: Record<Crop, Digging | null>;
   campfire: CampfireState;
+  /** The cells where its people gathered something, a list for every day, today's last (gathering.ts). No rule reads it. */
+  gathered: number[][];
   /** The tick the last to live here died or moved away, or null while anybody does. */
   empty: number | null;
 }

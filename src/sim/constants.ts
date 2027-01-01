@@ -143,6 +143,9 @@ export const ROUNDS_DAYS = 30;
 /** Word of them gets round a village every so many days. */
 export const ROUNDS_TOLD_DAYS = 5;
 export const ROUND_NOTICED = 5;
+/** The land a village lives from: so many cells around where its people gathered something in the last so many days. Only measured (gathering.ts). */
+export const GATHERED_REACH = 3;
+export const GATHERED_DAYS = 30;
 /** Patches within this distance are seen and remembered. */
 export const PERCEPTION_RADIUS = 7;
 /** Villagers start out knowing food sites within this distance of home (plus one at random). */

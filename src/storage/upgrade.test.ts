@@ -501,6 +501,17 @@ describe('a village from before people could build bridges', () => {
   });
 });
 
+describe('a village from before anyone counted where its people gather', () => {
+  it('counts from the day it is opened on', async () => {
+    const world = await kept('62-roads-and-bridges');
+    expect(world.villages[0]).not.toHaveProperty('gathered');
+    bringUpToDate(world);
+    expect(world.villages.map((v) => v.gathered)).toEqual(world.villages.map(() => [[]]));
+    live(world, 3);
+    expect(worldStats(world).villages[0]!.land.share).toBeGreaterThan(0);
+  });
+});
+
 describe('a village from before homes could be too full', () => {
   it('gets a plot more once all it had have a cottage, and nobody knows what sharing a bed costs', async () => {
     const world = await kept('57-catching');
@@ -621,7 +632,7 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('62-roads-and-bridges');
+    const world = await kept('62-where-people-gather');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);

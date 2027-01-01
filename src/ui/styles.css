@@ -491,6 +491,29 @@ button.link.small {
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+.lives-from {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+.lives-from p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lives-from svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.world-card .lives-from .link {
+  margin-left: auto;
+  min-height: 24px;
+  color: var(--mint);
+}
+.lives-from .muted {
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
 
 /* ── Something going on now ──────────────────────────────────────────────── */
 .alert {
@@ -1238,6 +1261,13 @@ button.name-link:hover {
 .village-tag strong {
   color: var(--mint);
   font-variant-numeric: tabular-nums;
+}
+.land-dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
 }
 .village-tag:hover {
   border-color: var(--mint);

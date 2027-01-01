@@ -84,6 +84,7 @@ import {
   weighPortion,
 } from './learning';
 import { fireNeedsLighting, lightCampfire } from './fire';
+import { noteGathered } from './gathering';
 import {
   cellAt,
   cellDistance,
@@ -1835,6 +1836,7 @@ export function resolveClaims(world: World): void {
     if (patch.active && patch.portions >= 1 && (patch.kind !== 'fish' || bites(world, v, patch))) {
       learnFromTrip(world, v, true);
       patch.portions -= 1;
+      if (patch.kind !== 'granary' && patch.kind !== 'drop' && !v.task.secondHelping) noteGathered(world, v);
       if (patch.planted) patch.planted.brought += 1;
       if (patch.caught) {
         patch.caught.portions += 1;
@@ -1945,6 +1947,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
   }
   if (v.task.kind === 'pickHerbs') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    noteGathered(world, v);
     holdHerbs(v, v.task.herbs);
     // Every kind grows here: if it learned better on the way, it picks that.
     if (dosesToGive(world, v).length < v.herbs.length) holdHerbs(v, chooseHerbs(world, v));
@@ -1969,6 +1972,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
   }
   if (v.task.kind === 'gather') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    noteGathered(world, v);
     v.carrying = 'firewood';
     v.carryCount = loadOf(abilityFor(v, 'building', world.tick), 'firewood');
     takeBreak(world, v);
@@ -1976,6 +1980,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
   }
   if (v.task.kind === 'chop') {
     if (v.task.untilTick === null || world.tick < v.task.untilTick) return;
+    noteGathered(world, v);
     v.carrying = 'wood';
     v.carryCount = loadOf(abilityFor(v, 'building', world.tick), 'wood');
     takeBreak(world, v);
@@ -1989,6 +1994,7 @@ export function finishTimedTasks(world: World, v: Villager): void {
     const field = fields[v.task.field];
     const taken = field ? Math.min(loadOf(abilityFor(v, 'farming', world.tick), 'grain'), field.grain) : 0;
     if (field && taken > 0) {
+      noteGathered(world, v);
       reap(world, villageOf(world, v), v.task.field, taken);
       v.carrying = 'grain';
       v.carryCount = taken;

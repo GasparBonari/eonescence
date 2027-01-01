@@ -258,8 +258,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - 🟡 **6.3 Roads and bridges.** Well-used paths become roads. Where many people go a long way round the river, a bridge is worth building.
   _Done when_ roads and bridges stand where people travel, and trips get shorter for it.
   _Result so far:_ people built 19 bridges in 13 of 20 worlds within three years, in villages that had lost five times as much time at the river as the others. Walks take 3.3% less time, and those over the river 9% less where there is a new bridge. As many people are alive as before. **Missed:** roads are as clear as they should be in 11 worlds instead of 18. 15 of 19 bridges are used often enough instead of 8 in 10, and it takes 3.9% more time per person instead of 3%.
-- **6.4 Land a village lives from.** Measured from where its people gather, and shown on the map. It grows and shrinks with the village.
+- ✅ **6.4 Land a village lives from.** Measured from where its people gather, and shown on the map. It grows and shrinks with the village.
   _Done when_ it matches a count of real trips, and no choice reads it.
+  _Result:_ both. In 20 worlds over three years all 98,701 trips match what a watcher from outside counted, and every world is exactly the same as without it. It is the ground within three cells of where a village's people gathered something at least twice in the last 30 days, which holds 96% of their trips. A village lives from 7% of the valley on average (3% to 14%). In all 14 villages that grew or shrank by half or more, so did their land. Two villages often gather on the same ground.
 - **6.5 Help and disputes.** Two villages may want the same bushes. People notice who took and who gave, and act on it: share, avoid, or drive away. "Allies" and "rivals" are names for what happened. No armies.
   _Done when_ exchanging the villages' histories at random changes how they treat each other.
 - **6.6 Different ways of living.** What each village knows, eats, builds and works at, side by side.
