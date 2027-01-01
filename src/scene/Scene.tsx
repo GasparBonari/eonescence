@@ -6,7 +6,7 @@ import type { MapControls as Controls } from 'three-stdlib';
 import type { Terrain as Land, VillagePlaces } from '../sim';
 import { experimentFrames, frames } from '../state/simBridge';
 import { useAppStore, type ShownGround } from '../state/store';
-import { Bridges, Mill } from './Buildings';
+import { BridgeLogs, Bridges, Mill } from './Buildings';
 import { Campfire } from './Campfire';
 import { Dug } from './Dug';
 import { Granary } from './Granary';
@@ -131,7 +131,7 @@ export const WorldContent = memo(function WorldContent({
       <Terrain terrain={terrain} cells={cells} seed={seed} />
       <Water terrain={terrain} seed={seed} />
       <RiverBanks terrain={terrain} cells={cells} seed={seed} />
-      <Bridges terrain={terrain} />
+      <Bridges terrain={terrain} cells={cells} />
       {villages.map((places, village) => {
         const at = { terrain, places, village };
         return (
@@ -141,6 +141,7 @@ export const WorldContent = memo(function WorldContent({
             {places.mill && <Mill terrain={terrain} mill={places.mill} />}
             {places.fields.length > 0 && <Fields {...at} seed={seed} />}
             <Dug terrain={terrain} village={village} />
+            <BridgeLogs terrain={terrain} village={village} />
             {places.granary && <Granary terrain={terrain} plot={places.granary} village={village} />}
             <Campfire {...at} />
             <Graveyard {...at} seed={seed} />

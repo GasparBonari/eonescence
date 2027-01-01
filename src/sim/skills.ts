@@ -68,7 +68,7 @@ export function practise(world: World, v: Villager, skill: Skill): void {
 
 /** The work of each kind. Under fixed roles (headless comparison only) nobody else can do it. */
 export const ROLE_WORK: Readonly<Record<VillagerRole, readonly ActivityKind[]>> = {
-  builder: ['buildCottage', 'buildGranary'],
+  builder: ['buildCottage', 'buildGranary', 'buildBridge'],
   farmer: ['harvest'],
   forager: ['scout'],
   healer: ['heal'],
@@ -97,7 +97,7 @@ export function roleFor(traits: Traits): VillagerRole {
 
 /** The activities of each job. Wood for a building and for the fire is one job, with one talent. */
 export const JOB_WORK: Readonly<Record<Job, readonly ActivityKind[]>> = {
-  building: ['buildCottage', 'buildGranary', 'gatherWood'],
+  building: ['buildCottage', 'buildGranary', 'buildBridge', 'gatherWood'],
   farming: ['harvest', 'clearField', 'plantBush'],
   healing: ['heal'],
   foraging: ['scout'],

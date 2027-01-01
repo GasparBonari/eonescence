@@ -22,7 +22,7 @@ import {
 import { record } from './diary';
 import { isBush } from './bushes';
 import { regrowthMultiplier } from './food';
-import { Cell, cellAt, cellDistance, cellI, cellIndex, cellJ, inBounds, isWoodType } from './grid';
+import { Cell, cellAt, cellDistance, cellI, cellIndex, cellJ, inBounds, isTrodden, isWoodType } from './grid';
 import { changeLand } from './land';
 import { findPath, reachableFrom } from './pathfinding';
 import { villagerById } from './people';
@@ -160,7 +160,11 @@ function makeField(world: World, village: Village, { cell, by }: Digging): boole
     // Nothing stands so close that nobody could get past.
     ...round
       .filter((c) => !bushes.has(c))
-      .map((c) => ({ cell: c, type: terrain.cells[c] === Cell.Path ? Cell.Path : Cell.Grass, region: Region.Fields })),
+      .map((c) => ({
+        cell: c,
+        type: isTrodden(terrain.cells[c]) ? terrain.cells[c]! : Cell.Grass,
+        region: Region.Fields,
+      })),
   ]);
   if (made) {
     noteMade(world, village, 'field', by, null);
@@ -221,7 +225,7 @@ function makeRoom(world: World, { places: { plaza } }: Village, kind: 'granary' 
   for (const site of buildingSites(terrain, plaza, kind)) {
     const { cell, door } = site;
     if (!isFree(world, site) || bushes.has(door) || site.round.some((c) => fields.has(c))) continue;
-    const cleared = site.round.filter((c) => !bushes.has(c) && cells[c] !== Cell.Path);
+    const cleared = site.round.filter((c) => !bushes.has(c) && !isTrodden(cells[c]));
     const changes = [
       ...site.cells.map((c) => ({ cell: c, type: Cell.Building })),
       ...cleared.map((c) => ({ cell: c, type: Cell.Grass })),
@@ -264,8 +268,8 @@ const isWild = (type: number | undefined) => type === Cell.Grass || type === Cel
 /** Open land for all of it without a bush, and a way round it. */
 function isFree({ terrain: { cells }, patches }: World, site: FieldSite | BuildingSite): boolean {
   return (
-    site.cells.every((c) => isWild(cells[c]) || (site.planned && cells[c] === Cell.Path)) &&
-    site.round.every((c) => isWild(cells[c]) || cells[c] === Cell.Path) &&
+    site.cells.every((c) => isWild(cells[c]) || (site.planned && isTrodden(cells[c]))) &&
+    site.round.every((c) => isWild(cells[c]) || isTrodden(cells[c])) &&
     !patches.some((p) => p.active && site.cells.includes(p.cell))
   );
 }

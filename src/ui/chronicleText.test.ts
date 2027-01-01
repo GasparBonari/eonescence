@@ -181,6 +181,7 @@ describe('the chronicle in words', () => {
       { tick: day(20), kind: 'died', id: 4, cause: 'cold' },
       figures(30, 4),
       { tick: day(31), kind: 'built', what: 'cottage', by: 2, plot: 7 },
+      { tick: day(33), kind: 'built', what: 'bridge', by: 1, cell: 500 },
     ];
     const [spring, summer] = seasonsOf(entries, 35);
     expect(spring).toMatchObject({
@@ -197,7 +198,7 @@ describe('the chronicle in words', () => {
         'First: to fall ill from amber berries: Ada, on day 3',
         'Founded: Riverbend, by 5 people, 1 elder among them',
       ],
-      ['Built: a cottage on day 31: Cy brought the last logs'],
+      ['Built: a bridge on day 33: Bo brought the last logs', 'Built: a cottage on day 31: Cy brought the last logs'],
     ]);
   });
 
@@ -396,6 +397,7 @@ describe('the years', () => {
       { tick: day(9), kind: 'built', what: 'granary', by: 1 },
       { tick: day(10), kind: 'built', what: 'cottage', by: 1, plot: 0 },
       { tick: day(11), kind: 'built', what: 'cottage', by: 1, plot: 1 },
+      { tick: day(12), kind: 'built', what: 'bridge', by: 2, cell: 500 },
       { tick: day(20), kind: 'weather', what: 'cold', over: day(22) },
       { tick: day(25), kind: 'you', command: { type: 'setWeather', weather: 'drought' } },
       // Into the next season, and still told once.
@@ -415,7 +417,7 @@ describe('the years', () => {
       'Founded: Riverbend, by 5 people, 1 elder among them',
       'The winter of year 1,: when 3 died of cold',
       'Drought: on days 25–40',
-      'Built: the granary and 2 cottages',
+      'Built: the granary, 2 cottages and 1 bridge',
       'First: to eat grain and light the campfire',
       'You: brought on a drought and called up a storm 2 times',
     ]);
@@ -518,12 +520,10 @@ describe('the chronicle of a real village in words', () => {
           return [link.person(e.by), ...at];
         case 'pool':
           return [link.spot(e.cell, ''), ...at];
-        case 'built':
-          return [
-            link.person(e.by),
-            ...at,
-            link.spot(e.what === 'cottage' ? places().plots[e.plot]!.cell : places().granary!.cell, ''),
-          ];
+        case 'built': {
+          const building = e.what === 'cottage' ? places().plots[e.plot]! : places().granary!;
+          return [link.person(e.by), ...at, link.spot(e.what === 'bridge' ? e.cell : building.cell, '')];
+        }
         case 'you':
           if (e.command.type === 'placeFood') return [link.spot(e.command.cell, '')];
           if (e.command.type !== 'addVillager') return [];

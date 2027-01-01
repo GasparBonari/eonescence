@@ -13,7 +13,7 @@ import {
   type MeshLambertMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Cell, PART_SIZE, cellAt, cellX, cellZ, nextFloat, nextInt, type Terrain } from '../sim';
+import { bridgesOf, Cell, PART_SIZE, cellAt, cellX, cellZ, nextFloat, nextInt, type Terrain } from '../sim';
 import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
 import { useKit } from './kit';
@@ -21,7 +21,7 @@ import { fitScale, KitInstances } from './KitInstances';
 import { FLOWERS, FOAM, REED, REED_DRY, REED_HEAD, STONE } from './palette';
 import { bankHeight, riversOf, SURFACE_Y, type River } from './river';
 import { seasonLook, snowy } from './season';
-import { BELT, bridgesOf, decorRng, placement } from './util';
+import { BELT, decorRng, placement } from './util';
 
 const ROCKS = ['rock-a', 'rock-b', 'rock-c'] as const;
 /** Rocks and reeds keep this far from the middle of a bridge. */
@@ -66,7 +66,7 @@ function blossomGeometry(): BufferGeometry {
 }
 
 /** Cells on which no grass or flowers grow. */
-const BARE: (number | undefined)[] = [Cell.Path, Cell.Field, Cell.Building, Cell.Grave];
+const BARE: (number | undefined)[] = [Cell.Path, Cell.Road, Cell.Field, Cell.Building, Cell.Grave];
 
 /** Where the banks' rocks, reeds and flowers stand. Rocks lie in the water's own cells, so nobody walks through them. */
 function dressBanks(
@@ -92,7 +92,7 @@ function dressBanks(
   const turn = () => nextFloat(rng) * 6.28;
 
   const banks = riversOf(terrain, seed).courses.flatMap((river) => {
-    const bridges = bridgesOf(terrain).filter(
+    const bridges = bridgesOf({ size: terrain.size, cells }).filter(
       ([c = 0]) => Math.abs(river.centre(cellZ(terrain, c)) - cellX(terrain, c)) < PART_SIZE / 2,
     );
     return [-1, 1].map((side) => ({ river, side, crossings: bridges.map(([c = 0]) => cellZ(terrain, c)) }));
@@ -101,23 +101,28 @@ function dressBanks(
     for (let z = -reach; z < reach; z += 0.9 + nextFloat(rng) * 1.7) {
       const kind = nextFloat(rng);
       const clear = crossings.every((c) => Math.abs(z - c) > BRIDGE_CLEAR);
-      if (kind < 0.36 && clear) {
+      // Drawn by chance either way, so that the rest stays as it is when people build a bridge.
+      if (kind < 0.36) {
         // A boulder at the water's edge, often with smaller ones beside it.
         const stones = 1 + nextInt(rng, 3);
         for (let k = 0; k < stones; k++) {
           const size = (k === 0 ? 0.5 : 0.24) + nextFloat(rng) * (k === 0 ? 0.45 : 0.2);
           const at = point(river, z + (k === 0 ? 0 : (nextFloat(rng) - 0.5) * 1.3), side, -0.12 - nextFloat(rng) * 0.3);
           const model = ROCKS[nextInt(rng, ROCKS.length)] ?? 'rock-a';
-          (rocks[model] ??= []).push(placement(at.x, SURFACE_Y - 0.08, at.z, turn(), rockScale(model, size)));
-          rings.push(placement(at.x, SURFACE_Y + 0.012, at.z, turn(), size * 0.6));
+          const rock = placement(at.x, SURFACE_Y - 0.08, at.z, turn(), rockScale(model, size));
+          const ring = placement(at.x, SURFACE_Y + 0.012, at.z, turn(), size * 0.6);
+          if (!clear) continue;
+          (rocks[model] ??= []).push(rock);
+          rings.push(ring);
         }
-      } else if (kind < 0.72 && clear) {
+      } else if (kind < 0.72) {
         const clumps = 2 + nextInt(rng, 3);
         for (let k = 0; k < clumps; k++) {
           const distance = -0.22 + nextFloat(rng) * 0.36;
           const at = point(river, z + (nextFloat(rng) - 0.5) * 1.1, side, distance);
           const tall = 0.55 + nextFloat(rng) * 0.4;
-          reeds.push(placement(at.x, bankHeight(distance, 0) - 0.02, at.z, turn(), 0.9, tall, 0.9));
+          const reed = placement(at.x, bankHeight(distance, 0) - 0.02, at.z, turn(), 0.9, tall, 0.9);
+          if (clear) reeds.push(reed);
         }
       }
       // Flowers and grass a little way up the bank.

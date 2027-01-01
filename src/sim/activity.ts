@@ -32,6 +32,7 @@ import {
   ACTIVITY_PERSISTENCE,
   ACTIVITY_RANDOM_TRY_CHANCE,
   BODY_SAFE_TICKS,
+  BRIDGE_WOOD,
   BUILDING_HORIZON_DAYS,
   BURIAL_CARE,
   COMPANY_ENOUGH,
@@ -90,6 +91,7 @@ import { babyHeldBy, feedingOf, mealSpares, needsHands, nextToFeed, walkTo } fro
 import { expectedCare, isChild, leaderOf, whomToFollow } from './childhood';
 import { riskOf } from './catching';
 import { bestTrip, bestVisit, createCompanySense, expectedCompany, lonelinessCost } from './company';
+import { bridgeTicks, bridgeWorth } from './bridges';
 import { freePlot, isSpreading, nextBody } from './burial';
 import { noteFoundOut, noteWeather } from './diary';
 import { bushChance, createBushSense, isWild, roomFor } from './bushes';
@@ -180,11 +182,12 @@ export function createBeliefs(tick: number, lands: LandFacts[] = []): Beliefs {
     hungerPerTick: fact(),
     restPerTick: fact(),
     restShared: fact(),
-    pace: { path: fact(), open: fact() },
+    pace: { road: fact(), path: fact(), open: fact() },
     activePerTick: fact(),
     workTicks: {
       buildCottage: fact(),
       buildGranary: fact(),
+      buildBridge: fact(),
       harvest: fact(),
       scout: fact(),
       heal: fact(),
@@ -259,6 +262,7 @@ export function createMind(
     move: null,
     settled: null,
     trip: null,
+    rounds: [],
     lostBefore: 0,
     along: { ticks: 0, points: 0 },
   };
@@ -859,6 +863,7 @@ function durationOf(world: World, v: Villager, kind: ActivityKind, walkHome: num
   if (kind === 'bury') return burialTicks(world, v);
   if (kind === 'move') return moveTicks(world, v);
   if (kind === 'clearField' || kind === 'plantBush') return diggingTicks(world, v, cropOf(kind));
+  if (kind === 'buildBridge') return bridgeTicks(world, v);
   const village = villageOf(world, v);
   const { places } = village;
   if (kind === 'lightFire')
@@ -940,7 +945,9 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
       ? moveTicks(world, v)
       : kind === 'clearField' || kind === 'plantBush'
         ? diggingTicks(world, v, cropOf(kind))
-        : 0;
+        : kind === 'buildBridge'
+          ? bridgeTicks(world, v)
+          : 0;
   const H = Math.max(PLAN_HORIZON_TICKS, trip);
   const walkHome = isInside(world, v)
     ? 0
@@ -1067,6 +1074,8 @@ export function planFor(world: World, v: Villager, kind: ActivityKind): PlanValu
     later = spared(world, v, 'tornTent', 'tent') * torn * (1 + care);
   } else if (kind === 'buildGranary') {
     later = (grainWorth(world, v) * GRANARY_CAPACITY * load('wood')) / GRANARY_WOOD;
+  } else if (kind === 'buildBridge') {
+    later = (bridgeWorth(world, v) * load('wood')) / BRIDGE_WOOD / (H / PLAN_HORIZON_TICKS);
   } else if (kind === 'harvest') {
     // The fuller the granary, the less another portion is likely to be eaten, unless a lean season will need it all.
     const site = world.patches[villageOf(world, v).granary.patchId];
@@ -1210,6 +1219,7 @@ function usesLoad(world: World, v: Villager, kind: ActivityKind): boolean {
   if (v.carrying === 'wood') {
     if (kind === 'buildGranary') return granaryToBuild(village);
     if (kind === 'buildCottage') return nextPlot(village) !== null;
+    if (kind === 'buildBridge') return village.crossing !== null;
   }
   if (v.carrying === 'firewood') return kind === 'gatherWood' && firewoodFits(world, village);
   if (v.carrying === 'body') return kind === 'bury';
@@ -1250,6 +1260,7 @@ export function validActivities(world: World, v: Villager): ActivityKind[] {
     const canCut = v.carrying === 'wood' || world.terrain.woodcuts.length > 0;
     if (canCut && canDo(world, v, 'buildCottage') && nextPlot(village) !== null) valid.push('buildCottage');
     if (canCut && canDo(world, v, 'buildGranary') && granaryToBuild(village)) valid.push('buildGranary');
+    if (canCut && canDo(world, v, 'buildBridge') && village.crossing) valid.push('buildBridge');
     if (
       canDo(world, v, 'harvest') &&
       harvestPossible(world, village) &&
@@ -1280,6 +1291,7 @@ const RULE_GOAL: Record<ActivityKind, 'food' | 'rest' | 'shelter' | 'wander' | '
   follow: 'wander',
   buildCottage: 'work',
   buildGranary: 'work',
+  buildBridge: 'work',
   harvest: 'work',
   scout: 'work',
   heal: 'work',

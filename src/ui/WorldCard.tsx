@@ -33,6 +33,7 @@ import {
   BerriesIcon,
   CalendarIcon,
   ChevronIcon,
+  BridgeIcon,
   ChronicleIcon,
   CompareIcon,
   CrateIcon,
@@ -165,7 +166,7 @@ function FoundedBy({ founding: { tick, by, coming } }: { founding: Founding }) {
 }
 
 /** What a village has built and laid in. */
-function Stores({ granary, campfire, plots }: Pick<VillageStats, 'granary' | 'campfire' | 'plots'>) {
+function Stores({ granary, campfire, plots, bridge }: Pick<VillageStats, 'granary' | 'campfire' | 'plots' | 'bridge'>) {
   return (
     <ul className="progress-list">
       <Progress
@@ -193,6 +194,16 @@ function Stores({ granary, campfire, plots }: Pick<VillageStats, 'granary' | 'ca
         unit="built"
         testId="cottages"
       />
+      {bridge && (
+        <Progress
+          name="New bridge"
+          icon={<BridgeIcon />}
+          value={bridge.wood}
+          max={bridge.woodNeeded}
+          unit="logs"
+          testId="bridge"
+        />
+      )}
     </ul>
   );
 }

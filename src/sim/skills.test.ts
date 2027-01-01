@@ -248,8 +248,11 @@ describe('news of food', () => {
       for (const v of forgetful.villagers) v.recentWork = [];
       if (t !== WORK_LOG_DAYS * TICKS_PER_DAY - 1) continue;
       // Until then it holds all they ever did.
-      for (const v of world.villagers.filter((x) => x.alive)) {
-        expect(v.recentWork).toHaveLength(WORK_LOG_DAYS);
+      const young = world.villagers.filter((x) => x.alive && x.recentWork.length < WORK_LOG_DAYS);
+      expect(
+        young.every((v) => v.born! > 0 && v.recentWork.length <= Math.ceil((world.tick - v.born!) / TICKS_PER_DAY)),
+      ).toBe(true);
+      for (const v of world.villagers.filter((x) => x.alive && !young.includes(x))) {
         const all = JOBS.flatMap((job) => JOB_WORK[job]).reduce((sum, a) => sum + v.timeSpent[a], 0);
         expect(mainWork(v).worked).toBeCloseTo(all / TICKS_PER_DAY, 6);
       }

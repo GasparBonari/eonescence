@@ -45,6 +45,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   clearField: 'Clear ground for a field',
   plantBush: 'Plant a berry bush',
   travel: 'See someone in another village',
+  buildBridge: 'Build a bridge',
 };
 
 function reasonText(reason: ActivityReason, chosen: ActivityKind): string {
@@ -286,10 +287,14 @@ function learnedFacts(
     );
   }
   begin('The land');
-  if (has(b.pace.path) && has(b.pace.open))
-    facts.push(
-      `On a path or a bridge it gets on about ${Math.round((b.pace.path.mean / b.pace.open.mean - 1) * 100)}% faster than over open ground.`,
-    );
+  for (const [ground, where] of [
+    ['path', 'a path or a bridge'],
+    ['road', 'a road'],
+  ] as const)
+    if (has(b.pace[ground]) && has(b.pace.open))
+      facts.push(
+        `On ${where} it gets on about ${Math.round((b.pace[ground].mean / b.pace.open.mean - 1) * 100)}% faster than over open ground.`,
+      );
   if (has(b.trips)) {
     const points = Math.round(b.trips.mean);
     const worth =

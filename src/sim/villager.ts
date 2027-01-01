@@ -4,6 +4,7 @@ import {
   DIG_TICKS,
   DECISION_INTERVAL_TICKS,
   HARVEST_TICKS,
+  BRIDGE_WOOD,
   COTTAGE_WOOD,
   GRANARY_WOOD,
   EAT_TICKS,
@@ -12,7 +13,6 @@ import {
   FIREWOOD_TICKS,
   ELDER_TRUST,
   LIGHT_FIRE_TICKS,
-  PATH_PACE,
   SEARCH_MAX_DISTANCE,
   SEARCH_MIN_DISTANCE,
   SEARCH_TICKS,
@@ -64,6 +64,7 @@ import {
   observe,
 } from './activity';
 import { suspect } from './catching';
+import { addToBridge, banksOf, noteRound } from './bridges';
 import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './burial';
 import { addLogs, bedShare, homeDoor, homeOf, isInside, moveIn, nextPlot, plotRegion, withWhom } from './homes';
 import { updateWarmth } from './weather';
@@ -96,10 +97,10 @@ import {
   isWalkableType,
   Cell,
 } from './grid';
-import { GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
+import { BRIDGE, GRANARY, learnFromDelivery, seeDone, wordOfWork } from './others';
 import { bushOptions, expectsBerries, expectsToEat, isWild, learnFromTrip, type BushOption } from './bushes';
 import { findPath } from './pathfinding';
-import { groundAt, pathCost, tread } from './paths';
+import { groundAt, PACE, pathCosts, tread } from './paths';
 import { villagerById } from './people';
 import { nextInt } from './rng';
 import { comingSeason, seasonOf } from './seasons';
@@ -496,9 +497,10 @@ function taskBelongsTo(v: Villager, kind: ActivityKind): boolean {
     case 'wander':
       return kind === 'wander';
     case 'chop':
-      return kind === 'buildCottage' || kind === 'buildGranary';
+      return kind === 'buildCottage' || kind === 'buildGranary' || kind === 'buildBridge';
     case 'deliver':
       if (v.task.to === 'campfire') return kind === 'gatherWood';
+      if (v.task.to === 'bridge') return kind === 'buildBridge';
       return v.task.to === 'granary' ? kind === 'buildGranary' || kind === 'harvest' : kind === 'buildCottage';
     case 'gather':
       return kind === 'gatherWood';
@@ -828,7 +830,7 @@ function isNewFind(world: World, v: Villager, patch: FoodPatch): boolean {
 
 /** The quickest way from where it is to a cell, as far as it knows how fast it gets on. Null if there is none. */
 const wayTo = (world: World, v: Villager, to: number) =>
-  findPath(world.terrain, currentCell(world, v), to, pathCost(v));
+  findPath(world.terrain, currentCell(world, v), to, ...pathCosts(v));
 
 function setRoute(v: Villager, path: number[]): void {
   v.path = path;
@@ -1302,10 +1304,11 @@ function routeToNearby(world: World, v: Villager, spots: readonly number[], coun
 type DeliverTo = Extract<Task, { kind: 'deliver' }>['to'];
 
 function startDelivery(world: World, v: Villager, to: DeliverTo): boolean {
-  const { places } = villageOf(world, v);
-  if (to === 'campfire') {
-    // Any side of the fire will do.
-    const route = routeToNearby(world, v, places.campfire.spots, 1);
+  const { places, crossing } = villageOf(world, v);
+  if (to === 'campfire' || to === 'bridge') {
+    // Any side of the fire will do, and either bank.
+    const spots = to === 'campfire' ? places.campfire.spots : crossing ? banksOf(crossing) : [];
+    const route = routeToNearby(world, v, spots, 1);
     if (!route) return false;
     v.task = { kind: 'deliver', destination: route.spot, to };
     setRoute(v, route.path);
@@ -1486,8 +1489,8 @@ function startHarvest(world: World, v: Villager): boolean {
  */
 export function startWork(world: World, v: Villager, kind: ActivityKind): void {
   let started = false;
-  if (kind === 'buildGranary' || kind === 'buildCottage') {
-    const to = kind === 'buildGranary' ? 'granary' : nextPlot(villageOf(world, v));
+  if (kind === 'buildGranary' || kind === 'buildCottage' || kind === 'buildBridge') {
+    const to = kind === 'buildGranary' ? 'granary' : kind === 'buildBridge' ? 'bridge' : nextPlot(villageOf(world, v));
     if (v.carrying !== null && v.carrying !== 'wood') dropCarried(v);
     if (v.carrying === 'wood') started = to !== null && startDelivery(world, v, to);
     else started = startChop(world, v);
@@ -1553,6 +1556,20 @@ function deliver(world: World, v: Villager): void {
     campfire.wood += pieces;
     campfire.brought += pieces;
     recordDelivery(world, v, item, pieces, count, 'campfire');
+    return;
+  }
+  if (to === 'bridge') {
+    const { crossing } = village;
+    // It may be finished by now, or be meant to go somewhere else.
+    if (item !== 'wood' || !crossing || !banksOf(crossing).includes(currentCell(world, v))) return;
+    dropCarried(v);
+    const logs = Math.min(count, BRIDGE_WOOD - crossing.wood);
+    recordDelivery(world, v, item, logs, count, 'bridge');
+    const bridge = addToBridge(world, v, logs);
+    if (!bridge) return;
+    const cell = bridge.cells[bridge.cells.length >> 1]!;
+    record(v, { tick: world.tick, kind: 'builtBridge', cell, others: bridge.builders.length - 1 });
+    wordOfWork(world, v, 'building', BRIDGE);
     return;
   }
   if (item === 'wood' && to !== 'granary') {
@@ -1650,7 +1667,7 @@ function recordDelivery(
   item: 'wood' | 'grain' | 'firewood',
   count: number,
   load: number,
-  to: 'granary' | 'cottage' | 'campfire' = 'granary',
+  to: 'granary' | 'cottage' | 'campfire' | 'bridge' = 'granary',
 ): void {
   // Handling wood is one skill, and one talent, whatever the wood is for.
   practise(world, v, item === 'grain' ? 'farming' : 'building');
@@ -1674,7 +1691,7 @@ export function move(world: World, v: Villager): void {
     const here = currentCell(world, v);
     const target = v.path[v.pathIndex]!;
     const ground = groundAt(terrain.cells[here]);
-    const pace = ground === 'path' ? WALK_PER_TICK * PATH_PACE : WALK_PER_TICK;
+    const pace = WALK_PER_TICK * PACE[ground];
     const dx = cellX(terrain, target) - v.x;
     const dz = cellZ(terrain, target) - v.z;
     const ticks = Math.sqrt(dx * dx + dz * dz) / pace;
@@ -1686,7 +1703,9 @@ export function move(world: World, v: Villager): void {
     } else {
       v.x = cellX(terrain, target);
       v.z = cellZ(terrain, target);
-      tread(world, v.path[v.pathIndex - 1] ?? here, target);
+      const before = v.path[v.pathIndex - 1] ?? here;
+      tread(world, before, target);
+      noteRound(world, v, before, target);
       v.pathIndex += 1;
     }
     left -= spent;

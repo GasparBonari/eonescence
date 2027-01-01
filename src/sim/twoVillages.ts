@@ -71,7 +71,9 @@ export function strays(world: World, lived: Map<number, number[]>): string[] {
     if (!v.alive) continue;
     const { task } = v;
     if (task.kind === 'deliver' || task.kind === 'harvest' || task.kind === 'bury' || task.kind === 'lightFire')
-      if (at(task.destination) !== own) wrong.push(`${tick}: ${v.id} of village ${own} ${task.kind}s elsewhere`);
+      // A village may build a bridge anywhere.
+      if (at(task.destination) !== own && !('to' in task && task.to === 'bridge'))
+        wrong.push(`${tick}: ${v.id} of village ${own} ${task.kind}s elsewhere`);
     const seenTo = task.kind === 'fetchBody' ? task.bodyId : task.kind === 'treat' ? task.patientId : null;
     if (seenTo !== null && villageNumber(world, villagerById(world, seenTo)!) !== own)
       wrong.push(`${tick}: ${v.id} of village ${own} sees to ${seenTo}`);

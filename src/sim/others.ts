@@ -24,13 +24,15 @@ const WAIT_TICKS = LONG_HORIZON_DAYS * TICKS_PER_DAY;
 const JOB_OF: Partial<Record<ActivityKind, Job>> = {
   buildCottage: 'building',
   buildGranary: 'building',
+  buildBridge: 'building',
   harvest: 'farming',
   heal: 'healing',
   scout: 'foraging',
 };
 
-/** The granary, among the buildings and people a job is about. */
+/** The granary and the village's next bridge, among the buildings and people a job is about. */
 export const GRANARY = -1;
+export const BRIDGE = -2;
 
 const perJob = <T>(make: () => T): Record<Job, T> => ({
   building: make(),
@@ -73,7 +75,8 @@ export function noteLeft(world: World, v: Villager, valid: readonly ActivityKind
     let about: number | null = null;
     if (job === 'healing') about = nextPatient(world, v)?.id ?? null;
     // The village needs the granary first.
-    if (job === 'building') about = valid.includes('buildGranary') ? GRANARY : nextPlot(villageOf(world, v));
+    if (job === 'building')
+      about = valid.includes('buildGranary') ? GRANARY : (nextPlot(villageOf(world, v)) ?? BRIDGE);
     left[job].open = { tick: world.tick, about };
   }
 }

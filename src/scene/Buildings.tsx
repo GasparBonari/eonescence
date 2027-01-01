@@ -1,14 +1,15 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { Vector3, type Group, type Matrix4 } from 'three';
-import { cellX, cellZ, type Building, type Terrain } from '../sim';
+import { Vector3, type Group, type InstancedMesh, type Matrix4 } from 'three';
+import { BRIDGE_WOOD, bridgesOf, cellX, cellZ, type Building, type Terrain } from '../sim';
 import { useAppStore } from '../state/store';
 import { usePrefersReducedMotion } from '../ui/usePrefersReducedMotion';
+import { useFrames } from './frameSource';
 import { Instanced } from './Instanced';
 import { bake, useModel, type KitPart } from './kit';
-import { PLASTER, THATCH, TIMBER } from './palette';
+import { PLASTER, THATCH, TIMBER, WOOD } from './palette';
 import { snowy } from './season';
-import { bridgesOf, placement } from './util';
+import { placement } from './util';
 
 /** Centre of a 2×2 footprint whose top-left cell is `cell`. */
 function footprintCentre(terrain: Terrain, b: Building): [number, number] {
@@ -63,9 +64,44 @@ export function Mill({ terrain, mill }: { terrain: Terrain; mill: Building }) {
   );
 }
 
-/** The bridge of every part of the land. */
-export function Bridges({ terrain }: { terrain: Terrain }) {
-  return bridgesOf(terrain).map((cells) => <Bridge key={cells[0]} terrain={terrain} cells={cells} />);
+/** Every bridge, those that came with the land and those that people built. */
+export function Bridges({ terrain, cells }: { terrain: Terrain; cells: Uint8Array }) {
+  return bridgesOf({ size: terrain.size, cells }).map((cells) => (
+    <Bridge key={cells[0]} terrain={terrain} cells={cells} />
+  ));
+}
+
+/** Logs that people of a village have brought for a bridge, half of them on either bank, four to a layer. Per-frame data, as they get more with every trip. */
+export function BridgeLogs({ terrain, village }: { terrain: Terrain; village: number }) {
+  const frames = useFrames();
+  const mesh = useRef<InstancedMesh>(null);
+  const shown = useRef('');
+
+  useFrame(() => {
+    const works = frames.works?.villages[village];
+    if (!works || !mesh.current) return;
+    const { cells, wood } = works.bridge ?? { cells: [0], wood: 0 };
+    const now = `${cells[0]} ${wood}`;
+    if (now === shown.current) return;
+    shown.current = now;
+    for (let n = 0; n < wood; n++) {
+      const bank = cells.at(n % 2 ? -1 : 0)!;
+      const k = n >> 1;
+      const layer = k >> 2;
+      const z = cellZ(terrain, bank) + 0.65 + (k % 4) * 0.13 + (layer % 2) * 0.06;
+      const away = n % 2 ? 0.3 : -0.3;
+      mesh.current.setMatrixAt(n, placement(cellX(terrain, bank) + away, 0.07 + layer * 0.12, z, 0, 0.7, 0.12, 0.12));
+    }
+    mesh.current.count = wood;
+    mesh.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, BRIDGE_WOOD]} count={0} castShadow frustumCulled={false}>
+      <boxGeometry />
+      <meshLambertMaterial color={WOOD} flatShading onBeforeCompile={snowy} />
+    </instancedMesh>
+  );
 }
 
 function Bridge({ terrain, cells }: { terrain: Terrain; cells: number[] }) {

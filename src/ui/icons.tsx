@@ -140,6 +140,11 @@ export const GranaryIcon = () => (
     <path d="M3 9l9-5 9 5M5 8.5V17h14V8.5M5 12.7h14M7 17v3M17 17v3" />
   </Icon>
 );
+export const BridgeIcon = () => (
+  <Icon {...SMALL}>
+    <path d="M2 13c6-5 14-5 20 0M2 18c6-5 14-5 20 0M7 10.2v4.9M12 9.2v5M17 10.2v4.9" />
+  </Icon>
+);
 export const SnowIcon = () => (
   <Icon {...SMALL}>
     <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5" />

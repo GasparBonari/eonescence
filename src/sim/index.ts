@@ -66,6 +66,7 @@ export { pack, unpack } from './pack';
 export { isSerious } from './illness';
 export { factsOn, legacyOf } from './talk';
 export { IDEAS, treeOf, type Coming, type Idea, type IdeaTree, type Knower } from './ideas';
+export { bridgesOf } from './bridges';
 export { bodyState, deathOf, everyDeath, gravesNow } from './burial';
 export {
   everyone,

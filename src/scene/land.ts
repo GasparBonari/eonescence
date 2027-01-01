@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { Cell, nextFloat, type RngState, type Terrain } from '../sim';
+import { Cell, isTrodden, nextFloat, type RngState, type Terrain } from '../sim';
 import {
   GRASS,
   GRASS_DARK,
@@ -8,6 +8,8 @@ import {
   PATH_DRY,
   RIVERBED_DRY,
   RIVERBED_WET,
+  ROAD,
+  ROAD_DRY,
   SAND,
   SAND_DRY,
   SOIL,
@@ -44,6 +46,8 @@ function groundColours(type: number): [string, string] {
   switch (type) {
     case Cell.Path:
       return [PATH, PATH_DRY];
+    case Cell.Road:
+      return [ROAD, ROAD_DRY];
     case Cell.Field:
       return [SOIL, SOIL];
     case Cell.Tree:
@@ -57,7 +61,7 @@ function groundColours(type: number): [string, string] {
 
 /** Share of the season's snow that settles on a cell: less where people tread. */
 function snowShare(type: number): number {
-  if (type === Cell.Path) return 0.5;
+  if (isTrodden(type)) return 0.5;
   return type === Cell.Field ? 0.7 : 1;
 }
 
@@ -167,7 +171,7 @@ class GroundBuilder {
     w.lerp(this.other.set(RIVERBED_WET), bed).multiplyScalar(shade);
     const d = this.dryColour.set(dryHex).lerp(this.other.set(SAND_DRY), sand);
     d.lerp(this.other.set(RIVERBED_DRY), bed).multiplyScalar(shade * patch);
-    const tint = type === Cell.Path || type === Cell.Field ? 0 : 1 - sand;
+    const tint = isTrodden(type) || type === Cell.Field ? 0 : 1 - sand;
     const snow = snowShare(type) * ramp(0.02, 0.3, distance);
     for (let corner = 0; corner < 3; corner++) {
       this.wet.push(w.r, w.g, w.b);

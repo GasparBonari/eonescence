@@ -2,6 +2,71 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-01 · Roads and bridges (brief revision 80, engine version 62)
+
+Task 6.3 of the plan. Since 5.7 people tread their own paths. But a path that everybody uses is no better than one that two people use, and the river can only be crossed where the land came with a bridge. Trade (6.2) is put aside, as the user decided.
+
+**Measured first,** with the engine of today, in worlds that begin with two villages (`p63-…`), which the judging doesn't use.
+
+- **Traffic:** in three worlds over a year, the cells of path that somebody steps on at least once a day are 17–40% of all path cells, and carry 15–35% of all steps. Hardly any cell sees three people a day.
+- **The river:** in six worlds over three years, 6–28% of all walks go over a bridge, to eat, to feed a child, to treat the sick and to see someone. One more bridge in the best place would save 0.3–3.3% of all walking. That is little for one person, but for everyone together up to a whole day of walking every day.
+
+**The rule: roads.** Nobody decides on them, as with paths.
+
+- Ground that is walked on still harder becomes a road. Above what a path can hold (80) it gives back three days' worth a day instead of one, so only where somebody passes more than about once a day does a road come of it (at 100). Without them it is a path again within 15 days.
+- People get on half as fast again on a road as on open ground; on a path it is a quarter. Nobody is told: as with paths they find out how fast from their own steps, and take the way that is quickest by that. Until somebody has walked on a road, it is a path to them.
+
+**The rule: bridges.** Nobody is sent to build one.
+
+- Whoever walks over a bridge remembers for 30 days from where to where they went. So they know how much shorter it would have been with a bridge somewhere else. Distances are known, as before.
+- Every five days word of it gets round the village, and so everyone knows where one more bridge would save its people most. That is where it would go, as with the place for the next field.
+- What it is worth each one weighs for themselves: the walking it would have saved them in those 30 days, and the others by how much they care for them, at what walking costs by what they have learned of getting hungry and tired. Against that they count the whole trip with the logs, by what such trips have taken them. A way round of fewer than five cells nobody notices. So a village that loses nothing at the river has no reason to build.
+- It is built like a cottage: with 20 logs, a load at a time, by whoever thinks it worth it more than anything else they could do. Anyone can use it, from any village.
+
+**The goals, written down before the code.** Judged on 20 new worlds that begin with two villages, `h62-…`, over three years with both engines, and on 40 games of each challenge.
+
+|                       | Goal                                                                                                                                                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roads where most walk | after a year at most a third of all path cells are road, they carry at least 15% of all steps, and a cell of road is stepped on at least twice as often as another cell of path, in 18 of 20 worlds                                      |
+| Bridges where needed  | within three years people have built one in at least 8 of the 20 worlds. Villages that built had lost at least 1.5 times as much time at the river as those that didn't                                                                  |
+| They are used         | at least 8 of 10 bridges that people built carry somebody at least once in two days over the 60 days after                                                                                                                               |
+| Shorter trips         | the walks people make at the end of the third year take at least 3% less time than they would on the same land with paths for roads and without those bridges, and walks over the river at least 5% less in the worlds with a new bridge |
+| They find it out      | at the start nobody knows anything of roads or of ways round. Where nobody goes round the river, nobody builds                                                                                                                           |
+| Villages live on      | at most 3 fewer are alive on average after three years                                                                                                                                                                                   |
+| Challenges            | a sensible player wins at most 4 more or fewer of either                                                                                                                                                                                 |
+| The page              | roads and new bridges are on the map, and so is one that is being built. The card, the Chronicle, the diary and the panel tell of them, and How it learns explains them. Looked at in Chrome, on phones too                              |
+| Cost, older villages  | at most 3% more time for the same number of people. All kept saves open and live on, and one of today's is kept                                                                                                                          |
+
+**Changed while tuning** (on worlds `p63-…`, 12 of them over three years):
+
+| Rule                                                                    | New bridges a world | Crossed at least 30 times in the 60 days after | Alive, against the engine before |
+| ----------------------------------------------------------------------- | ------------------- | ---------------------------------------------- | -------------------------------- |
+| Ways round counted as they went then, 10 logs (8 worlds)                | 8–18                | not counted                                    | not compared                     |
+| Against the bridges there are now, 20 logs, no detours under five cells | 3.7                 | 22 of 44                                       | +0.2 ± 3.8                       |
+| The same with a year's memory instead of 30 days                        | 3.7                 | 15 of 44                                       | +0.2 ± 3.3                       |
+| The whole trip counts, not only its first day, as for digging a field   | 1.2                 | 13 of 14                                       | +3.7 ± 3.2                       |
+| Roads only, without any bridges                                         | 0                   |                                                | +2.2 ± 1.9                       |
+
+- **Counting only the first day was the mistake.** A trip with logs to a bridge takes about two days. People set out for what looked cheap, and broke off four trips in five. In the first judging, on 20 worlds (`h62-…`), they built 66 bridges, used 31 of them, and 2.8 ± 2.6 fewer were alive. So I changed the rule and judged again on 20 other worlds (`h63-…`).
+- **Roads:** I tried 13 settings of how fast they wear in and out, on 16 worlds over a year. The best meet all three conditions in 11 of 16. The share of steps they carry differs a lot from world to world (10–31%), and hardly by how many people live there. I don't know what it is.
+- **Time:** the first version took 40–74% more time for each person. Looking for bridges once every five days, and looking for a way as if there were no roads far off, brought that down. With the second a road well off the way can be missed.
+
+**How it came out** (engine 62 against 61, on `h63-1` to `h63-20`, over three years):
+
+|                       | Goal                                                 | Result                                                                                                                                                    |     |
+| --------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Roads where most walk | all three in 18 of 20 worlds                         | in **11**. At most a third of the cells in 17, at least 15% of steps in 15, twice as many steps in 19. On average 24% of the cells carry 18% of the steps | ❌  |
+| Bridges where needed  | in 8 of 20 worlds, 1.5 times as much time lost       | 19 bridges in **13** worlds, by villages that had lost **5.1 times** as much time at the river                                                            | ✅  |
+| They are used         | 8 of 10 at least once in two days                    | **15 of 19** are crossed at least 30 times in the 60 days after; on 30 of those days or more, 12 of 19                                                    | ❌  |
+| Shorter trips         | 3% less time, 5% less over the river                 | **3.3%**, and **9.0%** over the river in worlds with a new bridge                                                                                         | ✅  |
+| They find it out      | nobody knows anything at the start                   | so in all 20 worlds, and a test shows that nobody builds where nobody goes round                                                                          | ✅  |
+| Villages live on      | at most 3 fewer alive                                | 57.7 against 57.1 (**+0.6 ± 3.1**)                                                                                                                        | ✅  |
+| Challenges            | at most 4 more or fewer wins of 40                   | The Long Dry 33 against 32, The Long Winter 32 against 28                                                                                                 | ✅  |
+| The page              | map, card, Chronicle, diary, panel and How it learns | there, looked at in Chrome at desktop and phone size                                                                                                      | ✅  |
+| Cost, older villages  | at most 3% more time                                 | **3.9%** on average over 10 worlds (from −1% to +17%). All kept saves open and live on, and `62-roads-and-bridges` is kept                                | ❌  |
+
+**Built in, for the brief's list.** They guess that they will go on walking as in the last 30 days. Where the next bridge would save the village most gets round every five days, as with the place for the next field. And a road is a path to them until they have walked on one. No rule sends anyone to build, or along a road.
+
 ## 2027-01-01 · Trade: measured first, and not built (no new version)
 
 Task 6.2 of the plan: people carry grain, wood or berries to where they get more for them. I measured first whether there is anything to trade, in worlds that begin with two villages (`p62-…`).
@@ -30,7 +95,7 @@ Even the villages without grain had as many people as the others: 31 on average,
 - The walk is reckoned as people do it when they think of moving, without eating on the way, so it is on the high side. But those who really moved between neighbours put 71 to 103 points on going one way. The gap stays more than tenfold.
 - Somebody who walks for two weeks eats about four portions. That is a basket.
 
-**Why I stopped here.** Traders would have to be made to go, or the numbers made up, and both are against the main goal. Trade needs villages that have different things, and a way between them that takes a day or two, while villages that close become one. That changes the world itself, so it is for the user to decide.
+**Why I stopped here.** Traders would have to be made to go, or the numbers made up, and both are against the main goal. Trade needs villages that have different things, and a way between them that takes a day or two, while villages that close become one. That changes the world itself, so it was for the user to decide: trade is put aside for now.
 
 ## 2027-01-01 · New worlds begin with two villages (brief revision 79, engine version 61)
 

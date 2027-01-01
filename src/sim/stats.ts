@@ -1,6 +1,7 @@
 import { bears, edibleCounts, regrowthMultiplier, type FoodCounts } from './food';
 import {
   ADULT_YEARS,
+  BRIDGE_WOOD,
   COTTAGE_CAPACITY,
   COTTAGE_WOOD,
   DIG_TRIPS,
@@ -53,6 +54,8 @@ export interface VillageStats {
   planted: Record<Crop, number>;
   /** Ground they have begun to dig: how far they are, and where it is (a rectangle of cells). */
   digging: { crop: Crop; cell: number; width: number; depth: number; work: number; trips: number }[];
+  /** The bridge they have brought logs for: how many, and its cells from bank to bank. Null while there are none. */
+  bridge: { cells: number[]; wood: number; woodNeeded: number } | null;
   /** Tents in VillagePlaces.tents order: standing or taken down, and how whole (0–1). */
   tents: { active: boolean; condition: number; residents: number; capacity: number }[];
   /** Cottage plots in VillagePlaces.plots order. */
@@ -102,7 +105,7 @@ function villageStats(world: World): VillageStats[] {
   const residents = world.homes.map(() => 0);
   for (const v of world.villagers) if (v.alive) residents[v.home] = (residents[v.home] ?? 0) + 1;
   const graves = gravesNow(world);
-  return world.villages.map(({ name, places, granary, campfire, fields, plots, digging }, village) => {
+  return world.villages.map(({ name, places, granary, campfire, fields, plots, digging, crossing }, village) => {
     const home = partOf(world.terrain, places.plaza);
     const homes = world.homes.flatMap((h, index) =>
       h.village === village ? [{ ...h, residents: residents[index] ?? 0 }] : [],
@@ -138,6 +141,7 @@ function villageStats(world: World): VillageStats[] {
         const [width, depth] = crop === 'field' ? [FIELD_WIDTH, FIELD_DEPTH] : [1, 1];
         return work > 0 ? [{ crop, cell, width, depth, work, trips: DIG_TRIPS[crop] }] : [];
       }),
+      bridge: crossing?.wood ? { cells: crossing.cells, wood: crossing.wood, woodNeeded: BRIDGE_WOOD } : null,
       tents: homes
         .filter((h) => h.kind === 'tent')
         .map(({ active, condition, residents }) => ({ active, condition, residents, capacity: TENT_CAPACITY })),

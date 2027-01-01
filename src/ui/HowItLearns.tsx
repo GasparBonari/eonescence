@@ -50,6 +50,7 @@ import {
   LIFE_YEARS_MAX,
   LIFE_YEARS_MIN,
   LISTEN_TO_EXPERIENCE,
+  BRIDGE_WOOD,
   BUSH_GROWS_DAYS,
   DIG_TRIPS,
   GROUND_HOLDS_DAYS,
@@ -57,6 +58,7 @@ import {
   OLD_YEARS,
   PATH_AT,
   PATH_GONE_AT,
+  PATH_HOLDS,
   PATH_PACE,
   PLOTS_MOST,
   HIDDEN_UNITS,
@@ -69,6 +71,12 @@ import {
   SEEN_WEIGHT,
   SKILL_BONUS,
   SKILL_RATE,
+  ROAD_GONE_AT,
+  ROAD_MENDS,
+  ROAD_PACE,
+  ROUND_NOTICED,
+  ROUNDS_DAYS,
+  ROUNDS_TOLD_DAYS,
   STEP_WEARS,
   SENSES,
   REGROWTH_YEARS,
@@ -507,15 +515,37 @@ export function HowItLearns() {
         </section>
 
         <section data-testid="paths-explained">
-          <h3>Paths</h3>
+          <h3>Paths and roads</h3>
           <p>
             Nobody draws the paths. Every step wears the grass down by as much as grows back in {STEP_WEARS} days, and
             after {PATH_AT} days&apos; worth there is a path. One that nobody uses any more is gone within{' '}
-            {WEAR_MOST - PATH_GONE_AT} days. On a path, and on a bridge, people get on {share(PATH_PACE - 1)} faster.
-            Nobody is told that. Everyone finds it out from their own steps, and from then on takes the way that is
-            quickest by what they know, also when a path goes a little round. So where some have walked others follow,
-            and the ways most people need wear in. Built in is that they see from afar where paths are, and which way
-            leads where.
+            {PATH_HOLDS - PATH_GONE_AT} days. Where still more people walk, a path wears down to a road. That gives back{' '}
+            {ROAD_MENDS} times as much every day, so it only lasts where somebody passes about once a day or more often.
+            Without them it is a path again within {Math.ceil((WEAR_MOST - ROAD_GONE_AT) / ROAD_MENDS)} days.
+          </p>
+          <p>
+            On a path, and on a bridge, people get on {share(PATH_PACE - 1)} faster than over open ground, and on a road{' '}
+            {share(ROAD_PACE - 1)}. Nobody is told that. Everyone finds it out from their own steps, and from then on
+            takes the way that is quickest by what they know, also when a path goes a little round. So where some have
+            walked others follow, and the ways most people need wear in. Built in is that they see from afar where paths
+            and roads are, and which way leads where, and that a road is a path to them until they have walked on one.
+          </p>
+        </section>
+
+        <section data-testid="bridges-explained">
+          <h3>Bridges</h3>
+          <p>
+            Every stretch of river comes with one bridge, so many go a long way round. People can build more. It takes{' '}
+            {BRIDGE_WOOD} logs, brought by one person or by several, and then anyone can cross there.
+          </p>
+          <p>
+            Nobody is sent to build. Everyone weighs it by the walks that took them over a bridge in the last{' '}
+            {ROUNDS_DAYS} days: how much shorter those would have been with one more, and what walking costs them by
+            what they have learned of getting hungry and tired. Against that they count the whole trip with the logs.
+            They count the walks of the others in their village too, by how much they care for them. So where nobody
+            goes a long way round, nobody builds. Built in is that they notice a way round once it is {ROUND_NOTICED}{' '}
+            cells longer, that word of it gets round the village every {ROUNDS_TOLD_DAYS} days, that the next bridge
+            goes where it would save the village most, and that they expect to go on walking as they did.
           </p>
         </section>
 

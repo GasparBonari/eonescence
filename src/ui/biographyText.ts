@@ -28,6 +28,7 @@ export interface Chapter {
   sentences: Sentence[];
 }
 
+const BUILT = { builtGranary: 'the granary', builtCottage: 'a cottage', builtBridge: 'a bridge' };
 /** More names than this in a row are counted. The records have them all. */
 const MOST_NAMES = 6;
 function names(all: readonly string[]): string {
@@ -172,7 +173,9 @@ export function biography(
   const spent = JOBS.map((job) => ({ job, ticks: JOB_WORK[job].reduce((sum, a) => sum + timeSpent[a], 0) }));
   const worked = spent.reduce((sum, { ticks }) => sum + ticks, 0) / TICKS_PER_DAY;
   const most = spent.reduce((a, b) => (b.ticks > a.ticks ? b : a));
-  const lastLogs = [...the('builtGranary'), ...the('builtCottage')].sort((a, b) => a.tick - b.tick);
+  const lastLogs = [...the('builtGranary'), ...the('builtCottage'), ...the('builtBridge')].sort(
+    (a, b) => a.tick - b.tick,
+  );
   const buried = the('buried');
   const healed = skills.healing.loads;
   chapter(
@@ -190,7 +193,7 @@ export function biography(
       from: [{ record: 'Every building’s list of who brought logs to it' }],
     },
     lastLogs.length > 0 && {
-      text: `It brought the last log to ${listText(lastLogs.map((e) => inYear(e.kind === 'builtGranary' ? 'the granary' : 'a cottage', e)))}.`,
+      text: `It brought the last log to ${listText(lastLogs.map((e) => inYear(BUILT[e.kind], e)))}.`,
       from: own(...lastLogs),
     },
     healed > 0 && {

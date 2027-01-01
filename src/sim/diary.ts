@@ -66,6 +66,7 @@ function keep(v: Villager, e: VillagerEvent): void {
   switch (e.kind) {
     case 'joined':
     case 'builtGranary':
+    case 'builtBridge':
     case 'builtCottage':
     case 'movedIn':
     case 'movedHome':

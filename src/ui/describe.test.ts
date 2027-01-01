@@ -130,6 +130,24 @@ describe('babies, in words', () => {
   });
 });
 
+describe('bridges that people build, in words', () => {
+  it('says who carried logs there, and who finished it', () => {
+    const task = { kind: 'deliver' as const, to: 'bridge' as const, destination: 0 };
+    const v = { alive: true, sick: false, carrying: 'wood', carryCount: 2, task } as unknown as AncestorDetail;
+    expect(taskText(v, [], {} as Terrain)).toBe('Carrying 2 logs to a new bridge');
+    const events: VillagerEvent[] = [
+      { tick: 1, kind: 'delivered', item: 'wood', count: 3, to: 'bridge' },
+      { tick: 1, kind: 'builtBridge', cell: 500, others: 4 },
+      { tick: 1, kind: 'builtBridge', cell: 500, others: 0 },
+    ];
+    expect(events.map((e) => eventText(e))).toEqual([
+      'Brought 3 logs to a new bridge',
+      'Brought the last log: a new bridge is finished, built with 4 others',
+      'Brought the last log: a new bridge is finished',
+    ]);
+  });
+});
+
 describe('fields and bushes that people make, in words', () => {
   it('counts them, and says how far the digging is', () => {
     const digging = [{ crop: 'field' as const, cell: 0, width: 6, depth: 4, work: 3, trips: 16 }];

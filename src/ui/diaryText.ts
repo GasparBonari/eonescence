@@ -54,6 +54,7 @@ const TOPIC_OF: Record<DiaryEntry['kind'], DiaryTopic> = {
   asGoodAs: 'learned',
   delivered: 'did',
   builtGranary: 'did',
+  builtBridge: 'did',
   builtCottage: 'did',
   mended: 'did',
   planted: 'did',
@@ -105,7 +106,12 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
       const [one, many] = { wood: ['log', 'logs'], firewood: ['piece', 'pieces'], grain: ['portion', 'portions'] }[
         e.item as 'wood' | 'firewood' | 'grain'
       ] as [string, string];
-      const to = { granary: 'the granary', cottage: 'a cottage plot', campfire: 'the campfire' }[e.to];
+      const to = {
+        granary: 'the granary',
+        cottage: 'a cottage plot',
+        campfire: 'the campfire',
+        bridge: 'a new bridge',
+      }[e.to];
       return `Brought ${e.item} for the first time: ${plural(Math.max(1, Math.round(e.count)), one, many)} to ${to}`;
     }
     case 'mended':

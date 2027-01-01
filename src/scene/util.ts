@@ -34,11 +34,6 @@ export interface VillageProps {
 /** Woods go on this far beyond the map, to hide its edge. */
 export const BELT = 14;
 
-/** The bridge of every part of the land, the first village's first. */
-export function bridgesOf(terrain: Terrain): number[][] {
-  return [terrain.bridge, ...terrain.wilds.map((w) => w.bridge)];
-}
-
 /** The middle of the part of the land a village stands in. */
 export function homeCentre({ size }: Terrain, { plaza }: VillagePlaces): { x: number; z: number } {
   const middle = (at: number) => (Math.floor(at / PART_SIZE) + 0.5) * PART_SIZE - size / 2;

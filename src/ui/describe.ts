@@ -145,7 +145,7 @@ export function taskText(
         return `Carrying ${plural(v.carryCount, 'piece', 'pieces')} of firewood to the campfire`;
       if (v.carrying !== 'wood')
         return `Carrying ${plural(v.carryCount, 'portion', 'portions')} of grain to the granary`;
-      return `Carrying ${v.carryCount === 1 ? 'a log' : `${v.carryCount} logs`} to ${task.to === 'granary' ? 'the granary' : 'a cottage plot'}`;
+      return `Carrying ${v.carryCount === 1 ? 'a log' : `${v.carryCount} logs`} to ${task.to === 'granary' ? 'the granary' : task.to === 'bridge' ? 'a new bridge' : 'a cottage plot'}`;
     case 'shelter':
       if (task.fire) return task.inside ? 'Sitting by the campfire' : 'Going to the campfire to keep warm';
       return task.inside ? 'Inside, out of the weather' : 'Going home to get out of the weather';
@@ -429,10 +429,12 @@ export function eventText(
       if (e.item === 'firewood')
         return `Brought ${plural(Math.round(e.count), 'piece', 'pieces')} of firewood to the campfire`;
       return e.item === 'wood'
-        ? `Brought ${plural(e.count, 'log', 'logs')} to ${e.to === 'cottage' ? 'a cottage plot' : 'the granary'}`
+        ? `Brought ${plural(e.count, 'log', 'logs')} to ${e.to === 'cottage' ? 'a cottage plot' : e.to === 'bridge' ? 'a new bridge' : 'the granary'}`
         : `Brought ${plural(e.count, 'portion', 'portions')} of grain to the granary`;
     case 'builtGranary':
       return 'Brought the last log: the granary is finished';
+    case 'builtBridge':
+      return `Brought the last log: a new bridge is finished${e.others > 0 ? `, built with ${plural(e.others, 'other', 'others')}` : ''}`;
     case 'builtCottage':
       return `Brought the last log: a cottage ${where} is finished`;
     case 'movedIn':

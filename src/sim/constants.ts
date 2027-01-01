@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 61;
+export const ENGINE_VERSION = 62;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -120,17 +120,29 @@ export const FAR_AWAY = 48;
 
 // ── Villagers ───────────────────────────────────────────────────────────────
 export const VILLAGER_COUNT = 50;
-/** On open ground. On a path or a bridge people get on this much faster. */
+/** On open ground. On a path or a bridge people get on PATH_PACE times as fast, and on a road ROAD_PACE times. */
 export const WALK_SPEED_PER_SECOND = 1.6;
 export const PATH_PACE = 1.25;
+export const ROAD_PACE = 1.5;
 /**
  * How worn a cell of ground is, in days it takes to grow back: what a step adds, the most there can be, when a path
- * comes of it, and below what it is grass again.
+ * comes of it, and below what it is grass again. Above PATH_HOLDS it gives back ROAD_MENDS a day instead of one. From
+ * ROAD_AT on it is a road, until it is down to ROAD_GONE_AT.
  */
 export const STEP_WEARS = 3;
-export const WEAR_MOST = 80;
+export const WEAR_MOST = 130;
 export const PATH_AT = 40;
 export const PATH_GONE_AT = 20;
+export const PATH_HOLDS = 80;
+export const ROAD_MENDS = 3;
+export const ROAD_AT = 100;
+export const ROAD_GONE_AT = 85;
+/** Logs that make a bridge, the days people remember which ways they went round by one, and how many cells longer a way must be for them to notice. */
+export const BRIDGE_WOOD = 20;
+export const ROUNDS_DAYS = 30;
+/** Word of them gets round a village every so many days. */
+export const ROUNDS_TOLD_DAYS = 5;
+export const ROUND_NOTICED = 5;
 /** Patches within this distance are seen and remembered. */
 export const PERCEPTION_RADIUS = 7;
 /** Villagers start out knowing food sites within this distance of home (plus one at random). */

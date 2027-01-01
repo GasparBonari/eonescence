@@ -183,9 +183,10 @@ export function discoveryText(e: Entry<'discovery'>): string {
 function builtText(e: Entry<'built'>, telling: Telling): string {
   const { villages, name } = telling;
   const village = villages.length === 1 ? villages[0] : villages.find((v) => v.name === telling.villageOf(e));
-  const building = e.what === 'granary' ? village?.places.granary : village?.places.plots[e.plot];
-  const words = e.what === 'granary' ? 'the granary' : 'a cottage';
-  const what = building ? name.spot(building.cell, words) : words;
+  const building = e.what === 'cottage' ? village?.places.plots[e.plot] : village?.places.granary;
+  const cell = e.what === 'bridge' ? e.cell : building?.cell;
+  const words = { granary: 'the granary', cottage: 'a cottage', bridge: 'a bridge' }[e.what];
+  const what = cell === undefined ? words : name.spot(cell, words);
   return `${what}${inVillage(e, telling)} on day ${dayOf(e.tick)}: ${name.person(e.by)} brought the last logs`;
 }
 
@@ -534,6 +535,7 @@ function bigLines(seasons: readonly Season[], telling: Telling): ChronicleLine[]
   if (droughts.size > 0) add('disasters', 'Drought', 'bad', listText([...droughts].map(droughtDays)));
   const built = only(entries, 'built');
   const cottages = built.filter((e) => e.what === 'cottage').length;
+  const bridges = built.filter((e) => e.what === 'bridge').length;
   if (built.length === 1) add('buildings', 'Built', 'good', builtText(built[0]!, telling));
   if (built.length > 1)
     add(
@@ -543,6 +545,7 @@ function bigLines(seasons: readonly Season[], telling: Telling): ChronicleLine[]
       listText([
         ...built.filter((e) => e.what === 'granary').map((e) => `the granary${inVillage(e, telling)}`),
         ...(cottages > 0 ? [plural(cottages, 'cottage', 'cottages')] : []),
+        ...(bridges > 0 ? [plural(bridges, 'bridge', 'bridges')] : []),
       ]),
     );
   const planted = only(entries, 'planted');

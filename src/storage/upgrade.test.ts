@@ -9,6 +9,7 @@ import {
   OLD_YEARS,
   PART_SIZE,
   PATH_GONE_AT,
+  PATH_HOLDS,
   YEAR_DAYS,
   yearsOld,
   everyDeath,
@@ -30,13 +31,13 @@ import {
   TRAIT_KEYS,
   treeOf,
   VILLAGER_COUNT,
-  WEAR_MOST,
   validActions,
   worldStats,
   worthSoFar,
   type Villager,
   type World,
 } from '../sim';
+import { bridgesOf } from '../sim/bridges';
 import { Cell, cellX, cellZ } from '../sim/grid';
 import { careFor } from '../sim/ties';
 import { perceive } from '../sim/villager';
@@ -444,9 +445,10 @@ describe('streets in a village from before people trod their own paths', () => {
     bringUpToDate(world);
     expect(streets()).toBe(drawn);
     const nothing = { mean: 0, count: 0 };
-    for (const { mind } of world.villagers) expect(mind.beliefs.pace).toEqual({ path: nothing, open: nothing });
+    for (const { mind } of world.villagers)
+      expect(mind.beliefs.pace).toEqual({ road: nothing, path: nothing, open: nothing });
     const was = world.terrain.cells.slice();
-    live(world, WEAR_MOST - PATH_GONE_AT + 1);
+    live(world, PATH_HOLDS - PATH_GONE_AT + 1);
     const { cells } = world.terrain;
     // The road beyond the villages first of all, but not all of the streets.
     const left = was.reduce((n, type, c) => n + Number(type === Cell.Path && cells[c] === Cell.Path), 0);
@@ -476,6 +478,26 @@ describe('people from before they could go and see someone in another village', 
     const world = await kept('60-visits');
     expect(world.villagers.some((v) => v.mind.beliefs.trips.count > 0)).toBe(true);
     expect(world.villagers.some((v) => v.diary.some((e) => e.kind === 'visited' && e.village))).toBe(true);
+  });
+});
+
+describe('a village from before people could build bridges', () => {
+  it('has begun none, and nobody knows of a way round nor of roads', async () => {
+    const world = await kept('61-two-villages');
+    bringUpToDate(world);
+    expect(world.villages.every((v) => v.crossing === null)).toBe(true);
+    for (const { mind, timeSpent } of world.villagers) {
+      expect(mind.rounds).toEqual([]);
+      expect(mind.beliefs.pace.road.count + mind.beliefs.workTicks.buildBridge.count + timeSpent.buildBridge).toBe(0);
+    }
+    live(world, 30);
+    expect(world.villagers.some((v) => v.mind.rounds.length > 0)).toBe(true);
+  });
+
+  it('has a kept save with a road, and a bridge that people built', async () => {
+    const world = await kept('62-roads-and-bridges');
+    expect(world.terrain.cells).toContain(Cell.Road);
+    expect(bridgesOf(world.terrain).length).toBeGreaterThan(1 + world.terrain.wilds.length);
   });
 });
 
@@ -599,11 +621,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('61-two-villages');
+    const world = await kept('62-roads-and-bridges');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 62)).toThrow('No step from engine version 61 to 62');
+    expect(() => bringUpToDate(world, {}, 63)).toThrow('No step from engine version 62 to 63');
   });
 });
 

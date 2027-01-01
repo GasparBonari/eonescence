@@ -23,6 +23,8 @@ export const Cell = {
   /** What is left of a felled tree, and what grows from it. People walk past both. */
   Stump: 9,
   Sapling: 10,
+  /** A path that so many walk on that the ground has become hard (paths.ts). */
+  Road: 11,
 } as const;
 export type CellType = (typeof Cell)[keyof typeof Cell];
 
@@ -38,12 +40,16 @@ export const CELL_NAMES: Record<CellType, string> = {
   8: 'grave',
   9: 'stump',
   10: 'sapling',
+  11: 'road',
 };
 
 export function isWalkableType(type: number): boolean {
-  return (
-    type === Cell.Grass || type === Cell.Path || type === Cell.Bridge || type === Cell.Stump || type === Cell.Sapling
-  );
+  return type === Cell.Grass || isTrodden(type) || type === Cell.Bridge || type === Cell.Stump || type === Cell.Sapling;
+}
+
+/** A path, or the road it has become. */
+export function isTrodden(type: number | undefined): boolean {
+  return type === Cell.Path || type === Cell.Road;
 }
 
 /** A tree, or what is left of one. */

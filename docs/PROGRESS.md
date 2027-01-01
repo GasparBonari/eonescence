@@ -2,6 +2,33 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-01 · Session 99: roads and bridges 🟡
+
+Task 6.3 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 80, **engine version 62**). Trade (6.2) is put aside, as the user decided.
+
+**Done**
+
+- Where people pass more than about once a day, a path becomes a road, on which they get on half as fast again as on open ground. They find that out from their own steps. Without them it turns back into a path.
+- People build bridges where they often go a long way round the river: 20 logs, brought by whoever thinks it worth the whole trip. Nobody is sent, and anyone can cross.
+- On the page: roads, new bridges and the logs for one being built on the map, its progress on the card, and both in the Chronicle, the diary, the life story, the panel and How it learns.
+- A save is kept (`62-roads-and-bridges`).
+
+**Measured** on 20 new worlds over three years: 19 bridges in 13 worlds, built by villages that had lost five times as much time at the river as the others. Walks take 3.3% less time, and over the river 9% less where there is a new bridge. 57.7 people are alive against 57.1. In both challenges a sensible player wins about as often: 33 of 40 against 32, and 32 against 28.
+
+**Missed**
+
+- Roads meet all three of their conditions in 11 worlds instead of 18.
+- 15 of 19 bridges are crossed often enough, just under the 8 in 10 asked for.
+- It takes 3.9% more time per person instead of at most 3%.
+
+**Verified**
+
+- Types, lint and the unit tests of everything touched, all kept saves among them. Ten tests are new.
+- In Chrome, without errors, at desktop and phone size.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`.
+
+**Next:** 6.4, land a village lives from. The end of phase 5 (all unit tests and the browser tests) is still to be done.
+
 ## 2027-01-01 · Session 98: two villages from the start ✅, trade measured ⏸
 
 Asked for after task 6.1, and task 6.2 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 79, **engine version 61**).
@@ -27,7 +54,7 @@ Asked for after task 6.1, and task 6.2 of [the plan](ROADMAP.md#phase-6--between
 - In Chrome, without errors: the map, the card and the Chronicle of a new world, and the panel of somebody of the second village, all but the map at phone size too.
 - **Not run,** as agreed: the browser tests (20 of their lines were adapted to 25 people a village and two names), the other unit tests, the reports and `bench`.
 
-**Next:** the user's decision on trade, then 6.3. The end of phase 5 (all unit tests and the browser tests) is still to be done.
+**Next:** the user's decision on trade (since then: put aside), then 6.3. The end of phase 5 (all unit tests and the browser tests) is still to be done.
 
 ## 2027-01-01 · Session 97: visits and news 🟡
 

@@ -29,7 +29,7 @@ import {
   TICKS_PER_DAY,
   unpack,
   villageName,
-  WEAR_MOST,
+  PATH_HOLDS,
   villageOf,
   YEAR_DAYS,
   type Ancestor,
@@ -122,9 +122,9 @@ export const STEPS: Readonly<Record<number, Step>> = {
     what: 'Where many walk a path forms, and walking is faster there. Paths that nobody uses grow over, the old streets too.',
     run: (world) => {
       const { cells } = world.terrain;
-      world.trodden = cells.map((type) => (type === Cell.Path ? WEAR_MOST : 0));
+      world.trodden = cells.map((type) => (type === Cell.Path ? PATH_HOLDS : 0));
       for (const { mind } of world.villagers)
-        mind.beliefs.pace = { path: { mean: 0, count: 0 }, open: { mean: 0, count: 0 } };
+        Object.assign(mind.beliefs, { pace: { path: { mean: 0, count: 0 }, open: { mean: 0, count: 0 } } });
     },
   },
   59: {
@@ -138,6 +138,18 @@ export const STEPS: Readonly<Record<number, Step>> = {
     },
   },
   60: { what: 'New worlds begin with two villages. This one keeps those it has.', run: () => {} },
+  61: {
+    what: 'Where many walk a road forms, and people can build bridges where they often go a long way round the river.',
+    run: ({ villages, villagers }) => {
+      for (const village of villages) village.crossing = null;
+      for (const { mind, timeSpent } of villagers) {
+        mind.rounds = [];
+        mind.beliefs.pace.road = { mean: 0, count: 0 };
+        mind.beliefs.workTicks.buildBridge = { mean: 0, count: 0 };
+        timeSpent.buildBridge = 0;
+      }
+    },
+  },
 };
 
 /**

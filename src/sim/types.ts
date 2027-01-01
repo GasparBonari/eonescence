@@ -231,7 +231,7 @@ export type Task =
   /** Digging ground for a field or a bush: walking there, then until `untilTick` (null while walking). */
   | { kind: 'dig'; crop: Crop; cell: number; destination: number; untilTick: number | null }
   /** Carrying wood or grain to the granary, wood to a cottage plot (index into the plots of its village), or firewood to the campfire. */
-  | { kind: 'deliver'; destination: number; to: 'granary' | 'campfire' | number }
+  | { kind: 'deliver'; destination: number; to: 'granary' | 'campfire' | 'bridge' | number }
   /** A healer picking herbs, these doses: walking to a spot by a tree, then picking until `untilTick` (null while walking). */
   | { kind: 'pickHerbs'; herbs: HerbKind[]; destination: number; untilTick: number | null }
   /** Taking herbs to a sick villager. */
@@ -320,8 +320,10 @@ export type VillagerEvent =
   | { tick: number; kind: 'toldBerry'; neighbourId: number; food: WildFood; value: number }
   | { tick: number; kind: 'died'; cause: DeathCause }
   /** Consecutive deliveries of the same thing are counted in one event. */
-  | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' | 'campfire' }
+  | { tick: number; kind: 'delivered'; item: Carried; count: number; to: 'granary' | 'cottage' | 'campfire' | 'bridge' }
   | { tick: number; kind: 'builtGranary' }
+  /** It brought the last log to a bridge, with so many others. `cell`: its middle. */
+  | { tick: number; kind: 'builtBridge'; cell: number; others: number }
   | { tick: number; kind: 'builtCottage'; region: RegionId }
   | { tick: number; kind: 'movedIn'; region: RegionId; built: boolean }
   /** It moved (families.ts): out of a tent into a cottage, to live with its partner, for more room, or as a child `with` a parent. */
@@ -392,6 +394,7 @@ export type DiaryEntry =
           | 'toldBerry'
           | 'delivered'
           | 'builtGranary'
+          | 'builtBridge'
           | 'builtCottage'
           | 'movedIn'
           | 'movedHome'
@@ -914,6 +917,7 @@ export const ACTIVITIES = [
   'clearField',
   'plantBush',
   'travel',
+  'buildBridge',
 ] as const;
 export type ActivityKind = (typeof ACTIVITIES)[number];
 export const WORK_KINDS = [
@@ -928,6 +932,7 @@ export const WORK_KINDS = [
   'bury',
   'clearField',
   'plantBush',
+  'buildBridge',
 ] as const satisfies readonly ActivityKind[];
 export type WorkKind = (typeof WORK_KINDS)[number];
 
@@ -1058,7 +1063,7 @@ export interface PortionChoice {
 }
 
 /** What somebody walks on. */
-export type Ground = 'path' | 'open';
+export type Ground = 'road' | 'path' | 'open';
 
 /** What a villager has learned about the world from its own experience and what it saw. */
 export interface Beliefs {
@@ -1077,7 +1082,7 @@ export interface Beliefs {
   hungerPerTick: Fact;
   restPerTick: Fact;
   activePerTick: Fact;
-  /** Cells it gets on in a tick, on a path (or a bridge) and on open ground. Own. */
+  /** Cells it gets on in a tick, on a road, on a path (or a bridge) and on open ground. Own. */
   pace: Record<Ground, Fact>;
   /** Per tick: energy gained resting in a home with too few beds for all who live there. Own. */
   restShared: Fact;
@@ -1213,6 +1218,13 @@ export interface MoveChoice {
   goes: boolean;
 }
 
+export interface Round {
+  tick: number;
+  from: number;
+  over: number;
+  to: number;
+}
+
 export interface Mind {
   /** The activity it is doing, or null before its first choice. */
   current: ActivityKind | null;
@@ -1269,6 +1281,8 @@ export interface Mind {
     Job,
     { open: { tick: number; about: number | null } | null; times: number; done: number; by: number | null }
   >;
+  /** Walks that took it over a bridge in the last ROUNDS_DAYS, oldest first: from where to where, and where it came to the bridge. */
+  rounds: Round[];
   /** Activities it has done at least once. */
   tried: ActivityKind[];
   /** When it last thought of living elsewhere, or null if it knows nothing of anywhere else. A child's is that of whoever it goes with. */
@@ -1389,6 +1403,19 @@ export interface FieldState {
   planted?: Planted;
 }
 
+/** A bridge that a village would build, or is building. */
+export interface Crossing {
+  /** From bank to bank, west to east. */
+  cells: number[];
+  /** The middle of every bridge there was when word last got round. */
+  others: number[];
+  /** Logs brought so far, and who brought any. */
+  wood: number;
+  builders: number[];
+  /** Ticks that the people of the village would have walked less in the last ROUNDS_DAYS with it. */
+  saves: number;
+}
+
 /** A village: where its places are, and how they are now. */
 export interface Village {
   /** No rule reads it. */
@@ -1398,6 +1425,8 @@ export interface Village {
   /** In the order of its places, as the cottage plots are. */
   fields: FieldState[];
   plots: PlotState[];
+  /** Where its next bridge would go, or null if none would save its people any walking (bridges.ts). */
+  crossing: Crossing | null;
   /** Where its next field and bush go, or null if there is no room. */
   digging: Record<Crop, Digging | null>;
   campfire: CampfireState;
@@ -1442,6 +1471,7 @@ export type ChronicleEntry =
   | ({ tick: number; kind: 'discovery'; what: 'herb'; by: number; herb: HerbKind } & InVillage)
   /** Finished, by whoever brought the last logs. */
   | ({ tick: number; kind: 'built'; what: 'granary'; by: number } & InVillage)
+  | ({ tick: number; kind: 'built'; what: 'bridge'; by: number; cell: number } & InVillage)
   | ({ tick: number; kind: 'built'; what: 'cottage'; by: number; plot: number } & InVillage)
   /** A field that people cleared, or the first bush they planted there: who dug for it. */
   | { tick: number; kind: 'planted'; crop: Crop; food: BerryColour | null; by: number[]; village: string }

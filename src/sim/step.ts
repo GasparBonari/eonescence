@@ -1,5 +1,6 @@
 import { checkChallengeEnd, isOver, updateChallengeWeather } from './challenge';
 import { isUp } from './ages';
+import { planBridges } from './bridges';
 import { spreadFromBodies } from './burial';
 import { learnFromTheIll } from './catching';
 import { writeChronicle } from './chronicle';
@@ -45,6 +46,7 @@ export function step(world: World): void {
   growTrees(world);
   wearPaths(world);
   tendGround(world);
+  planBridges(world);
   for (const v of world.villagers) if (v.alive) updateNeeds(world, v);
   spreadFromBodies(world);
   learnFromBodies(world);

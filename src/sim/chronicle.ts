@@ -61,6 +61,8 @@ function fromDiary(world: World, id: number, e: DiaryEntry): FromDiary | null {
         : { tick, kind: 'moved', id, from: e.from, to: e.village, again: e.again === true };
     case 'builtGranary':
       return { tick, kind: 'built', what: 'granary', by: id };
+    case 'builtBridge':
+      return { tick, kind: 'built', what: 'bridge', by: id, cell: e.cell };
     case 'builtCottage': {
       const plot = world.villages
         .map((v) => v.plots.findIndex((p) => p.builtTick === tick && p.builders.some((b) => b.id === id)))

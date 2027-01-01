@@ -21,12 +21,12 @@ let closed = new Uint8Array(0);
 let heap: MinHeap | null = null;
 
 /**
- * A* over the cell grid with 8 directions and no corner cutting. `pathCost`: how long a cell of path takes, against 1
- * for open ground.
+ * A* over the cell grid with 8 directions and no corner cutting. `pathCost` and `roadCost`: how long a cell of path or a
+ * bridge takes, and one of road, against 1 for open ground.
  * Returns the cells after `from` up to and including `to`, [] if already there,
  * or null if `to` can't be reached. Deterministic: ties break by insertion order.
  */
-export function findPath(land: Land, from: number, to: number, pathCost = 1): number[] | null {
+export function findPath(land: Land, from: number, to: number, pathCost = 1, roadCost = pathCost): number[] | null {
   const { cells } = land;
   const count = cells.length;
   if (from === to) return [];
@@ -44,11 +44,13 @@ export function findPath(land: Land, from: number, to: number, pathCost = 1): nu
   heap.clear();
   const ti = cellI(land, to);
   const tj = cellJ(land, to);
+  // shortcut: it looks ahead as if there were no roads, which takes less time but can miss a road well off the way. Count
+  // `roadCost` here as well if people should never miss one.
   const least = Math.min(1, pathCost);
   const heuristic = (c: number): number => {
     const di = Math.abs(cellI(land, c) - ti);
     const dj = Math.abs(cellJ(land, c) - tj);
-    // Octile distance scaled by the cheapest step cost, so it never overestimates.
+    // Octile distance scaled by the cheapest step cost but that of a road.
     return least * (Math.max(di, dj) + (DIAGONAL - 1) * Math.min(di, dj));
   };
 
@@ -78,7 +80,8 @@ export function findPath(land: Land, from: number, to: number, pathCost = 1): nu
         )
           continue;
       }
-      const cost = (g[current] ?? 0) + length * (type === Cell.Path || type === Cell.Bridge ? pathCost : 1);
+      const takes = type === Cell.Road ? roadCost : type === Cell.Path || type === Cell.Bridge ? pathCost : 1;
+      const cost = (g[current] ?? 0) + length * takes;
       if (cost < (g[next] ?? Infinity)) {
         g[next] = cost;
         parent[next] = current;
