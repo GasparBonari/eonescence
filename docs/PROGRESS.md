@@ -2,6 +2,26 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-02 · Session 106: evolution over 100 years 🟡
+
+Task 7.3 of [the plan](ROADMAP.md#phase-7--evolution-checked) (details in DECISIONS.md; brief revision 85, still engine version 63). The command is built and tried out. **The report itself hasn't run.**
+
+**Done**
+
+- `npm run evolution` follows 12 villages in a mild and 12 in a harsh climate for 100 years. It adds up how far each trait went from what chance makes of it, and says which went further than chance, or that none did. The ten genes that do nothing go through the same sum, as a check on the report.
+- `npm run evolution -- grow 3 8` tries it on other villages for fewer years and writes nothing.
+- No rule, no save and nothing in the app changed.
+
+**Measured** on trees not used for tuning: with genes that do nothing, 3.9 of 100 reports are wrong about any of their 30 claims. An advantage of 1.25 times as many children showed in 24 of 24. One valley alone didn't even show an advantage of 2 reliably (session 105).
+
+**Changed on the way:** the harsh climate has 10% more cold instead of 20%, as half the villages had all but died out by the fourth year. Villages in the smaller valley grow to about 130 people now, so 12 in each climate are enough instead of 24, and a century takes about half an hour for each.
+
+**Verified:** types, lint and the unit tests of `evolution.ts`, one of them new. The same trial twice gave the same numbers.
+
+**Not run,** as agreed: the full report, the browser tests, the other unit tests, the other reports and `bench`.
+
+**Next:** 7.4, whether learning weakens selection, on the same worlds with and without it.
+
 ## 2027-01-02 · Session 105: traits over the generations 🟡
 
 Task 7.2 of [the plan](ROADMAP.md#phase-7--evolution-checked) (details in DECISIONS.md; brief revision 84, still engine version 63). What the roadmap asks for is met. One of my own goals, how much the page sees, is missed.

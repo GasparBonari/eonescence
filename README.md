@@ -15,27 +15,28 @@ npm install
 npm run dev          # http://localhost:5173 (?seed=anything for another world, &mode=challenge for The Long Dry, &mode=winter for The Long Winter)
 ```
 
-| Script                   | What it does                                                                                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`            | Development server with hot reload                                                                                                             |
-| `npm run typecheck`      | Strict TypeScript: engine (no DOM), app, then config files                                                                                     |
-| `npm run lint`           | ESLint, including the engine's determinism rules                                                                                               |
-| `npm test`               | Vitest unit and headless simulation tests                                                                                                      |
-| `npm run test:e2e`       | Playwright smoke tests against the production build                                                                                            |
-| `npm run compare`        | Learning vs random choice, network vs the old table, and what the granary adds, over 20 seeds; writes `docs/reports/learning-comparison.md`    |
-| `npm run balance`        | The Long Dry with three scripted strategies over 20 seeds; writes `docs/reports/long-dry-balance.md`                                           |
-| `npm run balance:winter` | The same for The Long Winter; writes `docs/reports/long-winter-balance.md`                                                                     |
-| `npm run company`        | Whether it helps to learn whose company one likes, over a year of 96 worlds; writes `docs/reports/company.md`                                  |
-| `npm run care`           | Whether people help their friends sooner than strangers, over two years of 96 worlds; writes `docs/reports/care.md`                            |
-| `npm run genes`          | Whether children take after their parents, and a village keeps its variety, over 30 generations (half an hour); writes `docs/reports/genes.md` |
-| `npm run births`         | Whether a village lives on and who looks after babies, 20 years of 96 worlds (half an hour); writes `docs/reports/births.md`                   |
-| `npm run childhood`      | How children live, and whether it matters who brings them up, in 48 worlds (some minutes); writes `docs/reports/childhood.md`                  |
-| `npm run loss`           | What it does to people when whoever was closest to them dies, in 96 worlds (about ten minutes); writes `docs/reports/loss.md`                  |
-| `npm run keep-save`      | Keeps a save of today's engine for the tests to open in every later version (`-- <what is new>`)                                               |
-| `npm run bench`          | Builds, then measures frame rate and simulation speed in Chrome; writes `docs/reports/performance.md`                                          |
-| `npm run check`          | Typecheck, lint and unit tests together                                                                                                        |
-| `npm run build`          | Typecheck, then static production build into `dist/`                                                                                           |
-| `npm run preview`        | Serve `dist/` locally                                                                                                                          |
+| Script                   | What it does                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`            | Development server with hot reload                                                                                                                     |
+| `npm run typecheck`      | Strict TypeScript: engine (no DOM), app, then config files                                                                                             |
+| `npm run lint`           | ESLint, including the engine's determinism rules                                                                                                       |
+| `npm test`               | Vitest unit and headless simulation tests                                                                                                              |
+| `npm run test:e2e`       | Playwright smoke tests against the production build                                                                                                    |
+| `npm run compare`        | Learning vs random choice, network vs the old table, and what the granary adds, over 20 seeds; writes `docs/reports/learning-comparison.md`            |
+| `npm run balance`        | The Long Dry with three scripted strategies over 20 seeds; writes `docs/reports/long-dry-balance.md`                                                   |
+| `npm run balance:winter` | The same for The Long Winter; writes `docs/reports/long-winter-balance.md`                                                                             |
+| `npm run company`        | Whether it helps to learn whose company one likes, over a year of 96 worlds; writes `docs/reports/company.md`                                          |
+| `npm run care`           | Whether people help their friends sooner than strangers, over two years of 96 worlds; writes `docs/reports/care.md`                                    |
+| `npm run genes`          | Whether children take after their parents, and a village keeps its variety, over 30 generations (half an hour); writes `docs/reports/genes.md`         |
+| `npm run births`         | Whether a village lives on and who looks after babies, 20 years of 96 worlds (half an hour); writes `docs/reports/births.md`                           |
+| `npm run childhood`      | How children live, and whether it matters who brings them up, in 48 worlds (some minutes); writes `docs/reports/childhood.md`                          |
+| `npm run loss`           | What it does to people when whoever was closest to them dies, in 96 worlds (about ten minutes); writes `docs/reports/loss.md`                          |
+| `npm run evolution`      | Whether people's traits change by more than chance over 100 years, in a mild and a harsh climate (about two hours); writes `docs/reports/evolution.md` |
+| `npm run keep-save`      | Keeps a save of today's engine for the tests to open in every later version (`-- <what is new>`)                                                       |
+| `npm run bench`          | Builds, then measures frame rate and simulation speed in Chrome; writes `docs/reports/performance.md`                                                  |
+| `npm run check`          | Typecheck, lint and unit tests together                                                                                                                |
+| `npm run build`          | Typecheck, then static production build into `dist/`                                                                                                   |
+| `npm run preview`        | Serve `dist/` locally                                                                                                                                  |
 
 Browser tests use Playwright's bundled Chromium (`npx playwright install chromium`). To use an installed Google Chrome instead:
 

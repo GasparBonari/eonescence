@@ -106,3 +106,20 @@ export function beyondChance({ traits, expected, chance }: Generation, trait: ke
   if (Math.abs(gone) <= NO_MORE_THAN_CHANCE * chance + 1e-9) return null;
   return gone > 0 ? 'up' : 'down';
 }
+
+/**
+ * How far something has gone in ten generations over many valleys, from one generation of each, and how far chance
+ * alone takes that: a standard deviation. Chance pushes every valley another way and selection all of them the same, so
+ * together they show what one can't. A valley counts for more the more generations it has and the less chance does in it.
+ */
+export function changeOver(valleys: readonly Generation[], gone: (g: Generation) => number) {
+  let sum = 0;
+  let weight = 0;
+  for (const g of valleys) {
+    if (g.number === 0) continue;
+    const counts = g.number / (g.chance * g.chance);
+    sum += counts * gone(g);
+    weight += counts * g.number;
+  }
+  return { change: (10 * sum) / weight, chance: 10 / Math.sqrt(weight) };
+}

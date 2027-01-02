@@ -23,6 +23,7 @@
     "care": "node scripts/run-ts.mjs scripts/compare-care.ts",
     "births": "node scripts/run-ts.mjs scripts/compare-births.ts",
     "genes": "node scripts/run-ts.mjs scripts/compare-genes.ts",
+    "evolution": "node scripts/run-ts.mjs scripts/compare-evolution.ts",
     "childhood": "node scripts/run-ts.mjs scripts/compare-childhood.ts",
     "loss": "node scripts/run-ts.mjs scripts/compare-loss.ts",
     "balance": "node scripts/run-ts.mjs scripts/balance.ts",

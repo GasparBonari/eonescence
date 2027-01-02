@@ -15,7 +15,7 @@ What is built and what is left. For the reasons behind each feature see [BRIEF.m
 - One phase at a time, and within it one task at a time. Each task leaves a working app.
 - Success is written down before the run, and judged on worlds that weren't used for tuning. Failures are reported.
 - Whatever is new to villagers starts unknown to them. What can't be learned (being born, ageing) is a rule of the body, with its reason in DECISIONS.md.
-- After a rule change: a new engine version. The whole test suite and the browser tests run at the end of each phase. The speed check and all eleven reports run once, at the end of phase 10, and the goals that need them are judged then. Until then a report's figures are of the version it names.
+- After a rule change: a new engine version. The whole test suite and the browser tests run at the end of each phase. The speed check and all twelve reports run once, at the end of phase 10, and the goals that need them are judged then. Until then a report's figures are of the version it names.
 - No server, no accounts, no paid services, no new libraries unless a task proves it needs one.
 
 ### The phases
@@ -282,8 +282,9 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **7.2 Dashboard.** Each trait over generations beside the genes that do nothing. Hidden talents stay hidden.
   _Done when_ the page says "no more than chance" whenever that is so.
   _Result:_ it does, in the Chronicle under Traits. Where nothing but chance is at work it is wrong at some point in 30 generations in 3 of 100 valleys. The price is that it misses a lot: if the stronger half has twice as many children, it says so after ten generations in only 48 of 100 valleys that grow to 200 people, and in none that stay at 50. In nine real valleys of 15 years no trait has gone further than chance. Whether traits are selected at all is for 7.3, which takes many valleys together.
-- **7.3 `npm run evolution`.** Mild and harsh climates over 100 years, about 22 generations. Without newcomers, as they would bring in genes from outside.
+- 🟡 **7.3 `npm run evolution`.** Mild and harsh climates over 100 years, about 22 generations. Without newcomers, as they would bring in genes from outside.
   _Done when_ it says which traits moved further than the genes that do nothing. "None" is a valid result, and gets published.
+  _Result so far:_ the command is built and tried out, and the report itself is still to be run (about two hours, so with the others at the end of phase 10 unless you want it sooner). It adds up 12 villages in each climate, which shows much more than one can: in made-up villages it saw every time when the stronger half had 1.25 times as many children, and with genes that do nothing it is wrong in 3.9 of 100 reports. Still to be judged then: which traits moved, whether the climates differ, whether at least half of the villages get ten generations far, and how long it takes.
 - **7.4 Genes or learning?** Does learning weaken selection, as I expect? The same worlds with and without it.
   _Done when_ the report gives the difference with its spread, whichever way it goes.
 
@@ -315,7 +316,7 @@ _Done when_, for each: what it shows is true of the village at that moment, the 
 - **10.3 Knowledge lost and found again**, in the chronicle.
   _Done when_ the century test counts how often it happens. Nothing arranges it, and "never" gets reported too.
 
-**At the end of the phase** the speed check and all eleven reports run, for everything since engine version 45, and the goals still open under each phase are judged.
+**At the end of the phase** the speed check and all twelve reports run, for everything since engine version 45, and the goals still open under each phase are judged.
 
 ### Phases 11 to 13, in outline
 

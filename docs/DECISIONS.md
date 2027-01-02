@@ -2,6 +2,46 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-02 · Evolution over 100 years (brief revision 85, still engine version 63)
+
+Task 7.3 of the plan: `npm run evolution` follows many valleys for 100 years in a mild and a harsh climate, and says which traits moved further than the genes that do nothing. "None" is a result too.
+
+**How.** One valley can't tell selection from chance (see 7.2), but many can: chance pushes each of them another way, and selection all of them the same way.
+
+- **12 valleys in each climate,** each with one village of 50 settlers in the smaller valley of the challenges. Villages grow there too, to about 130 people, but on the wide land they grow further still, and a century takes much longer to work out.
+- **The climates** differ in the weather only, and exist in this comparison only, not in the app. Mild: the cold takes 10% less warmth, and there is a day more between one spell of bad weather and the next. Harsh: 10% more, and a day less.
+- **What is measured:** in each valley, how far the average of a trait is from what chance would make it on average, in the last generation of which at least ten were born (`generationsOf`, as on the page). Over all valleys of a climate that gives the change in ten generations. A valley counts for more the more generations it has and the less chance can do in it.
+- **When it says "more than chance":** there are 30 questions, ten traits in each climate and the difference between the climates for each. The line is at 3.15 standard deviations, so that a whole report is wrong about any of them in 5 of 100 cases.
+- **The ten genes that do nothing** go through the same sum. If one of them comes out as more than chance, the report says that it is itself in doubt.
+
+**What I tried first,** before judging anything (`p73-…`): 24 valleys in each climate, which made-up villages show to be more than it takes, and a harsh climate with 20% more cold, in which 9 of 18 villages had eight people or fewer after four years. With 10% it was 1 of 16.
+
+**What I expect,** so that it can be held against me: resistance to cold rises in the harsh climate, and more than in the mild one. Of the other nine I don't know.
+
+**Goals**, written before the code:
+
+| Goal                                                                                                                           | Judged by                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| It names the traits that moved further than chance in each climate, or says there are none                                     | the report itself                                           |
+| It is right about genes that do nothing: a report is wrong about any of 30 in at most 5 of 100 cases                           | genes handed down the trees of real valleys again and again |
+| It sees what matters: if the half with more of a trait has 1.25 times as many children, it says so in at least 9 of 10 reports | 12 made-up villages that grow from 50 to 130 people         |
+| The climates can be compared: in each, at least half of the valleys get ten generations far                                    | the trial valleys                                           |
+| The whole report takes less than two hours on this computer, and gives the same numbers again                                  | timed on trial valleys; two of them twice                   |
+| Nothing in the app changes, and no rule about what villagers do                                                                | the diff                                                    |
+
+**Judged so far,** on trees and villages I hadn't used (`h73-…`):
+
+| Goal                                                   | Result                                                                                                                                                                           |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It names the traits that moved, or says there are none | open until the report runs. On six trial villages of 8 years it says "none", as it should so early                                                                               |
+| Right about genes that do nothing                      | met: 3.9 of 100 reports are wrong about any of 30 (2,000 draws down the trees of nine real valleys)                                                                              |
+| It sees an advantage of 1.25                           | met: 24 of 24, at 5.1 to 7.5 standard deviations where 3.15 are needed                                                                                                           |
+| At least half of the valleys get ten generations far   | open. One harsh trial village had 9 after 40 years, and two mild ones had 5 after 30                                                                                             |
+| Less than two hours, and the same numbers again        | the same numbers: met, on four villages twice. The time is open and will be close: trial villages took 20 seconds a year once they were full, which makes about two hours in all |
+| Nothing in the app changes                             | met. The page doesn't use the new code, and there is no climate in a world                                                                                                       |
+
+**The full report hasn't run.** It takes about two hours, and by the routine the long reports wait for the end of phase 10.
+
 ## 2027-01-02 · Traits over generations (brief revision 84, still engine version 63)
 
 Task 7.2 of the plan: a page that shows each trait over the generations beside the genes that do nothing, and says "no more than chance" whenever that is so.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AVERAGE } from './body';
-import { beyondChance, generationsOf, silentGenes } from './evolution';
+import { beyondChance, changeOver, generationsOf, silentGenes } from './evolution';
 import { middle } from './genes';
 import { everyone } from './people';
 import { deriveRng, nextInt } from './rng';
@@ -75,5 +75,21 @@ describe('traits over the generations', () => {
     // Not 1.5, as nobody can show more than that, and some show less.
     expect(last.traits.strength).toBeGreaterThan(1.3);
     expect(TRAIT_KEYS.flatMap((key) => beyondChance(last, key) ?? [])).toEqual([]);
+  });
+
+  it('show over many valleys what one can’t: a small advantage, and nothing where there is none', () => {
+    // Of every three children two are of the stronger half.
+    const some = (last: Villager[]) => {
+      const sorted = [...last].sort((a, b) => b.traits.strength - a.traits.strength);
+      return [...sorted, ...sorted.slice(0, sorted.length / 2)];
+    };
+    const valleys = Array.from({ length: 12 }, (_, i) => told(raise(createWorld(`valley-${i}`), 4, 24, some)).at(-1)!);
+    expect(valleys.filter((g) => beyondChance(g, 'strength')).length).toBeLessThan(6);
+    const over = (gone: (g: (typeof valleys)[number]) => number) => {
+      const { change, chance } = changeOver(valleys, gone);
+      return change / chance;
+    };
+    expect(over((g) => g.traits.strength - g.expected.strength)).toBeGreaterThan(3.15);
+    for (let k = 0; k < SILENT_GENES.length; k++) expect(Math.abs(over((g) => g.silent[k]!))).toBeLessThan(3.15);
   });
 });
