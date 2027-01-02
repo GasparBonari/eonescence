@@ -1019,6 +1019,11 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await expect(moment).toHaveAttribute('aria-valuetext', /^Now · /);
   await dialog.getByText('Show as table').click();
   await expect(dialog.getByRole('columnheader', { name: 'died of cold' })).toBeVisible();
+  // The first generation isn't shown before ten of it have been born.
+  await dialog.getByRole('button', { name: 'Traits' }).click();
+  await expect(dialog).toContainText(
+    /Nobody has been born here yet|A generation is shown once 10 of it have been born/,
+  );
 });
 
 test('two villages are compared, and the page finds out why they differ while they live on', async ({ page }) => {

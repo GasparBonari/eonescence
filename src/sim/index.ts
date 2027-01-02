@@ -55,6 +55,7 @@ export { createAge, isBaby, stageOf, strengthOf, vigour, yearsOld } from './ages
 export { areRelated, mayHaveChild } from './families';
 export { GENE_KEYS, genesBehind, inherit, middle, settlerRange, shownBy, type Shown } from './genes';
 export { varietyByChance } from './kinship';
+export { beyondChance, generationsOf, silentGenes, type Generation } from './evolution';
 export { chronicleFromRecords, standing } from './chronicle';
 export { isCatching } from './catching';
 export { createPools } from './fish';

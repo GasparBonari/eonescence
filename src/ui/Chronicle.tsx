@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand } from '../state/simBridge';
 import { selectDay, useAppStore } from '../state/store';
+import { Evolution } from './Evolution';
 import { Graphs } from './Graphs';
 import { Ideas, type IdeaShown } from './Ideas';
 import { Linked, MARKED } from './Linked';
@@ -33,7 +34,7 @@ function Lines({ lines }: { lines: readonly ChronicleLine[] }) {
   );
 }
 
-const VIEWS = ['Years', 'Graphs', 'Ideas', 'Villages'] as const;
+const VIEWS = ['Years', 'Graphs', 'Ideas', 'Villages', 'Traits'] as const;
 
 /** What the player has chosen to see. Stays while the chronicle is closed, so that a link can be followed and left again. */
 interface Shown {
@@ -63,6 +64,7 @@ function Told(showing: Showing) {
   if (shown.view === 'Villages')
     return <Villages shown={shown.villages} onShow={(villages) => onShow({ ...shown, villages })} />;
   if (shown.view === 'Ideas') return <Ideas shown={shown.ideas} onShow={(ideas) => onShow({ ...shown, ideas })} />;
+  if (shown.view === 'Traits') return <Evolution />;
   return shown.view === 'Graphs' ? <Graphs {...chronicle} firstYearDay={firstYearDay} /> : <Years {...showing} />;
 }
 

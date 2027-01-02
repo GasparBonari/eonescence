@@ -2024,8 +2024,37 @@ button.name-link:hover {
 .graphs ~ .chart-table {
   min-width: 0;
 }
-.graphs ~ .chart-table tbody th {
+.graphs ~ .chart-table tbody :is(th, td) {
   white-space: nowrap;
+}
+/* Traits over the generations: what chance does is behind, in grey. */
+.chart .silent {
+  fill: none;
+  stroke: var(--series-quiet);
+  stroke-width: 1;
+}
+.chart .by-chance {
+  fill: var(--surface-raised);
+}
+.evolution-legend {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+.evolution-legend i {
+  display: inline-block;
+  width: 16px;
+  height: 2px;
+  margin-right: 2px;
+  vertical-align: middle;
+}
+.evolution-legend i.silent {
+  height: 1px;
+  background: var(--series-quiet);
+}
+.evolution-legend i.by-chance {
+  height: 10px;
+  background: var(--surface-raised);
 }
 /* In reach at the bottom, whichever graph is in view. */
 .moment {

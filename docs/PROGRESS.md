@@ -2,6 +2,29 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-02 · Session 105: traits over the generations 🟡
+
+Task 7.2 of [the plan](ROADMAP.md#phase-7--evolution-checked) (details in DECISIONS.md; brief revision 84, still engine version 63). What the roadmap asks for is met. One of my own goals, how much the page sees, is missed.
+
+**Done**
+
+- The Chronicle has a fifth view, Traits: a graph for each of the ten traits over the generations, beside the ten genes that do nothing and the range chance alone could reach, with a slider and a table.
+- It says "no more than chance" unless a trait has clearly gone further. It remembers if one had in an earlier generation.
+- What chance does is worked out from who had children with whom (`evolution.ts`, `kinship.ts`). What the player adds doesn't count, and talents aren't mentioned.
+- No rule and no save changed, and nothing of it reaches the villagers.
+
+**Measured** on trees not used for tuning. Where only chance is at work, the page is wrong at some point in 30 generations in 3.4 of 100 valleys. But it misses a lot: when the stronger half has twice as many children, it says so after ten generations in 48 of 100 valleys that grow to 200 people, and in none that stay at 50. I had aimed at 80 of 100. In nine real valleys of 15 years no trait has gone further than chance.
+
+**Changed on the way:** the range was narrower at first, and wrong in 10 of 100 valleys of the size they really grow to.
+
+**Verified**
+
+- Types, lint and the unit tests of everything touched, nine of them new.
+- In Chrome, without errors, at desktop and phone size: a real valley after ten years, one where I let only the strongest have children, an older save, and a village where nobody has been born. The last one crashed the page at first, which is fixed, and a browser test opens it now.
+- **Not run,** as agreed: the browser tests (so the new lines in one of them haven't run yet), the other unit tests, the reports and `bench`.
+
+**Next:** 7.3, `npm run evolution`: many valleys over 100 years, in mild and harsh climates.
+
 ## 2027-01-02 · Session 104: four more genes ✅
 
 Task 7.1 of [the plan](ROADMAP.md#phase-7--evolution-checked) (details in DECISIONS.md; brief revision 83, **engine version 63**).

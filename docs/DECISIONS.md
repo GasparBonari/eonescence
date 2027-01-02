@@ -2,6 +2,56 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-02 · Traits over generations (brief revision 84, still engine version 63)
+
+Task 7.2 of the plan: a page that shows each trait over the generations beside the genes that do nothing, and says "no more than chance" whenever that is so.
+
+**How.** A view of its own in the Chronicle. The settlers are generation 0, and a child is one further than its parents are on average. For each generation with at least ten births the page shows the average of each of the ten traits, as the change since the settlers.
+
+**What chance does** is worked out, not guessed. Who had children with whom says how likely any two genes in a generation are copies of the same settler's (`kinship.ts`, as in the genes report), and from that follows how far the average of a gene that does nothing would spread over many valleys with this same family tree. That range is the band in each graph. New genes are in it too, and they pull every average back towards 1.
+
+- **When it says "more than chance":** when a trait is outside the band, which is 3.6 standard deviations to each side. That is wide on purpose. People look at this page again and again, and each look is another chance to be wrong. What was more than chance in an earlier generation and no longer is, the page mentions as well.
+- **Whoever you add** brings traits you chose. Their children's traits follow from that, so the band moves with them, and your choice doesn't pass for evolution.
+- **The genes that do nothing** are the real ones. The buried don't keep theirs, but they follow from the seed and the parents, so the page works them out again. In a valley from before version 63 they come out differently from what people really had. They were still handed down the same family tree by the same rule, and that is all the page says of them.
+- **Talents stay hidden:** the page doesn't get them, and doesn't mention them.
+
+**The band was 3.29 wide at first,** enough for one look in 100 to be wrong. I had assumed valleys of 50 people. Real ones with two villages have 99 to 250 after 15 years, and in made-up ones that grow from 50 to 200, a trait that does nothing was called more than chance at some point in 30 generations in 10 of 100. On tuning trees (`p72-…`) I tried five widths:
+
+| Width                                                                                | 3.29 | 3.4 | 3.5 | 3.6 | 3.7 |
+| ------------------------------------------------------------------------------------ | ---- | --- | --- | --- | --- |
+| Wrong at some point in 30 generations, of 100 valleys                                | 10   | 8   | 5   | 4   | 3   |
+| Sees after ten generations that the stronger half has twice as many children, of 100 | 73   | 70  | 68  | 63  | 52  |
+
+**Goals**, written before the code:
+
+| Goal                                                                                                                                                         | Judged by                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Genes that do nothing are "no more than chance": of sets of ten, at most 1.5 in 100 go outside at a look, and at most 5 in 100 at any time in 30 generations | genes handed down the trees of real villages, and longer trees of made-up ones |
+| It isn't blind: if the half with more of a trait has twice as many children, it says so after ten generations in at least 8 of 10 valleys                    | made-up villages of 50, as no real one has selection of known strength         |
+| The figures are right: averages and the genes that do nothing are those the engine has                                                                       | every living person in real villages, and averages counted in another way      |
+| What the player adds doesn't count as evolution                                                                                                              | a unit test with five people of 1.5 strength                                   |
+| Talents can't be read from the page                                                                                                                          | a search of its code and text                                                  |
+| Fast enough: 2,000 people ever born in under 100 ms                                                                                                          | timed                                                                          |
+| Clear at desktop and phone size, with a table of the same figures                                                                                            | in Chrome                                                                      |
+
+**Judged** on trees I hadn't used (`h72-…`), with the width of 3.6. "Grown" are made-up valleys that start with 50 people and grow to 200:
+
+| Goal                                                    | Result                                                                                                                                                                                                            |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Genes that do nothing are "no more than chance"         | met: 0.32% of looks and 3.4% of 400 grown valleys over 30 generations (0.17% and 1.8% in villages that stay at 50). Handed 400 times down each of nine real trees of 15 years: 0.28% of looks                     |
+| It isn't blind: twice as many children, seen in 8 of 10 | **missed**: in 48 of 100 grown valleys after ten generations, and in none of 100 villages that stay at 50, which is what the goal named                                                                           |
+| The figures are right                                   | met: in nine real valleys every average and every silent gene of the living is the engine's own                                                                                                                   |
+| What the player adds doesn't count                      | met. Nobody can show more than 1.5 or less than 0.5, so the children of people at the very ends come out up to 0.07 nearer to 1 than the page expects. With five such people that never set it off in 150 valleys |
+| Talents can't be read from the page                     | met: what it works with has none                                                                                                                                                                                  |
+| 2,000 people in under 100 ms                            | met: 60 to 90 ms for 1,955 people, and at most 50 ms for real valleys                                                                                                                                             |
+| Clear at both sizes, with a table                       | met, in Chrome                                                                                                                                                                                                    |
+
+**Why it misses so much.** In a small village chance moves an average nearly as far as selection does. With 50 people it spreads by about 0.14 in ten generations. Even if the stronger half has three times as many children, strength gains only about 0.28, because the settlers' best genes are soon all there is. A band narrow enough to see that would be wrong far too often. So the page says that one valley may have too few people to show a difference, and the question whether traits are selected is left to 7.3, which takes many valleys together.
+
+**In the nine real valleys** no trait has gone further than chance in 15 years, which is four generations.
+
+No rule changed and nothing about it reaches the villagers.
+
 ## 2027-01-02 · Four more genes (brief revision 83, engine version 63)
 
 Task 7.1 of the plan: resistance to cold and to illness, metabolism and longevity, each with a cost as well as a benefit.

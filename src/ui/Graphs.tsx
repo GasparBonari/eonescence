@@ -1,9 +1,10 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { memo, useMemo, useState, type PointerEvent } from 'react';
 import { DEATH_CAUSES, TOPICS, type Chronicle, type DeathCause, type SeasonFigures } from '../sim';
 import { niceMax } from './ChartStrip';
 import { sinceText } from './chronicleText';
 import { TOPIC_WORDS } from './describe';
 import { historyOf, yearTicks, type History, type Step } from './history';
+import { useWidth } from './useWidth';
 
 interface Series {
   colour: string;
@@ -287,21 +288,36 @@ interface Shared {
   onPick: (step: number) => void;
 }
 
+/** Moves through time in all graphs at once, in reach at the bottom. */
+export function Slider(props: {
+  label: string;
+  title: string;
+  last: number;
+  shown: number;
+  onPick: (k: number) => void;
+}) {
+  return (
+    <label className="moment">
+      <span>{props.title}</span>
+      <input
+        type="range"
+        aria-label={props.label}
+        aria-valuetext={props.title}
+        min={0}
+        max={props.last}
+        value={props.shown}
+        onChange={(e) => props.onPick(Number(e.target.value))}
+      />
+    </label>
+  );
+}
+
 /** The village's history in graphs, all of which show the same moment. */
 export function Graphs({ log, now, firstYearDay }: { log: Chronicle; now: SeasonFigures; firstYearDay: number }) {
   const history = useMemo(() => historyOf(log, now, firstYearDay), [log, now, firstYearDay]);
   const [picked, setPicked] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    const measure = () => setWidth(el.clientWidth);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
+  const [ref, width] = useWidth();
 
   const { steps, by } = history;
   const last = steps.length - 1;
@@ -333,18 +349,7 @@ export function Graphs({ log, now, firstYearDay }: { log: Chronicle; now: Season
         <summary>Show as table</summary>
         {asTable && <Table history={history} />}
       </details>
-      <label className="moment">
-        <span>{title}</span>
-        <input
-          type="range"
-          aria-label="Moment to show"
-          aria-valuetext={title}
-          min={0}
-          max={last}
-          value={picked ?? last}
-          onChange={(e) => onPick(Number(e.target.value))}
-        />
-      </label>
+      <Slider label="Moment to show" title={title} last={last} shown={picked ?? last} onPick={onPick} />
     </>
   );
 }

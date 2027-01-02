@@ -451,7 +451,8 @@ export function HowItLearns() {
             sisters differ, and what didn&apos;t show in a parent can show in its child. One gene in{' '}
             {Math.round(1 / MUTATION_CHANCE)} comes out new. Hair has two genes as well, and the darker colour shows.
             Nothing anyone has learned is passed on this way. Everyone also carries {SILENT_GENES.length} genes that do
-            nothing. They show how much a small village changes by chance alone.
+            nothing. They show how much a small village changes by chance alone: under Traits, the Chronicle shows how
+            each trait has changed over the generations beside them, and whether chance could have done as much.
           </p>
           <p data-testid="names-explained">
             Family names, and the tree in the Family tab, are only for you. Whoever comes from elsewhere has a name of

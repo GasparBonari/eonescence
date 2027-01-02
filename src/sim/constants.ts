@@ -118,6 +118,15 @@ export const MUTATION_CHANCE = 0.01;
 /** Hair colours (indices into the renderer's palette) from the darkest to the lightest. Of two genes the darker one shows. */
 export const HAIR_DARKEST_FIRST: readonly number[] = [4, 1, 3, 0, 2];
 
+// ── Evolution (evolution.ts: what the page says of it, no rule reads these) ──
+/** A generation is shown once so many of it have been born. */
+export const GENERATION_SHOWN = 10;
+/**
+ * How many standard deviations an average may be from the expected one and still be called chance. So wide that in 24 of
+ * 25 valleys none of the ten traits is ever called more than chance over 30 generations, if nothing but chance is at work.
+ */
+export const NO_MORE_THAN_CHANCE = 3.6;
+
 // ── Elders ──────────────────────────────────────────────────────────────────
 /** The settlers who came old, who have known years like the ones here and remember how much food grows in each season. */
 export const ELDER_COUNT = 5;
