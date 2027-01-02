@@ -65,6 +65,8 @@ export { careAt, closest, worthSoFar } from './ties';
 export { pack, unpack } from './pack';
 export { isSerious } from './illness';
 export { factsOn, legacyOf } from './talk';
+export { COPIES, COPY_DAYS, GROWN_NEEDED, learnAs, liveOn, reasonsFor, type Lived, type Reason } from './customs';
+export { waysOf, type VillageWays } from './ways';
 export { IDEAS, treeOf, type Coming, type Idea, type IdeaTree, type Knower } from './ideas';
 export { bridgesOf } from './bridges';
 export { bodyState, deathOf, everyDeath, gravesNow } from './burial';
@@ -83,7 +85,7 @@ export {
 export { bedsFree, homeDoor, homeOf, isInside, nextPlot, housedShare, exposure, raises } from './homes';
 export { foundingsOf, type Founding } from './founding';
 export { homePart, moveWorth, villageIn } from './moving';
-export { isRuin, sameVillage, villageNumber, villageOf } from './village';
+export { createTally, isRuin, sameVillage, villageNumber, villageOf } from './village';
 export { SEED_WORDS, villageName } from './names';
 export { warmthLossPerDay } from './weather';
 export { firstDayOf, isThawing, seasonAt, seasonOf, yearDayAt } from './seasons';

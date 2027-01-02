@@ -1,7 +1,7 @@
 # Eonescence
 ## A browser civilisation simulator · Build brief for Claude Code
 
-*Revision 81 · 2027-01-02. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
+*Revision 82 · 2027-01-02. Changes and their reasons are in [DECISIONS.md](DECISIONS.md). Visual references are in [ART_DIRECTION.md](ART_DIRECTION.md).*
 
 **Can you keep 50 villagers alive through a drought without telling any of them what to do?**
 
@@ -190,6 +190,8 @@ Proved headless in section 8 of the learning comparison report: learning village
 **Bridges that people build (built in revision 80).** One more bridge takes 20 logs, brought by one person or by several, and then anyone can cross there. Nobody is sent to build. Whoever walks over a bridge remembers for 30 days from where to where they went, and every five days word gets round the village where one more bridge would save its people most. Everyone weighs for themselves whether that is worth the logs: by their own ways and those of the others, as much as they care for them, at what walking costs by what they have learned. Against that they count the whole trip with the logs, by what such trips have taken them. Detours of fewer than five cells go unnoticed. Where nobody goes round, nobody builds.
 
 **The land a village lives from (built in revision 81).** Each village keeps count of where its people gather something: berries, fish, grain from its fields, wood, branches and herbs, but not what they eat from the granary. Its land is the ground within three cells of where they did so at least twice in the last 30 days. The card says how much of the valley that is, and the map can show it, each village's in its own colour. It is only measured: no villager knows of it, and no rule or choice reads it.
+
+**Different ways of living (built in revision 82).** The Chronicle can show two villages side by side: what their grown-ups ate and spent their time on over the last year, what they have built, and how many know what. A difference alone is never called a custom. On request, twelve copies of the world live on out of sight for 30 days, and in half of them everyone has what somebody of the other village has learned. What goes along with what people have learned is a custom, if it is also more than two groups of the same people would show by chance. What stays is called the place. Of everything else the page says that it may be chance. It is only measured: no villager knows of it, and no rule or choice reads it.
 
 **Woods (built in revision 71).** Whoever cuts wood for a building fells a tree. A stump is left, a young tree grows from it, and after 3 to 6 years, each at its own pace, there is a grown one again, unless a village has been laid out there. People can walk past stumps and between young trees. Branches for the fire and herbs are still found beside stumps, so only the wood of the tree itself is used up. Nobody is told that wood is further away than it was: they learn from their own trips how long one takes, and weigh building by it.
 

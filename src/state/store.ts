@@ -23,6 +23,7 @@ import {
   type LoggedCommand,
   type Looks,
   type Traits,
+  type VillageWays,
   type Weather,
   type WorldStats,
 } from '../sim';
@@ -34,6 +35,7 @@ import {
   type StaticWorld,
   type AncestorDetail,
   type VillagerDetail,
+  type Why,
 } from '../worker/protocol';
 import type { Recorded } from '../storage/results';
 import type { SavedVillage } from '../storage/villages';
@@ -85,6 +87,10 @@ interface AppState {
   chronicle: { log: Chronicle; now: SeasonFigures } | null;
   /** Who had each idea from whom, as last asked for. */
   ideas: Record<Idea, IdeaTree> | null;
+  /** How the people of each village live, as last asked for. */
+  ways: VillageWays[] | null;
+  /** The last test of why two of them live differently, still running or done. */
+  why: Why | null;
   chronicleOpen: boolean;
   setChronicleOpen: (open: boolean) => void;
   /** Opens it at its beginning, where the end of a village stands, whatever was shown in it before. */
@@ -192,6 +198,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   },
   chronicle: null,
   ideas: null,
+  ways: null,
+  why: null,
   chronicleOpen: false,
   setChronicleOpen: (chronicleOpen) => set({ chronicleOpen }),
   readEnding: () => set((s) => ({ chronicleOpen: true, endingsRead: s.endingsRead + 1 })),

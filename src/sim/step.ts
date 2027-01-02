@@ -22,6 +22,7 @@ import type { World } from './types';
 import { noteEmpty } from './village';
 import { decide, finishTimedTasks, move, resolveClaims, updateNeeds } from './villager';
 import { talk } from './talk';
+import { noteWays } from './ways';
 import { advanceSky } from './weather';
 import { growTrees } from './woods';
 
@@ -59,6 +60,7 @@ export function step(world: World): void {
   for (const v of world.villagers) if (v.alive) move(world, v);
   resolveClaims(world);
   for (const v of world.villagers) if (isUp(v, world.tick)) finishTimedTasks(world, v);
+  noteWays(world);
   if ((world.tick + 1) % TICKS_PER_DAY === 0) for (const v of world.villagers) if (v.alive) noteShaped(v, world.tick);
   layToRest(world);
   noteEmpty(world);

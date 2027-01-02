@@ -2,6 +2,46 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-02 · Session 102: different ways of living 🟡
+
+Task 6.6 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 82, **still engine version 62**, as no rule changed).
+
+**Done**
+
+- The Chronicle has a new view, "Villages": two villages side by side, with what their grown-ups ate and worked at over the last year, what they have built, and how many know what. With more than two villages you choose which.
+- "Find out why they differ" lets twelve copies of the world live on for 30 days, in a worker of its own. In half of them everyone has what somebody of the other village has learned. Each difference is then a custom, the place, one that doesn't last, or maybe chance.
+- It is only measured: nobody in the village knows of it and nothing reads it. Older villages begin to count when they are opened. A save is kept (`62-how-people-live`).
+
+**Measured** on 20 new worlds after one to three years, of which 18 had enough people:
+
+- With people dealt at random into two groups it never named a custom. All 7 customs and 99 differences of the place went the same way in a second test.
+- Customs are a thing of the first year: 5 of 6 worlds had some then, and none of 12 later.
+- The figures match a watcher's from outside, every world is the same as without it, and it costs 0.4% more time.
+
+**Missed:** a custom planted for the test was found in 14 of 18 worlds instead of 17 of 20. And close calls can go either way: only 3 of the 7 customs were named so again.
+
+**Verified**
+
+- Types, lint and the unit tests of everything touched, all kept saves among them. Nine tests are new.
+- In Chrome, without errors, at desktop and phone size, with one, two and three villages. 60 FPS while the copies run, and an answer within 7 to 13 seconds.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`. There is no browser test of the new view yet.
+
+**Next:** the ends of phases 5 and 6 (all unit tests and the browser tests, with the known failure in `illness.test.ts`), then phase 7.
+
+## 2027-01-02 · Session 101: help and disputes measured ⏸
+
+Task 6.5 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md). **Nothing was built:** no code, rule or brief changed.
+
+**Measured** in worlds that begin with two villages:
+
+- In 16 worlds over three years people found 2,638 bushes and pools empty. The other village had eaten from 9 of them since. It hardly changes in a drought, in big villages after eight years, with half as much food, or with the villages side by side: 1.5 times a year at most.
+- Between villages people give each other company, and hardly anything else.
+- Helping already follows from what happened. With what they lived through with the other village swapped at random, 184 of 303 people would go and see somebody else there, or nobody.
+
+Trade (6.2) and disputes fail for the same reason: each village has all it needs, and the other is a week's walk away.
+
+**Decided by the user:** put aside, and on to 6.6, different ways of living.
+
 ## 2027-01-02 · Session 100: the land a village lives from ✅
 
 Task 6.4 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 81, **still engine version 62**, as no rule changed).

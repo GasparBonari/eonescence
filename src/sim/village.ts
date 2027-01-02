@@ -13,7 +13,18 @@
 import { COTTAGE_WOOD, FIELD_CAPACITY, GRANARY_WOOD, RUIN_TICKS, RUIN_WOOD } from './constants';
 import { cellAt } from './grid';
 import { partOf } from './terrain';
-import type { FieldState, GranaryState, PlotState, Village, VillagePlaces, Villager, World } from './types';
+import {
+  WAYS,
+  type FieldState,
+  type GranaryState,
+  type PlotState,
+  type Tally,
+  type Village,
+  type VillagePlaces,
+  type Villager,
+  type Way,
+  type World,
+} from './types';
 
 /** A field on fresh ground. */
 export const createField = (tick: number, grain: number): FieldState => ({
@@ -27,8 +38,15 @@ export const createField = (tick: number, grain: number): FieldState => ({
 /** A plot nobody has brought a log to. */
 export const createPlot = (): PlotState => ({ wood: 0, built: false, builtTick: null, builders: [] });
 
+/** Nobody has done anything since. */
+export const createTally = (since: number): Tally => ({
+  since,
+  time: 0,
+  done: Object.fromEntries(WAYS.map((way) => [way, 0])) as Record<Way, number>,
+});
+
 /** Nothing is built, the fields are ripe and the fire is out. `granaryPatch` is its granary's food site. */
-export function createVillage(name: string, places: VillagePlaces, granaryPatch: number): Village {
+export function createVillage(name: string, places: VillagePlaces, granaryPatch: number, tick = 0): Village {
   return {
     name,
     places,
@@ -39,6 +57,7 @@ export function createVillage(name: string, places: VillagePlaces, granaryPatch:
     digging: { field: null, bush: null },
     campfire: { wood: 0, burning: false, burnsUntil: 0, burnt: 0, brought: 0 },
     gathered: [[]],
+    ways: [createTally(tick)],
     empty: null,
   };
 }

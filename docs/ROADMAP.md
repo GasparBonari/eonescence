@@ -261,10 +261,12 @@ A second village, close to the first one, then more: about 45 cells apart, four 
 - ✅ **6.4 Land a village lives from.** Measured from where its people gather, and shown on the map. It grows and shrinks with the village.
   _Done when_ it matches a count of real trips, and no choice reads it.
   _Result:_ both. In 20 worlds over three years all 98,701 trips match what a watcher from outside counted, and every world is exactly the same as without it. It is the ground within three cells of where a village's people gathered something at least twice in the last 30 days, which holds 96% of their trips. A village lives from 7% of the valley on average (3% to 14%). In all 14 villages that grew or shrank by half or more, so did their land. Two villages often gather on the same ground.
-- **6.5 Help and disputes.** Two villages may want the same bushes. People notice who took and who gave, and act on it: share, avoid, or drive away. "Allies" and "rivals" are names for what happened. No armies.
+- ⏸ **6.5 Help and disputes.** Two villages may want the same bushes. People notice who took and who gave, and act on it: share, avoid, or drive away. "Allies" and "rivals" are names for what happened. No armies.
   _Done when_ exchanging the villages' histories at random changes how they treat each other.
-- **6.6 Different ways of living.** What each village knows, eats, builds and works at, side by side.
+  _Measured first, not built:_ there is nothing to fight over. In 16 worlds over three years people found 2,638 bushes and pools empty, and the other village had eaten from only 9 of them since. On poor land with the villages side by side it is still only 1.5 a year. Helping already follows from what happened: with their histories swapped, 184 of 303 people would go and see somebody else in the other village, or nobody. Put aside by the user's decision. Like trade, it would need land that differs and villages a day or two apart.
+- 🟡 **6.6 Different ways of living.** What each village knows, eats, builds and works at, side by side.
   _Done when_ the page calls something a custom only if the land doesn't explain it and chance doesn't either.
+  _Result:_ that holds. The Chronicle shows two villages side by side, and on request finds out why they differ: twelve copies of the world live on, and in half of them everyone has what somebody of the other village has learned. With people dealt at random into two groups it never named a custom (18 worlds), and all it found went the same way in a second test. Villages have customs in their first year (5 of 6 worlds) and grow alike after that (0 of 12). Four of ten differences clearly come with the place. **Missed:** a custom that was planted for the test was found in 14 of 18 worlds instead of 17 of 20.
 
 ### Phase 7 · Evolution, checked
 

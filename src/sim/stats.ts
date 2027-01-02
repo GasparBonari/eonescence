@@ -15,6 +15,7 @@ import { landOf } from './gathering';
 import { bedsLeft, housedShare } from './homes';
 import { headcount, survivors, villagerById } from './people';
 import { seasonAt, seasonRules, thawLevel, yearDayAt } from './seasons';
+import { knowing } from './talk';
 import { FIELD_DEPTH, FIELD_WIDTH, partOf } from './terrain';
 import {
   CROPS,
@@ -122,7 +123,7 @@ function villageStats(world: World): VillageStats[] {
       name,
       people: people.map((v) => v.id),
       sick: people.filter((v) => v.sick).length,
-      herbs: { know: knowHerb(world, people) },
+      herbs: { know: knowing(world, people, 'herbs') },
       ages: agesOf(world, people),
       housed: { cottage: living('cottage'), tent: living('tent'), noBed: withoutBed(world, village) },
       food: edibleCounts(world, home),
@@ -177,9 +178,6 @@ function agesOf(world: World, people: readonly Villager[]): Record<Stage, number
   return ages;
 }
 
-const knowHerb = ({ herbs }: World, people: readonly Villager[]) =>
-  people.filter((v) => v.mind.beliefs.herbRelief[herbs.heals].count > 0).length;
-
 export function worldStats(world: World): WorldStats {
   const living = world.villagers.filter((v) => v.alive);
   const { herbs } = world;
@@ -206,7 +204,7 @@ export function worldStats(world: World): WorldStats {
     sick: living.filter((v) => v.sick).length,
     herbs: {
       found: herbs.found && { herb: herbs.heals, ...herbs.found },
-      know: knowHerb(world, living),
+      know: knowing(world, living, 'herbs'),
       useless: HERBS.filter((h) => h !== herbs.heals && herbs.doses[h] > 0),
     },
     villages: villageStats(world),

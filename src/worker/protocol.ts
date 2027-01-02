@@ -41,6 +41,9 @@ import type {
   WorldCommand,
   WorldStats,
   WalkTolls,
+  Reason,
+  VillageWays,
+  Way,
 } from '../sim';
 import type { SavedVillage } from '../storage/villages';
 
@@ -73,6 +76,10 @@ export type Command =
   | { type: 'chronicle' }
   /** Asks who had each idea from whom. */
   | { type: 'ideas' }
+  /** Asks how the people of each village live. */
+  | { type: 'ways' }
+  /** Asks why these two villages live differently. The answer takes a while. */
+  | { type: 'askWhy'; villages: [number, number] }
   /** Forks the current world into branches A and B, which differ as the scenario says, and runs both. */
   | { type: 'startExperiment'; scenario: ExperimentScenario }
   /** Runs both branches again from the same fork, for the given scenario. */
@@ -81,6 +88,16 @@ export type Command =
   | { type: 'stopExperiment' }
   /** Changes the world. The worker stamps it with the tick it executes at. */
   | { type: 'world'; requestId: number; command: WorldCommand };
+
+/** The test of why two villages live differently (customs.ts). */
+export interface Why {
+  villages: [number, number];
+  /** When it was asked, and how many of the COPIES have lived on since. */
+  tick: number;
+  copies: number;
+  /** Null until all have. */
+  reasons: Record<Way, Reason | null> | null;
+}
 
 export interface PatchInfo {
   id: number;
@@ -227,6 +244,10 @@ export type WorkerMessage =
   /** The village's chronicle, and how the village stands at this moment. */
   | { type: 'chronicle'; chronicle: Chronicle; now: SeasonFigures }
   | { type: 'ideas'; ideas: Record<Idea, IdeaTree> }
+  /** In World.villages order. */
+  | { type: 'ways'; ways: VillageWays[] }
+  /** Null if the test broke off. */
+  | { type: 'why'; why: Why | null }
   /** The village was opened in another tab, so what happens to it here is no longer saved. */
   | { type: 'takenOver' }
   /** Something the player should know, e.g. that saving isn't available. */

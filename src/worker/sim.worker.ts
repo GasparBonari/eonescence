@@ -46,6 +46,7 @@ import {
   headcount,
   IDEAS,
   treeOf,
+  waysOf,
   type Idea,
   type IdeaTree,
   lifeOf,
@@ -73,6 +74,7 @@ import {
   type Ground,
   type LifeDetail,
   type VillagerDetail,
+  type Why,
   type WorkerMessage,
 } from './protocol';
 import { deleteVillage, listVillages, openVillage, renameVillage, saveVillage } from '../storage/saves';
@@ -82,6 +84,8 @@ import { latest, modeOf, newVillage, openProblem, type SavedVillage } from '../s
 const MAX_CATCH_UP_MS = 250;
 
 let world: World | null = null;
+/** Finds out why two villages live differently, while somebody wants to know. */
+let asking: Worker | null = null;
 /** What is saved about the world's village. Null while it isn't saved: a shared run, or a village that another tab has taken over. */
 let village: SavedVillage | null = null;
 /** Whether the village has been saved at least once. */
@@ -321,6 +325,7 @@ const NOTICES = {
   notOpened: "That village couldn't be opened.",
   startedNew: "Your saved village couldn't be opened, so a new one has started. It is still kept.",
   unavailable: "Saving isn't available in this browser, so progress won't survive a reload.",
+  whyFailed: 'The test of why the villages differ broke off.',
   saveFailed: "Couldn't save progress in this browser, so it won't survive a reload.",
 };
 
@@ -331,6 +336,7 @@ async function start(from: Start): Promise<void> {
   const token = ++startToken;
   const leaving = world;
   world = null;
+  asking?.terminate();
   if (leaving) await autosave(leaving);
 
   let villages: SavedVillage[] = [];
@@ -442,6 +448,18 @@ async function sendVillages(change?: () => Promise<void>): Promise<void> {
   } catch {
     post({ type: 'villages', villages: null, open: null });
   }
+}
+
+function askWhy(w: World, villages: [number, number]): void {
+  asking?.terminate();
+  asking = new Worker(new URL('./why.worker.ts', import.meta.url), { type: 'module' });
+  asking.onmessage = ({ data }: MessageEvent<Why>) => post({ type: 'why', why: data });
+  asking.onerror = () => {
+    post({ type: 'why', why: null });
+    notice('whyFailed');
+  };
+  post({ type: 'why', why: { villages, tick: w.tick, copies: 0, reasons: null } });
+  asking.postMessage({ world: w, villages });
 }
 
 // ── Experiments ─────────────────────────────────────────────────────────────
@@ -556,6 +574,12 @@ function handle(command: Command): void {
         const ideas = Object.fromEntries(IDEAS.map((idea) => [idea, treeOf(w, idea)])) as Record<Idea, IdeaTree>;
         post({ type: 'ideas', ideas });
       }
+      break;
+    case 'ways':
+      if (world) post({ type: 'ways', ways: waysOf(world) });
+      break;
+    case 'askWhy':
+      if (world) askWhy(world, command.villages);
       break;
     case 'startExperiment':
       // Fork a copy, so the main world stays exactly as it was.

@@ -5,6 +5,7 @@ import { Graphs } from './Graphs';
 import { Ideas, type IdeaShown } from './Ideas';
 import { Linked, MARKED } from './Linked';
 import { endingOf } from './endingText';
+import { Villages } from './Villages';
 import { chronicleYears, namedText, sinceText, type ChronicleLine, type Subject } from './chronicleText';
 
 type Filter = Subject | 'named' | null;
@@ -32,12 +33,14 @@ function Lines({ lines }: { lines: readonly ChronicleLine[] }) {
   );
 }
 
-const VIEWS = ['Years', 'Graphs', 'Ideas'] as const;
+const VIEWS = ['Years', 'Graphs', 'Ideas', 'Villages'] as const;
 
 /** What the player has chosen to see. Stays while the chronicle is closed, so that a link can be followed and left again. */
 interface Shown {
   view: (typeof VIEWS)[number];
   ideas: IdeaShown;
+  /** The villages compared. None for the two that most grown-ups live in. */
+  villages: number[];
   filter: Filter;
   /** The years that are open. Null for the latest alone, or none once nobody is left. */
   years: ReadonlySet<number> | null;
@@ -57,6 +60,8 @@ function Told(showing: Showing) {
   useEffect(() => sendCommand({ type: 'chronicle' }), [day, nobodyLeft]);
   if (firstYearDay === undefined || !chronicle) return <p className="muted">Fetching the chronicle…</p>;
   const { shown, onShow } = showing;
+  if (shown.view === 'Villages')
+    return <Villages shown={shown.villages} onShow={(villages) => onShow({ ...shown, villages })} />;
   if (shown.view === 'Ideas') return <Ideas shown={shown.ideas} onShow={(ideas) => onShow({ ...shown, ideas })} />;
   return shown.view === 'Graphs' ? <Graphs {...chronicle} firstYearDay={firstYearDay} /> : <Years {...showing} />;
 }
@@ -146,6 +151,7 @@ function ChronicleDialog() {
     filter: null,
     years: null,
     ideas: { idea: 'herbs', to: null },
+    villages: [],
   });
   const scrolled = useRef(0);
 

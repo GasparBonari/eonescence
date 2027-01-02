@@ -167,6 +167,8 @@ function handleMessage(message: WorkerMessage): void {
         interventions: [],
         chronicle: null,
         ideas: null,
+        ways: null,
+        why: null,
       });
       if (!useAppStore.getState().watching) showInAddress(message.world);
       break;
@@ -228,6 +230,12 @@ function handleMessage(message: WorkerMessage): void {
       break;
     case 'ideas':
       useAppStore.setState({ ideas: message.ideas });
+      break;
+    case 'ways':
+      useAppStore.setState({ ways: message.ways });
+      break;
+    case 'why':
+      useAppStore.setState({ why: message.why });
       break;
     case 'takenOver':
       useAppStore.setState({ takenOver: true, openVillage: null });

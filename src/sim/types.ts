@@ -1416,6 +1416,29 @@ export interface Crossing {
   saves: number;
 }
 
+/** What the page compares villages by (ways.ts): the foods they eat, and the work they do. 'shared' is the granary and bridges. */
+export const MEAL_WAYS = ['amber', 'violet', 'fish', 'grain'] as const;
+export const WORK_WAYS = [
+  'scouting',
+  'healing',
+  'cottages',
+  'shared',
+  'mending',
+  'fire',
+  'fields',
+  'bushes',
+  'burying',
+] as const;
+export const WAYS = [...MEAL_WAYS, ...WORK_WAYS] as const;
+export type Way = (typeof WAYS)[number];
+
+/** What people did from a tick on: all their time in ticks, and of it that on each kind of work; and the portions they ate of each food. */
+export interface Tally {
+  since: number;
+  time: number;
+  done: Record<Way, number>;
+}
+
 /** A village: where its places are, and how they are now. */
 export interface Village {
   /** No rule reads it. */
@@ -1432,6 +1455,8 @@ export interface Village {
   campfire: CampfireState;
   /** The cells where its people gathered something, a list for every day, today's last (gathering.ts). No rule reads it. */
   gathered: number[][];
+  /** What its grown-ups did in each of the last seasons, this one last (ways.ts). No rule reads it. */
+  ways: Tally[];
   /** The tick the last to live here died or moved away, or null while anybody does. */
   empty: number | null;
 }

@@ -995,6 +995,69 @@ button.link.small {
 .comings dd {
   margin: 0;
 }
+.ways,
+.ways [role='status'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  justify-items: start;
+}
+.ways p {
+  margin: 0;
+}
+.ways progress {
+  width: 100%;
+  accent-color: var(--mint);
+}
+.ways table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.ways :is(th, td) {
+  padding: 3px 6px;
+  text-align: right;
+  font-weight: 400;
+  border-bottom: 1px solid var(--line);
+}
+.ways tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.ways tbody th::first-letter {
+  text-transform: uppercase;
+}
+.ways th:is([scope='col'], [scope='rowgroup']) {
+  font-weight: 600;
+}
+.ways th[scope='rowgroup'] {
+  padding-top: 14px;
+}
+@media (max-width: 480px) {
+  .ways table {
+    font-size: 0.75rem;
+  }
+  .ways :is(th, td) {
+    padding-inline: 3px;
+  }
+  .ways select {
+    max-width: 78px;
+    padding: 4px 2px;
+    font-size: inherit;
+  }
+}
+/* The words carry the meaning; the colour only helps the eye. */
+.ways .why {
+  color: var(--text-muted);
+}
+.ways .why.custom {
+  color: var(--mint);
+  font-weight: 600;
+}
+.ways .why.place {
+  color: var(--text);
+}
 /* Whoever a press leads to isn't hidden by the head. */
 .ideas .timeline > li {
   scroll-margin-top: 120px;

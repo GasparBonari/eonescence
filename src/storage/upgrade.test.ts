@@ -32,6 +32,7 @@ import {
   treeOf,
   VILLAGER_COUNT,
   validActions,
+  waysOf,
   worldStats,
   worthSoFar,
   type Villager,
@@ -501,14 +502,16 @@ describe('a village from before people could build bridges', () => {
   });
 });
 
-describe('a village from before anyone counted where its people gather', () => {
+describe('a village from before anyone counted where its people gather and what they do', () => {
   it('counts from the day it is opened on', async () => {
     const world = await kept('62-roads-and-bridges');
     expect(world.villages[0]).not.toHaveProperty('gathered');
     bringUpToDate(world);
     expect(world.villages.map((v) => v.gathered)).toEqual(world.villages.map(() => [[]]));
+    expect(world.villages[0]!.ways).toMatchObject([{ since: world.tick, time: 0 }]);
     live(world, 3);
     expect(worldStats(world).villages[0]!.land.share).toBeGreaterThan(0);
+    expect(waysOf(world)[0]!.done.amber).toBeGreaterThan(0);
   });
 });
 
@@ -632,7 +635,7 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('62-where-people-gather');
+    const world = await kept('62-how-people-live');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);

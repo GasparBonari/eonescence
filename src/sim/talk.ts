@@ -62,6 +62,12 @@ export function factsOn(b: Beliefs, topic: Topic): readonly Fact[] {
   return factsOf(b)[topic].facts;
 }
 
+/** How many of these people know anything of a topic; of herbs, which one heals. */
+export const knowing = ({ herbs }: World, people: readonly Villager[], topic: Topic): number =>
+  people.filter(({ mind: { beliefs } }) =>
+    topic === 'herbs' ? beliefs.herbRelief[herbs.heals].count > 0 : factsOn(beliefs, topic).some((f) => f.count > 0),
+  ).length;
+
 function listFacts(b: Beliefs, topic: Topic): Fact[] {
   const spells = (kind: 'cold' | 'storm') => [
     ...Object.values(b.harm[kind]),

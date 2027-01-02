@@ -2,6 +2,82 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-02 · Different ways of living (brief revision 82, still engine version 62)
+
+Task 6.6 of the plan: what each village knows, eats, builds and works at, side by side. The page may call something a custom only if the land doesn't explain it and chance doesn't either.
+
+**Measured first,** in 18 worlds that begin with two villages (`p66-…`), after three and eight years. The judging doesn't use them. Three had too few people to tell anything.
+
+- **A difference alone says little.** Villages differ in nearly everything, and most of it stays with the place. I let copies of a world live on for 30 days, and in half of them gave everyone what somebody of the other village had learned. Nearly all differences stayed where they were.
+- **Nor is it enough that a habit goes along with the people.** I also dealt the people of both villages at random into two made-up groups. An ordinary test found "customs" in those about as often as in the real villages, mostly in jobs that only a few people do. So it has to be more than any two groups of the same people would show.
+- **With both asked for, customs are rare:** one in 2 of 15 worlds, and in 1 of 15 with the made-up groups, which is what chance allows. Villages find out the same truths about the same world, and talk spreads them.
+- **The test does find one that is there.** With everyone in one village believing that the herb does nothing, it named healing in 8 of 8 worlds, and once something else, which it had also found there without that. It takes about 12 seconds of computing with 50 people.
+
+**How it is done.**
+
+- Each village keeps count of what its grown-ups eat and spend their time on, by season, for the last year. Like the land it lives from, it is only measured: nobody in the village knows of it and no rule reads it. So the engine's version stays the same.
+- A new view in the Chronicle, "Villages", shows two villages side by side: how many know what, what they eat, what they work at and what they have built.
+- A button asks why they differ. Twelve copies of the world live on for 30 days, out of sight, under the same sky and with other luck. In six of them every grown-up has what a grown-up of the other village has learned: what they think of each food, and what illness, weather, herbs, fire and company do to people. What they know about the place stays behind, such as how far things are, what grows, and who lives there. So does their skill.
+- **A custom** is what whoever has learned in that village does more of, in either place. The six copies of each kind must differ by more than luck, and the villages by more than all but 1 in 260 random dealings of the same people (1 in 20 for a whole page of 13 ways). It must also be a difference that the villages really have.
+- **The place** is what stays when the people change what they know. Besides the land that is everything else that doesn't go along: their ages, homes, families and number, and what is built.
+- Of everything else the page says that it may be chance.
+
+**The goals, written down before the code.** Judged on 20 new worlds that begin with two villages, `h66-…`, after one to three years.
+
+|                            | Goal                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Chance isn't a custom      | with the people dealt at random into two groups, a custom is named in at most 2 of 20 worlds                                                                                         |
+| One that is there is found | with everyone in one village believing that the herb that heals does nothing, healing is named in at least 17 of 20                                                                  |
+| It holds up                | of what is called a custom or the place in the real villages, at least nine of ten go the same way in a second test with other luck                                                  |
+| The figures are true       | what people eat and spend their time on is what a watcher counts from outside, in all 20 worlds                                                                                      |
+| No choice reads it         | after a year all 20 worlds are exactly those of the engine without it, and the test leaves the world as it was                                                                       |
+| The page                   | the view shows both villages, and says why they differ or that it may be chance, also when no custom is found. Looked at in Chrome, on phones too, while the world goes on at 60 FPS |
+| Cost, older villages       | at most 1% more time. All kept saves open and live on, and one of today's is kept                                                                                                    |
+
+**The result.** In 2 of the 20 worlds one village had fewer than eight grown-ups, which is too few to tell anything, so the page doesn't offer the test there. That leaves 18.
+
+|                            | Goal                                      | Result                                                                                                                                                                                                          |
+| -------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chance isn't a custom      | at most 2 of 20 worlds                    | 0 of 18                                                                                                                                                                                                         |
+| One that is there is found | at least 17 of 20                         | **missed: 14 of 18.** In two of the other four the place made up for it, so that the villages hardly differed. In one it was too small to be sure of, and in one they healed a little more instead, not clearly |
+| It holds up                | nine of ten go the same way again         | all 7 customs and all 99 differences of the place. But only 3 of the 7 customs were named so a second time; the others then counted as the place                                                                |
+| The figures are true       | as counted from outside, in all 20 worlds | all 25,936 portions and all their time                                                                                                                                                                          |
+| No choice reads it         | all 20 worlds the same                    | all 20 after a year, and the test left every world as it was                                                                                                                                                    |
+| The page                   | in Chrome, on phones too, at 60 FPS       | 60 FPS while it runs. An answer takes 7 to 13 seconds with 50 people, and the village goes on meanwhile                                                                                                         |
+| Cost, older villages       | at most 1% more time                      | 0.4%. All kept saves open and live on, and one is kept (`62-how-people-live`)                                                                                                                                   |
+
+- **Villages have customs in their first year, and then lose them.** After one year the test named some in 5 of 6 worlds: what people eat (fish, amber or violet berries), building cottages, and mending tents. After two and three years there were none in 12 worlds, and in the trial worlds, after three and eight years, in 2 of 15. People who start out with different experiences find out the same things in time.
+- **Four of ten differences clearly come with the place** (99 of 234).
+- **Changed after judging:** in a third of those (33 of 99) the copies went the other way from the figures of the last year, which stand beside the answer. The tag would have explained a difference that the page doesn't show. It now says "Doesn't last" there, and names a custom or the place only where both agree. That left customs in the same five worlds, six instead of seven.
+- **What the test can't tell.** It looks at the 30 days after it is asked, under the sky of those days, so it may answer differently in another season. And what people know of their own village counts as the place, such as how soon others step in when they leave work undone, though that is partly habit too. So it rather misses a custom than names one that isn't there.
+
+## 2027-01-02 · Help and disputes: measured first, and not built (no new version)
+
+Task 6.5 of the plan: two villages may want the same bushes, and people notice who took and who gave, and act on it. As with trade, I measured first whether there is anything to act on, in worlds that begin with two villages (`p65-…`).
+
+**There is nothing to fight over.** In 16 worlds over three years people went to 2,638 bushes and pools that turned out to be empty. In 9 of those cases somebody from the other village had eaten there since. Most of the others had been emptied by neighbours, or had not grown enough yet. Nor is it different where it should be worse (for each world and year):
+
+| Worlds                                                 | Meals eaten in the other village's part | Found empty, last eaten from by the other village | by their own |
+| ------------------------------------------------------ | --------------------------------------- | ------------------------------------------------- | ------------ |
+| As they are, three years (6 worlds)                    | 2.0%                                    | 0.3                                               | 23           |
+| Eight years, 90 to 130 people (3)                      | 1.7%                                    | 0.3                                               | 21           |
+| With 40 days of drought every year, three years (6)    | 3.7%                                    | 0.7                                               | 22           |
+| Half as much food growing, two years (5)               | 2.1%                                    | 0.2                                               | 48           |
+| Villages next to each other, two years (6)             | 9.4%                                    | 0.8                                               | 35           |
+| Next to each other, with half as much food growing (5) | 12.8%                                   | 1.5                                               | 57           |
+
+All those walks for nothing add up to 2 cells a year for both villages together, and 17 in the worst case. In a day people walk about ten. Whoever weighs that for themselves would never drive anybody away, and a rule that made them would be one the user doesn't want.
+
+**And little is given but company.** In a year the people of one village give those of the other no herbs, news that leads to less than one portion, and 44 days of company.
+
+**What they do for each other already follows from what happened between them,** since 6.1: people go and see those in the other village who did them good, and care more for them. I swapped at random, among the people of each village, what they had lived through with the other one (9 worlds, after one, two and three years). Then 184 of 303 people would go and see somebody else, or nobody, and how much they care for those they know there changes by 0.13, where it is 0.30 on average. In three of the nine worlds nobody knew anyone in the other village. This looks at what people would choose at that moment. I didn't let those worlds live on.
+
+**What it would take.** Trade and disputes fail for the same reason: each village has all it needs, and the other is a week's walk away. Halving the food and putting the villages side by side isn't enough. The land would have to differ, so that each part lacks something that another has, with villages a day or two apart. That changes the land of new worlds, how hard it is to live there, and what was judged since 5.1. It would be a task of its own, and it isn't certain that trade and disputes would come of it.
+
+**Decided by the user:** put aside, as trade was.
+
+**Also seen:** two villages mostly last. In eight worlds over eight years both were still lived in at the end in seven, though one of those had five people left. In three others, run for the table above, one village was empty by then or had four people or fewer.
+
 ## 2027-01-02 · The land a village lives from (brief revision 81, still engine version 62)
 
 Task 6.4 of the plan. Nobody can see how far a village reaches for what it lives from, whether that grows with it, and where two villages gather on the same ground. The next task, help and disputes, is about just that.

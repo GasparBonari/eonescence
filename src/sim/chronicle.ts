@@ -12,7 +12,7 @@ import { OUTBREAK_OVER_SHARE, OUTBREAK_PEOPLE, OUTBREAK_SHARE, SEASON_DAYS, TICK
 import { edibleCounts } from './food';
 import { homeOf } from './homes';
 import { lifeOfAncestor } from './people';
-import { factsOn } from './talk';
+import { knowing } from './talk';
 import {
   TOPICS,
   type Chronicle,
@@ -178,13 +178,9 @@ const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
 
 /** How the village stands at this moment. */
 export function standing(world: World): SeasonFigures {
-  const { chronicle, herbs, villages } = world;
+  const { chronicle, villages } = world;
   const living = world.villagers.filter((v) => v.alive);
   const { amber, violet, fish } = edibleCounts(world);
-  const knowing = (topic: Topic) =>
-    living.filter(({ mind: { beliefs } }) =>
-      topic === 'herbs' ? beliefs.herbRelief[herbs.heals].count > 0 : factsOn(beliefs, topic).some((f) => f.count > 0),
-    ).length;
   return {
     tick: world.tick,
     kind: 'season',
@@ -200,7 +196,7 @@ export function standing(world: World): SeasonFigures {
     grain: sum(villages.map((v) => world.patches[v.granary.patchId]?.portions ?? 0)),
     firewood: sum(villages.map((v) => v.campfire.wood)),
     fellIll: chronicle.fellIll,
-    knows: Object.fromEntries(TOPICS.map((topic) => [topic, knowing(topic)])) as Record<Topic, number>,
+    knows: Object.fromEntries(TOPICS.map((topic) => [topic, knowing(world, living, topic)])) as Record<Topic, number>,
   };
 }
 

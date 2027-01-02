@@ -48,7 +48,7 @@ export function foundVillage(
     `village-${number}/${seed}`,
     villages.map((v) => v.name),
   );
-  villages.push(createVillage(name, places, -1));
+  villages.push(createVillage(name, places, -1, tick));
   if (!changeLand(world, changes)) {
     villages.pop();
     return null;
