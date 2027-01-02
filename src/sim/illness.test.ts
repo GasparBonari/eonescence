@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { illnessBand, isDecisionPoint, nextPatient, planFor, validActivities, WALK_PER_TICK } from './activity';
+import { AVERAGE } from './body';
 import {
   COLD_HARM_WARMTH,
   HEAL_FROM,
@@ -110,6 +111,7 @@ describe('an illness', () => {
     const { world, healer, patient } = pair();
     healer.x = patient.x;
     healer.z = patient.z;
+    Object.assign(patient, { traits: AVERAGE });
     catchIllness(world, patient, MILD, 'food');
     run(world, patient, 30 * TICKS_PER_DAY, true);
     const b = patient.mind.beliefs;
@@ -246,6 +248,8 @@ describe('healers', () => {
     expect(healer.task.kind).toBe('pickHerbs');
     let treated = false;
     for (let t = 0; t < 10 * TICKS_PER_DAY && !treated; t++) {
+      // The herbs are more than a day's walk away. Whether it would still go on then is another question.
+      healer.mind.lastChoice = { ...healer.mind.lastChoice!, tick: world.tick };
       step(world);
       treated = patient.events.some((e) => e.kind === 'tookHerbs' && e.healerId === healer.id);
     }

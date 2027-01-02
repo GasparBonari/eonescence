@@ -22,6 +22,7 @@ import {
   HERBS,
   isBaby,
   OLD_YEARS,
+  oldFrom,
   SICK_CODE,
   TICKS_PER_DAY,
   yearsOld,
@@ -73,6 +74,12 @@ const sizeAt = (years: number) => {
 const CRADLE_TURN = new Quaternion().setFromEuler(new Euler(0, 0, CRADLE.tilt));
 const isDead = (curr: Float32Array, id: number) =>
   curr[id * SNAPSHOT_STRIDE + 2]! % CARRY_CODE_STEP === ACTIVITY_CODES.dead;
+
+/** Its age by the look of its body, which begins to grow old at OLD_YEARS here, whenever that is for this one. */
+function bodyYears(person: Person, tick: number): number {
+  const years = yearsOld(person, tick) ?? ADULT_YEARS;
+  return years <= ADULT_YEARS ? years : Math.max(ADULT_YEARS, years + OLD_YEARS - oldFrom(person.traits));
+}
 
 /** How bent with age someone is: 0 until OLD_YEARS, 1 a year later, and at most MOST_BENT_YEARS. */
 const bentAt = (years: number) => Math.min(Math.max(years - OLD_YEARS, 0), MOST_BENT_YEARS);
@@ -158,7 +165,7 @@ interface Motion {
   rest: number;
   eat: number;
   dead: number;
-  /** Its age; for the dead, when they died or were first seen here. */
+  /** Its age by the look of it; for the dead, when they died or were first seen here. */
   years: number;
   /** How far a neighbour has lifted the body, 0–1. */
   lift: number;
@@ -300,8 +307,7 @@ function bearerSize(curr: Float32Array, body: number, count: number, tick: numbe
     const o = id * SNAPSHOT_STRIDE;
     const code = curr[o + 2]! % SICK_CODE;
     if (curr[o] !== x || curr[o + 1] !== z || code % CARRY_CODE_STEP === ACTIVITY_CODES.dead) continue;
-    if (Math.floor(code / CARRY_CODE_STEP) === CARRY_CODES.body)
-      return sizeAt(yearsOld(people[id]!, tick) ?? ADULT_YEARS);
+    if (Math.floor(code / CARRY_CODE_STEP) === CARRY_CODES.body) return sizeAt(bodyYears(people[id]!, tick));
   }
   return 1;
 }
@@ -447,7 +453,7 @@ export function Villagers() {
       const moved = Math.hypot(x - m.lastX, z - m.lastZ);
       m.lastX = x;
       m.lastZ = z;
-      if (!dead || fresh) m.years = yearsOld(person, frames.tick) ?? ADULT_YEARS;
+      if (!dead || fresh) m.years = bodyYears(person, frames.tick);
       const size = sizeAt(m.years);
       // Short legs take more steps.
       if (walking && moved < MAX_STEP_DISTANCE) m.phase += (moved * STRIDE_PER_UNIT) / size;

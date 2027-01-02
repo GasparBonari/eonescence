@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { isBaby, isSerious, stageOf, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
+import { isBaby, isSerious, oldFrom, stageOf, TORN_TENT, vigour, yearsOld, type IllnessCause, type Job } from '../sim';
 import { useAppStore } from '../state/store';
 import { ActivityPlan, LastChoice, MovePlan, WorldFacts } from './ActivityPlan';
 import { Alert } from './Alert';
@@ -40,7 +40,7 @@ import {
   WhyIcon,
   WorkIcon,
 } from './icons';
-import { traitEffects } from './CreateVillager';
+import { traitEffects, TRAITS } from './CreateVillager';
 import { orDead, TiesSection, tiesOf } from './Ties';
 import { asFriend, companionText, lossText, shunsText, tiesText } from './tieText';
 import { familiesOf, fullName } from './family';
@@ -68,15 +68,6 @@ type Tab = (typeof TABS)[number][0];
 const tabId = (tab: Tab) => `villager-tab-${tab}`;
 const PANEL_ID = 'villager-tab-panel';
 const DIARY_ID = 'villager-diary';
-
-const TRAIT_LABELS = [
-  ['curiosity', 'Curiosity'],
-  ['stamina', 'Stamina'],
-  ['sociability', 'Sociability'],
-  ['restfulness', 'Restfulness'],
-  ['strength', 'Strength'],
-  ['intelligence', 'Intelligence'],
-] as const;
 
 const ILLNESS_CAUSES: Record<IllnessCause, string> = {
   food: 'from bad berries',
@@ -192,8 +183,11 @@ export function VillagerPanel() {
 
   const years = inLife?.alive ? yearsOld(info, tick) : null;
   // The effects of its traits are those it has now: a child and the old have less strength.
-  const traits = { ...info.traits, strength: info.traits.strength * (years === null ? 1 : vigour(years)) };
-  const weaker = years === null ? null : vigourText(years);
+  const traits = {
+    ...info.traits,
+    strength: info.traits.strength * (years === null ? 1 : vigour(years, oldFrom(info.traits))),
+  };
+  const weaker = years === null ? null : vigourText(years, oldFrom(info.traits));
 
   const job = detail?.mainWork.job ?? null;
   const JobIcon = job ? JOB_ICONS[job] : WorkIcon;
@@ -356,8 +350,8 @@ export function VillagerPanel() {
               <p data-testid="personality">{personalityText(info.traits)}</p>
               {info.elder && (
                 <p data-testid="elder">
-                  An elder, one of the oldest settlers. It has known years like the ones here, remembers how much food
-                  each season grows, and warns neighbours when a leaner one is coming.
+                  An elder, one of the settlers who came here old. It has known years like the ones here, remembers how
+                  much food each season grows, and warns neighbours when a leaner one is coming.
                 </p>
               )}
               {weaker && !baby && <p data-testid="vigour">{weaker}</p>}
@@ -402,7 +396,7 @@ export function VillagerPanel() {
                         </tr>
                       </thead>
                       <tbody>
-                        {TRAIT_LABELS.map(([key, label]) => (
+                        {TRAITS.map(({ key, label }) => (
                           <tr key={key}>
                             <th scope="row">{label}</th>
                             {[info, ...parents].map((p) => (
@@ -414,7 +408,7 @@ export function VillagerPanel() {
                     </table>
                   ) : (
                     <p className="trait-row">
-                      {TRAIT_LABELS.map(([key, label]) => (
+                      {TRAITS.map(({ key, label }) => (
                         <span key={key}>
                           {label} <strong>{info.traits[key].toFixed(1)}×</strong>
                         </span>
@@ -422,7 +416,7 @@ export function VillagerPanel() {
                     </p>
                   )}
                   <ul className="fine-print trait-effects">
-                    {TRAIT_LABELS.map(([key, label]) => (
+                    {TRAITS.map(({ key, label }) => (
                       <li key={key}>
                         {label}: {traitEffects(traits)[key]}
                       </li>

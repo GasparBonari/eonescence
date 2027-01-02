@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { expectedLoad, loadOf, observe } from './activity';
 import { createAge, stageOf, strengthOf, vigour, yearsOld } from './ages';
+import { AVERAGE, oldFrom } from './body';
 import { applyCommand } from './commands';
 import {
   ADULT_YEARS,
@@ -27,7 +28,6 @@ const setAge = (v: Villager, years: number, tick = 0) => Object.assign(v, { born
 const live = (world: World, days: number) => {
   for (let i = 0; i < days * TICKS_PER_DAY; i++) step(world);
 };
-const AVERAGE = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 
 describe('growing up and growing old', () => {
   it('has strength grow until two, stay until eight, and fade after that', () => {
@@ -39,7 +39,7 @@ describe('growing up and growing old', () => {
     expect(vigour(LIFE_YEARS_MAX)).toBeCloseTo(0.5);
     // No jumps.
     for (let y = 0; y < LIFE_YEARS_MAX; y += 0.01) expect(Math.abs(vigour(y + 0.01) - vigour(y))).toBeLessThan(0.01);
-    expect([1.99, 2, 7.99, 8].map(stageOf)).toEqual(['child', 'adult', 'adult', 'old']);
+    expect([1.99, 2, 7.99, 8].map((y) => stageOf(y))).toEqual(['child', 'adult', 'adult', 'old']);
   });
 
   it('changes how much someone carries and how fast it works, but not the trait', () => {
@@ -70,6 +70,7 @@ describe('growing up and growing old', () => {
   it('goes into the diary on the day it happens, once', () => {
     const world = createWorld('riverbend');
     const [child, adult, settled] = world.villagers as [Villager, Villager, Villager];
+    for (const v of [adult, settled]) Object.assign(v, { traits: AVERAGE });
     setAge(child, ADULT_YEARS - 1.5 / YEAR_DAYS);
     setAge(adult, OLD_YEARS - 2.5 / YEAR_DAYS);
     // Turned old the day before it came: that is not part of its life here.
@@ -83,13 +84,13 @@ describe('growing up and growing old', () => {
 });
 
 describe('how old people are when they come', () => {
-  it('has settlers of all ages, and elders who are the oldest', () => {
+  it('has settlers of all ages, and elders who have begun to grow old', () => {
     for (const seed of ['riverbend', 'meadow-3', 'heron-7']) {
       const { villagers } = createWorld(seed);
       const ages = villagers.map((v) => yearsOld(v, 0)!);
       const elders = villagers.filter((v) => v.elder);
       expect(elders).toHaveLength(ELDER_COUNT);
-      for (const v of villagers) expect(yearsOld(v, 0)! >= OLD_YEARS).toBe(v.elder);
+      for (const v of villagers) expect(yearsOld(v, 0)! >= oldFrom(v.traits) - 1e-3).toBe(v.elder);
       expect(Math.min(...ages)).toBeGreaterThanOrEqual(SETTLER_YEARS[0]);
       expect(ages.filter((a) => a < ADULT_YEARS).length).toBeGreaterThan(0);
       expect(ages.filter((a) => a < 5).length).toBeGreaterThan(10);

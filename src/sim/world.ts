@@ -30,6 +30,7 @@ import { reachableFrom } from './pathfinding';
 import { deriveRng, nextFloat, nextInt, nextRange, type RngState } from './rng';
 import { generateTerrain, leaveUntrodden, partOf } from './terrain';
 import { createAge } from './ages';
+import { lasting } from './body';
 import { letGo } from './babies';
 import { rememberBabyhood } from './childhood';
 import { createChallenge } from './challenge';
@@ -60,6 +61,7 @@ import {
   type Memory,
   type RegionId,
   type Season,
+  type BODY_TRAITS,
   type Terrain,
   type Looks,
   type Traits,
@@ -366,6 +368,7 @@ function createVillagers(
       restfulness: nextRange(traits, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
       strength: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
       intelligence: nextRange(abilities, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX),
+      ...createBody(seed, id),
     };
     villagers.push(
       newVillager(seed, sameTalents, {
@@ -376,7 +379,15 @@ function createVillagers(
         traits: own,
         created: false,
         elder: elderIds.has(id),
-        ...createAge(seed, id, 0, oldIds.has(id) ? ELDER_YEARS : SETTLER_YEARS),
+        // The elders have begun to grow old, and nobody else has.
+        ...createAge(
+          seed,
+          id,
+          0,
+          oldIds.has(id)
+            ? [ELDER_YEARS[0] * lasting(own), ELDER_YEARS[1] * lasting(own)]
+            : [SETTLER_YEARS[0], SETTLER_YEARS[1] * lasting(own)],
+        ),
         parents: null,
         home,
         x: cellX(terrain, start),
@@ -392,6 +403,13 @@ function createVillagers(
     );
   }
   return villagers;
+}
+
+/** A settler's body traits. Their own stream, so they change nothing else about a seed. */
+function createBody(seed: string, id: number): Pick<Traits, (typeof BODY_TRAITS)[number]> {
+  const rng = deriveRng(seed, `body/${id}`);
+  const any = () => nextRange(rng, GENERATED_TRAIT_MIN, GENERATED_TRAIT_MAX);
+  return { coldResistance: any(), illnessResistance: any(), metabolism: any(), longevity: any() };
 }
 
 /** What sets someone apart from the next as they come into the world. */
@@ -443,7 +461,7 @@ function newVillager(seed: string, sameTalents: boolean, who: Arrival): Villager
     created: who.created,
     elder: who.elder,
     born: who.born,
-    lifespan: who.lifespan,
+    lifespan: Math.round(who.lifespan * lasting(traits)),
     parents: who.parents,
     home: who.home,
     partner: null,

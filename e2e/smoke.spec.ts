@@ -48,7 +48,11 @@ function peopleOfRiverbend() {
   const buried = () => everyDeath(world).filter((d) => d.grave);
   live(10 * TICKS_PER_DAY);
   const ateEarly = world.villagers.filter((v) => v.alive && v.learning.updates.some((u) => u.source === 'own'));
-  while (buried().length === 0) step(world);
+  const mornings: string[] = [];
+  while (buried().length === 0) {
+    if (world.tick % TICKS_PER_DAY === 0) mornings.push(worldToText(world));
+    step(world);
+  }
   const firstBuried = personById(world, buried()[0]!.id)!.name;
   /** Someone alive then who has weighed a portion of berries, chosen a bush, and found out whose company does it good. */
   const weighed = (v: Villager) =>
@@ -82,6 +86,8 @@ function peopleOfRiverbend() {
   const name = (some: Villager[] | undefined) => some!.find((v) => v.alive)!.name;
   return {
     firstBuried,
+    /** The village some two days before that funeral. */
+    beforeFuneral: mornings.at(-3)!,
     ateEarly: name(ateEarly),
     weighed: name(weighers),
     foundHerb: name(healers),
@@ -268,7 +274,7 @@ test('the panel gives everyone’s age, and what it does to the strength of the 
   await page.goto('/?seed=riverbend');
   await expect(page.getByTestId('population')).toHaveText(/25 people/);
   await page.getByText('More about the village').click();
-  await expect(page.getByTestId('ages')).toHaveText('8 children, 37 grown up, 5 old');
+  await expect(page.getByTestId('ages')).toHaveText('3 children, 18 grown up, 4 old');
   await page.getByRole('button', { name: 'Meet a villager' }).click();
   const age = page.getByTestId('age');
   const vigour = page.getByTestId('vigour');
@@ -358,8 +364,8 @@ test("a villager's learned preferences show a real decision and the value it cha
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   await openTab(page, 'Learned');
   const learned = page.getByRole('region', { name: `What ${name} has learned about food` });
-  // Amber, violet, searching, the granary and a food drop.
-  await expect(learned.getByRole('listitem')).toHaveCount(5);
+  // Amber, violet, fish, searching, the granary and a food drop.
+  await expect(learned.getByRole('listitem')).toHaveCount(6);
   await expect(learned).toContainText(/Right now |hasn't learned anything yet/);
   // Someone decides what to seek once they are hungry, and the value moves once the trip is over.
   await openTab(page, 'Why');
@@ -632,10 +638,9 @@ test('a tab left open does not undo what another tab played since', async ({ pag
 });
 
 test('someone who dies is buried by a neighbour, and the panel shows the words on the grave', async ({ page }) => {
-  // About eighteen days of the village at 4×, in software rendering.
   test.setTimeout(150_000);
-  const { firstBuried, weighed, foundHerb, shaped } = peopleOfRiverbend();
-  await page.goto('/?seed=riverbend');
+  const { firstBuried, beforeFuneral, weighed, foundHerb, shaped } = peopleOfRiverbend();
+  await openVillage(page, beforeFuneral);
   await page.getByLabel('Simulation speed').selectOption('4');
   await page.getByRole('button', { name: 'Villagers', exact: true }).click();
   await show(page, firstBuried);
@@ -645,19 +650,23 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
       timeout: 60_000,
     },
   );
-  await expect(page.getByTestId('lost')).toHaveText(/\d+ lost, \d+ unburied/);
   await expect(page.getByTestId('task')).toHaveText(/^Buried by \w+ on day \d+$/, { timeout: 60_000 });
   // The rest is about the living as they are now.
   await page.getByRole('button', { name: 'Pause (Space)' }).click();
+  // From far off the card counts the dead of the whole valley.
+  await page.getByRole('button', { name: 'The whole valley' }).click();
+  await expect(page.getByTestId('lost')).toHaveText(/\d+ lost/);
+  await page.getByRole('button', { name: 'Villagers', exact: true }).click();
+  await show(page, firstBuried);
   // Its diary holds its whole life, from the first day to the grave.
   const diary = page.getByRole('region', { name: 'Diary' });
   await expect(diary).toContainText(/Was buried by \w+\./);
-  await expect(diary).not.toContainText('Arrived with');
+  await expect(diary).not.toContainText('with the first settlers');
   await diary.getByRole('button', { name: /^Read all \d+ entries$/ }).click();
   await expect(page.getByRole('tab', { name: 'Life' })).toBeFocused();
   await expect(page.locator('.events')).toContainText('Was buried by');
   await expect(diary).toContainText('Day 1 · spring');
-  await expect(diary).toContainText('Arrived with the first settlers.');
+  await expect(diary).toContainText(/Arrived (in \w+ )?with the first settlers\./);
   await expect(diary).toContainText(/Learned /);
   // What it learned is kept too, and told as past; what it last weighed isn't.
   await expect(page.getByRole('tab', { name: 'Why' })).toHaveCount(0);
@@ -667,7 +676,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await openTab(page, 'Life');
   const life = page.getByRole('region', { name: 'Biography' });
   await expect(life).toContainText(
-    / came with the first settlers.+It died of [\w ]+ in the \w+ of year 1.+ buried it\./,
+    / came (to \w+ )?with the first settlers.+It died of [\w ]+ in the \w+ of year 1.+ buried it\./,
   );
   await expect(life.getByRole('listitem')).toHaveCount(0);
   await life.getByRole('button', { name: 'Show where each sentence comes from' }).click();
@@ -698,7 +707,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   await expect(page.getByTestId('bush')).toContainText(/Learned from \d+ trips? of its own and \d+ it saw\./);
   // It has found out who does it good, and every tie says what it comes from.
   await openTab(page, 'Learned');
-  await expect(page.getByTestId('ties')).toContainText(/Friends?: \w+, for |\w+ did it most good so far, for /);
+  await expect(page.getByTestId('ties')).toContainText(/Friends?: [\w, ]+, for |\w+ did it most good so far, for /);
   await expect(page.getByTestId('ties')).toContainText(/So it cares for them \d\.\d× as much as for a stranger/);
   const ties = page.getByTestId('ties').locator('.tie');
   await expect(ties).toHaveCount(16);
@@ -737,7 +746,7 @@ test('someone who dies is buried by a neighbour, and the panel shows the words o
   );
   const way = ideas.locator('.timeline > li');
   await expect(way.first()).toContainText(new RegExp(`^${finder}Tried \\w+, and found out in the \\w+ of year 1\\.`));
-  await expect(way.last()).toContainText(/year 1\.Alive/);
+  await expect(way.last()).toContainText(/year 1\.(Lived in \w+ then\. )?Alive/);
   // At each step everyone else who had it from the same person: pressing one turns off there.
   await way
     .first()
@@ -968,7 +977,7 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await page.getByRole('combobox', { name: 'Simulation speed' }).selectOption('4');
   await page.getByRole('button', { name: 'Resume (Space)' }).click();
   await open.click();
-  const illness = dialog.getByText(/^First to fall ill from (amber|violet) berries: \w+, on day \d+\.$/).first();
+  const illness = dialog.getByText(/^First to fall ill from (amber|violet) berries: \w+ in \w+, on day \d+\.$/).first();
   await expect(illness).toBeVisible({ timeout: 40_000 });
   const told = await illness.innerText();
   // On a slow computer the village may have come so far before it was paused. Then the next entry is waited for.
@@ -978,6 +987,9 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await page.getByRole('button', { name: 'Pause (Space)' }).click(); // Saves.
   await page.waitForTimeout(500);
   await page.reload();
+  await page.getByRole('button', { name: 'The whole valley' }).click();
+  await expect(page.locator('.village-tag:visible')).toHaveCount(2);
+  const alive = (await page.getByTestId('population').innerText()).match(/\d+/)![0];
   await open.click();
   await expect(dialog).toContainText(mine);
   await expect(dialog).toContainText(told);
@@ -988,7 +1000,7 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await expect(dialog.getByText(/^A season has a name if /)).toBeVisible();
   await kinds.getByRole('button', { name: 'Knowledge' }).click();
   await expect(dialog).not.toContainText(mine);
-  const who = dialog.getByRole('listitem').getByText(told).getByRole('button');
+  const who = dialog.getByRole('listitem').getByText(told).getByRole('button').first();
   const name = await who.innerText();
   await who.click();
   await expect(dialog).toBeHidden();
@@ -1000,14 +1012,32 @@ test('the chronicle tells what happened here, goes on while it is open, and is k
   await expect(dialog.getByRole('heading', { name: 'Spring, year 1' })).toBeHidden();
   await expect(dialog.getByText(/^First to .*fall ill from (amber|violet) berries/)).toBeVisible();
 
-  // The graphs say the same as the card, and show another moment with the keys.
+  // The graphs say the same as the card from far off, and show another moment with the keys.
   await dialog.getByRole('button', { name: 'Graphs' }).click();
-  const alive = (await page.getByTestId('population').innerText()).match(/\d+/)![0];
   await expect(dialog.getByRole('figure').first()).toContainText(`People${alive} people`);
   const moment = dialog.getByRole('slider', { name: 'Moment to show' });
   await expect(moment).toHaveAttribute('aria-valuetext', /^Now · /);
   await dialog.getByText('Show as table').click();
   await expect(dialog.getByRole('columnheader', { name: 'died of cold' })).toBeVisible();
+});
+
+test('two villages are compared, and the page finds out why they differ while they live on', async ({ page }) => {
+  test.setTimeout(150_000);
+  const world = createWorld('riverbend', { villages: 2 });
+  while (world.tick < 5 * TICKS_PER_DAY) step(world);
+  await openVillage(page, worldToText(world));
+  await page.getByRole('button', { name: 'Chronicle' }).click();
+  await page.getByRole('button', { name: 'Villages', exact: true }).click();
+  const villages = page.getByRole('region', { name: 'Villages' });
+  for (const { name } of world.villages)
+    await expect(villages.getByRole('columnheader', { name, exact: true })).toBeVisible();
+  await expect(villages.getByRole('row', { name: /^Amber berries \d/ })).toBeVisible();
+  const asked = await currentTick(page);
+  await villages.getByRole('button', { name: 'Find out why they differ' }).click();
+  await expect(villages.getByRole('button', { name: 'Ask again' })).toBeVisible({ timeout: 90_000 });
+  await expect(villages.getByRole('status')).toContainText(/custom.*Asked on day \d+\./s);
+  await expect(villages.getByRole('row', { name: /(Custom|The place|Doesn’t last|May be chance)$/ })).toHaveCount(13);
+  expect(await currentTick(page)).toBeGreaterThan(asked);
 });
 
 test('world of the day starts The Long Dry on today’s shared world', async ({ page }) => {

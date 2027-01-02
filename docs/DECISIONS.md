@@ -2,6 +2,112 @@
 
 Record every change to the brief or to a tuning value here, newest first, with the reason. Values in the brief are starting points; this file explains where the code departs from them.
 
+## 2027-01-02 · Four more genes (brief revision 83, engine version 63)
+
+Task 7.1 of the plan: resistance to cold and to illness, metabolism and longevity, each with a cost as well as a benefit.
+
+**How.** They are traits like the other six: two genes each, the middle shows, children take after their parents, the panel shows them and the player can choose them for a new villager. They come from a stream of their own (`body/<id>`). At 1 a villager is as everyone was before.
+
+| Trait              | At 1.4 instead of 1                                          | What it costs                                                               |
+| ------------------ | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Cold resistance    | bad weather takes 12% less warmth                            | 20% hungrier each day                                                       |
+| Illness resistance | an illness takes 30% less health                             | health mends 20% more slowly when well                                      |
+| Metabolism         | rest gives back 20% more energy, and health mends 40% faster | 20% hungrier each day                                                       |
+| Longevity          | old age begins 20% later, and so does death                  | a couple is 30% less likely to have a child on a day (60% if both have 1.4) |
+
+Below 1 each is the other way round. Nobody is told of any of it and no choice reads it. People feel it as they feel everything else: each already learns how fast it gets hungry, how much rest gives back, and what cold and illness cost it.
+
+**A life still lasts ten years on average,** as the user chose, but it now differs more between people: 7 to 13 years for settlers instead of 9 to 11.
+
+**Sizes.** I tried them on a copy of the engine, on worlds `p71-1` to `p71-30`, by how many more of those with 1.3 than of those with 0.7 were alive after one to three years (in points of 100):
+
+| Tried                                          | Found                                                                                                                                                                                                                                           |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cold resistance dividing the warmth lost       | +53 in ordinary weather. It would decide nearly everything, and villages were a third smaller. At 0.3 of that there was no difference in ordinary weather and +19 ± 7 in a colder climate: kept.                                                |
+| Illness resistance paid for with worse rest    | +17 in ordinary weather and +13 in the cold: too cheap, as people just rest a little longer. Paid for with slower mending there was no clear difference: kept.                                                                                  |
+| Illness resistance making every illness milder | It works in a jump: an illness turns serious at 40 points, and two bad berries give exactly 40. So it changes what a day of illness costs instead, which is even. I first thought the jump cost lives, but leaving the gene out changed little. |
+| Longevity without a later old age              | Not tried. People have no children once they are old, so a longer life would have brought no more of them, and the gene could only have died out.                                                                                               |
+| Settlers' ages as before                       | Some arrived older than they could get and died on the first day. The oldest settlers are now as old as their own old age allows.                                                                                                               |
+
+**Goals**, written before the code:
+
+| Goal                                                                                                                                     | Judged by                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Each of the four changes a real rule, and has a cost                                                                                     | a unit test for each that shows both                  |
+| No choice reads them: two people who know the same choose the same, whatever their bodies are like                                       | a unit test                                           |
+| Children take after their parents in them as in the other six                                                                            | the tests of `genes.test.ts`, which go over all genes |
+| A world from before opens. Nobody in it changes: they have 1 of each, and their children differ                                          | `upgrade.test.ts`, on every kept save                 |
+| Villages do as well as before: within 3 people of engine 62 after a year                                                                 | 18 new worlds (`h71-…`) with each engine              |
+| Neither end wins everywhere: in ordinary weather 1.3 and 0.7 are within 10 points of each other after a year (cold, illness, metabolism) | the same worlds                                       |
+| The climate matters: in a colder one, those with cold resistance 1.3 survive more often than those with 0.7, by 10 points or more        | 18 more worlds                                        |
+
+**First judging** (`h71-1` to `h71-36`) met every goal, but it also showed that my sizes for illness resistance were wrong: 20% less health lost for mending 40% more slowly. Those with more of it lived less often both in ordinary weather (−7 ± 7) and in the cold (−15 ± 6), so less resistance would have won everywhere. On tuning worlds I halved the price and raised the benefit to 30%, as in the table above, and judged again on worlds I hadn't looked at.
+
+**Second judging,** the one that counts (± is the 95% range):
+
+| Goal                                     | Result                                                                                                                                                                                  |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A real rule each, with a cost            | met: `body.test.ts` shows both for each                                                                                                                                                 |
+| No choice reads them                     | met: with all four at 0.5 or at 1.5, 50 people choose exactly the same. They do know their own strength, as before, and that fades later in who ages late                               |
+| Children take after their parents        | met                                                                                                                                                                                     |
+| Older worlds open and nobody changes     | met, on all kept saves                                                                                                                                                                  |
+| Villages do as well, within 3 people     | met: 43.5 ± 3.6 alive after a year instead of 45.6 ± 3.8 (`h71-37` to `h71-54`). It was 2.1 fewer in the first judging too, so a small loss is likely: who bears cold badly dies sooner |
+| Within 10 points in ordinary weather     | met: cold resistance −3 ± 7, illness resistance +1 ± 7, metabolism −4 ± 7                                                                                                               |
+| Cold resistance pays in a colder climate | met: +31 ± 7 points (`h71-55` to `h71-72`, with a fifth more cold and shorter breaks). Metabolism helps there too (+12 ± 7)                                                             |
+
+**Not shown:** that illness resistance pays where illness spreads (+2 ± 8 on 12 such worlds), and how longevity comes out over a whole life, as these runs last a year. Over two years on tuning worlds those who age late were alive more often and had about as many children. What selection makes of all four is for 7.3 to say.
+
+**Not built:** a choice of bodies for a whole village, and anything villagers could say about each other's bodies. Nobody asked for either.
+
+**Rules for what villagers do:** none new.
+
+## 2027-01-02 · The end of phases 5 and 6 (brief revision 82, engine version 62)
+
+All unit and browser tests, and one comparison that no single task could make: the engine from before phase 5 (52) against today's, each on the same 16 fresh worlds with one village of 50 (`p56-…`). I set no goal before measuring, so this is a description and not a judgement.
+
+| Alive after | Version 52 | Version 62 | Difference | More in  |
+| ----------- | ---------- | ---------- | ---------- | -------- |
+| 1 year      | 42.9 ± 4.3 | 46.4 ± 4.7 | +3.4 ± 3.9 | 14 of 16 |
+| 2 years     | 40.6 ± 4.6 | 49.8 ± 6.3 | +9.2 ± 4.8 | 15 of 16 |
+
+- **Villages grow now instead of shrinking,** which is what phase 5 was for.
+- **They eat much the same:** 88% berries (84% before), 8% grain (16%) and 4% fish. Fish and fields matter in the first year, bushes after that.
+- **They walk to food for nothing four times as often** (196 times a world in two years instead of 46). In four worlds that I looked at closer, that was nearly all fish that were there and didn't bite. Walks to empty bushes are about as many as before.
+- **Worlds as the page begins them,** with two villages of 25: 64.8 ± 5.7 people are alive after three years, and both villages have five people or more in all 10 worlds.
+- **Each person takes about a fifth more computing** than before phase 5 (50 µs a step instead of 41). That is a rough figure, with nine worlds running at once. `bench` measures it properly at the end of phase 10.
+
+### Goal by goal
+
+Each task was judged on fresh worlds when it was built; the entries below have the figures.
+
+| Task                          | Goals met     | What was missed, or is open                                                                                                                    |
+| ----------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5.1 Woods                     | all           |                                                                                                                                                |
+| 5.2 Planting                  | still open    | 96 worlds over 20 years, and how hard both challenges should be (end of phase 10)                                                              |
+| 5.3 Tired soil                | all           |                                                                                                                                                |
+| 5.4 Fish                      | all but two   | 5 of 9 pools recovered within a year with people beside them; both challenges became easier                                                    |
+| 5.5 Illness between people    | all but one   | in 3 of 24 villages where it doesn't spread people still keep away a little, at most 2 were allowed                                            |
+| 5.6 Room to live              | all but one   | one of 8 villages of 100 had too few beds for five days                                                                                        |
+| 5.7 Trodden paths             | all but one   | The Long Winter became easier; the slowest frames wait for `bench`                                                                             |
+| 6.1 Visits and news           | all but three | ideas hardly ever come with visitors; visits in 6 of 8 split worlds, not 7; both villages lived in after four years in 17 of 24 worlds, not 18 |
+| 6.2 Trade                     | not built     | measured: there is nothing to trade. Put aside by the user                                                                                     |
+| 6.3 Roads and bridges         | all but three | roads clear in 11 worlds, not 18; 15 of 19 bridges used enough, just under 8 in 10; 3.9% more time, not 3%                                     |
+| 6.4 Land a village lives from | all           |                                                                                                                                                |
+| 6.5 Help and disputes         | not built     | measured: there is nothing to fight over. Put aside by the user                                                                                |
+| 6.6 Different ways of living  | all but one   | a planted custom found in 14 of 18 worlds, not 17 of 20                                                                                        |
+
+### What the tests found
+
+**No fault in the app.** One of 779 unit tests and four of 31 browser tests failed. Each expected something that was decided differently since it was written:
+
+- **The healer in `illness.test.ts`** gave up on the way to the herbs. Whoever has been at something for a whole day weighs everything again, and since 5.7 nine cells over open grass take a little longer than that. The test is about carrying the work out, so the healer no longer thinks again in it. In real villages this didn't get worse: 12% of trips for herbs are given up because a day has passed, and it was 17% before 5.7 (8 worlds each, one year).
+- **Ages:** the card counts the 25 people of the village it shows, not all 50.
+- **What someone has learned about food** has a sixth line, for fish (5.4).
+- **The burial:** the card shows the dead only for the whole valley. Diary, life story and Ideas name the village now. The first funeral there is on day 34 instead of about day 18, so the test starts from a saved village shortly before it.
+- **The Chronicle** says in which village something happened first, and its graphs count both villages.
+
+New is a browser test of the Villages view.
+
 ## 2027-01-02 · Different ways of living (brief revision 82, still engine version 62)
 
 Task 6.6 of the plan: what each village knows, eats, builds and works at, side by side. The page may call something a custom only if the land doesn't explain it and chance doesn't either.

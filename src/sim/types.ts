@@ -480,7 +480,7 @@ export type DiaryEntry =
   | { tick: number; kind: 'goodCompany'; neighbourId: number; perDay: number }
   /** Half a year old, it left home for the first time. */
   | { tick: number; kind: 'setOut' }
-  /** Turned ADULT_YEARS, or OLD_YEARS. */
+  /** Turned ADULT_YEARS, or as old as its body begins to grow old at (oldFrom, body.ts). */
   | { tick: number; kind: 'grewUp' }
   | { tick: number; kind: 'grewOld' };
 
@@ -536,6 +536,7 @@ export interface Death {
  * villager has when grown up: a child and the old have less (ages.ts).
  * intelligence: multiplies how fast its food network learns, and how much what it
  * sees happen to neighbours counts among the facts it learns. It adds no knowledge.
+ * The other four are the body's (body.ts): each does one thing better and another worse, and no choice reads them.
  */
 export interface Traits {
   curiosity: number;
@@ -544,6 +545,10 @@ export interface Traits {
   restfulness: number;
   strength: number;
   intelligence: number;
+  coldResistance: number;
+  illnessResistance: number;
+  metabolism: number;
+  longevity: number;
 }
 
 /** A created villager's colours: indices into the renderer's clothing and hair palettes. */
@@ -552,6 +557,7 @@ export interface Looks {
   hair: number;
 }
 
+export const BODY_TRAITS = ['coldResistance', 'illnessResistance', 'metabolism', 'longevity'] as const;
 export const TRAIT_KEYS: readonly (keyof Traits)[] = [
   'curiosity',
   'stamina',
@@ -559,6 +565,7 @@ export const TRAIT_KEYS: readonly (keyof Traits)[] = [
   'restfulness',
   'strength',
   'intelligence',
+  ...BODY_TRAITS,
 ];
 
 /** Work a villager gets better at by doing it. building: cutting and carrying wood. farming: reaping and carrying grain. healing: how much its herbs help. */
@@ -601,7 +608,7 @@ export interface Person {
   readonly traits: Traits;
   /** Added by the player (Create a villager) rather than generated with the world. */
   readonly created: boolean;
-  /** One of the oldest settlers, who has known years like the ones here: remembers how much food grows in each season, and tells neighbours. */
+  /** One of the settlers who came old, who has known years like the ones here: remembers how much food grows in each season, and tells neighbours. */
   readonly elder: boolean;
   /** The tick it was born at, before the first one for whoever came grown up. Null if it died before villagers had ages (engine 36). */
   readonly born: number | null;

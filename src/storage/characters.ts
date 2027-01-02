@@ -26,7 +26,14 @@ export function withNewTraits(x: unknown): unknown {
   if (typeof x !== 'object' || x === null) return x;
   const traits = (x as Partial<SavedCharacter>).traits;
   if (typeof traits !== 'object' || traits === null) return x;
-  const added: Partial<Traits> = { strength: 1, intelligence: 1 };
+  const added: Partial<Traits> = {
+    strength: 1,
+    intelligence: 1,
+    coldResistance: 1,
+    illnessResistance: 1,
+    metabolism: 1,
+    longevity: 1,
+  };
   return { ...x, traits: { ...added, ...traits } };
 }
 

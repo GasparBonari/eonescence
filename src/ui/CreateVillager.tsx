@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   COMMAND_MESSAGES,
+  AVERAGE,
+  birthChance,
+  chilled,
   ENERGY_IDLE_COST_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
   CUT_WOOD_TICKS,
@@ -16,11 +19,20 @@ import {
   TRAIT_MAX,
   TRAIT_MIN,
   VILLAGE_SHARE,
+  WARMTH_LOSS_STORM_PER_DAY,
   VILLAGER_NAME_MAX_LENGTH,
+  hungerPerDay,
+  illnessPerDay,
+  LIFE_YEARS_MAX,
+  LIFE_YEARS_MIN,
+  lasting,
   loadOf,
   lonelinessCost,
+  mendPerDay,
   NEWCOMER_YEARS,
   newVillagerProblem,
+  oldFrom,
+  restPerDay,
   type CommandProblem,
   type Looks,
   type Traits,
@@ -30,7 +42,6 @@ import { useAppStore } from '../state/store';
 import { forgetCharacter, loadCharacters, rememberCharacter, type SavedCharacter } from '../storage/characters';
 import { personalityText } from './describe';
 
-const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 const cells = (x: number) => `${Math.round(x)} ${Math.round(x) === 1 ? 'cell' : 'cells'}`;
 const oneDecimal = (x: number) => (Math.round(x * 10) / 10).toString();
 
@@ -41,6 +52,10 @@ const percent = (x: number) => `${Math.round(x * 100)}%`;
 export function traitEffects(traits: Traits): Record<keyof Traits, string> {
   const range = (f: (x: number) => number) =>
     `${oneDecimal(f(GENERATED_TRAIT_MIN))}–${oneDecimal(f(GENERATED_TRAIT_MAX))}`;
+  // A day's hunger follows from two traits, so each says what it comes to with both.
+  const hungry = `it gets ${oneDecimal(hungerPerDay(traits))} points hungrier a day (the norm is ${oneDecimal(hungerPerDay(AVERAGE))})`;
+  const mends = `${oneDecimal(mendPerDay(traits))} points of health a day when it is well and fed (the norm is ${oneDecimal(mendPerDay(AVERAGE))})`;
+  const aged = (longevity: number) => oldFrom({ ...AVERAGE, longevity });
   return {
     curiosity: `Searches for food up to ${cells(SEARCH_MAX_DISTANCE * traits.curiosity)} away. Settlers: ${Math.round(
       SEARCH_MAX_DISTANCE * GENERATED_TRAIT_MIN,
@@ -56,16 +71,24 @@ export function traitEffects(traits: Traits): Record<keyof Traits, string> {
       loadOf(traits.strength, 'wood') === 1 ? '1 log' : `${loadOf(traits.strength, 'wood')} logs`
     } or ${loadOf(traits.strength, 'grain')} grain a trip, before practice and what it turns out to be good at. Settlers: ${loadOf(GENERATED_TRAIT_MIN, 'wood')}–${loadOf(GENERATED_TRAIT_MAX, 'wood')} logs, ${loadOf(GENERATED_TRAIT_MIN, 'grain')}–${loadOf(GENERATED_TRAIT_MAX, 'grain')} grain.`,
     intelligence: `Trains its food network in steps of ${twoDecimals(NETWORK_LEARNING_RATE * traits.intelligence)} after its own meals, and counts what it sees happen to neighbours ${percent(SEEN_WEIGHT * traits.intelligence)} as much as what happens to itself. It starts out knowing no more than anyone. Settlers: ${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MIN)}–${twoDecimals(NETWORK_LEARNING_RATE * GENERATED_TRAIT_MAX)}, ${percent(SEEN_WEIGHT * GENERATED_TRAIT_MIN)}–${percent(SEEN_WEIGHT * GENERATED_TRAIT_MAX)}.`,
+    coldResistance: `Loses ${Math.round(WARMTH_LOSS_STORM_PER_DAY * chilled(traits))} warmth a day out in a storm. Keeping warm takes food: ${hungry}. Settlers: ${Math.round(WARMTH_LOSS_STORM_PER_DAY * chilled({ ...AVERAGE, coldResistance: GENERATED_TRAIT_MAX }))}–${Math.round(WARMTH_LOSS_STORM_PER_DAY * chilled({ ...AVERAGE, coldResistance: GENERATED_TRAIT_MIN }))} warmth.`,
+    illnessResistance: `The worst illness takes ${oneDecimal(illnessPerDay(traits))} health a day from it. In return its body mends more slowly the better it resists: ${mends}. Settlers: ${range((x) => illnessPerDay({ ...AVERAGE, illnessResistance: GENERATED_TRAIT_MIN + GENERATED_TRAIT_MAX - x }))} health.`,
+    metabolism: `A day’s rest gives back ${oneDecimal(restPerDay(traits))} energy, and it mends ${mends}. That takes food: ${hungry}. Settlers: ${range((metabolism) => restPerDay({ ...AVERAGE, metabolism }))} energy.`,
+    longevity: `Begins to grow old at ${oneDecimal(oldFrom(traits))} years, and dies of old age at about ${oneDecimal(((LIFE_YEARS_MIN + LIFE_YEARS_MAX) / 2) * lasting(traits))}. In return it has children more rarely: with a partner like itself the chance is ${percent(birthChance(traits, traits))} on a day when nothing stands in the way (the norm is ${percent(birthChance(AVERAGE, AVERAGE))}). Settlers: old at ${range(aged)}.`,
   };
 }
 
-const TRAITS: { key: keyof Traits; label: string }[] = [
+export const TRAITS: { key: keyof Traits; label: string }[] = [
   { key: 'curiosity', label: 'Curiosity' },
   { key: 'stamina', label: 'Stamina' },
   { key: 'sociability', label: 'Sociability' },
   { key: 'restfulness', label: 'Restfulness' },
   { key: 'strength', label: 'Strength' },
   { key: 'intelligence', label: 'Intelligence' },
+  { key: 'coldResistance', label: 'Cold resistance' },
+  { key: 'illnessResistance', label: 'Illness resistance' },
+  { key: 'metabolism', label: 'Metabolism' },
+  { key: 'longevity', label: 'Longevity' },
 ];
 
 /** Two colour radio groups: clothing and hair, from the scene's own palette. */
@@ -109,7 +132,7 @@ function LooksBadge({ looks }: { looks: Looks }) {
 
 /**
  * Sandbox dialog: bring back one of your saved villagers, or name a new one,
- * choose its colours and six traits, and add it to the running world.
+ * choose its colours and traits, and add it to the running world.
  */
 export function CreateVillager() {
   const open = useAppStore((s) => s.createVillagerOpen);

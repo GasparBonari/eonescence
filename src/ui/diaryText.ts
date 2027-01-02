@@ -5,7 +5,6 @@
 import {
   ADULT_YEARS,
   CLOSE_CALL_HEALTH,
-  OLD_YEARS,
   seasonAt,
   TICKS_PER_DAY,
   YEAR_DAYS,
@@ -187,7 +186,7 @@ export function diaryText(e: DiaryEntry, earlier: readonly DiaryEntry[], nameOf:
     case 'grewUp':
       return `Grew up: ${ADULT_YEARS} years old, and at full strength`;
     case 'grewOld':
-      return `Turned ${OLD_YEARS}, and began to grow old`;
+      return 'Began to grow old';
     case 'lostHousemate':
       return `${nameOf(e.neighbourId)}, who shared its ${e.home}, died of ${e.cause}`;
     case 'lostClose': {

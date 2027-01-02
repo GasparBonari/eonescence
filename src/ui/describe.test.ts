@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AVERAGE,
   SENSES,
   type ForageDecision,
   FORAGE_ACTIONS,
@@ -9,6 +10,7 @@ import {
   type MainWork,
   type Person,
   type Terrain,
+  type Traits,
   type VillagerEvent,
 } from '../sim';
 import type { AncestorDetail, VillagerDetail } from '../worker/protocol';
@@ -183,7 +185,7 @@ describe('the fields on the card', () => {
 
 describe('ages, in words', () => {
   const YEAR = YEAR_DAYS * TICKS_PER_DAY;
-  const person = (born: number | null) => ({ name: 'Mira', elder: false, born }) as Person;
+  const person = (born: number | null) => ({ name: 'Mira', elder: false, born, traits: AVERAGE }) as Person;
   const living = { alive: true, death: null } as VillagerDetail;
   const died = (cause: DeathCause) =>
     ({
@@ -211,9 +213,11 @@ describe('ages, in words', () => {
   });
 
   it('says what age does to strength, of the young and the old only', () => {
-    expect(vigourText(1)).toBe('It is still growing, and has 60% of the strength it will have at 2 years.');
-    expect(vigourText(5)).toBeNull();
-    expect(vigourText(9.5)).toBe('It is old, and 75% of its strength is left.');
+    expect(vigourText(1, 8)).toBe('It is still growing, and has 60% of the strength it will have at 2 years.');
+    expect(vigourText(5, 8)).toBeNull();
+    expect(vigourText(9.5, 8)).toBe('It is old, and 75% of its strength is left.');
+    // Whoever ages late is still at full strength then.
+    expect(vigourText(9.5, 9.6)).toBeNull();
     expect(agesText({ child: 1, adult: 40, old: 9 })).toBe('1 child, 40 grown up, 9 old');
   });
 });
@@ -241,11 +245,10 @@ describe('a family, in words', () => {
 });
 
 describe('what a child has in common with its parents, in words', () => {
-  const even = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
-  const parent = (name: string, traits: Partial<typeof even>) => ({ name, traits: { ...even, ...traits } });
+  const parent = (name: string, traits: Partial<Traits>) => ({ name, traits: { ...AVERAGE, ...traits } });
 
   it('names what stands out in both, by parent', () => {
-    const child = { ...even, stamina: 1.3, strength: 0.7, intelligence: 1.2, curiosity: 1.4 };
+    const child = { ...AVERAGE, stamina: 1.3, strength: 0.7, intelligence: 1.2, curiosity: 1.4 };
     const [niamh, walter] = [
       parent('Niamh', { stamina: 1.2, strength: 0.8, intelligence: 0.7 }),
       parent('Walter', { strength: 0.6, intelligence: 1.3 }),
@@ -257,9 +260,9 @@ describe('what a child has in common with its parents, in words', () => {
 
   it('says nothing if nothing does, or without known parents', () => {
     expect(
-      resemblanceText({ ...even, stamina: 1.3 }, [parent('Niamh', { stamina: 0.7 }), parent('Walter', {})]),
+      resemblanceText({ ...AVERAGE, stamina: 1.3 }, [parent('Niamh', { stamina: 0.7 }), parent('Walter', {})]),
     ).toBeNull();
-    expect(resemblanceText({ ...even, stamina: 1.3 }, [])).toBeNull();
+    expect(resemblanceText({ ...AVERAGE, stamina: 1.3 }, [])).toBeNull();
   });
 });
 

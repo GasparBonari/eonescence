@@ -24,6 +24,7 @@ import {
   WINTER_CHILL_PER_DAY,
 } from './constants';
 import { learnFromSky, learnFromWeather, sicknessCost } from './activity';
+import { chilled } from './body';
 import { record } from './diary';
 import { byTheFire } from './fire';
 import { catchIllness } from './illness';
@@ -146,7 +147,7 @@ function warmthGainPerDay(world: World, v: Villager): number {
  */
 export function updateWarmth(world: World, v: Villager): void {
   const before = v.warmth;
-  const loss = (warmthLossPerDay(world) * exposure(world, v)) / TICKS_PER_DAY;
+  const loss = (warmthLossPerDay(world) * exposure(world, v) * chilled(v.traits)) / TICKS_PER_DAY;
   // Nobody gets warmer than this outside without a fire: 100 except in winter.
   const most = isInside(world, v) ? 100 : seasonRules(world).clearWarmth;
   if (byTheFire(world, v)) v.warmth = Math.min(100, v.warmth + FIRE_WARMTH_PER_DAY / TICKS_PER_DAY);

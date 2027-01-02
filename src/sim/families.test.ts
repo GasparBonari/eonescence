@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isBaby, yearsOld } from './ages';
+import { AVERAGE } from './body';
 import { bearerOf } from './babies';
 import {
   ADULT_YEARS,
@@ -219,7 +220,7 @@ describe('a home with too few beds', () => {
   /** Six grown-ups, all in one tent of four beds, or as many of them as `there`. */
   function full(there = 6) {
     const { world, people } = village(6);
-    people.forEach((v, i) => (v.home = i < there ? 0 : 1));
+    people.forEach((v, i) => Object.assign(v, { home: i < there ? 0 : 1, traits: AVERAGE }));
     world.homes.forEach((h, i) => (h.active = i < (there < 6 ? 2 : 1)));
     return { world, people };
   }

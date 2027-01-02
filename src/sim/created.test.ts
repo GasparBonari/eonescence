@@ -13,6 +13,7 @@ import {
   VILLAGER_COUNT,
 } from './constants';
 import { loadOf, observe, planFor } from './activity';
+import { AVERAGE } from './body';
 import { homeDoor } from './homes';
 import { applyCommand, replayTo } from './commands';
 import { hardyColour } from './experiments';
@@ -22,8 +23,6 @@ import { step } from './step';
 import { TRAIT_KEYS, type Traits, type Villager, type World } from './types';
 import { finishTimedTasks, move, startExplore, startWork, updateNeeds } from './villager';
 import { createWorld } from './world';
-
-const AVERAGE: Traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 
 function add(world: World, name: string, traits: Partial<Traits> = {}): Villager {
   const result = applyCommand(world, { type: 'addVillager', name, traits: { ...AVERAGE, ...traits } });
@@ -42,12 +41,11 @@ describe('creating a villager', () => {
     expect(v.name).toBe('Ottilie');
     expect(v.created).toBe(true);
     expect(v.traits).toEqual({
+      ...AVERAGE,
       curiosity: 1.5,
       stamina: 0.5,
       sociability: 1.2,
       restfulness: 0.7,
-      strength: 1,
-      intelligence: 1,
     });
     expect(cellAt(world.terrain, v.x, v.z)).toBe(world.villages[0]!.places.plaza);
     expect(v.events).toEqual([

@@ -15,13 +15,13 @@
  */
 import { dosesToGive, learnFromHerbs, learnFromIllness, observe } from './activity';
 import {
-  ILLNESS_HEALTH_PER_DAY,
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
   SERIOUS_ILLNESS,
   SERIOUS_ILLNESS_WORSENS_PER_DAY,
   TICKS_PER_DAY,
 } from './constants';
+import { illnessPerDay } from './body';
 import { note, record } from './diary';
 import { wordOfWork } from './others';
 import { herbCure, practise } from './skills';
@@ -52,7 +52,7 @@ export function isSerious(v: Pick<Villager, 'sick'>): boolean {
 export function updateIllness(world: World, v: Villager, resting: boolean): void {
   const sick = v.sick;
   if (!sick) return;
-  const lost = Math.min(v.health, ((sick.level / 100) * ILLNESS_HEALTH_PER_DAY) / TICKS_PER_DAY);
+  const lost = Math.min(v.health, ((sick.level / 100) * illnessPerDay(v.traits)) / TICKS_PER_DAY);
   v.health -= lost;
   v.healthLost += lost;
   sick.healthLost += lost;

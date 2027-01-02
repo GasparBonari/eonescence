@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCommand,
+  AVERAGE,
   cellX,
   cellZ,
   createWorld,
@@ -154,8 +155,7 @@ describe('villagers tell each other what they learned', () => {
     const joined = (talking: boolean) => {
       const world = createWorld('meadow-3', { talk: talking });
       while (world.tick < 40 * TICKS_PER_DAY) step(world);
-      const traits = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
-      applyCommand(world, { type: 'addVillager', name: 'Nova', traits });
+      applyCommand(world, { type: 'addVillager', name: 'Nova', traits: AVERAGE });
       const nova = world.villagers.at(-1)!;
       expect(nova.name).toBe('Nova');
       while (world.tick < 50 * TICKS_PER_DAY) step(world);

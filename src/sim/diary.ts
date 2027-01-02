@@ -15,12 +15,12 @@ import {
   TELLING_DAYS,
   DIARY_TOLD_POINTS,
   DIARY_WEATHER_HARM,
-  OLD_YEARS,
   RECENT_EVENTS,
   SAFE_HEALTH,
   TICKS_PER_DAY,
   YEAR_DAYS,
 } from './constants';
+import { oldFrom } from './body';
 import { isBaby } from './ages';
 import { homeOf } from './homes';
 import { villagerById } from './people';
@@ -263,7 +263,7 @@ export function noteAge(v: Villager, tick: number): void {
     return at > since && at <= tick;
   };
   if (turned(ADULT_YEARS)) note(v, { tick, kind: 'grewUp' });
-  if (turned(OLD_YEARS)) note(v, { tick, kind: 'grewOld' });
+  if (turned(oldFrom(v.traits))) note(v, { tick, kind: 'grewOld' });
 }
 
 /** Looked at once a day: it is out of danger once its health is back at SAFE_HEALTH. */

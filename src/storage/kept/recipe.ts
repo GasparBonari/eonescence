@@ -3,6 +3,7 @@ import { settle } from '../../sim/founding';
 import { foundByHand } from '../../sim/twoVillages';
 import {
   applyCommand,
+  AVERAGE,
   createWorld,
   step,
   TICKS_PER_DAY,
@@ -11,7 +12,6 @@ import {
   type WorldCommand,
 } from '../../sim';
 
-const AVERAGE = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 /** Into the first winter: by then people have fallen ill, been treated, died and been buried. */
 const DAYS = 110;
 /** The day some of the first village's people are put on open land to found a third: whether any go by themselves is up to them. */

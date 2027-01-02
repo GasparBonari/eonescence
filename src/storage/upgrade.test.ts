@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BODY_TRAITS,
   ADULT_YEARS,
   createLands,
   createNature,
@@ -15,6 +16,7 @@ import {
   everyDeath,
   everyone,
   foundingsOf,
+  genesBehind,
   homePart,
   inherit,
   isBaby,
@@ -76,6 +78,8 @@ const inOrder = (world: World): string =>
 /** A child for a village of an older version. Being born is today's engine, and that asks for a map's size, its open land and a world's villages: older ones didn't say. */
 function bornInto(world: World, parents: [Villager, Villager]): Villager {
   const terrain = { ...world.terrain, size: PART_SIZE, wilds: [] };
+  // And for a pair of every gene there is today.
+  for (const p of parents) Object.assign(p, { genes: { ...genesBehind(world.seed, p.id, p), ...p.genes } });
   // The same people, so the child is among them.
   return addNewborn({ ...world, terrain, villages: [{ places: terrain }] } as unknown as World, parents);
 }
@@ -566,7 +570,7 @@ describe('genes in a village from before there were any', () => {
     const world = await kept('40-families');
     const before = world.villagers.map(({ traits, talents, hair }) => ({ traits: { ...traits }, talents, hair }));
     bringUpToDate(world);
-    expect(world.villagers.map(({ traits, talents, hair }) => ({ traits, talents, hair }))).toEqual(before);
+    expect(world.villagers.map(({ traits, talents, hair }) => ({ traits, talents, hair }))).toMatchObject(before);
     for (const v of world.villagers) {
       for (const key of TRAIT_KEYS) expect(middle(v.genes[key])).toBeCloseTo(v.traits[key]);
       for (const job of JOBS) expect(middle(v.genes[job])).toBeCloseTo(v.talents[job]);
@@ -574,6 +578,24 @@ describe('genes in a village from before there were any', () => {
     const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
     const child = addNewborn(world, [a, b]);
     expect(child.genes).toEqual(inherit(world.seed, child.id, a.genes, b.genes));
+  });
+});
+
+describe('bodies in a village from before they differed', () => {
+  it('are all the same, the buried’s too, and only the children’s differ', async () => {
+    const world = await kept('62-how-people-live');
+    const before = structuredClone(world);
+    bringUpToDate(world);
+    for (const p of [...world.villagers, ...world.ancestors])
+      expect(BODY_TRAITS.map((key) => p.traits[key])).toEqual([1, 1, 1, 1]);
+    // Nothing else about anyone is different, how long they live included.
+    world.villagers.forEach((v, i) => expect(v).toMatchObject(before.villagers[i]!));
+    const [a, b] = world.villagers.filter((v) => v.alive) as [Villager, Villager];
+    for (const key of BODY_TRAITS) {
+      expect(middle(a.genes[key])).toBeCloseTo(1);
+      const children = Array.from({ length: 20 }, (_, id) => middle(inherit('riverbend', id, a.genes, b.genes)[key]));
+      expect(new Set(children).size).toBeGreaterThan(2);
+    }
   });
 });
 
@@ -635,11 +657,11 @@ describe('bringing a world up to date', () => {
   });
 
   it('leaves a world of today as it is, and refuses to skip a step', async () => {
-    const world = await kept('62-how-people-live');
+    const world = await kept('63-bodies-differ');
     const before = worldToText(world);
     expect(bringUpToDate(world)).toEqual([]);
     expect(worldToText(world)).toBe(before);
-    expect(() => bringUpToDate(world, {}, 63)).toThrow('No step from engine version 62 to 63');
+    expect(() => bringUpToDate(world, {}, 64)).toThrow('No step from engine version 63 to 64');
   });
 });
 

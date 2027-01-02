@@ -40,6 +40,17 @@ export { companyOf, createCompanySense, createNature, expectedCompany, lonelines
 export { babyHeldBy, bearerOf, feederOf, layBabyDown, mealSpares, nextToFeed } from './babies';
 export { isChild, leaderOf, rememberBabyhood, sizeOf, whomToFollow } from './childhood';
 export { partOf } from './terrain';
+export {
+  AVERAGE,
+  birthChance,
+  chilled,
+  hungerPerDay,
+  illnessPerDay,
+  lasting,
+  mendPerDay,
+  oldFrom,
+  restPerDay,
+} from './body';
 export { createAge, isBaby, stageOf, strengthOf, vigour, yearsOld } from './ages';
 export { areRelated, mayHaveChild } from './families';
 export { GENE_KEYS, genesBehind, inherit, middle, settlerRange, shownBy, type Shown } from './genes';

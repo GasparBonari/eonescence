@@ -5,6 +5,7 @@
  * fails until both are there.
  */
 import {
+  BODY_TRAITS,
   Cell,
   chronicleFromRecords,
   createAge,
@@ -151,6 +152,10 @@ export const STEPS: Readonly<Record<number, Step>> = {
       }
     },
   },
+  62: {
+    what: 'Children can be born who bear cold or illness better than others, recover faster or live longer. Each has its price.',
+    run: giveBodies,
+  },
 };
 
 /**
@@ -203,6 +208,17 @@ function startFamilies(world: World): void {
 /** Everyone gets genes that fit what they are like. Children born until now took after nobody, and keep their traits. */
 function giveGenes(world: World): void {
   for (const v of world.villagers) Object.assign(v, { genes: genesBehind(world.seed, v.id, v) });
+}
+
+/** Everyone there is, or was, has the body everyone had until now. Only their children differ: of the two genes one is above that and one below. */
+function giveBodies(world: World): void {
+  const usual = { coldResistance: 1, illnessResistance: 1, metabolism: 1, longevity: 1 };
+  for (const p of [...world.villagers, ...world.ancestors]) Object.assign(p, { traits: { ...p.traits, ...usual } });
+  for (const v of world.villagers) {
+    const fitting = genesBehind(world.seed, v.id, v);
+    const genes = { ...v.genes, ...Object.fromEntries(BODY_TRAITS.map((key) => [key, fitting[key]])) };
+    Object.assign(v, { genes });
+  }
 }
 
 /** Nobody has fed a baby yet, or taken one in. The babies there are wake up at home, no hungrier than they were born. */

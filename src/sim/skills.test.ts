@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freeGrain, isDecisionPoint, planFor } from './activity';
+import { AVERAGE } from './body';
 import {
   HARVEST_BASKET,
   MEMORY_SIZE,
@@ -12,7 +13,7 @@ import {
 import { cellX, cellZ } from './grid';
 import { JOB_WORK, ROLE_WORK, abilityFor, canDo, mainWork, practise, roleFor } from './skills';
 import { step } from './step';
-import { ACTIVITIES, JOBS, ROLES, type Job, type Traits, type Villager, type VillagerRole, type World } from './types';
+import { ACTIVITIES, JOBS, ROLES, type Job, type Villager, type VillagerRole, type World } from './types';
 import { startWork, tellNeighbours } from './villager';
 import { createWorld } from './world';
 
@@ -107,18 +108,10 @@ describe('open work', () => {
 
   it('is divided by traits only for a headless comparison', () => {
     const world = createWorld('riverbend', { dividedWork: true });
-    const average: Traits = {
-      curiosity: 1,
-      stamina: 1,
-      sociability: 1,
-      restfulness: 1,
-      strength: 1,
-      intelligence: 1,
-    };
-    expect(roleFor({ ...average, strength: 1.3 })).toBe('builder');
-    expect(roleFor({ ...average, sociability: 1.3 })).toBe('farmer');
-    expect(roleFor({ ...average, curiosity: 1.3 })).toBe('forager');
-    expect(roleFor({ ...average, sociability: 1.3, intelligence: 1.3 })).toBe('healer');
+    expect(roleFor({ ...AVERAGE, strength: 1.3 })).toBe('builder');
+    expect(roleFor({ ...AVERAGE, sociability: 1.3 })).toBe('farmer');
+    expect(roleFor({ ...AVERAGE, curiosity: 1.3 })).toBe('forager');
+    expect(roleFor({ ...AVERAGE, sociability: 1.3, intelligence: 1.3 })).toBe('healer');
     const farmer = world.villagers.find((v) => roleFor(v.traits) === 'farmer')!;
     expect(canDo(world, farmer, 'harvest')).toBe(true);
     expect(canDo(world, farmer, 'buildCottage')).toBe(false);

@@ -44,6 +44,7 @@ import {
   type Sense,
   SENSES,
   SEASON_DAYS,
+  oldFrom,
   stageOf,
   vigour,
   YEAR_DAYS,
@@ -236,14 +237,14 @@ export function yearsText(years: number): string {
 export function ageText(info: Person, { alive, death }: LifeDetail, tick: number): string | null {
   const years = yearsOld(info, death?.tick ?? tick);
   if (years === null) return null;
-  const stage = isBaby(info, tick) ? 'Baby' : STAGE_WORDS[stageOf(years)];
+  const stage = isBaby(info, tick) ? 'Baby' : STAGE_WORDS[stageOf(years, oldFrom(info.traits))];
   return alive ? `${stage}, ${yearsText(years)}` : `Lived ${yearsText(years)}`;
 }
 
 /** What age does to the strength of the young and the old. Null in between. */
-export function vigourText(years: number): string | null {
-  const has = `${Math.round(vigour(years) * 100)}%`;
-  switch (stageOf(years)) {
+export function vigourText(years: number, old: number): string | null {
+  const has = `${Math.round(vigour(years, old) * 100)}%`;
+  switch (stageOf(years, old)) {
     case 'child':
       return `It is still growing, and has ${has} of the strength it will have at ${ADULT_YEARS} years.`;
     case 'adult':
@@ -551,6 +552,10 @@ const TRAIT_WORDS: Record<keyof Traits, [high: string, low: string]> = {
   restfulness: ['rests often', 'rarely stops to rest'],
   strength: ['carries heavy loads', 'carries light loads'],
   intelligence: ['learns quickly', 'learns slowly'],
+  coldResistance: ['bears cold well', 'suffers in the cold'],
+  illnessResistance: ['bears illness well', 'suffers badly when ill'],
+  metabolism: ['burns food fast', 'lives on little food'],
+  longevity: ['ages late', 'ages early'],
 };
 
 /** What stands out in someone, by trait. */

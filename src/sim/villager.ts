@@ -17,12 +17,9 @@ import {
   SEARCH_MIN_DISTANCE,
   SEARCH_TICKS,
   ENERGY_IDLE_COST_PER_DAY,
-  ENERGY_REST_GAIN_PER_DAY,
   ENERGY_WALK_COST_PER_DAY,
   FAR_AWAY,
   FISH_TICKS,
-  HEALTH_RECOVERY_PER_DAY,
-  HUNGER_PER_DAY,
   LEAN_SEASON,
   MEMORY_SIZE,
   PERCEPTION_RADIUS,
@@ -63,6 +60,7 @@ import {
   noteMealEaten,
   observe,
 } from './activity';
+import { hungerPerDay, mendPerDay, restPerDay } from './body';
 import { suspect } from './catching';
 import { addToBridge, banksOf, noteRound } from './bridges';
 import { finishBurial, freePlot, layDown, moveBody, nextBody, pickUp } from './burial';
@@ -181,12 +179,12 @@ export function updateNeeds(world: World, v: Villager): void {
   const wasStarving = v.hunger >= STARVING_HUNGER;
   const hungerBefore = v.hunger;
   const energyBefore = v.energy;
-  v.hunger = clamp100(v.hunger + HUNGER_PER_DAY / TICKS_PER_DAY);
+  v.hunger = clamp100(v.hunger + hungerPerDay(v.traits) / TICKS_PER_DAY);
   // In a home with too few beds they take turns.
   const bed = resting && isInside(world, v) ? bedShare(world, withWhom(world, v).home) : 1;
-  // Stamina divides the cost of walking and standing; resting recovers at the same rate for everyone.
+  // Stamina divides the cost of walking and standing; how fast rest gives it back is up to the metabolism.
   const energyChange = resting
-    ? ENERGY_REST_GAIN_PER_DAY * bed
+    ? restPerDay(v.traits) * bed
     : -(isWalking(v) ? ENERGY_WALK_COST_PER_DAY : ENERGY_IDLE_COST_PER_DAY) / v.traits.stamina;
   v.energy = clamp100(v.energy + energyChange / TICKS_PER_DAY);
   learnFromTick(v, v.hunger - hungerBefore, v.energy - energyBefore, resting, bed < 1);
@@ -202,7 +200,7 @@ export function updateNeeds(world: World, v: Villager): void {
     learnFromStarving(world, v, lost, !wasStarving);
     v.lastHarm = 'starvation';
   } else if (v.hunger < RECOVERY_MAX_HUNGER && !v.sick) {
-    v.health = clamp100(v.health + HEALTH_RECOVERY_PER_DAY / TICKS_PER_DAY);
+    v.health = clamp100(v.health + mendPerDay(v.traits) / TICKS_PER_DAY);
   }
   // Cold harm counts toward the villager's total, not toward what it chose to eat.
   updateWarmth(world, v);

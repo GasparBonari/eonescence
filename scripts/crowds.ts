@@ -2,13 +2,11 @@
  * Crowds for the benchmark (scripts/benchmark.mjs): more people than a village
  * can have today, kept fed so that they stay alive while they are measured.
  */
-import { createWorld, deriveRng, step, TICKS_PER_DAY, type World } from '../src/sim';
+import { AVERAGE, createWorld, deriveRng, step, TICKS_PER_DAY, type World } from '../src/sim';
 import { freshName } from '../src/sim/names';
 import { addCreatedVillager } from '../src/sim/world';
 
 export { ENGINE_VERSION } from '../src/sim';
-
-const AVERAGE = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 
 function feed(world: World, portions: number): void {
   for (const p of world.patches) if (p.kind === 'amber' || p.kind === 'violet') p.portions = portions;

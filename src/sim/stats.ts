@@ -10,6 +10,7 @@ import {
   TENT_CAPACITY,
 } from './constants';
 import { stageOf, yearsOld } from './ages';
+import { oldFrom } from './body';
 import { gravesNow } from './burial';
 import { landOf } from './gathering';
 import { bedsLeft, housedShare } from './homes';
@@ -174,7 +175,7 @@ const withoutBed = (world: World, village?: number) =>
 
 function agesOf(world: World, people: readonly Villager[]): Record<Stage, number> {
   const ages: Record<Stage, number> = { child: 0, adult: 0, old: 0 };
-  for (const v of people) ages[stageOf(yearsOld(v, world.tick) ?? ADULT_YEARS)] += 1;
+  for (const v of people) ages[stageOf(yearsOld(v, world.tick) ?? ADULT_YEARS, oldFrom(v.traits))] += 1;
   return ages;
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCommand,
+  AVERAGE,
   createWorld,
   everyDeath,
   everyone,
@@ -21,7 +22,6 @@ import {
 } from '.';
 import { chronicleFromRecords, createChronicle, standing } from './chronicle';
 
-const AVERAGE = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 const DAYS = 190;
 /** What the player does, by day. */
 const COMMANDS: Record<number, WorldCommand> = {

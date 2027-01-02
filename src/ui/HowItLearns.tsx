@@ -31,6 +31,7 @@ import {
   ILLNESS_RECOVERY_PER_DAY,
   ILLNESS_REST_RECOVERY_PER_DAY,
   ACTIVITY_RANDOM_TRY_CHANCE,
+  AVERAGE,
   BIRTH_CHANCE_PER_DAY,
   BUILDING_HORIZON_DAYS,
   BUSH_LEARNING_RATE,
@@ -46,7 +47,10 @@ import {
   FLOOR_ROOM,
   FIRE_WOOD_PER_DAY,
   FAR_AWAY,
+  GENERATED_TRAIT_MAX,
+  GENERATED_TRAIT_MIN,
   GRANARY_WOOD,
+  lasting,
   LIFE_YEARS_MAX,
   LIFE_YEARS_MIN,
   LISTEN_TO_EXPERIENCE,
@@ -112,6 +116,9 @@ const W = S.weighing;
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const share = (x: number) => `${Math.round(x * 100)}%`;
 const one = (x: number) => x.toFixed(1);
+/** How old people with this longevity get, on average. */
+const yearsFor = (longevity: number) =>
+  Math.round(((LIFE_YEARS_MIN + LIFE_YEARS_MAX) / 2) * lasting({ ...AVERAGE, longevity }));
 interface Gap {
   mean: number;
   error: number;
@@ -310,20 +317,33 @@ export function HowItLearns() {
           </p>
           <p>
             Villagers are not told what a season does. Each day they see how much food is growing, and remember it by
-            season. The {ELDER_COUNT} oldest settlers are elders: the game gives them the memory of a year like the ones
-            here. When the season to come grows clearly less food than this one, elders tell the neighbours near them,
-            who believe it about halfway. Whoever knows a leaner season is coming counts stored grain as worth more.
-            Villagers without that warning only find out by living through a winter.
+            season. The {ELDER_COUNT} settlers who came here old are elders: the game gives them the memory of a year
+            like the ones here. When the season to come grows clearly less food than this one, elders tell the
+            neighbours near them, who believe it about halfway. Whoever knows a leaner season is coming counts stored
+            grain as worth more. Villagers without that warning only find out by living through a winter.
           </p>
         </section>
 
         <section>
           <h3>Growing up and growing old</h3>
           <p>
-            A villager is grown up at {ADULT_YEARS} years, begins to grow old at {OLD_YEARS}, and dies of old age
-            between {LIFE_YEARS_MIN} and {LIFE_YEARS_MAX} if nothing else comes first. Children and the old are weaker,
-            so they carry less and work more slowly. Nobody tells them, and no choice looks at their age: like
+            A villager is grown up at {ADULT_YEARS} years, begins to grow old at about {OLD_YEARS}, and dies of old age
+            at about {(LIFE_YEARS_MIN + LIFE_YEARS_MAX) / 2} if nothing else comes first. Children and the old are
+            weaker, so they carry less and work more slowly. Nobody tells them, and no choice looks at their age: like
             everything about their work, they find it out from what their own trips bring.
+          </p>
+        </section>
+
+        <section data-testid="bodies">
+          <h3>Different bodies</h3>
+          <p>
+            Four traits change how a body works, and each has its price. Whoever resists the cold loses less warmth in
+            bad weather, but gets hungry sooner. Whoever resists illness loses less health to it, but mends more slowly
+            once it is well. With a fast metabolism rest gives back more energy and health returns sooner, but hunger
+            does too. And whoever ages late grows old later and lives longer (the settlers with the least and the most
+            of it to about {yearsFor(GENERATED_TRAIT_MIN)} and {yearsFor(GENERATED_TRAIT_MAX)} years), but has children
+            more rarely. Nobody is told what its body is like, and no choice looks at it: each finds out how fast it
+            gets hungry, how much rest gives back and what cold and illness cost it.
           </p>
         </section>
 
@@ -393,9 +413,10 @@ export function HowItLearns() {
             bed to spare. Children move with their parents.
           </p>
           <p>
-            On any day a couple may have a child, with a chance of {share(BIRTH_CHANCE_PER_DAY)}, if both are fed and
-            well, neither is old, there is room at home and they have no baby yet. So hunger and full homes mean fewer
-            children. Nobody decides this or plans for it: like growing old, it is a rule of the body.
+            On any day a couple may have a child, with a chance of {share(BIRTH_CHANCE_PER_DAY)} (less if they age late,
+            more if they age early), if both are fed and well, neither is old, there is room at home and they have no
+            baby yet. So hunger and full homes mean fewer children. Nobody decides this or plans for it: like growing
+            old, it is a rule of the body.
           </p>
           <p data-testid="room-explained">
             A cottage has {COTTAGE_CAPACITY} beds and a tent {TENT_CAPACITY}, and either takes in up to {FLOOR_ROOM}{' '}

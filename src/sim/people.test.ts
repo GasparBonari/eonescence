@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   applyCommand,
+  AVERAGE,
   createWorld,
   everyDeath,
   everyone,
@@ -17,7 +18,6 @@ import {
 import { runDays } from './experiments';
 import { pack, unpack } from './pack';
 
-const AVERAGE = { curiosity: 1, stamina: 1, sociability: 1, restfulness: 1, strength: 1, intelligence: 1 };
 const add = (world: World, name: string) => applyCommand(world, { type: 'addVillager', name, traits: AVERAGE });
 
 describe('data written down short', () => {

@@ -2,6 +2,47 @@
 
 Short log for continuing between sessions. Newest first. What is built and what is left: [ROADMAP.md](ROADMAP.md).
 
+## 2027-01-02 · Session 104: four more genes ✅
+
+Task 7.1 of [the plan](ROADMAP.md#phase-7--evolution-checked) (details in DECISIONS.md; brief revision 83, **engine version 63**).
+
+**Done**
+
+- Four new traits that are inherited like the others: cold resistance, illness resistance, metabolism and longevity. Each makes one thing better and another worse (`body.ts`).
+- They are on the panel, beside the parents' for a child, and in Create a villager. "How it learns" explains them. Who ages late also greys and stoops later.
+- Nobody is told of them and no choice reads them.
+- Older villages open: everyone there has 1 of each, and their children differ. A save is kept (`63-bodies-differ`).
+
+**Measured** on 48 new worlds over a year: in ordinary weather none of them makes a clear difference to who lives. In a colder climate resisting the cold does (+31 ± 7 points of 100). Villages have 43.5 people instead of 45.6, which is within the goal and may be chance.
+
+**Changed after the first judging:** the price of resisting illness was too high, so I halved it and judged again on other worlds.
+
+**Not shown:** that resisting illness pays where illness spreads, and what longevity does over a whole life. 7.3 looks at both.
+
+**Verified**
+
+- Types, lint and the unit tests of everything touched, all kept saves among them. Ten tests are new.
+- In Chrome, without errors, at desktop and phone size: an older village, the form, the panel of a child and the page.
+- **Not run,** as agreed: the browser tests, the other unit tests, the reports and `bench`. The challenges are played with the new bodies too, and their difficulty is judged at the end of phase 10.
+
+**Next:** 7.2, the page that shows each trait over generations.
+
+## 2027-01-02 · Session 103: the end of phases 5 and 6 ✅
+
+All tests, a comparison of both phases, and their goals listed ([goal by goal](DECISIONS.md)). Still engine version 62 and brief revision 82: no rule and no app code changed.
+
+**Found:** no fault in the app. One unit test (the herb test that failed since 5.7) and four browser tests expected things that have been decided differently since. They are up to date now.
+
+**Measured,** on 16 fresh worlds with one village of 50, with the engine from before phase 5 and with today's: 49.8 people are alive after two years instead of 40.6 (+9.2 ± 4.8), more in 15 of 16 worlds. In 10 worlds as the page begins them, with two villages, 64.8 are alive after three years, and both villages are lived in.
+
+**Verified**
+
+- Types and lint. 778 of 779 unit tests in the full run, and the last one after its repair.
+- 27 of 31 browser tests in the full run (14 minutes, three at once), and the other four after their repair. One is new, for the Villages view.
+- **Not run,** as agreed: `npm run bench` and the reports.
+
+**Next:** phase 7, evolution, with 7.1 (four more genes).
+
 ## 2027-01-02 · Session 102: different ways of living 🟡
 
 Task 6.6 of [the plan](ROADMAP.md#phase-6--between-villages) (details in DECISIONS.md; brief revision 82, **still engine version 62**, as no rule changed).

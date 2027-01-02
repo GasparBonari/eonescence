@@ -5,7 +5,7 @@
 import type { ChallengeKind, Season } from './types';
 
 /** Bump when a rule change makes old saves or recorded runs incompatible. */
-export const ENGINE_VERSION = 62;
+export const ENGINE_VERSION = 63;
 
 // ── Time ────────────────────────────────────────────────────────────────────
 /** Fixed step: speed controls change how many ticks run per second, never this. */
@@ -85,6 +85,22 @@ export const SETTLER_YEARS = [1, 8] as const;
 export const ELDER_YEARS = [8, 8.5] as const;
 export const NEWCOMER_YEARS = [2, 5] as const;
 
+// ── Bodies ──────────────────────────────────────────────────────────────────
+/**
+ * What the body traits change (body.ts): each as a share of the usual, for every point the trait is above 1. So with a
+ * cold resistance of 1.4 someone loses 12% less warmth and gets 20% hungrier. Each has a benefit and a cost, sized so
+ * that neither end is better everywhere (docs/DECISIONS.md, 2027-01-02).
+ */
+export const COLD_RESISTANCE_WARMTH = 0.3;
+export const COLD_RESISTANCE_HUNGER = 0.5;
+export const ILLNESS_RESISTANCE_HARM = 0.75;
+export const ILLNESS_RESISTANCE_MENDING = 0.5;
+export const METABOLISM_REST = 0.5;
+export const METABOLISM_MENDING = 1;
+export const METABOLISM_HUNGER = 0.5;
+export const LONGEVITY_YEARS = 0.5;
+export const LONGEVITY_BIRTHS = 1.5;
+
 // ── Families ────────────────────────────────────────────────────────────────
 /** For so many days someone is a baby: held by somebody or asleep at home, and fed by whoever will. */
 export const BABY_DAYS = YEAR_DAYS / 2;
@@ -103,7 +119,7 @@ export const MUTATION_CHANCE = 0.01;
 export const HAIR_DARKEST_FIRST: readonly number[] = [4, 1, 3, 0, 2];
 
 // ── Elders ──────────────────────────────────────────────────────────────────
-/** The oldest settlers, who have known years like the ones here and remember how much food grows in each season. */
+/** The settlers who came old, who have known years like the ones here and remember how much food grows in each season. */
 export const ELDER_COUNT = 5;
 /** How far a villager moves from what it sees growing now toward what an elder tells it of the coming season. */
 export const ELDER_TRUST = 0.5;

@@ -15,14 +15,8 @@
  */
 import { spared } from './activity';
 import { isBaby, isUp, stageOf, yearsOld } from './ages';
-import {
-  BABY_DAYS,
-  BIRTH_CHANCE_PER_DAY,
-  CARE_POINTS,
-  FLOOR_ROOM,
-  RECOVERY_MAX_HUNGER,
-  TICKS_PER_DAY,
-} from './constants';
+import { birthChance, oldFrom } from './body';
+import { BABY_DAYS, CARE_POINTS, FLOOR_ROOM, RECOVERY_MAX_HUNGER, TICKS_PER_DAY } from './constants';
 import { needsHands, takeUp } from './babies';
 import { note, record } from './diary';
 import { bedsFree, bedsIn, bedsLeft, homeDoor, homeOf, householdOf, livesWithParents, moveTo, raises } from './homes';
@@ -179,7 +173,7 @@ const eatsWell = (v: Villager) => v.hunger < RECOVERY_MAX_HUNGER && !v.sick;
 export function mayHaveChild(world: World, a: Villager, b: Villager): boolean {
   const { tick } = world;
   return (
-    [a, b].every((v) => v.alive && stageOf(yearsOld(v, tick) ?? 0) === 'adult' && eatsWell(v)) &&
+    [a, b].every((v) => v.alive && stageOf(yearsOld(v, tick) ?? 0, oldFrom(v.traits)) === 'adult' && eatsWell(v)) &&
     a.home === b.home &&
     bedsFree(world, a.home) > -FLOOR_ROOM &&
     householdOf(world, a).length < bedsIn(homeOf(world, a)!) &&
@@ -194,7 +188,10 @@ function haveChild(world: World, v: Villager): void {
   if (!partner || !mayHaveChild(world, v, partner)) return;
   const { seed, tick } = world;
   // A stream for each couple and day, so nothing has to be kept.
-  if (nextFloat(deriveRng(seed, `births/${v.id}/${partner.id}/${tick / TICKS_PER_DAY}`)) >= BIRTH_CHANCE_PER_DAY)
+  if (
+    nextFloat(deriveRng(seed, `births/${v.id}/${partner.id}/${tick / TICKS_PER_DAY}`)) >=
+    birthChance(v.traits, partner.traits)
+  )
     return;
   const child = addNewborn(world, [v, partner]);
   record(child, { tick, kind: 'born', parents: [v.id, partner.id] });

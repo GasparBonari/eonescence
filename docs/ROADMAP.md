@@ -247,6 +247,10 @@ A second village, close to the first one, then more: about 45 cells apart, four 
   _Done when_ paths form where people go, not where we drew them, and they shorten daily trips.
   _Result:_ both. No street is drawn any more: a world begins on open grass, and after a year paths carry 54% of all steps. 73% of them lie where we had drawn nothing. Walks take 11% less time than over open ground, and 5% less than over our streets. Nobody is told that a path is faster, and the fixed rule that made people follow streets is gone. As many people are alive after two years. One goal beyond these is missed: The Long Winter is easier, won in 35 of 40 games instead of 29. **Still to be judged:** the slowest frames, as the laptop ran on battery (with `bench`), and how hard both challenges should be (at the end of phase 10).
 
+**The phase is closed, but for 5.2,** with all tests and a comparison of 16 worlds before and after it, phase 6 included: [the results, goal by goal](DECISIONS.md). Villages grow now instead of shrinking: 49.8 people are alive after two years instead of 40.6, more in 15 of 16 worlds.
+
+**Still to be judged at the end of phase 10,** with the reports: whether villages that can plant grow past 45 people in 96 worlds over 20 years (5.2), how hard both challenges should be (5.2, 5.4, 5.7), and the slowest frames and the cost (5.4, 5.7).
+
 ### Phase 6 · Between villages
 
 - 🟡 **6.1 Visits and news.** People visit family and friends in other villages, and tell what they know.
@@ -268,10 +272,13 @@ A second village, close to the first one, then more: about 45 cells apart, four 
   _Done when_ the page calls something a custom only if the land doesn't explain it and chance doesn't either.
   _Result:_ that holds. The Chronicle shows two villages side by side, and on request finds out why they differ: twelve copies of the world live on, and in half of them everyone has what somebody of the other village has learned. With people dealt at random into two groups it never named a custom (18 worlds), and all it found went the same way in a second test. Villages have customs in their first year (5 of 6 worlds) and grow alike after that (0 of 12). Four of ten differences clearly come with the place. **Missed:** a custom that was planted for the test was found in 14 of 18 worlds instead of 17 of 20.
 
+**The phase is closed.** People visit each other, tread roads, build bridges and carry ideas along when they move, all by their own choice, and the page can tell which of a village's ways are customs. Trade and disputes were measured and put aside: each village has all it needs, and the other is a week's walk away. 6.1, 6.3 and 6.6 each missed some of their goals. At the end all 779 unit tests and all 31 browser tests passed, five of them after their expectations were brought up to date.
+
 ### Phase 7 · Evolution, checked
 
-- **7.1 Four more genes**: cold resistance, disease resistance, metabolism and longevity, each with a cost as well as a benefit.
+- ✅ **7.1 Four more genes**: cold resistance, disease resistance, metabolism and longevity, each with a cost as well as a benefit.
   _Done when_ each one changes a real rule, and a test shows both its benefit and its cost.
+  _Result:_ both. Resisting the cold makes hungry, resisting illness slows mending, a fast metabolism needs more food, and who lives longer has fewer children. They show on the panel like the other traits, and no choice reads them. In ordinary weather neither end is clearly better. In a colder climate those who resist the cold survive much more often (+31 ± 7 points of 100). Villages have about two people fewer after a year, which may be chance. Not shown yet: that resisting illness pays where it spreads.
 - **7.2 Dashboard.** Each trait over generations beside the genes that do nothing. Hidden talents stay hidden.
   _Done when_ the page says "no more than chance" whenever that is so.
 - **7.3 `npm run evolution`.** Mild and harsh climates over 100 years, about 22 generations. Without newcomers, as they would bring in genes from outside.
